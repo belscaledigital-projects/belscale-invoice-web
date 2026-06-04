@@ -342,48 +342,110 @@
               </div>
               
               <div style="display: flex; flex-direction: column; gap: 24px;">
-                <!-- Invoice History Table -->
-                <div class="glass-card">
-                  <div class="glass-card-header">
-                    <h3 class="glass-card-title"><i class="fa-solid fa-file-invoice"></i> Invoices</h3>
+                <!-- Profile Tabs Header -->
+                <div class="profile-tabs" style="display: flex; gap: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 12px; margin-bottom: 8px;">
+                  <button class="btn btn-secondary active-tab" id="tab-client-billing" style="flex: 1;" onclick="switchClientProfileTab('billing')">
+                    <i class="fa-solid fa-file-invoice-dollar"></i> Billing & Invoices
+                  </button>
+                  <button class="btn btn-secondary" id="tab-client-calendar" style="flex: 1;" onclick="switchClientProfileTab('calendar')">
+                    <i class="fa-solid fa-calendar-days"></i> Content Calendar
+                  </button>
+                </div>
+
+                <!-- Billing Tab Content -->
+                <div id="client-billing-tab-content" style="display: flex; flex-direction: column; gap: 24px;">
+                  <!-- Invoice History Table -->
+                  <div class="glass-card">
+                    <div class="glass-card-header">
+                      <h3 class="glass-card-title"><i class="fa-solid fa-file-invoice"></i> Invoices</h3>
+                    </div>
+                    <div class="table-responsive">
+                      <table class="custom-table">
+                        <thead>
+                          <tr>
+                            <th>Invoice #</th>
+                            <th>Date</th>
+                            <th>Due Date</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody id="profile-client-invoices-list">
+                          <!-- Loaded dynamically -->
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                  <div class="table-responsive">
-                    <table class="custom-table">
-                      <thead>
-                        <tr>
-                          <th>Invoice #</th>
-                          <th>Date</th>
-                          <th>Due Date</th>
-                          <th>Amount</th>
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody id="profile-client-invoices-list">
-                        <!-- Loaded dynamically -->
-                      </tbody>
-                    </table>
+                  
+                  <!-- Payment History Table -->
+                  <div class="glass-card">
+                    <div class="glass-card-header">
+                      <h3 class="glass-card-title"><i class="fa-solid fa-history"></i> Payment History</h3>
+                    </div>
+                    <div class="table-responsive">
+                      <table class="custom-table">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Amount</th>
+                            <th>Method</th>
+                            <th>Reference</th>
+                          </tr>
+                        </thead>
+                        <tbody id="profile-client-payments-list">
+                          <!-- Loaded dynamically -->
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
-                
-                <!-- Payment History Table -->
-                <div class="glass-card">
-                  <div class="glass-card-header">
-                    <h3 class="glass-card-title"><i class="fa-solid fa-history"></i> Payment History</h3>
+
+                <!-- Content Calendar Tab Content -->
+                <div id="client-calendar-tab-content" style="display: none; flex-direction: column; gap: 24px;">
+                  <!-- Calendar Card -->
+                  <div class="glass-card">
+                    <div class="calendar-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+                      <div style="display: flex; align-items: center; gap: 12px;">
+                        <button class="btn btn-secondary btn-icon" id="cal-prev-month-btn" style="width: 36px; height: 36px;"><i class="fa-solid fa-chevron-left"></i></button>
+                        <h3 id="cal-month-title" style="font-size: 16px; font-weight: 700; min-width: 140px; text-align: center; margin: 0; color: var(--text-primary);">June 2026</h3>
+                        <button class="btn btn-secondary btn-icon" id="cal-next-month-btn" style="width: 36px; height: 36px;"><i class="fa-solid fa-chevron-right"></i></button>
+                      </div>
+                      <button class="btn btn-primary" id="add-post-trigger">
+                        <i class="fa-solid fa-plus"></i> Create Post
+                      </button>
+                    </div>
+                    
+                    <div class="calendar-wrapper">
+                      <div class="calendar-weekdays" style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 600; font-size: 12px; color: var(--accent); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">
+                        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                      </div>
+                      <div id="client-calendar-grid" class="calendar-grid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;">
+                        <!-- Rendered dynamically -->
+                      </div>
+                    </div>
                   </div>
-                  <div class="table-responsive">
-                    <table class="custom-table">
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th>Amount</th>
-                          <th>Method</th>
-                          <th>Reference</th>
-                        </tr>
-                      </thead>
-                      <tbody id="profile-client-payments-list">
-                        <!-- Loaded dynamically -->
-                      </tbody>
-                    </table>
+
+                  <!-- Upcoming Scheduled Content Feed -->
+                  <div class="glass-card">
+                    <div class="glass-card-header">
+                      <h3 class="glass-card-title"><i class="fa-solid fa-bullhorn"></i> Upcoming Content Feed</h3>
+                    </div>
+                    <div class="table-responsive">
+                      <table class="custom-table">
+                        <thead>
+                          <tr>
+                            <th>Scheduled Date</th>
+                            <th>Platform</th>
+                            <th>Post Title / Topic</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                          </tr>
+                        </thead>
+                        <tbody id="client-upcoming-posts-list">
+                          <!-- Loaded dynamically -->
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1398,6 +1460,69 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="closeModal('modal-salary')">Cancel</button>
           <button type="submit" class="btn btn-primary">Log Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  
+  <!-- CALENDAR POST MODAL (ADD / EDIT) -->
+  <div class="modal-overlay" id="modal-post">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-post-title">Schedule Content Post</h3>
+        <button class="modal-close" onclick="closeModal('modal-post')">&times;</button>
+      </div>
+      <form id="modal-post-form">
+        <div class="modal-body">
+          <input type="hidden" id="modal-post-id">
+          <div class="form-group">
+            <label class="form-label" for="modal-post-title-input">Post Title / Topic</label>
+            <input type="text" class="form-input" id="modal-post-title-input" required placeholder="e.g. Summer Sale Promo Launch">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-post-platform">Platform</label>
+              <select class="form-select" id="modal-post-platform" required>
+                <option value="Instagram">Instagram</option>
+                <option value="Facebook">Facebook</option>
+                <option value="LinkedIn">LinkedIn</option>
+                <option value="X">X / Twitter</option>
+                <option value="YouTube">YouTube</option>
+                <option value="Newsletter">Newsletter</option>
+                <option value="Blog">Blog / Article</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-post-status">Status</label>
+              <select class="form-select" id="modal-post-status" required>
+                <option value="Draft">Draft</option>
+                <option value="Scheduled">Scheduled</option>
+                <option value="Published">Published</option>
+                <option value="Needs Approval">Needs Approval</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-post-date">Publish Date</label>
+              <input type="date" class="form-input" id="modal-post-date" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-post-time">Publish Time</label>
+              <input type="time" class="form-input" id="modal-post-time" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-post-notes">Notes / Content Copy / Hashtags</label>
+            <textarea class="form-textarea" id="modal-post-notes" rows="4" placeholder="Write content copy, design descriptions, or publishing notes here..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="display: flex; justify-content: space-between;">
+          <button type="button" class="btn btn-danger" id="modal-post-delete-btn" style="display: none;">Delete Post</button>
+          <div style="display: flex; gap: 8px; margin-left: auto;">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('modal-post')">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="modal-post-submit-btn">Save Post</button>
+          </div>
         </div>
       </form>
     </div>

@@ -1229,3 +1229,177 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* --- CONTENT CALENDAR SUB-MODULE --- */
+
+/* Tabs active state */
+.profile-tabs .btn {
+  border-radius: 10px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
+}
+
+.profile-tabs .btn:hover {
+  background: var(--border-light);
+  color: var(--text-primary);
+}
+
+.profile-tabs .btn.active-tab {
+  background: var(--accent-gradient);
+  border-color: transparent;
+  color: #ffffff !important;
+  box-shadow: 0 4px 15px rgba(124, 77, 255, 0.3);
+}
+
+/* Calendar Grid */
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+
+.calendar-day-cell {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  min-height: 96px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.calendar-day-cell:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.calendar-day-cell.today {
+  border: 2.5px solid var(--accent) !important;
+  background: rgba(124, 77, 255, 0.05);
+}
+
+.calendar-day-cell.other-month {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.calendar-day-cell .day-number {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  align-self: flex-end;
+  margin-bottom: 6px;
+}
+
+.calendar-day-cell.today .day-number {
+  color: var(--text-primary);
+}
+
+/* Post Badges in Calendar Cells */
+.calendar-posts-container {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+/* Custom Scrollbar for daily cells */
+.calendar-posts-container::-webkit-scrollbar {
+  width: 3px;
+}
+.calendar-posts-container::-webkit-scrollbar-thumb {
+  background: var(--border-light);
+  border-radius: 10px;
+}
+
+.calendar-post-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 6px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffffff !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.25);
+  transition: transform 0.2s ease;
+}
+
+.calendar-post-badge:hover {
+  transform: scale(1.03);
+}
+
+/* Platform Colors */
+.badge-platform {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendar-post-badge.instagram, .badge-platform.instagram {
+  background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+}
+.calendar-post-badge.facebook, .badge-platform.facebook {
+  background: #1877f2;
+}
+.calendar-post-badge.linkedin, .badge-platform.linkedin {
+  background: #0077b5;
+}
+.calendar-post-badge.x, .badge-platform.x {
+  background: #14171a;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.calendar-post-badge.youtube, .badge-platform.youtube {
+  background: #ff0000;
+}
+.calendar-post-badge.newsletter, .badge-platform.newsletter {
+  background: #008080;
+}
+.calendar-post-badge.blog, .badge-platform.blog {
+  background: #d97706;
+}
+
+/* Platform Status Pill Styles */
+.badge-post-status {
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-block;
+  text-transform: uppercase;
+}
+
+.badge-post-status.draft {
+  background: rgba(255,255,255,0.1);
+  color: var(--text-secondary);
+}
+.badge-post-status.scheduled {
+  background: rgba(54, 162, 235, 0.15);
+  color: #36a2eb;
+}
+.badge-post-status.published {
+  background: rgba(76, 175, 80, 0.15);
+  color: var(--success);
+}
+.badge-post-status.needs-approval {
+  background: rgba(255, 152, 0, 0.15);
+  color: var(--warning);
+}

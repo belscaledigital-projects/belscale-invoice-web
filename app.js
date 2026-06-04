@@ -11,6 +11,7 @@ let state = {
   payments: [],
   staff: [],
   payroll: [],
+  calendarPosts: [],
   settings: {
     companyName: 'Novarae Nexus Agency',
     companyEmail: 'billing@novaraenexus.com',
@@ -61,6 +62,7 @@ function loadState() {
       state = JSON.parse(savedState);
       if (!state.staff) state.staff = [];
       if (!state.payroll) state.payroll = [];
+      if (!state.calendarPosts) state.calendarPosts = [];
       const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
     } catch (e) {
@@ -85,6 +87,7 @@ function seedDummyData() {
   state.payments = [...SEED_PAYMENTS];
   state.staff = [...SEED_STAFF];
   state.payroll = [...SEED_PAYROLL];
+  state.calendarPosts = [];
   // settings are loaded from default state
   saveState();
 }
@@ -466,6 +469,8 @@ function renderDashboardCharts(revenue, outstanding) {
 // ==========================================
 
 let selectedClientId = null;
+let currentCalendarDate = new Date();
+let selectedPostId = null;
 
 function renderClients() {
   const search = document.getElementById('client-search').value.toLowerCase();
@@ -532,6 +537,9 @@ function openClientProfile(clientId) {
   // Toggle visibility
   document.getElementById('clients-main-panel').style.display = 'none';
   document.getElementById('client-profile-panel').style.display = 'block';
+  
+  // Reset tab selection to billing when profile is loaded
+  switchClientProfileTab('billing');
   
   // Populate profile fields
   document.getElementById('profile-client-name').textContent = client.name;
@@ -2273,6 +2281,291 @@ function handleSendEmail() {
 }
 
 // ==========================================
+// CLIENT CONTENT CALENDAR
+// ==========================================
+
+function switchClientProfileTab(tabName) {
+  const billingTabBtn = document.getElementById('tab-client-billing');
+  const calendarTabBtn = document.getElementById('tab-client-calendar');
+  const billingContent = document.getElementById('client-billing-tab-content');
+  const calendarContent = document.getElementById('client-calendar-tab-content');
+  
+  if (!billingTabBtn || !calendarTabBtn || !billingContent || !calendarContent) return;
+  
+  if (tabName === 'billing') {
+    billingTabBtn.classList.add('active-tab');
+    calendarTabBtn.classList.remove('active-tab');
+    billingContent.style.display = 'flex';
+    calendarContent.style.display = 'none';
+  } else if (tabName === 'calendar') {
+    calendarTabBtn.classList.add('active-tab');
+    billingTabBtn.classList.remove('active-tab');
+    billingContent.style.display = 'none';
+    calendarContent.style.display = 'flex';
+    
+    // Default to current month when opening
+    currentCalendarDate = new Date();
+    renderClientCalendar(selectedClientId);
+  }
+}
+
+function getPlatformIcon(platform) {
+  const icons = {
+    Instagram: 'fa-brands fa-instagram',
+    Facebook: 'fa-brands fa-facebook-f',
+    LinkedIn: 'fa-brands fa-linkedin-in',
+    X: 'fa-brands fa-x-twitter',
+    YouTube: 'fa-brands fa-youtube',
+    Newsletter: 'fa-solid fa-envelope',
+    Blog: 'fa-solid fa-pen-nib'
+  };
+  return icons[platform] || 'fa-solid fa-globe';
+}
+
+function renderClientCalendar(clientId) {
+  if (!clientId) return;
+  
+  const monthTitle = document.getElementById('cal-month-title');
+  const calendarGrid = document.getElementById('client-calendar-grid');
+  if (!monthTitle || !calendarGrid) return;
+  
+  const year = currentCalendarDate.getFullYear();
+  const month = currentCalendarDate.getMonth();
+  
+  const monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  
+  monthTitle.textContent = `${monthNames[month]} ${year}`;
+  calendarGrid.innerHTML = '';
+  
+  const firstDayIndex = new Date(year, month, 1).getDay();
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const prevLastDay = new Date(year, month, 0).getDate();
+  const lastDayIndex = new Date(year, month, lastDay).getDay();
+  const nextDays = 7 - (lastDayIndex + 1);
+  
+  // Render previous month's overlapping days
+  for (let x = firstDayIndex; x > 0; x--) {
+    const dayCell = document.createElement('div');
+    dayCell.className = 'calendar-day-cell other-month';
+    const prevDay = prevLastDay - x + 1;
+    dayCell.innerHTML = `<span class="day-number">${prevDay}</span>`;
+    calendarGrid.appendChild(dayCell);
+  }
+  
+  // Render current month days
+  const today = new Date();
+  for (let i = 1; i <= lastDay; i++) {
+    const dayCell = document.createElement('div');
+    dayCell.className = 'calendar-day-cell';
+    
+    // Check if cell represents today
+    if (i === today.getDate() && month === today.getMonth() && year === today.getFullYear()) {
+      dayCell.classList.add('today');
+    }
+    
+    dayCell.innerHTML = `<span class="day-number">${i}</span>`;
+    
+    // Format cell date string: YYYY-MM-DD
+    const formattedMonth = String(month + 1).padStart(2, '0');
+    const formattedDay = String(i).padStart(2, '0');
+    const dateStr = `${year}-${formattedMonth}-${formattedDay}`;
+    
+    // Filter and sort client posts for this date
+    const dayPosts = state.calendarPosts
+      .filter(p => p.clientId === clientId && p.date === dateStr)
+      .sort((a, b) => a.time.localeCompare(b.time));
+      
+    const postsContainer = document.createElement('div');
+    postsContainer.className = 'calendar-posts-container';
+    
+    dayPosts.forEach(post => {
+      const badge = document.createElement('div');
+      badge.className = `calendar-post-badge ${post.platform.toLowerCase()}`;
+      badge.title = `${post.title} (${post.time}) - ${post.status}`;
+      badge.innerHTML = `<i class="${getPlatformIcon(post.platform)}"></i> ${post.title}`;
+      badge.addEventListener('click', (e) => {
+        e.stopPropagation(); // prevent opening empty post modal
+        openPostModal(post.id);
+      });
+      postsContainer.appendChild(badge);
+    });
+    
+    dayCell.appendChild(postsContainer);
+    
+    // Click on empty day cell to add new post
+    dayCell.addEventListener('click', () => {
+      openPostModal(null, dateStr);
+    });
+    
+    calendarGrid.appendChild(dayCell);
+  }
+  
+  // Render next month's overlapping days
+  if (nextDays < 7) {
+    for (let j = 1; j <= nextDays; j++) {
+      const dayCell = document.createElement('div');
+      dayCell.className = 'calendar-day-cell other-month';
+      dayCell.innerHTML = `<span class="day-number">${j}</span>`;
+      calendarGrid.appendChild(dayCell);
+    }
+  }
+  
+  renderUpcomingPosts(clientId);
+}
+
+function renderUpcomingPosts(clientId) {
+  const tbody = document.getElementById('client-upcoming-posts-list');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  
+  const todayStr = new Date().toISOString().substring(0, 10);
+  
+  // Filter for current client and only upcoming or today's posts
+  const upcoming = state.calendarPosts
+    .filter(p => p.clientId === clientId && p.date >= todayStr)
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return a.time.localeCompare(b.time);
+    })
+    .slice(0, 5);
+    
+  if (upcoming.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No upcoming posts scheduled.</td></tr>`;
+    return;
+  }
+  
+  upcoming.forEach(post => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${post.date} at <code>${post.time}</code></td>
+      <td><span class="badge-platform ${post.platform.toLowerCase()}"><i class="${getPlatformIcon(post.platform)}"></i> ${post.platform}</span></td>
+      <td style="font-weight: 600;">${post.title}</td>
+      <td><span class="badge-post-status ${post.status.toLowerCase().replace(/ /g, '-')}">${post.status}</span></td>
+      <td>
+        <button class="btn btn-secondary btn-icon" onclick="openPostModal('${post.id}')" title="Edit Post">
+          <i class="fa-solid fa-pencil"></i>
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function openPostModal(postId, defaultDate = null) {
+  selectedPostId = postId;
+  
+  const form = document.getElementById('modal-post-form');
+  form.reset();
+  
+  const deleteBtn = document.getElementById('modal-post-delete-btn');
+  const titleEl = document.getElementById('modal-post-title');
+  const submitBtn = document.getElementById('modal-post-submit-btn');
+  
+  if (postId) {
+    // Edit Mode
+    const post = state.calendarPosts.find(p => p.id === postId);
+    if (!post) return;
+    
+    document.getElementById('modal-post-id').value = post.id;
+    document.getElementById('modal-post-title-input').value = post.title;
+    document.getElementById('modal-post-platform').value = post.platform;
+    document.getElementById('modal-post-status').value = post.status;
+    document.getElementById('modal-post-date').value = post.date;
+    document.getElementById('modal-post-time').value = post.time;
+    document.getElementById('modal-post-notes').value = post.notes || '';
+    
+    deleteBtn.style.display = 'block';
+    titleEl.textContent = 'Edit Scheduled Post';
+    submitBtn.textContent = 'Save Changes';
+  } else {
+    // Create Mode
+    document.getElementById('modal-post-id').value = '';
+    
+    const todayStr = defaultDate || new Date().toISOString().substring(0, 10);
+    document.getElementById('modal-post-date').value = todayStr;
+    document.getElementById('modal-post-time').value = '12:00';
+    
+    deleteBtn.style.display = 'none';
+    titleEl.textContent = 'Schedule Content Post';
+    submitBtn.textContent = 'Save Post';
+  }
+  
+  openModal('modal-post');
+}
+
+function handlePostSubmit() {
+  const id = document.getElementById('modal-post-id').value;
+  const title = document.getElementById('modal-post-title-input').value.trim();
+  const platform = document.getElementById('modal-post-platform').value;
+  const status = document.getElementById('modal-post-status').value;
+  const date = document.getElementById('modal-post-date').value;
+  const time = document.getElementById('modal-post-time').value;
+  const notes = document.getElementById('modal-post-notes').value.trim();
+  
+  if (!title) {
+    showToast('Please enter a post title or topic.', 'error');
+    return;
+  }
+  
+  if (id) {
+    // Update existing post
+    const idx = state.calendarPosts.findIndex(p => p.id === id);
+    if (idx !== -1) {
+      state.calendarPosts[idx] = {
+        id,
+        clientId: selectedClientId,
+        title,
+        platform,
+        status,
+        date,
+        time,
+        notes
+      };
+      showToast('Scheduled post updated successfully.');
+      logActivity('proposal', `Updated ${platform} post: "${title}"`);
+    }
+  } else {
+    // Add new post
+    const newPost = {
+      id: makeId('post'),
+      clientId: selectedClientId,
+      title,
+      platform,
+      status,
+      date,
+      time,
+      notes
+    };
+    state.calendarPosts.push(newPost);
+    showToast('New post scheduled successfully.');
+    logActivity('proposal', `Scheduled ${platform} post: "${title}"`);
+  }
+  
+  saveState();
+  closeModal('modal-post');
+  renderClientCalendar(selectedClientId);
+}
+
+function deletePost(postId) {
+  if (!postId) return;
+  
+  const post = state.calendarPosts.find(p => p.id === postId);
+  if (!post) return;
+  
+  if (confirm(`Are you sure you want to delete the scheduled post "${post.title}"?`)) {
+    state.calendarPosts = state.calendarPosts.filter(p => p.id !== postId);
+    saveState();
+    closeModal('modal-post');
+    showToast('Scheduled post deleted.');
+    logActivity('proposal', `Deleted scheduled post: "${post.title}"`);
+    renderClientCalendar(selectedClientId);
+  }
+}
+
+// ==========================================
 // FORM SUBMIT HANDLERS & MODAL EDIT POPULATORS
 // ==========================================
 
@@ -2533,6 +2826,47 @@ function initForms() {
   // Salary select employee change
   const salSelect = document.getElementById('modal-salary-staff');
   if (salSelect) salSelect.addEventListener('change', updateSalaryModalHint);
+  
+  // 13. Content Calendar Form Submission
+  const postForm = document.getElementById('modal-post-form');
+  if (postForm) {
+    postForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      handlePostSubmit();
+    });
+  }
+  
+  // Post Delete Trigger
+  const postDeleteBtn = document.getElementById('modal-post-delete-btn');
+  if (postDeleteBtn) {
+    postDeleteBtn.addEventListener('click', () => {
+      if (selectedPostId) deletePost(selectedPostId);
+    });
+  }
+  
+  // Post Add Trigger inside Calendar Header
+  const addPostTrig = document.getElementById('add-post-trigger');
+  if (addPostTrig) {
+    addPostTrig.addEventListener('click', () => {
+      openPostModal(null);
+    });
+  }
+  
+  // Calendar Month Navigations
+  const calPrev = document.getElementById('cal-prev-month-btn');
+  if (calPrev) {
+    calPrev.addEventListener('click', () => {
+      currentCalendarDate.setMonth(currentCalendarDate.getMonth() - 1);
+      renderClientCalendar(selectedClientId);
+    });
+  }
+  const calNext = document.getElementById('cal-next-month-btn');
+  if (calNext) {
+    calNext.addEventListener('click', () => {
+      currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
+      renderClientCalendar(selectedClientId);
+    });
+  }
 }
 
 function initHeaderActions() {
@@ -2649,6 +2983,7 @@ function initHeaderActions() {
           state = parsed.state;
           if (!state.staff) state.staff = [];
           if (!state.payroll) state.payroll = [];
+          if (!state.calendarPosts) state.calendarPosts = [];
           activities = parsed.activities;
           saveState();
           showToast('State workspace restored successfully from backup.');
