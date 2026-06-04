@@ -3420,7 +3420,6 @@ function initForms() {
   }
 
   // File Upload Listeners
-  const expenseReceiptInput = document.getElementById('modal-expense-receipt');
   if (expenseReceiptInput) {
     expenseReceiptInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
