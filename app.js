@@ -162,7 +162,7 @@ function showToast(message, type = 'success') {
   }, 3500);
 }
 
-function showToastWithEmailAction(message, invoiceId) {
+function showToastWithProposalEmailAction(message, proposalId) {
   const container = document.getElementById('toast-notifications');
   if (!container) return;
   
@@ -173,7 +173,7 @@ function showToastWithEmailAction(message, invoiceId) {
     <i class="fa-solid fa-circle-check toast-icon" style="align-self: flex-start; margin-top: 2px;"></i>
     <div class="toast-content" style="display: flex; flex-direction: column; gap: 8px; width: 100%;">
       <div class="toast-message">${message}</div>
-      <button class="btn btn-primary" style="padding: 6px 12px; font-size: 11px; border-radius: 6px; align-self: flex-start;" id="toast-email-btn-${invoiceId}">
+      <button class="btn btn-primary" style="padding: 6px 12px; font-size: 11px; border-radius: 6px; align-self: flex-start;" id="toast-proposal-email-btn-${proposalId}">
         <i class="fa-solid fa-envelope"></i> Send Email to Client
       </button>
     </div>
@@ -181,11 +181,11 @@ function showToastWithEmailAction(message, invoiceId) {
   
   container.appendChild(toast);
   
-  const btn = toast.querySelector(`#toast-email-btn-${invoiceId}`);
+  const btn = toast.querySelector(`#toast-proposal-email-btn-${proposalId}`);
   if (btn) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      sendInvoiceEmail(invoiceId);
+      sendProposalEmail(proposalId);
       toast.remove();
     });
   }
@@ -199,6 +199,38 @@ function showToastWithEmailAction(message, invoiceId) {
       }, 300);
     }
   }, 6500);
+}
+
+function sendProposalEmail(proposalId) {
+  const prop = state.proposals.find(p => p.id === proposalId);
+  if (!prop) return;
+  const client = state.clients.find(c => c.id === prop.clientId);
+  if (!client) return;
+  const s = state.settings;
+
+  const toEmail = client.email;
+  const subject = `Proposal ${prop.number} from ${s.companyName}`;
+  
+  // Replace template parameters
+  let template = s.emailTemplateProposal || '';
+  const emailBody = template
+    .replace(/{clientName}/g, client.name)
+    .replace(/{proposalNumber}/g, prop.number)
+    .replace(/{proposalAmount}/g, formatCurr(prop.totals.total, prop.currency))
+    .replace(/{expiryDate}/g, prop.expiryDate)
+    .replace(/{companyName}/g, s.companyName);
+
+  if (!toEmail) {
+    showToast('Client email not found.', 'error');
+    return;
+  }
+
+  // Compose Gmail Web URL
+  const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}`;
+  
+  // Open Gmail web compose in a new tab
+  window.open(gmailComposeUrl, '_blank');
+  showToast('Gmail compose tab opened!');
 }
 
 // ==========================================
@@ -1317,12 +1349,12 @@ function handleProposalSubmit(isDraft = false) {
     const idx = state.proposals.findIndex(p => p.id === propId);
     state.proposals[idx] = proposalData;
     logActivity('proposal', `Updated Proposal ${num}`);
-    showToast(`Proposal ${num} updated.`);
+    showToastWithProposalEmailAction(`Proposal ${num} updated.`, proposalData.id);
   } else {
     state.proposals.push(proposalData);
     state.settings.nextProposalNumber++;
     logActivity('proposal', `Created Proposal ${num} for ${state.clients.find(c => c.id === clientId).name}`);
-    showToast(`Proposal ${num} sent successfully.`);
+    showToastWithProposalEmailAction(`Proposal ${num} created successfully.`, proposalData.id);
   }
   
   saveState();
@@ -1372,41 +1404,10 @@ function convertProposalToInvoice(proposalId) {
   saveState();
   
   logActivity('created', `Converted Proposal ${prop.number} → Invoice ${num}`);
-  showToastWithEmailAction(`Proposal ${prop.number} converted to Invoice ${num}!`, inv.id);
+  showToast(`Proposal ${prop.number} converted to Invoice ${num}!`);
   switchView('invoices');
 }
 
-function sendInvoiceEmail(invoiceId) {
-  const inv = state.invoices.find(i => i.id === invoiceId);
-  if (!inv) return;
-  const client = state.clients.find(c => c.id === inv.clientId);
-  if (!client) return;
-  const s = state.settings;
-
-  const toEmail = client.email;
-  const subject = `Invoice ${inv.number} from ${s.companyName}`;
-  
-  // Replace template parameters
-  let template = s.emailTemplateInvoice || '';
-  const emailBody = template
-    .replace(/{clientName}/g, client.name)
-    .replace(/{invoiceNumber}/g, inv.number)
-    .replace(/{invoiceAmount}/g, formatCurr(inv.totals.total, inv.currency))
-    .replace(/{dueDate}/g, inv.dueDate)
-    .replace(/{companyName}/g, s.companyName);
-
-  if (!toEmail) {
-    showToast('Client email not found.', 'error');
-    return;
-  }
-
-  // Compose Gmail Web URL
-  const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}`;
-  
-  // Open Gmail web compose in a new tab
-  window.open(gmailComposeUrl, '_blank');
-  showToast('Gmail compose tab opened!');
-}
 
 function editProposal(proposalId) {
   openProposalBuilder(proposalId);
