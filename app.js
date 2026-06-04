@@ -4105,51 +4105,37 @@ function initAuth() {
 
       try {
         const hash = await hashCredentials(email, password);
-        let binId = null;
 
-        // Try to fetch bin association from KVdb.io
+        // Try to fetch state from KVdb.io
+        let remoteState = null;
         try {
           const response = await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`);
           if (response.ok) {
-            const data = await response.json();
-            if (data && data.binId) {
-              binId = data.binId;
-            }
+            remoteState = await response.json();
           }
         } catch (err) {
-          console.warn('Could not query credentials registry on KVdb.io:', err);
+          console.warn('Could not query state on KVdb.io:', err);
         }
 
-        // If bin ID is found, pull data from JSONBin
-        if (binId) {
-          try {
-            const response = await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${binId}`);
-            if (response.ok) {
-              const remoteState = await response.json();
-              if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
-                state = remoteState;
-                localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-                localStorage.setItem('nexus_bin_id', binId);
-                
-                // Store updated credentials locally
-                localStorage.setItem('nexus_admin_email', email);
-                localStorage.setItem('nexus_admin_password', password);
-                
-                currentUser = getAdminUser();
-                localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
-                
-                document.getElementById('auth-container').style.display = 'none';
-                document.getElementById('app-workspace-layout').style.display = 'flex';
-                
-                refreshCurrentPane();
-                showToast(`Welcome back, ${currentUser.name}! (Synced from Cloud)`);
-                authForm.reset();
-                return;
-              }
-            }
-          } catch (err) {
-            console.error('Error fetching state from JSONBin:', err);
-          }
+        // If remote state is found and valid, load it and log in
+        if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
+          state = remoteState;
+          localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+          
+          // Store updated credentials locally
+          localStorage.setItem('nexus_admin_email', email);
+          localStorage.setItem('nexus_admin_password', password);
+          
+          currentUser = getAdminUser();
+          localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
+          
+          document.getElementById('auth-container').style.display = 'none';
+          document.getElementById('app-workspace-layout').style.display = 'flex';
+          
+          refreshCurrentPane();
+          showToast(`Welcome back, ${currentUser.name}! (Synced from Cloud)`);
+          authForm.reset();
+          return;
         }
 
         // If not found in cloud, check if it matches local credentials (either custom or default)
@@ -4166,43 +4152,8 @@ function initAuth() {
           refreshCurrentPane();
           showToast(`Welcome back, ${currentUser.name}!`);
           
-          // Initialize a cloud workspace bin in the background so it syncs moving forward
-          let existingBinId = localStorage.getItem('nexus_bin_id');
-          if (!existingBinId) {
-            try {
-              const createResponse = await fetch('https://jsonbin-zeta.vercel.app/api/bins', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(state)
-              });
-              if (createResponse.ok) {
-                const binData = await createResponse.json();
-                if (binData && binData.id) {
-                  existingBinId = binData.id;
-                  localStorage.setItem('nexus_bin_id', existingBinId);
-                  
-                  // Associate new hash with binId in KVdb.io
-                  await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`, {
-                    method: 'POST',
-                    body: JSON.stringify({ binId: existingBinId })
-                  });
-                  console.log('Created and registered new cloud sync bin:', existingBinId);
-                }
-              }
-            } catch (e) {
-              console.warn('Failed to initialize new cloud bin:', e);
-            }
-          } else {
-            // Register it in KVdb.io in case it wasn't registered
-            try {
-              await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`, {
-                method: 'POST',
-                body: JSON.stringify({ binId: existingBinId })
-              });
-            } catch (e) {
-              console.warn('Failed to register existing bin to credentials hash:', e);
-            }
-          }
+          // Trigger immediate push to sync this local state to KVdb.io moving forward
+          pushCloudSyncSilent();
           
           authForm.reset();
         } else {
@@ -4253,17 +4204,15 @@ let isSyncing = false;
 
 async function pushCloudSyncSilent() {
   if (isSyncing) return;
-  const binId = localStorage.getItem('nexus_bin_id');
-  if (!binId) return;
+  const admin = getAdminUser();
+  if (!admin || !admin.email || !admin.password) return;
 
   isSyncing = true;
   try {
+    const hash = await hashCredentials(admin.email, admin.password);
     const payload = JSON.parse(JSON.stringify(state));
-    const response = await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${binId}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json'
-      },
+    const response = await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`, {
+      method: 'POST',
       body: JSON.stringify(payload)
     });
     if (response.ok) {
@@ -4283,11 +4232,12 @@ async function pushCloudSyncSilent() {
 }
 
 async function pullCloudSyncSilent() {
-  const binId = localStorage.getItem('nexus_bin_id');
-  if (!binId) return;
+  const admin = getAdminUser();
+  if (!admin || !admin.email || !admin.password) return;
 
   try {
-    const response = await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${binId}`);
+    const hash = await hashCredentials(admin.email, admin.password);
+    const response = await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`);
     if (response.ok) {
       const remoteState = await response.json();
       if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
@@ -4335,60 +4285,32 @@ function initCredentialsSettings() {
           const oldHash = await hashCredentials(oldAdmin.email, oldAdmin.password);
           const newHash = await hashCredentials(newEmail, newPassword);
           
-          let binId = localStorage.getItem('nexus_bin_id');
-          
-          // 1. Create a cloud bin if not already present
-          if (!binId) {
-            const createResponse = await fetch('https://jsonbin-zeta.vercel.app/api/bins', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(state)
-            });
-            if (createResponse.ok) {
-              const binData = await createResponse.json();
-              if (binData && binData.id) {
-                binId = binData.id;
-                localStorage.setItem('nexus_bin_id', binId);
-              }
-            }
-          }
-          
-          if (!binId) {
-            throw new Error('Failed to generate cloud database bin.');
-          }
-          
-          // 2. Register the bin under the new credentials hash on KVdb.io
+          // 1. Save new data payload to the new credentials hash on KVdb.io
+          const payload = JSON.parse(JSON.stringify(state));
           const registerResponse = await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${newHash}`, {
             method: 'POST',
-            body: JSON.stringify({ binId })
+            body: JSON.stringify(payload)
           });
           if (!registerResponse.ok) {
-            throw new Error('Failed to register credentials router index on KVdb.io.');
+            throw new Error('Failed to register and upload state to KVdb.io.');
           }
           
-          // 3. Try to clean up/delete the old hash mapping on KVdb.io
+          // 2. Try to clean up/delete the old hash mapping on KVdb.io
           try {
             await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${oldHash}`, {
               method: 'DELETE'
             });
           } catch (delErr) {
-            console.warn('Failed to delete old credentials registry key (non-fatal):', delErr);
+            console.warn('Failed to delete old credentials key (non-fatal):', delErr);
           }
           
-          // 4. Update local storage credentials
+          // 3. Update local storage credentials
           localStorage.setItem('nexus_admin_email', newEmail);
           localStorage.setItem('nexus_admin_password', newPassword);
           
-          // 5. Update active currentUser session
+          // 4. Update active currentUser session
           currentUser = getAdminUser();
           localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
-          
-          // 6. Push current state immediately to JSONBin
-          await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${binId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(state)
-          });
           
           const nowStr = new Date().toLocaleString();
           localStorage.setItem('nexus_last_sync_time', nowStr);
