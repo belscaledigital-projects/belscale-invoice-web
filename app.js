@@ -3387,6 +3387,9 @@ function initForms() {
   }
 
   // --- EXPENSE EVENT LISTENERS ---
+  let expenseReceiptBase64 = null;
+  let payReceiptBase64 = null;
+
   const expenseSearch = document.getElementById('expense-search');
   if (expenseSearch) {
     expenseSearch.addEventListener('input', () => {
@@ -3408,6 +3411,55 @@ function initForms() {
       paidFieldsGroup.style.display = e.target.checked ? 'block' : 'none';
       if (e.target.checked) {
         document.getElementById('modal-expense-date-paid').value = new Date().toISOString().substring(0, 10);
+      }
+    });
+  }
+
+  // File Upload Listeners
+  const expenseReceiptInput = document.getElementById('modal-expense-receipt');
+  if (expenseReceiptInput) {
+    expenseReceiptInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          expenseReceiptBase64 = event.target.result;
+          const previewImg = document.getElementById('modal-expense-receipt-img');
+          const previewDiv = document.getElementById('modal-expense-receipt-preview');
+          if (previewImg && previewDiv) {
+            previewImg.src = expenseReceiptBase64;
+            previewDiv.style.display = 'block';
+          }
+        };
+        reader.readAsDataURL(file);
+      } else {
+        expenseReceiptBase64 = null;
+        const previewDiv = document.getElementById('modal-expense-receipt-preview');
+        if (previewDiv) previewDiv.style.display = 'none';
+      }
+    });
+  }
+
+  const payReceiptInput = document.getElementById('modal-pay-receipt');
+  if (payReceiptInput) {
+    payReceiptInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          payReceiptBase64 = event.target.result;
+          const previewImg = document.getElementById('modal-pay-receipt-img');
+          const previewDiv = document.getElementById('modal-pay-receipt-preview');
+          if (previewImg && previewDiv) {
+            previewImg.src = payReceiptBase64;
+            previewDiv.style.display = 'block';
+          }
+        };
+        reader.readAsDataURL(file);
+      } else {
+        payReceiptBase64 = null;
+        const previewDiv = document.getElementById('modal-pay-receipt-preview');
+        if (previewDiv) previewDiv.style.display = 'none';
       }
     });
   }
@@ -3445,7 +3497,8 @@ function initForms() {
             amount: amount,
             frequency: frequency,
             paymentMethod: method,
-            datePaid: datePaid
+            datePaid: datePaid,
+            receiptImage: expenseReceiptBase64
           });
           
           // If recurring, schedule the NEXT pending one
@@ -3500,7 +3553,8 @@ function initForms() {
           amount: item.amount,
           frequency: item.frequency,
           paymentMethod: method,
-          datePaid: datePaid
+          datePaid: datePaid,
+          receiptImage: payReceiptBase64
         });
         
         // Shift recurring or delete one-off
@@ -3754,6 +3808,11 @@ function renderExpenses() {
     // Sort history by datePaid descending
     filteredHistory.sort((a, b) => new Date(b.datePaid) - new Date(a.datePaid));
     filteredHistory.forEach(item => {
+      const hasReceipt = item.receiptImage;
+      const receiptBtn = hasReceipt 
+        ? `<button class="btn btn-secondary btn-icon" onclick="viewReceiptImage('${item.id}')" title="View Receipt Screenshot" style="background: rgba(162, 54, 235, 0.15); border-color: rgba(162, 54, 235, 0.3); color: var(--accent);"><i class="fa-solid fa-image"></i></button>` 
+        : '';
+
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td style="font-weight: 600; color: var(--text-primary);">${item.name}</td>
@@ -3763,6 +3822,7 @@ function renderExpenses() {
         <td style="color: var(--success); font-weight: 500;">${item.datePaid}</td>
         <td>
           <div class="table-action-group" style="justify-content: flex-end;">
+            ${receiptBtn}
             <button class="btn btn-danger btn-icon" onclick="deleteExpenseHistory('${item.id}')" title="Delete Log"><i class="fa-solid fa-trash"></i></button>
           </div>
         </td>
@@ -3779,6 +3839,11 @@ function openAddExpenseModal() {
   document.getElementById('modal-expense-submit-btn').textContent = 'Save Expense';
   document.getElementById('modal-expense-log-paid').checked = false;
   document.getElementById('modal-expense-paid-fields').style.display = 'none';
+  
+  // reset file input
+  expenseReceiptBase64 = null;
+  const previewDiv = document.getElementById('modal-expense-receipt-preview');
+  if (previewDiv) previewDiv.style.display = 'none';
   
   // set default dates to today
   const today = new Date().toISOString().substring(0, 10);
@@ -3802,6 +3867,11 @@ function openEditExpenseModal(id) {
   document.getElementById('modal-expense-submit-btn').textContent = 'Save Changes';
   document.getElementById('modal-expense-log-paid').checked = false;
   document.getElementById('modal-expense-paid-fields').style.display = 'none';
+  
+  // reset file input
+  expenseReceiptBase64 = null;
+  const previewDiv = document.getElementById('modal-expense-receipt-preview');
+  if (previewDiv) previewDiv.style.display = 'none';
   
   openModal('modal-expense');
 }
@@ -3835,7 +3905,12 @@ function openPayExpenseModal(id) {
   document.getElementById('modal-pay-expense-id').value = item.id;
   document.getElementById('modal-pay-expense-display').textContent = `${item.name} (${formatCurr(item.amount)})`;
   document.getElementById('modal-pay-date').value = new Date().toISOString().substring(0, 10);
-  document.getElementById('modal-pay-method').value = 'Bank Transfer';
+  document.getElementById('modal-pay-method').value = 'UPI'; // Default to UPI as requested
+  
+  // reset file input
+  payReceiptBase64 = null;
+  const previewDiv = document.getElementById('modal-pay-receipt-preview');
+  if (previewDiv) previewDiv.style.display = 'none';
   
   openModal('modal-pay-expense');
 }
@@ -3850,4 +3925,13 @@ function shiftDate(dateStr, frequency) {
   }
   return d.toISOString().substring(0, 10);
 }
+
+function viewReceiptImage(id) {
+  const item = state.expenses.find(i => i.id === id);
+  if (item && item.receiptImage) {
+    document.getElementById('receipt-preview-img').src = item.receiptImage;
+    openModal('modal-receipt-view');
+  }
+}
+
 

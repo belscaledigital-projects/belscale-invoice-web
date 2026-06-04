@@ -1807,6 +1807,7 @@
               <div class="form-group">
                 <label class="form-label" for="modal-expense-method">Payment Method</label>
                 <select class="form-select" id="modal-expense-method">
+                  <option value="UPI">UPI</option>
                   <option value="Bank Transfer">Bank Transfer / Wire</option>
                   <option value="Credit Card">Credit Card</option>
                   <option value="Debit Card">Debit Card</option>
@@ -1818,6 +1819,13 @@
               <div class="form-group">
                 <label class="form-label" for="modal-expense-date-paid">Date Paid</label>
                 <input type="date" class="form-input" id="modal-expense-date-paid">
+              </div>
+            </div>
+            <div class="form-group" style="margin-top: 12px;">
+              <label class="form-label" for="modal-expense-receipt">Receipt Image Proof (Optional)</label>
+              <input type="file" class="form-input" id="modal-expense-receipt" accept="image/*">
+              <div id="modal-expense-receipt-preview" style="display: none; margin-top: 8px;">
+                <img src="" id="modal-expense-receipt-img" style="max-width: 120px; max-height: 120px; border-radius: 8px; border: 1px solid var(--border-light); object-fit: contain;">
               </div>
             </div>
           </div>
@@ -1848,6 +1856,7 @@
             <div class="form-group">
               <label class="form-label" for="modal-pay-method">Payment Method</label>
               <select class="form-select" id="modal-pay-method" required>
+                <option value="UPI">UPI</option>
                 <option value="Bank Transfer">Bank Transfer / Wire</option>
                 <option value="Credit Card">Credit Card</option>
                 <option value="Debit Card">Debit Card</option>
@@ -1861,12 +1870,35 @@
               <input type="date" class="form-input" id="modal-pay-date" required>
             </div>
           </div>
+          <div class="form-group" style="margin-top: 12px;">
+            <label class="form-label" for="modal-pay-receipt">Receipt Image Proof (Optional)</label>
+            <input type="file" class="form-input" id="modal-pay-receipt" accept="image/*">
+            <div id="modal-pay-receipt-preview" style="display: none; margin-top: 8px;">
+              <img src="" id="modal-pay-receipt-img" style="max-width: 120px; max-height: 120px; border-radius: 8px; border: 1px solid var(--border-light); object-fit: contain;">
+            </div>
+          </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="closeModal('modal-pay-expense')">Cancel</button>
           <button type="submit" class="btn btn-primary">Confirm Payment</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- RECEIPT PREVIEW MODAL -->
+  <div class="modal-overlay" id="modal-receipt-view">
+    <div class="modal-wrapper" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Receipt Proof Preview</h3>
+        <button class="modal-close" onclick="closeModal('modal-receipt-view')">&times;</button>
+      </div>
+      <div class="modal-body" style="text-align: center; padding: 20px;">
+        <img src="" id="receipt-preview-img" style="max-width: 100%; max-height: 70vh; border-radius: 12px; box-shadow: var(--shadow-lg); object-fit: contain; background: #000;">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-receipt-view')">Close Preview</button>
+      </div>
     </div>
   </div>
   
