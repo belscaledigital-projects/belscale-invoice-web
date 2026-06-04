@@ -3960,8 +3960,17 @@ function viewReceiptImage(id) {
 // MULTI-DEVICE CLOUD SYNC
 // ==========================================
 
-const CLOUD_SYNC_URL = 'https://jsonbin-zeta.vercel.app/api/bins';
+const CLOUD_SYNC_URL = 'https://kvdb.io/68ArwwQt7yLmECKv4fdqbb';
 let isSyncing = false;
+
+function makeSyncKey() {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let key = 'nexus-';
+  for (let i = 0; i < 8; i++) {
+    key += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return key;
+}
 
 function renderSettingsSync() {
   const badge = document.getElementById('sync-status-badge');
@@ -4013,13 +4022,12 @@ async function enableCloudSync() {
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generating...';
   }
 
+  const generatedKey = makeSyncKey();
+
   try {
     const payload = JSON.parse(JSON.stringify(state));
-    const response = await fetch(CLOUD_SYNC_URL, {
+    const response = await fetch(`${CLOUD_SYNC_URL}/${generatedKey}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
       body: JSON.stringify(payload)
     });
 
@@ -4027,20 +4035,15 @@ async function enableCloudSync() {
       throw new Error(`Server returned ${response.status}`);
     }
 
-    const data = await response.json();
-    if (data && data.id) {
-      state.settings.syncKey = data.id;
-      state.settings.lastSyncTime = new Date().toLocaleString();
-      
-      localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-      localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
-      
-      showToast('Cloud Sync Key generated and state synchronized!');
-      logActivity('system', `Enabled Cloud Sync. Key: ${data.id}`);
-      renderSettingsSync();
-    } else {
-      throw new Error('No bin ID returned from server.');
-    }
+    state.settings.syncKey = generatedKey;
+    state.settings.lastSyncTime = new Date().toLocaleString();
+    
+    localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+    localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+    
+    showToast('Cloud Sync Key generated and state synchronized!');
+    logActivity('system', `Enabled Cloud Sync. Key: ${generatedKey}`);
+    renderSettingsSync();
   } catch (error) {
     console.error('Error enabling cloud sync:', error);
     showToast('Failed to enable Cloud Sync. Please try again.', 'error');
@@ -4061,10 +4064,7 @@ async function pushCloudSyncSilent() {
   try {
     const payload = JSON.parse(JSON.stringify(state));
     const response = await fetch(`${CLOUD_SYNC_URL}/${key}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json'
-      },
+      method: 'POST',
       body: JSON.stringify(payload)
     });
 
@@ -4106,10 +4106,7 @@ async function pushCloudSyncInteractive() {
   try {
     const payload = JSON.parse(JSON.stringify(state));
     const response = await fetch(`${CLOUD_SYNC_URL}/${key}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json'
-      },
+      method: 'POST',
       body: JSON.stringify(payload)
     });
 
