@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=1.0.4">
   
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -1236,9 +1236,6 @@
               <button class="settings-tab-btn" data-tab="system">
                 <i class="fa-solid fa-triangle-exclamation"></i> <span>System & Security</span>
               </button>
-              <button class="settings-tab-btn" data-tab="sync">
-                <i class="fa-solid fa-cloud-arrow-up"></i> <span>Multi-Device Sync</span>
-              </button>
             </div>
 
             <!-- Settings Content Area -->
@@ -1368,7 +1365,7 @@
                       <h3 class="glass-card-title" style="color: var(--text-muted);"><i class="fa-solid fa-user-gear"></i> User Management (Future)</h3>
                     </div>
                     <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 16px;">
-                      Multi-user capabilities, roles permission settings (Admin, Accountant, Sales Manager, Employee) and server-side syncing will be configured in upcoming releases.
+                      Multi-user capabilities and roles permission settings (Admin, Accountant, Sales Manager, Employee) will be configured in upcoming releases.
                     </p>
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                       <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); padding: 8px; border: 1px solid var(--border-light); border-radius: 8px;">
@@ -1382,82 +1379,6 @@
                       <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); opacity: 0.5; padding: 8px; border: 1px dashed var(--border-light); border-radius: 8px;">
                         <span>Sales Rep</span>
                         <span class="badge" style="background-color: var(--border-light); font-size: 9px;">Future role</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              
-              <!-- Cloud Sync Settings -->
-              <div class="settings-pane" id="settings-pane-sync">
-                <div class="glass-card">
-                  <div class="glass-card-header">
-                    <h3 class="glass-card-title"><i class="fa-solid fa-cloud"></i> Multi-Device Cloud Sync</h3>
-                  </div>
-                  <div style="margin-top: 16px;">
-                    <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.5;">
-                      Sync your invoicing data, clients, inventory, expenses, and Content Calendar dynamically between your laptop, smartphone, or other devices. This operates over a secure, anonymous cloud database bin.
-                    </p>
-                    
-                    <div id="sync-setup-area">
-                      <div class="form-group">
-                        <label class="form-label" style="font-weight: 600;">Status</label>
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                          <span id="sync-status-badge" class="badge-post-status needs-approval" style="background: rgba(255, 152, 0, 0.15); color: var(--warning);">Disabled</span>
-                          <span id="sync-status-text" style="font-size: 13px; color: var(--text-muted);">Syncing not configured yet.</span>
-                        </div>
-                      </div>
-                      
-                      <!-- Toggle Switch to Enable -->
-                      <div style="margin-top: 20px; display: flex; gap: 12px; flex-direction: column;">
-                        <button type="button" class="btn btn-primary" id="btn-enable-sync" style="align-self: flex-start;">
-                          <i class="fa-solid fa-circle-check"></i> Generate Cloud Sync Key
-                        </button>
-                        
-                        <div id="sync-key-display-wrapper" style="display: none; border: 1px dashed var(--border-light); padding: 16px; border-radius: 12px; background: rgba(255,255,255,0.02); margin-top: 12px;">
-                          <label class="form-label">Your Secure Cloud Sync Key</label>
-                          <div style="display: flex; gap: 12px; margin-top: 8px;">
-                            <input type="text" class="form-input" id="sync-key-input-readonly" readonly style="font-family: monospace; font-size: 16px; text-align: center; letter-spacing: 2px; color: var(--accent); font-weight: 700; background: rgba(0,0,0,0.3);">
-                            <button type="button" class="btn btn-secondary btn-icon" id="btn-copy-sync-key" title="Copy Sync Key"><i class="fa-solid fa-copy"></i></button>
-                          </div>
-                          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 8px;">
-                            <i class="fa-solid fa-triangle-exclamation" style="color: var(--warning);"></i> Keep this key secret. Enter this exact key on your smartphone or other devices to connect them.
-                          </span>
-                        </div>
-                      </div>
-                      
-                      <div style="border-top: 1px solid var(--border-light); margin-top: 24px; padding-top: 24px;">
-                        <h4 style="font-size: 15px; font-weight: 600; margin-bottom: 12px;">Connect to an Existing Cloud Key</h4>
-                        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
-                          Already have a Cloud Sync Key from another device? Enter it below to sync and pull its data. <strong>Warning: This will overwrite your current device's local data!</strong>
-                        </p>
-                        
-                        <div class="form-group">
-                          <label class="form-label" for="input-connect-sync-key">Enter Sync Key</label>
-                          <div style="display: flex; gap: 12px;">
-                            <input type="text" class="form-input" id="input-connect-sync-key" placeholder="e.g. nexus-abc123xyz" style="font-family: monospace; letter-spacing: 1px;">
-                            <button type="button" class="btn btn-secondary" id="btn-connect-sync">Connect & Pull Data</button>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <!-- Sync controls once active -->
-                      <div id="sync-active-controls" style="display: none; border-top: 1px solid var(--border-light); margin-top: 24px; padding-top: 24px;">
-                        <h4 style="font-size: 15px; font-weight: 600; margin-bottom: 12px;">Sync Controls</h4>
-                        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                          <button type="button" class="btn btn-success" id="btn-force-push-sync">
-                            <i class="fa-solid fa-cloud-arrow-up"></i> Push Data to Cloud
-                          </button>
-                          <button type="button" class="btn btn-secondary" id="btn-force-pull-sync">
-                            <i class="fa-solid fa-cloud-arrow-down"></i> Pull Data from Cloud
-                          </button>
-                          <button type="button" class="btn btn-danger" id="btn-disable-sync">
-                            <i class="fa-solid fa-cloud-slash"></i> Disconnect Sync
-                          </button>
-                        </div>
-                        <span id="sync-last-timestamp" style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 10px;">
-                          Last synced: Never
-                        </span>
                       </div>
                     </div>
                   </div>
@@ -1985,6 +1906,6 @@
   </div>
 
   <!-- Main JavaScript File -->
-  <script src="app.js"></script>
+  <script src="app.js?v=1.0.4"></script>
 </body>
 </html>

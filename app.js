@@ -28,9 +28,7 @@ let state = {
     defaultCurrency: 'AED',
     emailTemplateInvoice: 'Dear {clientName},\n\nPlease find attached invoice {invoiceNumber} for {invoiceAmount}.\nDue Date: {dueDate}\n\nBest regards,\n{companyName}',
     emailTemplateProposal: 'Dear {clientName},\n\nWe have prepared a new proposal {proposalNumber} for your review.\nProposed Total: {proposalAmount}\nExpiry Date: {expiryDate}\n\nWarm regards,\n{companyName}',
-    emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}',
-    syncKey: '',
-    lastSyncTime: ''
+    emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}'
   }
 };
 
@@ -59,6 +57,78 @@ let activities = [];
 // STORAGE & UTILITIES
 // ==========================================
 
+// Compress base64 image data url using canvas downscaling
+function compressBase64Image(base64Str, callback) {
+  if (!base64Str || !base64Str.startsWith('data:image')) {
+    callback(base64Str);
+    return;
+  }
+  const img = new Image();
+  img.onerror = () => {
+    callback(base64Str);
+  };
+  img.onload = () => {
+    try {
+      const canvas = document.createElement('canvas');
+      const MAX_WIDTH = 800;
+      const MAX_HEIGHT = 800;
+      let width = img.width;
+      let height = img.height;
+
+      if (width > height) {
+        if (width > MAX_WIDTH) {
+          height *= MAX_WIDTH / width;
+          width = MAX_WIDTH;
+        }
+      } else {
+        if (height > MAX_HEIGHT) {
+          width *= MAX_HEIGHT / height;
+          height = MAX_HEIGHT;
+        }
+      }
+
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const compressed = canvas.toDataURL('image/jpeg', 0.6);
+      callback(compressed);
+    } catch (e) {
+      console.error('Error compressing image:', e);
+      callback(base64Str);
+    }
+  };
+  img.src = base64Str;
+}
+
+// Scans state.expenses for uncompressed base64 images and compresses them
+function compressStateImages() {
+  let updated = false;
+  let pendingCount = 0;
+  
+  if (state.expenses && state.expenses.length > 0) {
+    const toCompress = state.expenses.filter(exp => exp.receiptImage && exp.receiptImage.length > 150000);
+    
+    if (toCompress.length === 0) return;
+    
+    pendingCount = toCompress.length;
+    toCompress.forEach(exp => {
+      compressBase64Image(exp.receiptImage, (compressed) => {
+        if (exp.receiptImage !== compressed) {
+          exp.receiptImage = compressed;
+          updated = true;
+        }
+        pendingCount--;
+        if (pendingCount === 0 && updated) {
+          saveState();
+          console.log('Finished migrating and compressing existing receipt images in local state.');
+        }
+      });
+    });
+  }
+}
+
 function loadState() {
   const savedState = localStorage.getItem('nexus_billing_state');
   if (savedState) {
@@ -71,6 +141,9 @@ function loadState() {
       if (!state.pendingExpenses) state.pendingExpenses = [];
       const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
+      
+      // Compress any oversized receipt images in the loaded state
+      compressStateImages();
     } catch (e) {
       console.error('Error loading state from localStorage:', e);
       seedDummyData();
@@ -78,20 +151,11 @@ function loadState() {
   } else {
     seedDummyData();
   }
-
-  // Trigger silent cloud sync pull if active
-  if (state.settings && state.settings.syncKey) {
-    pullCloudSyncSilent(state.settings.syncKey);
-  }
 }
 
 function saveState() {
   localStorage.setItem('nexus_billing_state', JSON.stringify(state));
   localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
-  
-  if (state.settings && state.settings.syncKey) {
-    pushCloudSyncSilent();
-  }
 }
 
 function seedDummyData() {
@@ -279,7 +343,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initForms();
   initHeaderActions();
   initSettingsTabs();
-  initSync();
   refreshCurrentPane();
 });
 
@@ -2075,9 +2138,6 @@ function renderSettings() {
   document.getElementById('settings-email-template-invoice').value = s.emailTemplateInvoice;
   document.getElementById('settings-email-template-proposal').value = s.emailTemplateProposal;
   document.getElementById('settings-email-template-reminder').value = s.emailTemplateReminder;
-  
-  // Render Cloud Sync Details
-  renderSettingsSync();
 }
 
 function initSettingsTabs() {
@@ -3441,13 +3501,15 @@ function initForms() {
       if (file) {
         const reader = new FileReader();
         reader.onload = (event) => {
-          expenseReceiptBase64 = event.target.result;
-          const previewImg = document.getElementById('modal-expense-receipt-img');
-          const previewDiv = document.getElementById('modal-expense-receipt-preview');
-          if (previewImg && previewDiv) {
-            previewImg.src = expenseReceiptBase64;
-            previewDiv.style.display = 'block';
-          }
+          compressBase64Image(event.target.result, (compressed) => {
+            expenseReceiptBase64 = compressed;
+            const previewImg = document.getElementById('modal-expense-receipt-img');
+            const previewDiv = document.getElementById('modal-expense-receipt-preview');
+            if (previewImg && previewDiv) {
+              previewImg.src = expenseReceiptBase64;
+              previewDiv.style.display = 'block';
+            }
+          });
         };
         reader.readAsDataURL(file);
       } else {
@@ -3465,13 +3527,15 @@ function initForms() {
       if (file) {
         const reader = new FileReader();
         reader.onload = (event) => {
-          payReceiptBase64 = event.target.result;
-          const previewImg = document.getElementById('modal-pay-receipt-img');
-          const previewDiv = document.getElementById('modal-pay-receipt-preview');
-          if (previewImg && previewDiv) {
-            previewImg.src = payReceiptBase64;
-            previewDiv.style.display = 'block';
-          }
+          compressBase64Image(event.target.result, (compressed) => {
+            payReceiptBase64 = compressed;
+            const previewImg = document.getElementById('modal-pay-receipt-img');
+            const previewDiv = document.getElementById('modal-pay-receipt-preview');
+            if (previewImg && previewDiv) {
+              previewImg.src = payReceiptBase64;
+              previewDiv.style.display = 'block';
+            }
+          });
         };
         reader.readAsDataURL(file);
       } else {
@@ -3864,6 +3928,8 @@ function openAddExpenseModal() {
   
   // reset file input
   expenseReceiptBase64 = null;
+  const expenseFileInput = document.getElementById('modal-expense-receipt');
+  if (expenseFileInput) expenseFileInput.value = '';
   const previewDiv = document.getElementById('modal-expense-receipt-preview');
   if (previewDiv) previewDiv.style.display = 'none';
   
@@ -3892,6 +3958,8 @@ function openEditExpenseModal(id) {
   
   // reset file input
   expenseReceiptBase64 = null;
+  const expenseFileInput = document.getElementById('modal-expense-receipt');
+  if (expenseFileInput) expenseFileInput.value = '';
   const previewDiv = document.getElementById('modal-expense-receipt-preview');
   if (previewDiv) previewDiv.style.display = 'none';
   
@@ -3931,6 +3999,8 @@ function openPayExpenseModal(id) {
   
   // reset file input
   payReceiptBase64 = null;
+  const payFileInput = document.getElementById('modal-pay-receipt');
+  if (payFileInput) payFileInput.value = '';
   const previewDiv = document.getElementById('modal-pay-receipt-preview');
   if (previewDiv) previewDiv.style.display = 'none';
   
@@ -3956,351 +4026,7 @@ function viewReceiptImage(id) {
   }
 }
 
-// ==========================================
-// MULTI-DEVICE CLOUD SYNC
-// ==========================================
 
-const CLOUD_SYNC_URL = 'https://kvdb.io/68ArwwQt7yLmECKv4fdqbb';
-let isSyncing = false;
-
-function makeSyncKey() {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let key = 'nexus-';
-  for (let i = 0; i < 8; i++) {
-    key += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return key;
-}
-
-function renderSettingsSync() {
-  const badge = document.getElementById('sync-status-badge');
-  const statusText = document.getElementById('sync-status-text');
-  const btnEnable = document.getElementById('btn-enable-sync');
-  const keyDisplayWrapper = document.getElementById('sync-key-display-wrapper');
-  const keyInput = document.getElementById('sync-key-input-readonly');
-  const activeControls = document.getElementById('sync-active-controls');
-  const timestampText = document.getElementById('sync-last-timestamp');
-
-  if (!badge) return;
-
-  const hasKey = !!(state.settings && state.settings.syncKey);
-
-  if (hasKey) {
-    badge.textContent = 'Active';
-    badge.className = 'badge-post-status';
-    badge.style.background = 'rgba(76, 175, 80, 0.15)';
-    badge.style.color = '#4caf50';
-    statusText.textContent = 'Cloud Sync is active and monitoring changes.';
-    
-    if (btnEnable) btnEnable.style.display = 'none';
-    if (keyDisplayWrapper) keyDisplayWrapper.style.display = 'block';
-    if (keyInput) keyInput.value = state.settings.syncKey;
-    if (activeControls) activeControls.style.display = 'block';
-    if (timestampText) {
-      const lastSync = state.settings.lastSyncTime;
-      timestampText.textContent = lastSync ? `Last synced: ${lastSync}` : 'Last synced: Never';
-    }
-  } else {
-    badge.textContent = 'Disabled';
-    badge.className = 'badge-post-status needs-approval';
-    badge.style.background = 'rgba(255, 152, 0, 0.15)';
-    badge.style.color = 'var(--warning)';
-    statusText.textContent = 'Syncing not configured yet.';
-    
-    if (btnEnable) btnEnable.style.display = 'inline-flex';
-    if (keyDisplayWrapper) keyDisplayWrapper.style.display = 'none';
-    if (keyInput) keyInput.value = '';
-    if (activeControls) activeControls.style.display = 'none';
-    if (timestampText) timestampText.textContent = 'Last synced: Never';
-  }
-}
-
-async function enableCloudSync() {
-  const btn = document.getElementById('btn-enable-sync');
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generating...';
-  }
-
-  const generatedKey = makeSyncKey();
-
-  try {
-    const payload = JSON.parse(JSON.stringify(state));
-    const response = await fetch(`${CLOUD_SYNC_URL}/${generatedKey}`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-
-    if (!response.ok) {
-      throw new Error(`Server returned ${response.status}`);
-    }
-
-    state.settings.syncKey = generatedKey;
-    state.settings.lastSyncTime = new Date().toLocaleString();
-    
-    localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-    localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
-    
-    showToast('Cloud Sync Key generated and state synchronized!');
-    logActivity('system', `Enabled Cloud Sync. Key: ${generatedKey}`);
-    renderSettingsSync();
-  } catch (error) {
-    console.error('Error enabling cloud sync:', error);
-    showToast('Failed to enable Cloud Sync. Please try again.', 'error');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Generate Cloud Sync Key';
-    }
-  }
-}
-
-async function pushCloudSyncSilent() {
-  if (isSyncing) return;
-  const key = state.settings.syncKey;
-  if (!key) return;
-
-  isSyncing = true;
-  try {
-    const payload = JSON.parse(JSON.stringify(state));
-    const response = await fetch(`${CLOUD_SYNC_URL}/${key}`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-
-    if (response.ok) {
-      state.settings.lastSyncTime = new Date().toLocaleString();
-      localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-      
-      const timestampText = document.getElementById('sync-last-timestamp');
-      if (timestampText) {
-        timestampText.textContent = `Last synced: ${state.settings.lastSyncTime}`;
-      }
-    } else {
-      console.warn('Silent cloud sync push failed with status:', response.status);
-    }
-  } catch (error) {
-    console.warn('Silent cloud sync push failed:', error);
-  } finally {
-    isSyncing = false;
-  }
-}
-
-async function pushCloudSyncInteractive() {
-  const btn = document.getElementById('btn-force-push-sync');
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pushing...';
-  }
-
-  const key = state.settings.syncKey;
-  if (!key) {
-    showToast('No Cloud Sync Key configured.', 'error');
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Push Data to Cloud';
-    }
-    return;
-  }
-
-  try {
-    const payload = JSON.parse(JSON.stringify(state));
-    const response = await fetch(`${CLOUD_SYNC_URL}/${key}`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-
-    if (response.ok) {
-      state.settings.lastSyncTime = new Date().toLocaleString();
-      localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-      showToast('Data successfully pushed to Cloud!');
-      logActivity('system', 'Manually pushed data to cloud.');
-      renderSettingsSync();
-    } else {
-      throw new Error(`Server returned ${response.status}`);
-    }
-  } catch (error) {
-    console.error('Error pushing to cloud:', error);
-    showToast('Failed to push data to cloud.', 'error');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Push Data to Cloud';
-    }
-  }
-}
-
-async function pullCloudSyncSilent(key) {
-  if (!key) return;
-  try {
-    const response = await fetch(`${CLOUD_SYNC_URL}/${key}`);
-    if (response.ok) {
-      const remoteState = await response.json();
-      if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
-        state = remoteState;
-        state.settings.syncKey = key;
-        state.settings.lastSyncTime = new Date().toLocaleString();
-        
-        localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-        
-        refreshCurrentPane();
-        renderSettingsSync();
-        console.log('Silent cloud sync pull succeeded. State updated.');
-      }
-    }
-  } catch (error) {
-    console.warn('Silent cloud sync pull failed:', error);
-  }
-}
-
-async function pullCloudSyncInteractive(key, sourceButtonId) {
-  if (!key) {
-    showToast('Please enter a valid Sync Key.', 'error');
-    return;
-  }
-
-  const btn = document.getElementById(sourceButtonId);
-  const originalHtml = btn ? btn.innerHTML : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pulling...';
-  }
-
-  try {
-    const response = await fetch(`${CLOUD_SYNC_URL}/${key}`);
-    if (!response.ok) {
-      if (response.status === 404) {
-        throw new Error('Key not found on server.');
-      }
-      throw new Error(`Server returned status ${response.status}`);
-    }
-
-    const remoteState = await response.json();
-    if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
-      state = remoteState;
-      state.settings.syncKey = key;
-      state.settings.lastSyncTime = new Date().toLocaleString();
-
-      localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-      showToast('Cloud data pulled successfully!');
-      logActivity('system', `Pulled sync data using key: ${key}`);
-
-      const inputKey = document.getElementById('input-connect-sync-key');
-      if (inputKey) inputKey.value = '';
-
-      refreshCurrentPane();
-      renderSettingsSync();
-      renderSettings();
-    } else {
-      throw new Error('Invalid data format received from server.');
-    }
-  } catch (error) {
-    console.error('Error pulling cloud sync:', error);
-    showToast(`Failed to pull data: ${error.message}`, 'error');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = originalHtml;
-    }
-  }
-}
-
-function disconnectCloudSync() {
-  if (confirm('Are you sure you want to disconnect Cloud Sync? Your current local data will remain, but edits will no longer sync with other devices.')) {
-    const oldKey = state.settings.syncKey;
-    state.settings.syncKey = '';
-    state.settings.lastSyncTime = '';
-    
-    localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-    showToast('Cloud Sync disconnected.');
-    logActivity('system', `Disconnected Cloud Sync. (Was key: ${oldKey})`);
-    renderSettingsSync();
-  }
-}
-
-function copyTextToClipboard(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => {
-      showToast('Sync Key copied to clipboard!');
-    }).catch(err => {
-      console.error('Could not copy text: ', err);
-      fallbackCopyTextToClipboard(text);
-    });
-  } else {
-    fallbackCopyTextToClipboard(text);
-  }
-}
-
-function fallbackCopyTextToClipboard(text) {
-  const textArea = document.createElement("textarea");
-  textArea.value = text;
-  
-  textArea.style.top = "0";
-  textArea.style.left = "0";
-  textArea.style.position = "fixed";
-
-  document.body.appendChild(textArea);
-  textArea.focus();
-  textArea.select();
-
-  try {
-    const successful = document.execCommand('copy');
-    if (successful) {
-      showToast('Sync Key copied to clipboard!');
-    } else {
-      showToast('Failed to copy key. Please select and copy manually.', 'error');
-    }
-  } catch (err) {
-    console.error('Fallback: Oops, unable to copy', err);
-    showToast('Failed to copy key. Please select and copy manually.', 'error');
-  }
-
-  document.body.removeChild(textArea);
-}
-
-function initSync() {
-  const btnEnable = document.getElementById('btn-enable-sync');
-  if (btnEnable) {
-    btnEnable.addEventListener('click', enableCloudSync);
-  }
-
-  const btnCopy = document.getElementById('btn-copy-sync-key');
-  if (btnCopy) {
-    btnCopy.addEventListener('click', () => {
-      const keyInput = document.getElementById('sync-key-input-readonly');
-      if (keyInput && keyInput.value) {
-        copyTextToClipboard(keyInput.value);
-      }
-    });
-  }
-
-  const btnConnect = document.getElementById('btn-connect-sync');
-  if (btnConnect) {
-    btnConnect.addEventListener('click', () => {
-      const inputKey = document.getElementById('input-connect-sync-key');
-      const key = inputKey ? inputKey.value.trim() : '';
-      pullCloudSyncInteractive(key, 'btn-connect-sync');
-    });
-  }
-
-  const btnPush = document.getElementById('btn-force-push-sync');
-  if (btnPush) {
-    btnPush.addEventListener('click', pushCloudSyncInteractive);
-  }
-
-  const btnPull = document.getElementById('btn-force-pull-sync');
-  if (btnPull) {
-    btnPull.addEventListener('click', () => {
-      const key = state.settings.syncKey;
-      pullCloudSyncInteractive(key, 'btn-force-pull-sync');
-    });
-  }
-
-  const btnDisable = document.getElementById('btn-disable-sync');
-  if (btnDisable) {
-    btnDisable.addEventListener('click', disconnectCloudSync);
-  }
-}
 
 
 
