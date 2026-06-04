@@ -1193,6 +1193,30 @@ body {
 }
 
 /* --- RESPONSIVE ADJUSTMENTS --- */
+
+.mobile-menu-toggle {
+  display: none;
+}
+
+.sidebar-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(6, 8, 12, 0.6);
+  backdrop-filter: blur(8px);
+  z-index: 998;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-normal);
+}
+
+.sidebar-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 @media (max-width: 1024px) {
   .dashboard-metrics-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -1203,30 +1227,189 @@ body {
 }
 
 @media (max-width: 768px) {
-  .sidebar {
-    width: 70px;
-    padding: 24px 8px;
+  /* Hamburger Menu Button */
+  .mobile-menu-toggle {
+    display: flex;
+    background: hsla(225, 20%, 15%, 0.5);
+    border: 1px solid var(--border-light);
+    color: var(--text-primary);
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 18px;
+    align-items: center;
+    justify-content: center;
+    transition: var(--transition-fast);
+    margin-right: 16px;
+    flex-shrink: 0;
   }
+  .mobile-menu-toggle:hover {
+    background-color: hsla(225, 20%, 20%, 0.8);
+    border-color: var(--accent);
+  }
+
+  /* Fixed Navigation Drawer Overlay */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 260px;
+    height: 100%;
+    transform: translateX(-100%);
+    z-index: 999;
+    background-color: hsla(225, 22%, 8%, 0.98);
+    backdrop-filter: blur(20px);
+    box-shadow: none;
+    transition: transform var(--transition-normal);
+  }
+  .sidebar.active {
+    transform: translateX(0);
+    box-shadow: 0 0 50px rgba(0, 0, 0, 0.8), 0 0 20px var(--accent-glow);
+  }
+
+  /* Center actions and toggle drawer elements visibility */
   .brand-info, .sidebar-footer .user-details {
-    display: none;
+    display: block; /* Ensure text is visible in drawer */
   }
   .nav-link span {
-    display: none;
+    display: inline; /* Ensure labels are visible in drawer */
   }
+
+  /* Header adjustments */
   .app-header {
-    padding: 0 20px;
+    padding: 0 16px;
+    height: 70px;
+    justify-content: flex-start;
   }
+  .header-title-area {
+    flex-grow: 1;
+  }
+  .header-title-area h1 {
+    font-size: 18px;
+  }
+  .header-title-area p {
+    display: none; /* Hide subtitle to save vertical space */
+  }
+  .header-actions {
+    gap: 8px;
+  }
+
+  /* Main content layout adjustment */
+  .main-content {
+    width: 100vw;
+  }
+
+  /* Inner view container spacing */
   .view-container {
-    padding: 20px;
+    padding: 16px;
   }
-  .dashboard-metrics-grid {
+
+  /* Stacking dashboard columns */
+  .dashboard-grid-row-1, .dashboard-grid-row-2 {
     grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
   }
+
+  /* Form spacing adjustments */
   .form-row, .form-row-3 {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
+
   .client-details-grid {
     grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  /* Horizontally swipable Content Calendar */
+  .calendar-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -8px;
+    padding: 0 8px;
+  }
+  .calendar-wrapper .calendar-weekdays,
+  .calendar-wrapper .calendar-grid {
+    min-width: 700px;
+  }
+
+  .calendar-day-cell {
+    min-height: 80px;
+    padding: 6px;
+  }
+  .calendar-day-cell .day-number {
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+  .calendar-post-badge {
+    font-size: 9px;
+    padding: 2px 4px;
+  }
+  .profile-tabs .btn {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 576px) {
+  /* Compact Header buttons (hide text labels) */
+  .header-actions .btn span {
+    display: none;
+  }
+  .header-actions .btn {
+    padding: 10px;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+  .header-actions {
+    gap: 6px;
+  }
+
+  /* Mobile Dashboard metric grid */
+  .dashboard-metrics-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .metric-card {
+    padding: 16px;
+  }
+  .metric-card-value {
+    font-size: 24px;
+  }
+
+  /* Modal paddings */
+  .modal-wrapper {
+    width: 95%;
+    margin: 8px;
+    max-height: 95vh;
+  }
+  .modal-header, .modal-body, .modal-footer {
+    padding: 16px;
+  }
+  .modal-title {
+    font-size: 18px;
+  }
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .search-input-wrapper {
+    width: 100%;
+    min-width: 100%;
+  }
+  .filter-tabs {
+    width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .filter-tab {
+    flex-shrink: 0;
   }
 }
 

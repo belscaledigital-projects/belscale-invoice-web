@@ -186,8 +186,31 @@ function initNavigation() {
       
       navLinks.forEach(l => l.classList.remove('active'));
       link.classList.add('active');
+      
+      // Close sidebar menu on mobile
+      const sidebar = document.querySelector('.sidebar');
+      const overlay = document.getElementById('sidebar-overlay');
+      if (sidebar) sidebar.classList.remove('active');
+      if (overlay) overlay.classList.remove('active');
     });
   });
+
+  // Mobile menu toggle button listeners
+  const menuToggle = document.getElementById('mobile-menu-toggle-btn');
+  const sidebar = document.querySelector('.sidebar');
+  const overlay = document.getElementById('sidebar-overlay');
+
+  if (menuToggle && sidebar && overlay) {
+    menuToggle.addEventListener('click', () => {
+      sidebar.classList.toggle('active');
+      overlay.classList.toggle('active');
+    });
+
+    overlay.addEventListener('click', () => {
+      sidebar.classList.remove('active');
+      overlay.classList.remove('active');
+    });
+  }
 }
 
 function switchView(viewName) {

@@ -108,26 +108,30 @@
         </div>
       </div>
     </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
     
     <!-- MAIN CONTENT AREA -->
     <main class="main-content">
       
       <!-- HEADER -->
       <header class="app-header">
+        <button class="mobile-menu-toggle" id="mobile-menu-toggle-btn" aria-label="Toggle Menu">
+          <i class="fa-solid fa-bars"></i>
+        </button>
         <div class="header-title-area">
           <h1 id="view-title">Dashboard</h1>
           <p id="view-subtitle">Welcome back, here is your business at a glance.</p>
         </div>
         <div class="header-actions">
           <button class="btn btn-secondary" id="export-state-btn" title="Export State to JSON">
-            <i class="fa-solid fa-download"></i> Backup
+            <i class="fa-solid fa-download"></i> <span>Backup</span>
           </button>
           <button class="btn btn-secondary" id="import-state-btn" title="Import State from JSON">
-            <i class="fa-solid fa-upload"></i> Restore
+            <i class="fa-solid fa-upload"></i> <span>Restore</span>
           </button>
           <input type="file" id="state-file-input" style="display: none;" accept=".json">
           <button class="btn btn-primary" id="header-quick-invoice-btn">
-            <i class="fa-solid fa-plus"></i> New Invoice
+            <i class="fa-solid fa-plus"></i> <span>New Invoice</span>
           </button>
         </div>
       </header>
@@ -597,22 +601,24 @@
                 <!-- Dynamic Item lines -->
                 <div style="margin-top: 24px;">
                   <h4 class="form-label" style="font-size: 15px; border-bottom: 1px solid var(--border-light); padding-bottom: 8px;">Invoice Items</h4>
-                  <table class="builder-items-table">
-                    <thead>
-                      <tr>
-                        <th style="width: 40%;">Item/Service</th>
-                        <th style="width: 15%;">Quantity</th>
-                        <th style="width: 15%;">Rate</th>
-                        <th style="width: 12%;">Tax (%)</th>
-                        <th style="width: 12%;">Discount (%)</th>
-                        <th style="width: 15%; text-align: right;">Total</th>
-                        <th style="width: 50px;"></th>
-                      </tr>
-                    </thead>
-                    <tbody id="builder-items-tbody">
-                      <!-- Dynamic rows added here -->
-                    </tbody>
-                  </table>
+                  <div class="table-responsive">
+                    <table class="builder-items-table">
+                      <thead>
+                        <tr>
+                          <th style="width: 40%;">Item/Service</th>
+                          <th style="width: 15%;">Quantity</th>
+                          <th style="width: 15%;">Rate</th>
+                          <th style="width: 12%;">Tax (%)</th>
+                          <th style="width: 12%;">Discount (%)</th>
+                          <th style="width: 15%; text-align: right;">Total</th>
+                          <th style="width: 50px;"></th>
+                        </tr>
+                      </thead>
+                      <tbody id="builder-items-tbody">
+                        <!-- Dynamic rows added here -->
+                      </tbody>
+                    </table>
+                  </div>
                   <button type="button" class="btn btn-secondary" id="builder-add-row-btn" style="margin-bottom: 30px;">
                     <i class="fa-solid fa-plus"></i> Add Item Row
                   </button>
@@ -754,22 +760,24 @@
                 <!-- Dynamic Items -->
                 <div style="margin-top: 24px;">
                   <h4 class="form-label" style="font-size: 15px; border-bottom: 1px solid var(--border-light); padding-bottom: 8px;">Proposed Items & Services</h4>
-                  <table class="builder-items-table">
-                    <thead>
-                      <tr>
-                        <th style="width: 40%;">Item/Service</th>
-                        <th style="width: 15%;">Quantity</th>
-                        <th style="width: 15%;">Rate</th>
-                        <th style="width: 12%;">Tax (%)</th>
-                        <th style="width: 12%;">Discount (%)</th>
-                        <th style="width: 15%; text-align: right;">Total</th>
-                        <th style="width: 50px;"></th>
-                      </tr>
-                    </thead>
-                    <tbody id="proposal-builder-items-tbody">
-                      <!-- Loaded dynamically -->
-                    </tbody>
-                  </table>
+                  <div class="table-responsive">
+                    <table class="builder-items-table">
+                      <thead>
+                        <tr>
+                          <th style="width: 40%;">Item/Service</th>
+                          <th style="width: 15%;">Quantity</th>
+                          <th style="width: 15%;">Rate</th>
+                          <th style="width: 12%;">Tax (%)</th>
+                          <th style="width: 12%;">Discount (%)</th>
+                          <th style="width: 15%; text-align: right;">Total</th>
+                          <th style="width: 50px;"></th>
+                        </tr>
+                      </thead>
+                      <tbody id="proposal-builder-items-tbody">
+                        <!-- Loaded dynamically -->
+                      </tbody>
+                    </table>
+                  </div>
                   <button type="button" class="btn btn-secondary" id="proposal-builder-add-row-btn" style="margin-bottom: 30px;">
                     <i class="fa-solid fa-plus"></i> Add Item Row
                   </button>
