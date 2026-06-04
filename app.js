@@ -3,11 +3,22 @@
 // ==========================================
 
 let currentUser = null;
-const ADMIN_USER = {
-  name: 'Admin User',
-  email: 'admin@novaraenexus.com',
-  password: 'admin123'
-};
+
+function getAdminUser() {
+  return {
+    name: 'Admin User',
+    email: (localStorage.getItem('nexus_admin_email') || 'admin@novaraenexus.com').trim().toLowerCase(),
+    password: localStorage.getItem('nexus_admin_password') || 'admin123'
+  };
+}
+
+async function hashCredentials(email, password) {
+  const msgUint8 = new TextEncoder().encode(email.trim().toLowerCase() + ":" + password.trim());
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  return hashHex;
+}
 
 // Global state holding all business records
 let state = {
@@ -163,6 +174,7 @@ function loadState() {
 function saveState() {
   localStorage.setItem('nexus_billing_state', JSON.stringify(state));
   localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+  pushCloudSyncSilent();
 }
 
 function seedDummyData() {
@@ -360,12 +372,14 @@ document.addEventListener('DOMContentLoaded', () => {
   initHeaderActions();
   initSettingsTabs();
   initAuth();
+  initCredentialsSettings();
 
   if (currentUser) {
     document.getElementById('auth-container').style.display = 'none';
     document.getElementById('app-workspace-layout').style.display = 'flex';
     loadState();
     refreshCurrentPane();
+    pullCloudSyncSilent();
   } else {
     document.getElementById('auth-container').style.display = 'flex';
     document.getElementById('app-workspace-layout').style.display = 'none';
@@ -2163,10 +2177,24 @@ function renderSettings() {
   document.getElementById('settings-default-tax').value = s.defaultTaxRate || 0;
   document.getElementById('settings-default-currency').value = s.defaultCurrency || 'USD';
   
-  // Email Form
   document.getElementById('settings-email-template-invoice').value = s.emailTemplateInvoice;
   document.getElementById('settings-email-template-proposal').value = s.emailTemplateProposal;
   document.getElementById('settings-email-template-reminder').value = s.emailTemplateReminder;
+
+  // Admin Credentials and Sync Form
+  const adminEmailInput = document.getElementById('settings-admin-email');
+  if (adminEmailInput) {
+    adminEmailInput.value = localStorage.getItem('nexus_admin_email') || 'admin@novaraenexus.com';
+  }
+  const adminPasswordInput = document.getElementById('settings-admin-password');
+  if (adminPasswordInput) {
+    adminPasswordInput.value = localStorage.getItem('nexus_admin_password') || 'admin123';
+  }
+  const lastSyncText = document.getElementById('sync-last-timestamp');
+  if (lastSyncText) {
+    const lastSync = localStorage.getItem('nexus_last_sync_time');
+    lastSyncText.textContent = lastSync ? `Last synced: ${lastSync}` : 'Last synced: Never';
+  }
 }
 
 function initSettingsTabs() {
@@ -4060,34 +4088,139 @@ function initAuth() {
   const logoutBtn = document.getElementById('btn-logout');
 
   if (authForm) {
-    authForm.addEventListener('submit', (e) => {
+    authForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('auth-input-email').value.trim().toLowerCase();
       const password = document.getElementById('auth-input-password').value;
       const errorMsg = document.getElementById('auth-error-msg');
       const errorText = document.getElementById('auth-error-text');
+      const submitBtn = document.getElementById('auth-btn-action');
 
       if (errorMsg) errorMsg.style.display = 'none';
 
-      // Check against single admin credentials
-      if (email === ADMIN_USER.email && password === ADMIN_USER.password) {
-        currentUser = ADMIN_USER;
-        localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
-        
-        document.getElementById('auth-container').style.display = 'none';
-        document.getElementById('app-workspace-layout').style.display = 'flex';
-        
-        loadState();
-        refreshCurrentPane();
-        showToast(`Welcome back, ${currentUser.name}!`);
-        
-        // Reset form fields
-        authForm.reset();
-      } else {
+      // Set loading state
+      const originalBtnText = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in & Syncing...';
+
+      try {
+        const hash = await hashCredentials(email, password);
+        let binId = null;
+
+        // Try to fetch bin association from KVdb.io
+        try {
+          const response = await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`);
+          if (response.ok) {
+            const data = await response.json();
+            if (data && data.binId) {
+              binId = data.binId;
+            }
+          }
+        } catch (err) {
+          console.warn('Could not query credentials registry on KVdb.io:', err);
+        }
+
+        // If bin ID is found, pull data from JSONBin
+        if (binId) {
+          try {
+            const response = await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${binId}`);
+            if (response.ok) {
+              const remoteState = await response.json();
+              if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
+                state = remoteState;
+                localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+                localStorage.setItem('nexus_bin_id', binId);
+                
+                // Store updated credentials locally
+                localStorage.setItem('nexus_admin_email', email);
+                localStorage.setItem('nexus_admin_password', password);
+                
+                currentUser = getAdminUser();
+                localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
+                
+                document.getElementById('auth-container').style.display = 'none';
+                document.getElementById('app-workspace-layout').style.display = 'flex';
+                
+                refreshCurrentPane();
+                showToast(`Welcome back, ${currentUser.name}! (Synced from Cloud)`);
+                authForm.reset();
+                return;
+              }
+            }
+          } catch (err) {
+            console.error('Error fetching state from JSONBin:', err);
+          }
+        }
+
+        // If not found in cloud, check if it matches local credentials (either custom or default)
+        const localAdmin = getAdminUser();
+        if (email === localAdmin.email && password === localAdmin.password) {
+          // Correct local login
+          currentUser = localAdmin;
+          localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
+          
+          document.getElementById('auth-container').style.display = 'none';
+          document.getElementById('app-workspace-layout').style.display = 'flex';
+          
+          loadState();
+          refreshCurrentPane();
+          showToast(`Welcome back, ${currentUser.name}!`);
+          
+          // Initialize a cloud workspace bin in the background so it syncs moving forward
+          let existingBinId = localStorage.getItem('nexus_bin_id');
+          if (!existingBinId) {
+            try {
+              const createResponse = await fetch('https://jsonbin-zeta.vercel.app/api/bins', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(state)
+              });
+              if (createResponse.ok) {
+                const binData = await createResponse.json();
+                if (binData && binData.id) {
+                  existingBinId = binData.id;
+                  localStorage.setItem('nexus_bin_id', existingBinId);
+                  
+                  // Associate new hash with binId in KVdb.io
+                  await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`, {
+                    method: 'POST',
+                    body: JSON.stringify({ binId: existingBinId })
+                  });
+                  console.log('Created and registered new cloud sync bin:', existingBinId);
+                }
+              }
+            } catch (e) {
+              console.warn('Failed to initialize new cloud bin:', e);
+            }
+          } else {
+            // Register it in KVdb.io in case it wasn't registered
+            try {
+              await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`, {
+                method: 'POST',
+                body: JSON.stringify({ binId: existingBinId })
+              });
+            } catch (e) {
+              console.warn('Failed to register existing bin to credentials hash:', e);
+            }
+          }
+          
+          authForm.reset();
+        } else {
+          // If typed credentials do not match local, show error
+          if (errorMsg && errorText) {
+            errorText.textContent = 'Incorrect email or password, or no synced workspace found.';
+            errorMsg.style.display = 'flex';
+          }
+        }
+      } catch (error) {
+        console.error('Authentication process failed:', error);
         if (errorMsg && errorText) {
-          errorText.textContent = 'Incorrect email or password.';
+          errorText.textContent = 'An error occurred during authentication. Please try again.';
           errorMsg.style.display = 'flex';
         }
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
       }
     });
   }
@@ -4111,6 +4244,169 @@ function initAuth() {
         if (firstNav) firstNav.classList.add('active');
         
         showToast('Signed out successfully.');
+      }
+    });
+  }
+}
+
+let isSyncing = false;
+
+async function pushCloudSyncSilent() {
+  if (isSyncing) return;
+  const binId = localStorage.getItem('nexus_bin_id');
+  if (!binId) return;
+
+  isSyncing = true;
+  try {
+    const payload = JSON.parse(JSON.stringify(state));
+    const response = await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${binId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    if (response.ok) {
+      console.log('Background cloud state push succeeded.');
+      const nowStr = new Date().toLocaleString();
+      localStorage.setItem('nexus_last_sync_time', nowStr);
+      const lastSyncText = document.getElementById('sync-last-timestamp');
+      if (lastSyncText) {
+        lastSyncText.textContent = `Last synced: ${nowStr}`;
+      }
+    }
+  } catch (error) {
+    console.warn('Background cloud state push failed:', error);
+  } finally {
+    isSyncing = false;
+  }
+}
+
+async function pullCloudSyncSilent() {
+  const binId = localStorage.getItem('nexus_bin_id');
+  if (!binId) return;
+
+  try {
+    const response = await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${binId}`);
+    if (response.ok) {
+      const remoteState = await response.json();
+      if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
+        state = remoteState;
+        localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+        
+        const nowStr = new Date().toLocaleString();
+        localStorage.setItem('nexus_last_sync_time', nowStr);
+        const lastSyncText = document.getElementById('sync-last-timestamp');
+        if (lastSyncText) {
+          lastSyncText.textContent = `Last synced: ${nowStr}`;
+        }
+        
+        refreshCurrentPane();
+        console.log('Background cloud state pull succeeded. UI updated.');
+      }
+    }
+  } catch (error) {
+    console.warn('Background cloud state pull failed:', error);
+  }
+}
+
+function initCredentialsSettings() {
+  const credForm = document.getElementById('settings-credentials-form');
+  if (credForm) {
+    credForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const newEmail = document.getElementById('settings-admin-email').value.trim().toLowerCase();
+      const newPassword = document.getElementById('settings-admin-password').value;
+      const saveBtn = document.getElementById('btn-save-credentials');
+      
+      if (!newEmail || !newPassword) {
+        showToast('Please fill in both Email and Password.', 'error');
+        return;
+      }
+      
+      const oldAdmin = getAdminUser();
+      if (confirm('This will update your login credentials across all synchronized devices. You will need to use this new email and password to log in from now on. Proceed?')) {
+        const originalHtml = saveBtn.innerHTML;
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating & Syncing...';
+        
+        try {
+          const oldHash = await hashCredentials(oldAdmin.email, oldAdmin.password);
+          const newHash = await hashCredentials(newEmail, newPassword);
+          
+          let binId = localStorage.getItem('nexus_bin_id');
+          
+          // 1. Create a cloud bin if not already present
+          if (!binId) {
+            const createResponse = await fetch('https://jsonbin-zeta.vercel.app/api/bins', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(state)
+            });
+            if (createResponse.ok) {
+              const binData = await createResponse.json();
+              if (binData && binData.id) {
+                binId = binData.id;
+                localStorage.setItem('nexus_bin_id', binId);
+              }
+            }
+          }
+          
+          if (!binId) {
+            throw new Error('Failed to generate cloud database bin.');
+          }
+          
+          // 2. Register the bin under the new credentials hash on KVdb.io
+          const registerResponse = await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${newHash}`, {
+            method: 'POST',
+            body: JSON.stringify({ binId })
+          });
+          if (!registerResponse.ok) {
+            throw new Error('Failed to register credentials router index on KVdb.io.');
+          }
+          
+          // 3. Try to clean up/delete the old hash mapping on KVdb.io
+          try {
+            await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${oldHash}`, {
+              method: 'DELETE'
+            });
+          } catch (delErr) {
+            console.warn('Failed to delete old credentials registry key (non-fatal):', delErr);
+          }
+          
+          // 4. Update local storage credentials
+          localStorage.setItem('nexus_admin_email', newEmail);
+          localStorage.setItem('nexus_admin_password', newPassword);
+          
+          // 5. Update active currentUser session
+          currentUser = getAdminUser();
+          localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
+          
+          // 6. Push current state immediately to JSONBin
+          await fetch(`https://jsonbin-zeta.vercel.app/api/bins/${binId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state)
+          });
+          
+          const nowStr = new Date().toLocaleString();
+          localStorage.setItem('nexus_last_sync_time', nowStr);
+          const lastSyncText = document.getElementById('sync-last-timestamp');
+          if (lastSyncText) {
+            lastSyncText.textContent = `Last synced: ${nowStr}`;
+          }
+          
+          showToast('Credentials updated successfully and synchronized to cloud!');
+          logActivity('system', 'Updated admin login credentials and synced to cloud.');
+          
+        } catch (error) {
+          console.error('Error updating credentials:', error);
+          showToast(`Error: ${error.message || 'Failed to update credentials'}`, 'error');
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = originalHtml;
+        }
       }
     });
   }
