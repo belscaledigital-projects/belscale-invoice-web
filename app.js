@@ -2131,7 +2131,6 @@ function previewInvoice(invoiceId, showModal = true) {
         <div><strong>Invoice Number:</strong> ${inv.number}</div>
         <div><strong>Issue Date:</strong> ${inv.date}</div>
         <div><strong>Due Date:</strong> ${inv.dueDate}</div>
-        <div><strong>Status:</strong> <span class="badge badge-${inv.status.toLowerCase()}">${inv.status}</span></div>
       </div>
     </div>
     
@@ -2261,7 +2260,6 @@ function previewProposal(proposalId, showModal = true) {
         <div><strong>Proposal Number:</strong> ${prop.number}</div>
         <div><strong>Proposal Date:</strong> ${prop.date}</div>
         <div><strong>Expiry Date:</strong> ${prop.expiryDate}</div>
-        <div><strong>Status:</strong> <span class="badge badge-${prop.status.toLowerCase()}">${prop.status}</span></div>
       </div>
     </div>
     
