@@ -28,7 +28,9 @@ let state = {
     defaultCurrency: 'AED',
     emailTemplateInvoice: 'Dear {clientName},\n\nPlease find attached invoice {invoiceNumber} for {invoiceAmount}.\nDue Date: {dueDate}\n\nBest regards,\n{companyName}',
     emailTemplateProposal: 'Dear {clientName},\n\nWe have prepared a new proposal {proposalNumber} for your review.\nProposed Total: {proposalAmount}\nExpiry Date: {expiryDate}\n\nWarm regards,\n{companyName}',
-    emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}'
+    emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}',
+    syncKey: '',
+    lastSyncTime: ''
   }
 };
 
@@ -76,11 +78,20 @@ function loadState() {
   } else {
     seedDummyData();
   }
+
+  // Trigger silent cloud sync pull if active
+  if (state.settings && state.settings.syncKey) {
+    pullCloudSyncSilent(state.settings.syncKey);
+  }
 }
 
 function saveState() {
   localStorage.setItem('nexus_billing_state', JSON.stringify(state));
   localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+  
+  if (state.settings && state.settings.syncKey) {
+    pushCloudSyncSilent();
+  }
 }
 
 function seedDummyData() {
@@ -268,6 +279,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initForms();
   initHeaderActions();
   initSettingsTabs();
+  initSync();
   refreshCurrentPane();
 });
 
@@ -2063,6 +2075,9 @@ function renderSettings() {
   document.getElementById('settings-email-template-invoice').value = s.emailTemplateInvoice;
   document.getElementById('settings-email-template-proposal').value = s.emailTemplateProposal;
   document.getElementById('settings-email-template-reminder').value = s.emailTemplateReminder;
+  
+  // Render Cloud Sync Details
+  renderSettingsSync();
 }
 
 function initSettingsTabs() {
@@ -3940,5 +3955,355 @@ function viewReceiptImage(id) {
     openModal('modal-receipt-view');
   }
 }
+
+// ==========================================
+// MULTI-DEVICE CLOUD SYNC
+// ==========================================
+
+const CLOUD_SYNC_URL = 'https://jsonbin-zeta.vercel.app/api/bins';
+let isSyncing = false;
+
+function renderSettingsSync() {
+  const badge = document.getElementById('sync-status-badge');
+  const statusText = document.getElementById('sync-status-text');
+  const btnEnable = document.getElementById('btn-enable-sync');
+  const keyDisplayWrapper = document.getElementById('sync-key-display-wrapper');
+  const keyInput = document.getElementById('sync-key-input-readonly');
+  const activeControls = document.getElementById('sync-active-controls');
+  const timestampText = document.getElementById('sync-last-timestamp');
+
+  if (!badge) return;
+
+  const hasKey = !!(state.settings && state.settings.syncKey);
+
+  if (hasKey) {
+    badge.textContent = 'Active';
+    badge.className = 'badge-post-status';
+    badge.style.background = 'rgba(76, 175, 80, 0.15)';
+    badge.style.color = '#4caf50';
+    statusText.textContent = 'Cloud Sync is active and monitoring changes.';
+    
+    if (btnEnable) btnEnable.style.display = 'none';
+    if (keyDisplayWrapper) keyDisplayWrapper.style.display = 'block';
+    if (keyInput) keyInput.value = state.settings.syncKey;
+    if (activeControls) activeControls.style.display = 'block';
+    if (timestampText) {
+      const lastSync = state.settings.lastSyncTime;
+      timestampText.textContent = lastSync ? `Last synced: ${lastSync}` : 'Last synced: Never';
+    }
+  } else {
+    badge.textContent = 'Disabled';
+    badge.className = 'badge-post-status needs-approval';
+    badge.style.background = 'rgba(255, 152, 0, 0.15)';
+    badge.style.color = 'var(--warning)';
+    statusText.textContent = 'Syncing not configured yet.';
+    
+    if (btnEnable) btnEnable.style.display = 'inline-flex';
+    if (keyDisplayWrapper) keyDisplayWrapper.style.display = 'none';
+    if (keyInput) keyInput.value = '';
+    if (activeControls) activeControls.style.display = 'none';
+    if (timestampText) timestampText.textContent = 'Last synced: Never';
+  }
+}
+
+async function enableCloudSync() {
+  const btn = document.getElementById('btn-enable-sync');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generating...';
+  }
+
+  try {
+    const payload = JSON.parse(JSON.stringify(state));
+    const response = await fetch(CLOUD_SYNC_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      throw new Error(`Server returned ${response.status}`);
+    }
+
+    const data = await response.json();
+    if (data && data.id) {
+      state.settings.syncKey = data.id;
+      state.settings.lastSyncTime = new Date().toLocaleString();
+      
+      localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+      localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+      
+      showToast('Cloud Sync Key generated and state synchronized!');
+      logActivity('system', `Enabled Cloud Sync. Key: ${data.id}`);
+      renderSettingsSync();
+    } else {
+      throw new Error('No bin ID returned from server.');
+    }
+  } catch (error) {
+    console.error('Error enabling cloud sync:', error);
+    showToast('Failed to enable Cloud Sync. Please try again.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Generate Cloud Sync Key';
+    }
+  }
+}
+
+async function pushCloudSyncSilent() {
+  if (isSyncing) return;
+  const key = state.settings.syncKey;
+  if (!key) return;
+
+  isSyncing = true;
+  try {
+    const payload = JSON.parse(JSON.stringify(state));
+    const response = await fetch(`${CLOUD_SYNC_URL}/${key}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (response.ok) {
+      state.settings.lastSyncTime = new Date().toLocaleString();
+      localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+      
+      const timestampText = document.getElementById('sync-last-timestamp');
+      if (timestampText) {
+        timestampText.textContent = `Last synced: ${state.settings.lastSyncTime}`;
+      }
+    } else {
+      console.warn('Silent cloud sync push failed with status:', response.status);
+    }
+  } catch (error) {
+    console.warn('Silent cloud sync push failed:', error);
+  } finally {
+    isSyncing = false;
+  }
+}
+
+async function pushCloudSyncInteractive() {
+  const btn = document.getElementById('btn-force-push-sync');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pushing...';
+  }
+
+  const key = state.settings.syncKey;
+  if (!key) {
+    showToast('No Cloud Sync Key configured.', 'error');
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Push Data to Cloud';
+    }
+    return;
+  }
+
+  try {
+    const payload = JSON.parse(JSON.stringify(state));
+    const response = await fetch(`${CLOUD_SYNC_URL}/${key}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (response.ok) {
+      state.settings.lastSyncTime = new Date().toLocaleString();
+      localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+      showToast('Data successfully pushed to Cloud!');
+      logActivity('system', 'Manually pushed data to cloud.');
+      renderSettingsSync();
+    } else {
+      throw new Error(`Server returned ${response.status}`);
+    }
+  } catch (error) {
+    console.error('Error pushing to cloud:', error);
+    showToast('Failed to push data to cloud.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Push Data to Cloud';
+    }
+  }
+}
+
+async function pullCloudSyncSilent(key) {
+  if (!key) return;
+  try {
+    const response = await fetch(`${CLOUD_SYNC_URL}/${key}`);
+    if (response.ok) {
+      const remoteState = await response.json();
+      if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
+        state = remoteState;
+        state.settings.syncKey = key;
+        state.settings.lastSyncTime = new Date().toLocaleString();
+        
+        localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+        
+        refreshCurrentPane();
+        renderSettingsSync();
+        console.log('Silent cloud sync pull succeeded. State updated.');
+      }
+    }
+  } catch (error) {
+    console.warn('Silent cloud sync pull failed:', error);
+  }
+}
+
+async function pullCloudSyncInteractive(key, sourceButtonId) {
+  if (!key) {
+    showToast('Please enter a valid Sync Key.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById(sourceButtonId);
+  const originalHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pulling...';
+  }
+
+  try {
+    const response = await fetch(`${CLOUD_SYNC_URL}/${key}`);
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Key not found on server.');
+      }
+      throw new Error(`Server returned status ${response.status}`);
+    }
+
+    const remoteState = await response.json();
+    if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
+      state = remoteState;
+      state.settings.syncKey = key;
+      state.settings.lastSyncTime = new Date().toLocaleString();
+
+      localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+      showToast('Cloud data pulled successfully!');
+      logActivity('system', `Pulled sync data using key: ${key}`);
+
+      const inputKey = document.getElementById('input-connect-sync-key');
+      if (inputKey) inputKey.value = '';
+
+      refreshCurrentPane();
+      renderSettingsSync();
+      renderSettings();
+    } else {
+      throw new Error('Invalid data format received from server.');
+    }
+  } catch (error) {
+    console.error('Error pulling cloud sync:', error);
+    showToast(`Failed to pull data: ${error.message}`, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+    }
+  }
+}
+
+function disconnectCloudSync() {
+  if (confirm('Are you sure you want to disconnect Cloud Sync? Your current local data will remain, but edits will no longer sync with other devices.')) {
+    const oldKey = state.settings.syncKey;
+    state.settings.syncKey = '';
+    state.settings.lastSyncTime = '';
+    
+    localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+    showToast('Cloud Sync disconnected.');
+    logActivity('system', `Disconnected Cloud Sync. (Was key: ${oldKey})`);
+    renderSettingsSync();
+  }
+}
+
+function copyTextToClipboard(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('Sync Key copied to clipboard!');
+    }).catch(err => {
+      console.error('Could not copy text: ', err);
+      fallbackCopyTextToClipboard(text);
+    });
+  } else {
+    fallbackCopyTextToClipboard(text);
+  }
+}
+
+function fallbackCopyTextToClipboard(text) {
+  const textArea = document.createElement("textarea");
+  textArea.value = text;
+  
+  textArea.style.top = "0";
+  textArea.style.left = "0";
+  textArea.style.position = "fixed";
+
+  document.body.appendChild(textArea);
+  textArea.focus();
+  textArea.select();
+
+  try {
+    const successful = document.execCommand('copy');
+    if (successful) {
+      showToast('Sync Key copied to clipboard!');
+    } else {
+      showToast('Failed to copy key. Please select and copy manually.', 'error');
+    }
+  } catch (err) {
+    console.error('Fallback: Oops, unable to copy', err);
+    showToast('Failed to copy key. Please select and copy manually.', 'error');
+  }
+
+  document.body.removeChild(textArea);
+}
+
+function initSync() {
+  const btnEnable = document.getElementById('btn-enable-sync');
+  if (btnEnable) {
+    btnEnable.addEventListener('click', enableCloudSync);
+  }
+
+  const btnCopy = document.getElementById('btn-copy-sync-key');
+  if (btnCopy) {
+    btnCopy.addEventListener('click', () => {
+      const keyInput = document.getElementById('sync-key-input-readonly');
+      if (keyInput && keyInput.value) {
+        copyTextToClipboard(keyInput.value);
+      }
+    });
+  }
+
+  const btnConnect = document.getElementById('btn-connect-sync');
+  if (btnConnect) {
+    btnConnect.addEventListener('click', () => {
+      const inputKey = document.getElementById('input-connect-sync-key');
+      const key = inputKey ? inputKey.value.trim() : '';
+      pullCloudSyncInteractive(key, 'btn-connect-sync');
+    });
+  }
+
+  const btnPush = document.getElementById('btn-force-push-sync');
+  if (btnPush) {
+    btnPush.addEventListener('click', pushCloudSyncInteractive);
+  }
+
+  const btnPull = document.getElementById('btn-force-pull-sync');
+  if (btnPull) {
+    btnPull.addEventListener('click', () => {
+      const key = state.settings.syncKey;
+      pullCloudSyncInteractive(key, 'btn-force-pull-sync');
+    });
+  }
+
+  const btnDisable = document.getElementById('btn-disable-sync');
+  if (btnDisable) {
+    btnDisable.addEventListener('click', disconnectCloudSync);
+  }
+}
+
 
 
