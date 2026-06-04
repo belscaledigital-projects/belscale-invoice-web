@@ -1105,140 +1105,166 @@
         
         <!-- SETTINGS VIEW -->
         <section class="view-pane" id="view-settings">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px;">
-            <div style="display: flex; flex-direction: column; gap: 24px;">
-              <!-- Company Settings -->
-              <div class="glass-card">
-                <div class="glass-card-header">
-                  <h3 class="glass-card-title"><i class="fa-solid fa-building"></i> Company Information</h3>
-                </div>
-                <form id="settings-company-form">
-                  <div class="form-group">
-                    <label class="form-label" for="settings-company-name">Company Name</label>
-                    <input type="text" class="form-input" id="settings-company-name" required>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="settings-company-email">Company Email</label>
-                    <input type="email" class="form-input" id="settings-company-email" required>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="settings-company-phone">Company Phone</label>
-                    <input type="text" class="form-input" id="settings-company-phone">
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="settings-company-address">Company Address</label>
-                    <textarea class="form-textarea" id="settings-company-address" rows="3" required></textarea>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="settings-company-tax">Tax Registration / VAT Number</label>
-                    <input type="text" class="form-input" id="settings-company-tax">
-                  </div>
-                  <button type="submit" class="btn btn-primary" style="margin-top: 10px;">Save Company Info</button>
-                </form>
-              </div>
-              
-              <!-- Invoicing Configurations -->
-              <div class="glass-card">
-                <div class="glass-card-header">
-                  <h3 class="glass-card-title"><i class="fa-solid fa-receipt"></i> Invoice & Proposal Formats</h3>
-                </div>
-                <form id="settings-formats-form">
-                  <div class="form-row">
-                    <div class="form-group">
-                      <label class="form-label" for="settings-invoice-prefix">Invoice Prefix</label>
-                      <input type="text" class="form-input" id="settings-invoice-prefix" placeholder="INV-" required>
-                    </div>
-                    <div class="form-group">
-                      <label class="form-label" for="settings-invoice-number">Next Invoice Number</label>
-                      <input type="number" class="form-input" id="settings-invoice-number" required>
-                    </div>
-                  </div>
-                  <div class="form-row">
-                    <div class="form-group">
-                      <label class="form-label" for="settings-proposal-prefix">Proposal Prefix</label>
-                      <input type="text" class="form-input" id="settings-proposal-prefix" placeholder="PROP-" required>
-                    </div>
-                    <div class="form-group">
-                      <label class="form-label" for="settings-proposal-number">Next Proposal Number</label>
-                      <input type="number" class="form-input" id="settings-proposal-number" required>
-                    </div>
-                  </div>
-                  <div class="form-row">
-                    <div class="form-group">
-                      <label class="form-label" for="settings-default-tax">Default Tax Rate (%)</label>
-                      <input type="number" class="form-input" id="settings-default-tax" min="0" max="100" step="0.01">
-                    </div>
-                    <div class="form-group">
-                      <label class="form-label" for="settings-default-currency">Default Currency</label>
-                      <select class="form-select" id="settings-default-currency">
-                        <option value="USD">USD ($)</option>
-                        <option value="EUR">EUR (€)</option>
-                        <option value="GBP">GBP (£)</option>
-                        <option value="AED">AED (د.إ)</option>
-                      </select>
-                    </div>
-                  </div>
-                  <button type="submit" class="btn btn-primary" style="margin-top: 10px;">Save Invoicing Options</button>
-                </form>
-              </div>
+          <div class="settings-container">
+            <!-- Settings Tabs Sidebar -->
+            <div class="settings-tabs-sidebar">
+              <button class="settings-tab-btn active" data-tab="company">
+                <i class="fa-solid fa-building"></i> <span>Company Profile</span>
+              </button>
+              <button class="settings-tab-btn" data-tab="formats">
+                <i class="fa-solid fa-receipt"></i> <span>Billing Formats</span>
+              </button>
+              <button class="settings-tab-btn" data-tab="emails">
+                <i class="fa-solid fa-envelope-open-text"></i> <span>Email Templates</span>
+              </button>
+              <button class="settings-tab-btn" data-tab="system">
+                <i class="fa-solid fa-triangle-exclamation"></i> <span>System & Security</span>
+              </button>
             </div>
-            
-            <div style="display: flex; flex-direction: column; gap: 24px;">
-              <!-- Email Templates Editor -->
-              <div class="glass-card">
-                <div class="glass-card-header">
-                  <h3 class="glass-card-title"><i class="fa-solid fa-envelope-open-text"></i> Client Notification Email Templates</h3>
+
+            <!-- Settings Content Area -->
+            <div class="settings-content-area">
+              <!-- Company Settings -->
+              <div class="settings-pane active" id="settings-pane-company">
+                <div class="glass-card">
+                  <div class="glass-card-header">
+                    <h3 class="glass-card-title"><i class="fa-solid fa-building"></i> Company Information</h3>
+                  </div>
+                  <form id="settings-company-form">
+                    <div class="form-group">
+                      <label class="form-label" for="settings-company-name">Company Name</label>
+                      <input type="text" class="form-input" id="settings-company-name" required>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="settings-company-email">Company Email</label>
+                      <input type="email" class="form-input" id="settings-company-email" required>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="settings-company-phone">Company Phone</label>
+                      <input type="text" class="form-input" id="settings-company-phone">
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="settings-company-address">Company Address</label>
+                      <textarea class="form-textarea" id="settings-company-address" rows="3" required></textarea>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="settings-company-tax">Tax Registration / VAT Number</label>
+                      <input type="text" class="form-input" id="settings-company-tax">
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="margin-top: 10px;">Save Company Info</button>
+                  </form>
                 </div>
-                <form id="settings-emails-form">
-                  <div class="form-group">
-                    <label class="form-label" for="settings-email-template-invoice">Invoice Email Template</label>
-                    <textarea class="form-textarea" id="settings-email-template-invoice" rows="4" required></textarea>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="settings-email-template-proposal">Proposal Email Template</label>
-                    <textarea class="form-textarea" id="settings-email-template-proposal" rows="4" required></textarea>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="settings-email-template-reminder">Payment Reminder Template</label>
-                    <textarea class="form-textarea" id="settings-email-template-reminder" rows="4" required></textarea>
-                  </div>
-                  <button type="submit" class="btn btn-primary" style="margin-top: 10px;">Save Notifications Templates</button>
-                </form>
               </div>
 
-              <!-- Danger Zone Reset -->
-              <div class="glass-card" style="border-color: rgba(244, 63, 94, 0.4);">
-                <div class="glass-card-header">
-                  <h3 class="glass-card-title" style="color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> Danger Zone</h3>
+              <!-- Billing Formats -->
+              <div class="settings-pane" id="settings-pane-formats">
+                <div class="glass-card">
+                  <div class="glass-card-header">
+                    <h3 class="glass-card-title"><i class="fa-solid fa-receipt"></i> Invoice & Proposal Formats</h3>
+                  </div>
+                  <form id="settings-formats-form">
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="settings-invoice-prefix">Invoice Prefix</label>
+                        <input type="text" class="form-input" id="settings-invoice-prefix" placeholder="INV-" required>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="settings-invoice-number">Next Invoice Number</label>
+                        <input type="number" class="form-input" id="settings-invoice-number" required>
+                      </div>
+                    </div>
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="settings-proposal-prefix">Proposal Prefix</label>
+                        <input type="text" class="form-input" id="settings-proposal-prefix" placeholder="PROP-" required>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="settings-proposal-number">Next Proposal Number</label>
+                        <input type="number" class="form-input" id="settings-proposal-number" required>
+                      </div>
+                    </div>
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="settings-default-tax">Default Tax Rate (%)</label>
+                        <input type="number" class="form-input" id="settings-default-tax" min="0" max="100" step="0.01">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="settings-default-currency">Default Currency</label>
+                        <select class="form-select" id="settings-default-currency">
+                          <option value="USD">USD ($)</option>
+                          <option value="EUR">EUR (€)</option>
+                          <option value="GBP">GBP (£)</option>
+                          <option value="AED">AED (د.إ)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="margin-top: 10px;">Save Invoicing Options</button>
+                  </form>
                 </div>
-                <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 16px;">
-                  Wipe the entire local workspace state. This deletes all registered clients, items, invoices, proposals, payments, and activity logs. This action cannot be undone.
-                </p>
-                <button type="button" class="btn btn-danger" id="danger-reset-btn" style="width: 100%;">
-                  <i class="fa-solid fa-trash-can"></i> Clear All Data
-                </button>
               </div>
-              
-              <!-- User Management Preview Info -->
-              <div class="glass-card" style="border-style: dashed;">
-                <div class="glass-card-header">
-                  <h3 class="glass-card-title" style="color: var(--text-muted);"><i class="fa-solid fa-user-gear"></i> User Management (Future)</h3>
+
+              <!-- Email Templates -->
+              <div class="settings-pane" id="settings-pane-emails">
+                <div class="glass-card">
+                  <div class="glass-card-header">
+                    <h3 class="glass-card-title"><i class="fa-solid fa-envelope-open-text"></i> Client Notification Email Templates</h3>
+                  </div>
+                  <form id="settings-emails-form">
+                    <div class="form-group">
+                      <label class="form-label" for="settings-email-template-invoice">Invoice Email Template</label>
+                      <textarea class="form-textarea" id="settings-email-template-invoice" rows="4" required></textarea>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="settings-email-template-proposal">Proposal Email Template</label>
+                      <textarea class="form-textarea" id="settings-email-template-proposal" rows="4" required></textarea>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="settings-email-template-reminder">Payment Reminder Template</label>
+                      <textarea class="form-textarea" id="settings-email-template-reminder" rows="4" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="margin-top: 10px;">Save Notifications Templates</button>
+                  </form>
                 </div>
-                <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 16px;">
-                  Multi-user capabilities, roles permission settings (Admin, Accountant, Sales Manager, Employee) and server-side syncing will be configured in upcoming releases.
-                </p>
-                <div style="display: flex; flex-direction: column; gap: 8px;">
-                  <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); padding: 8px; border: 1px solid var(--border-light); border-radius: 8px;">
-                    <span>Administrator</span>
-                    <span class="badge" style="background-color: var(--border-light); font-size: 9px;">Active Owner</span>
+              </div>
+
+              <!-- System & Security settings -->
+              <div class="settings-pane" id="settings-pane-system">
+                <div style="display: flex; flex-direction: column; gap: 24px;">
+                  <!-- Danger Zone Reset -->
+                  <div class="glass-card" style="border-color: rgba(244, 63, 94, 0.4);">
+                    <div class="glass-card-header">
+                      <h3 class="glass-card-title" style="color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> Danger Zone</h3>
+                    </div>
+                    <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 16px;">
+                      Wipe the entire local workspace state. This deletes all registered clients, items, invoices, proposals, payments, and activity logs. This action cannot be undone.
+                    </p>
+                    <button type="button" class="btn btn-danger" id="danger-reset-btn" style="width: 100%;">
+                      <i class="fa-solid fa-trash-can"></i> Clear All Data
+                    </button>
                   </div>
-                  <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); opacity: 0.5; padding: 8px; border: 1px dashed var(--border-light); border-radius: 8px;">
-                    <span>Accountant</span>
-                    <span class="badge" style="background-color: var(--border-light); font-size: 9px;">Future role</span>
-                  </div>
-                  <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); opacity: 0.5; padding: 8px; border: 1px dashed var(--border-light); border-radius: 8px;">
-                    <span>Sales Rep</span>
-                    <span class="badge" style="background-color: var(--border-light); font-size: 9px;">Future role</span>
+                  
+                  <!-- User Management Preview Info -->
+                  <div class="glass-card" style="border-style: dashed;">
+                    <div class="glass-card-header">
+                      <h3 class="glass-card-title" style="color: var(--text-muted);"><i class="fa-solid fa-user-gear"></i> User Management (Future)</h3>
+                    </div>
+                    <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 16px;">
+                      Multi-user capabilities, roles permission settings (Admin, Accountant, Sales Manager, Employee) and server-side syncing will be configured in upcoming releases.
+                    </p>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                      <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); padding: 8px; border: 1px solid var(--border-light); border-radius: 8px;">
+                        <span>Administrator</span>
+                        <span class="badge" style="background-color: var(--border-light); font-size: 9px;">Active Owner</span>
+                      </div>
+                      <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); opacity: 0.5; padding: 8px; border: 1px dashed var(--border-light); border-radius: 8px;">
+                        <span>Accountant</span>
+                        <span class="badge" style="background-color: var(--border-light); font-size: 9px;">Future role</span>
+                      </div>
+                      <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); opacity: 0.5; padding: 8px; border: 1px dashed var(--border-light); border-radius: 8px;">
+                        <span>Sales Rep</span>
+                        <span class="badge" style="background-color: var(--border-light); font-size: 9px;">Future role</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

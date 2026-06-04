@@ -171,6 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
   initForms();
   initHeaderActions();
+  initSettingsTabs();
   refreshCurrentPane();
 });
 
@@ -1961,6 +1962,37 @@ function renderSettings() {
   document.getElementById('settings-email-template-invoice').value = s.emailTemplateInvoice;
   document.getElementById('settings-email-template-proposal').value = s.emailTemplateProposal;
   document.getElementById('settings-email-template-reminder').value = s.emailTemplateReminder;
+}
+
+function initSettingsTabs() {
+  const tabs = document.querySelectorAll('.settings-tab-btn');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const tabName = tab.getAttribute('data-tab');
+      switchSettingsTab(tabName);
+    });
+  });
+}
+
+function switchSettingsTab(tabName) {
+  const tabs = document.querySelectorAll('.settings-tab-btn');
+  const panes = document.querySelectorAll('.settings-pane');
+  
+  tabs.forEach(t => {
+    if (t.getAttribute('data-tab') === tabName) {
+      t.classList.add('active');
+    } else {
+      t.classList.remove('active');
+    }
+  });
+  
+  panes.forEach(p => {
+    if (p.id === `settings-pane-${tabName}`) {
+      p.classList.add('active');
+    } else {
+      p.classList.remove('active');
+    }
+  });
 }
 
 // ==========================================
