@@ -9,6 +9,8 @@ let state = {
   invoices: [],
   proposals: [],
   payments: [],
+  staff: [],
+  payroll: [],
   settings: {
     companyName: 'Novarae Nexus Agency',
     companyEmail: 'billing@novaraenexus.com',
@@ -41,6 +43,10 @@ const SEED_PROPOSALS = [];
 
 const SEED_PAYMENTS = [];
 
+const SEED_STAFF = [];
+
+const SEED_PAYROLL = [];
+
 // Seed sample actions/activities
 let activities = [];
 
@@ -53,6 +59,8 @@ function loadState() {
   if (savedState) {
     try {
       state = JSON.parse(savedState);
+      if (!state.staff) state.staff = [];
+      if (!state.payroll) state.payroll = [];
       const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
     } catch (e) {
@@ -75,6 +83,8 @@ function seedDummyData() {
   state.invoices = [...SEED_INVOICES];
   state.proposals = [...SEED_PROPOSALS];
   state.payments = [...SEED_PAYMENTS];
+  state.staff = [...SEED_STAFF];
+  state.payroll = [...SEED_PAYROLL];
   // settings are loaded from default state
   saveState();
 }
@@ -199,6 +209,12 @@ function switchView(viewName) {
   document.getElementById('invoice-builder-panel').style.display = 'none';
   document.getElementById('proposals-list-panel').style.display = 'block';
   document.getElementById('proposal-builder-panel').style.display = 'none';
+  if (document.getElementById('staff-main-panel')) {
+    document.getElementById('staff-main-panel').style.display = 'block';
+  }
+  if (document.getElementById('staff-profile-panel')) {
+    document.getElementById('staff-profile-panel').style.display = 'none';
+  }
   
   // Update header title / subtitle
   const titleEl = document.getElementById('view-title');
@@ -211,6 +227,7 @@ function switchView(viewName) {
     invoices: { title: 'Invoices Hub', sub: 'Generate, send, print, and track details of invoices.' },
     proposals: { title: 'Proposals & Quotations', sub: 'Design estimates, define project scopes, and convert contracts.' },
     payments: { title: 'Payment Tracking Ledger', sub: 'Log payments collected, track collection rate, and reference transactions.' },
+    staff: { title: 'Staff & Payroll Management', sub: 'Manage employee profiles, roles, base salaries, and track payroll history.' },
     reports: { title: 'Business Performance Reports', sub: 'Analyze revenue metrics, invoice tracking and proposals acceptance.' },
     settings: { title: 'Settings & Agency Configuration', sub: 'Manage details, invoice preferences, prefixes, and notifications.' }
   };
@@ -248,6 +265,9 @@ function refreshCurrentPane() {
       break;
     case 'payments':
       renderPayments();
+      break;
+    case 'staff':
+      renderStaff();
       break;
     case 'reports':
       renderReports();
@@ -305,14 +325,25 @@ function renderDashboard() {
     }
   });
   
+  // Calculate payroll totals
+  let totalPayroll = 0;
+  if (state.payroll) {
+    state.payroll.forEach(p => {
+      totalPayroll += Number(p.amount);
+    });
+  }
+  const employeeCount = state.staff ? state.staff.length : 0;
+
   // Render metrics DOM
   document.getElementById('dashboard-metric-revenue').textContent = formatCurr(totalRevenue);
   document.getElementById('dashboard-metric-outstanding').textContent = formatCurr(totalOutstanding);
   document.getElementById('dashboard-metric-paid-count').textContent = paidCount;
   document.getElementById('dashboard-metric-overdue').textContent = formatCurr(overdueAmount);
+  document.getElementById('dashboard-metric-payroll').textContent = formatCurr(totalPayroll);
   
   document.getElementById('dashboard-metric-unpaid-count').textContent = `${unpaidCount} unpaid invoices`;
   document.getElementById('dashboard-metric-overdue-count').textContent = `${overdueCount} invoices overdue`;
+  document.getElementById('dashboard-metric-staff-count').textContent = `${employeeCount} employees registered`;
   
   // 2. Render recent activities list
   const actsList = document.getElementById('dashboard-recent-activities');
@@ -1451,6 +1482,257 @@ function deletePayment(paymentId) {
 }
 
 // ==========================================
+// STAFF & PAYROLL MANAGEMENT
+// ==========================================
+
+let selectedStaffId = null;
+
+function renderStaff() {
+  const search = document.getElementById('staff-search').value.toLowerCase();
+  const tbody = document.getElementById('staff-list-body');
+  tbody.innerHTML = '';
+  
+  const filtered = state.staff.filter(s => 
+    s.name.toLowerCase().includes(search) || 
+    s.position.toLowerCase().includes(search) ||
+    s.email.toLowerCase().includes(search)
+  );
+  
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No staff members found.</td></tr>`;
+    return;
+  }
+  
+  filtered.forEach(s => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="openStaffProfile('${s.id}')">${s.name}</td>
+      <td>${s.position}</td>
+      <td>${s.email}</td>
+      <td>${s.phone || 'N/A'}</td>
+      <td style="font-weight: 600;">${formatCurr(s.salary)}</td>
+      <td><span class="badge ${s.status === 'Active' ? 'badge-paid' : 'badge-cancelled'}">${s.status}</span></td>
+      <td>
+        <div class="table-action-group">
+          <button class="btn btn-secondary btn-icon" onclick="openStaffProfile('${s.id}')" title="View Profile"><i class="fa-solid fa-id-card"></i></button>
+          <button class="btn btn-secondary btn-icon" onclick="editStaff('${s.id}')" title="Edit Employee"><i class="fa-solid fa-user-pen"></i></button>
+          <button class="btn btn-success btn-icon" onclick="triggerLogSalaryForStaff('${s.id}')" title="Log Payroll"><i class="fa-solid fa-hand-holding-dollar"></i></button>
+          <button class="btn btn-danger btn-icon" onclick="deleteStaff('${s.id}')" title="Remove Employee"><i class="fa-solid fa-user-xmark"></i></button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function openStaffProfile(staffId) {
+  selectedStaffId = staffId;
+  const s = state.staff.find(x => x.id === staffId);
+  if (!s) return;
+  
+  document.getElementById('staff-main-panel').style.display = 'none';
+  document.getElementById('staff-profile-panel').style.display = 'block';
+  
+  document.getElementById('profile-staff-name').textContent = s.name;
+  document.getElementById('profile-staff-position').textContent = s.position;
+  document.getElementById('profile-staff-email').textContent = s.email;
+  document.getElementById('profile-staff-phone').textContent = s.phone || 'N/A';
+  document.getElementById('profile-staff-join-date').textContent = `Joined: ${s.joinDate}`;
+  
+  const statusText = document.getElementById('profile-staff-status-text');
+  const statusIcon = document.getElementById('profile-staff-status-icon');
+  if (s.status === 'Active') {
+    statusText.textContent = 'Active Employee';
+    statusIcon.style.color = 'var(--success)';
+  } else {
+    statusText.textContent = 'Inactive / Suspended';
+    statusIcon.style.color = 'var(--danger)';
+  }
+  
+  document.getElementById('profile-staff-base-salary').textContent = formatCurr(s.salary);
+  
+  // Render payroll history
+  const payrolls = state.payroll.filter(p => p.staffId === staffId);
+  const payTbody = document.getElementById('profile-staff-payroll-list');
+  payTbody.innerHTML = '';
+  
+  if (payrolls.length === 0) {
+    payTbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No payroll disbursements recorded.</td></tr>`;
+  } else {
+    payrolls.forEach(p => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${p.date}</td>
+        <td style="color: var(--success); font-weight: 600;">+ ${formatCurr(p.amount)}</td>
+        <td>${p.method}</td>
+        <td><code>${p.reference || 'N/A'}</code></td>
+        <td>
+          <button class="btn btn-danger btn-icon" onclick="deletePayroll('${p.id}')" title="Delete Log"><i class="fa-solid fa-trash"></i></button>
+        </td>
+      `;
+      payTbody.appendChild(tr);
+    });
+  }
+}
+
+function editStaff(staffId) {
+  const s = state.staff.find(x => x.id === staffId);
+  if (!s) return;
+  
+  document.getElementById('modal-staff-id').value = s.id;
+  document.getElementById('modal-staff-name').value = s.name;
+  document.getElementById('modal-staff-position').value = s.position;
+  document.getElementById('modal-staff-email').value = s.email;
+  document.getElementById('modal-staff-phone').value = s.phone || '';
+  document.getElementById('modal-staff-salary').value = Number(s.salary).toFixed(2);
+  document.getElementById('modal-staff-join-date').value = s.joinDate;
+  document.getElementById('modal-staff-status').value = s.status;
+  
+  document.getElementById('modal-staff-title').textContent = 'Edit Employee';
+  document.getElementById('modal-staff-submit-btn').textContent = 'Save Changes';
+  openModal('modal-staff');
+}
+
+function deleteStaff(staffId) {
+  const s = state.staff.find(x => x.id === staffId);
+  if (!s) return;
+  
+  if (confirm(`Are you sure you want to remove staff member ${s.name}? This will also delete all payroll history records associated with them.`)) {
+    state.staff = state.staff.filter(x => x.id !== staffId);
+    state.payroll = state.payroll.filter(p => p.staffId !== staffId);
+    saveState();
+    
+    logActivity('client', `Removed employee: ${s.name} (${s.position})`);
+    showToast(`Staff member ${s.name} removed from system.`);
+    
+    // Go back to main staff list if we were in profile view
+    document.getElementById('staff-profile-back-btn').click();
+    renderStaff();
+  }
+}
+
+function triggerLogSalaryForStaff(staffId) {
+  openModal('modal-salary');
+  
+  const select = document.getElementById('modal-salary-staff');
+  select.innerHTML = `<option value="" disabled selected>Select Employee</option>`;
+  
+  state.staff.forEach(s => {
+    const isSelected = s.id === staffId ? 'selected' : '';
+    select.innerHTML += `<option value="${s.id}" ${isSelected} data-sal="${s.salary}">${s.name} (${s.position})</option>`;
+  });
+  
+  updateSalaryModalHint();
+  document.getElementById('modal-salary-date').value = new Date().toISOString().substring(0, 10);
+  document.getElementById('modal-salary-ref').value = '';
+}
+
+function updateSalaryModalHint() {
+  const select = document.getElementById('modal-salary-staff');
+  const amtInput = document.getElementById('modal-salary-amount');
+  const hintEl = document.getElementById('modal-salary-amount-hint');
+  
+  if (select.selectedIndex >= 0) {
+    const opt = select.options[select.selectedIndex];
+    const sal = opt.getAttribute('data-sal');
+    if (sal) {
+      amtInput.value = Number(sal).toFixed(2);
+      hintEl.textContent = `Recommended monthly salary: AED ${Number(sal).toFixed(2)}`;
+    }
+  }
+}
+
+function handleStaffSubmit() {
+  const id = document.getElementById('modal-staff-id').value;
+  const name = document.getElementById('modal-staff-name').value;
+  const position = document.getElementById('modal-staff-position').value;
+  const email = document.getElementById('modal-staff-email').value;
+  const phone = document.getElementById('modal-staff-phone').value;
+  const salary = Number(document.getElementById('modal-staff-salary').value) || 0;
+  const joinDate = document.getElementById('modal-staff-join-date').value;
+  const status = document.getElementById('modal-staff-status').value;
+  
+  if (id) {
+    // Edit
+    const idx = state.staff.findIndex(s => s.id === id);
+    state.staff[idx] = { id, name, position, email, phone, salary, joinDate, status };
+    logActivity('client', `Updated profile of employee: ${name}`);
+    showToast(`Employee ${name} profile updated.`);
+  } else {
+    // Add
+    const newId = makeId('staff');
+    state.staff.push({ id: newId, name, position, email, phone, salary, joinDate, status });
+    logActivity('client', `Registered new employee: ${name} (${position})`);
+    showToast(`Registered staff member ${name}!`);
+  }
+  
+  saveState();
+  closeModal('modal-staff');
+  renderStaff();
+}
+
+function handlePayrollSubmit() {
+  const staffId = document.getElementById('modal-salary-staff').value;
+  const amount = Number(document.getElementById('modal-salary-amount').value);
+  const date = document.getElementById('modal-salary-date').value;
+  const method = document.getElementById('modal-salary-method').value;
+  const ref = document.getElementById('modal-salary-ref').value;
+  
+  if (!staffId) {
+    showToast('Please select a valid employee.', 'error');
+    return;
+  }
+  if (amount <= 0) {
+    showToast('Disbursed salary must be positive.', 'error');
+    return;
+  }
+  
+  const emp = state.staff.find(s => s.id === staffId);
+  if (!emp) return;
+  
+  const payId = makeId('payl');
+  const payData = {
+    id: payId,
+    staffId: staffId,
+    amount: amount,
+    date: date,
+    method: method,
+    reference: ref
+  };
+  
+  state.payroll.push(payData);
+  saveState();
+  closeModal('modal-salary');
+  
+  logActivity('paid', `Disbursed salary payment of ${formatCurr(amount)} to ${emp.name}`);
+  showToast(`Recorded salary payment to ${emp.name}!`);
+  
+  if (currentView === 'staff' && selectedStaffId === staffId) {
+    openStaffProfile(staffId);
+  } else {
+    refreshCurrentPane();
+  }
+}
+
+function deletePayroll(payrollId) {
+  const pay = state.payroll.find(p => p.id === payrollId);
+  if (!pay) return;
+  
+  if (confirm('Are you sure you want to delete this salary disbursement record?')) {
+    const staffId = pay.staffId;
+    state.payroll = state.payroll.filter(p => p.id !== payrollId);
+    saveState();
+    
+    showToast('Salary payment record deleted.');
+    if (selectedStaffId === staffId) {
+      openStaffProfile(staffId);
+    } else {
+      refreshCurrentPane();
+    }
+  }
+}
+
+// ==========================================
 // REPORTS ANALYTICS
 // ==========================================
 
@@ -2195,6 +2477,62 @@ function initForms() {
   
   // Payment selected invoice change
   document.getElementById('modal-payment-invoice').addEventListener('change', updateLogPaymentBalanceHint);
+  
+  // 11. Staff Form Submission
+  const staffForm = document.getElementById('modal-staff-form');
+  if (staffForm) {
+    staffForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      handleStaffSubmit();
+    });
+  }
+  
+  // 12. Payroll Form Submission
+  const salaryForm = document.getElementById('modal-salary-form');
+  if (salaryForm) {
+    salaryForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      handlePayrollSubmit();
+    });
+  }
+  
+  // Staff search listener
+  const staffSearch = document.getElementById('staff-search');
+  if (staffSearch) staffSearch.addEventListener('input', renderStaff);
+  
+  // Staff Back Button
+  const staffBack = document.getElementById('staff-profile-back-btn');
+  if (staffBack) {
+    staffBack.addEventListener('click', () => {
+      document.getElementById('staff-profile-panel').style.display = 'none';
+      document.getElementById('staff-main-panel').style.display = 'block';
+    });
+  }
+  
+  // Add Staff Modal Trigger
+  const addStaffTrig = document.getElementById('add-staff-trigger');
+  if (addStaffTrig) {
+    addStaffTrig.addEventListener('click', () => {
+      document.getElementById('modal-staff-form').reset();
+      document.getElementById('modal-staff-id').value = '';
+      document.getElementById('modal-staff-title').textContent = 'Add Staff Member';
+      document.getElementById('modal-staff-submit-btn').textContent = 'Save Member';
+      document.getElementById('modal-staff-join-date').value = new Date().toISOString().substring(0, 10);
+      openModal('modal-staff');
+    });
+  }
+  
+  // Log Salary Modal Trigger
+  const logSalTrig = document.getElementById('log-salary-trigger');
+  if (logSalTrig) {
+    logSalTrig.addEventListener('click', () => {
+      triggerLogSalaryForStaff(null);
+    });
+  }
+  
+  // Salary select employee change
+  const salSelect = document.getElementById('modal-salary-staff');
+  if (salSelect) salSelect.addEventListener('change', updateSalaryModalHint);
 }
 
 function initHeaderActions() {
@@ -2263,6 +2601,20 @@ function initHeaderActions() {
     }
   });
   
+  // Staff Profile Actions
+  const staffProfileEditBtn = document.getElementById('staff-profile-edit-btn');
+  if (staffProfileEditBtn) {
+    staffProfileEditBtn.addEventListener('click', () => {
+      if (selectedStaffId) editStaff(selectedStaffId);
+    });
+  }
+  const staffProfileDeleteBtn = document.getElementById('staff-profile-delete-btn');
+  if (staffProfileDeleteBtn) {
+    staffProfileDeleteBtn.addEventListener('click', () => {
+      if (selectedStaffId) deleteStaff(selectedStaffId);
+    });
+  }
+
   // Document preview actions
   document.getElementById('modal-document-pdf-btn').addEventListener('click', handlePdfDownload);
   document.getElementById('modal-document-print-btn').addEventListener('click', handlePrintAction);
@@ -2295,6 +2647,8 @@ function initHeaderActions() {
         const parsed = JSON.parse(event.target.result);
         if (parsed.state && parsed.activities) {
           state = parsed.state;
+          if (!state.staff) state.staff = [];
+          if (!state.payroll) state.payroll = [];
           activities = parsed.activities;
           saveState();
           showToast('State workspace restored successfully from backup.');

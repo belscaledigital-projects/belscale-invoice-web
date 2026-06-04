@@ -73,6 +73,12 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" data-view="staff">
+            <i class="fa-solid fa-users-gear"></i>
+            <span>Staff & Payroll</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" data-view="reports">
             <i class="fa-solid fa-chart-line"></i>
             <span>Reports</span>
@@ -169,6 +175,17 @@
               <div class="metric-card-value" id="dashboard-metric-overdue">$0.00</div>
               <div class="metric-card-footer">
                 <span id="dashboard-metric-overdue-count" style="color: var(--danger);">0 invoices overdue</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card" style="border-left: 4px solid var(--accent);">
+              <div class="metric-card-header">
+                <span>Total Payroll Expenses</span>
+                <i class="fa-solid fa-users-gear metric-card-icon" style="color: var(--accent);"></i>
+              </div>
+              <div class="metric-card-value" id="dashboard-metric-payroll">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span id="dashboard-metric-staff-count">0 employees registered</span>
               </div>
             </div>
           </div>
@@ -783,6 +800,124 @@
           </div>
         </section>
         
+        <!-- STAFF & PAYROLL VIEW -->
+        <section class="view-pane" id="view-staff">
+          <!-- Main Staff List Panel -->
+          <div id="staff-main-panel">
+            <div class="filter-bar">
+              <div class="search-input-wrapper">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" class="form-input" id="staff-search" placeholder="Search staff by name, position, email...">
+              </div>
+              <div style="display: flex; gap: 12px;">
+                <button class="btn btn-secondary" id="log-salary-trigger">
+                  <i class="fa-solid fa-hand-holding-dollar"></i> Log Salary Paid
+                </button>
+                <button class="btn btn-primary" id="add-staff-trigger">
+                  <i class="fa-solid fa-user-plus"></i> Add Staff Member
+                </button>
+              </div>
+            </div>
+            
+            <div class="glass-card">
+              <div class="table-responsive">
+                <table class="custom-table">
+                  <thead>
+                    <tr>
+                      <th>Staff Name</th>
+                      <th>Position / Role</th>
+                      <th>Email</th>
+                      <th>Phone</th>
+                      <th>Monthly Base Salary</th>
+                      <th>Status</th>
+                      <th style="width: 150px;">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="staff-list-body">
+                    <!-- Loaded dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Staff Profile Panel (Sub-pane) -->
+          <div id="staff-profile-panel" style="display: none;">
+            <div class="filter-bar" style="margin-bottom: 32px;">
+              <button class="btn btn-secondary" id="staff-profile-back-btn">
+                <i class="fa-solid fa-arrow-left"></i> Back to Staff List
+              </button>
+              <div class="table-action-group">
+                <button class="btn btn-secondary" id="staff-profile-edit-btn">
+                  <i class="fa-solid fa-user-pen"></i> Edit Profile
+                </button>
+                <button class="btn btn-danger" id="staff-profile-delete-btn">
+                  <i class="fa-solid fa-user-minus"></i> Remove Staff
+                </button>
+              </div>
+            </div>
+            
+            <div class="client-details-grid">
+              <div class="client-details-sidebar">
+                <!-- Employee Summary Card -->
+                <div class="glass-card">
+                  <h3 style="font-size: 20px; font-weight: 700; margin-bottom: 4px;" id="profile-staff-name">Dhamin Mudassir</h3>
+                  <p style="font-size: 13px; color: var(--accent); font-weight: 500; margin-bottom: 20px;" id="profile-staff-position">Senior Developer</p>
+                  
+                  <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; border-bottom: 1px solid var(--border-light); padding-bottom: 20px; margin-bottom: 20px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <i class="fa-solid fa-envelope" style="color: var(--text-muted); width: 20px;"></i>
+                      <span id="profile-staff-email">dhamin@example.com</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <i class="fa-solid fa-phone" style="color: var(--text-muted); width: 20px;"></i>
+                      <span id="profile-staff-phone">+971 50 123 4567</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <i class="fa-solid fa-calendar-day" style="color: var(--text-muted); width: 20px;"></i>
+                      <span id="profile-staff-join-date">Joined: 2026-01-15</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <i class="fa-solid fa-circle" id="profile-staff-status-icon" style="color: var(--success); width: 20px; font-size: 10px; text-align: center;"></i>
+                      <span id="profile-staff-status-text">Active Employee</span>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h5 style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">Base Monthly Salary</h5>
+                    <h4 style="font-size: 22px; font-weight: 700; color: var(--accent);" id="profile-staff-base-salary">AED 0.00</h4>
+                  </div>
+                </div>
+              </div>
+              
+              <div style="display: flex; flex-direction: column; gap: 24px;">
+                <!-- Payroll Disbursements Table -->
+                <div class="glass-card">
+                  <div class="glass-card-header">
+                    <h3 class="glass-card-title"><i class="fa-solid fa-receipt"></i> Salaries Paid History</h3>
+                  </div>
+                  <div class="table-responsive">
+                    <table class="custom-table">
+                      <thead>
+                        <tr>
+                          <th>Payment Date</th>
+                          <th>Amount Paid</th>
+                          <th>Payment Method</th>
+                          <th>Reference Code</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody id="profile-staff-payroll-list">
+                        <!-- Loaded dynamically -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        
         <!-- REPORTS VIEW -->
         <section class="view-pane" id="view-reports">
           <div class="dashboard-grid-row-1">
@@ -1158,6 +1293,113 @@
           <i class="fa-solid fa-envelope"></i> Send via Gmail
         </button>
       </div>
+    </div>
+  </div>
+  
+  <!-- STAFF MODAL (ADD / EDIT) -->
+  <div class="modal-overlay" id="modal-staff">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-staff-title">Add Staff Member</h3>
+        <button class="modal-close" onclick="closeModal('modal-staff')">&times;</button>
+      </div>
+      <form id="modal-staff-form">
+        <div class="modal-body">
+          <input type="hidden" id="modal-staff-id">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-name">Full Name</label>
+              <input type="text" class="form-input" id="modal-staff-name" required placeholder="e.g. Dhamin Mudassir">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-position">Job Position / Title</label>
+              <input type="text" class="form-input" id="modal-staff-position" required placeholder="e.g. Senior Lead Designer">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-email">Email Address</label>
+              <input type="email" class="form-input" id="modal-staff-email" required placeholder="dhamin@company.com">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-phone">Phone Number</label>
+              <input type="text" class="form-input" id="modal-staff-phone" placeholder="+971 50 123 4567">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-salary">Monthly Base Salary (AED)</label>
+              <input type="number" class="form-input" id="modal-staff-salary" min="0" step="0.01" required placeholder="0.00">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-join-date">Date Joined</label>
+              <input type="date" class="form-input" id="modal-staff-join-date" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-staff-status">Employment Status</label>
+            <select class="form-select" id="modal-staff-status" required>
+              <option value="Active">Active Employee</option>
+              <option value="Inactive">Inactive / Suspended</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-staff')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="modal-staff-submit-btn">Save Member</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  
+  <!-- LOG SALARY PAYMENT MODAL -->
+  <div class="modal-overlay" id="modal-salary">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title">Record Salary Disbursement</h3>
+        <button class="modal-close" onclick="closeModal('modal-salary')">&times;</button>
+      </div>
+      <form id="modal-salary-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="modal-salary-staff">Select Employee</label>
+            <select class="form-select" id="modal-salary-staff" required>
+              <option value="" disabled selected>Select Employee</option>
+              <!-- Populated via JS -->
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-salary-amount">Salary Amount Paid (AED)</label>
+              <input type="number" class="form-input" id="modal-salary-amount" step="0.01" required placeholder="0.00">
+              <span style="font-size: 11px; color: var(--text-muted);" id="modal-salary-amount-hint"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-salary-date">Disbursement Date</label>
+              <input type="date" class="form-input" id="modal-salary-date" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-salary-method">Payment Method</label>
+              <select class="form-select" id="modal-salary-method" required>
+                <option value="Bank Transfer">Bank Transfer / Wires</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Cash">Cash</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-salary-ref">Transaction Reference / Receipt #</label>
+              <input type="text" class="form-input" id="modal-salary-ref" placeholder="TXN-PAY-0182">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-salary')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Log Payment</button>
+        </div>
+      </form>
     </div>
   </div>
   
