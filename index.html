@@ -79,6 +79,12 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" data-view="expenses">
+            <i class="fa-solid fa-money-bill-wave"></i>
+            <span>Expenses</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" data-view="calendar">
             <i class="fa-solid fa-calendar-days"></i>
             <span>Content Calendar</span>
@@ -999,6 +1005,118 @@
           </div>
         </section>
         
+        <!-- EXPENSES VIEW -->
+        <section class="view-pane" id="view-expenses">
+          <div class="filter-bar">
+            <div class="search-input-wrapper">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" class="form-input" id="expense-search" placeholder="Search expenses by name...">
+            </div>
+            <div style="display: flex; gap: 12px;">
+              <button class="btn btn-primary" id="add-expense-trigger">
+                <i class="fa-solid fa-plus"></i> Add Expense
+              </button>
+            </div>
+          </div>
+          
+          <!-- KPI METRICS GRID -->
+          <div class="dashboard-metrics-grid">
+            <div class="glass-card metric-card paid">
+              <div class="metric-card-header">
+                <span>Total Paid Expenses</span>
+                <i class="fa-solid fa-circle-check metric-card-icon" style="color: var(--success);"></i>
+              </div>
+              <div class="metric-card-value" id="expense-metric-total-paid">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span>Logged paid history</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card outstanding">
+              <div class="metric-card-header">
+                <span>Total Pending Expenses</span>
+                <i class="fa-solid fa-clock metric-card-icon" style="color: var(--warning);"></i>
+              </div>
+              <div class="metric-card-value" id="expense-metric-total-pending">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span>Upcoming due items</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card revenue">
+              <div class="metric-card-header">
+                <span>Monthly Recurring Budget</span>
+                <i class="fa-solid fa-calendar-days metric-card-icon" style="color: var(--accent);"></i>
+              </div>
+              <div class="metric-card-value" id="expense-metric-monthly-budget">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span>Monthly operating target</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card info">
+              <div class="metric-card-header">
+                <span>Yearly Recurring Budget</span>
+                <i class="fa-solid fa-calendar-minus metric-card-icon" style="color: var(--info);"></i>
+              </div>
+              <div class="metric-card-value" id="expense-metric-yearly-budget">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span>Yearly operating target</span>
+              </div>
+            </div>
+          </div>
+          
+          <!-- TWO COLUMN PANELS -->
+          <div class="expenses-grid">
+            <!-- Left Column: Pending / Recurring Expenses -->
+            <div class="glass-card" style="display: flex; flex-direction: column; height: 100%;">
+              <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 16px;">
+                <h3 class="glass-card-title"><i class="fa-solid fa-hourglass-half"></i> Pending / Recurring Expenses</h3>
+              </div>
+              <div class="table-responsive" style="flex-grow: 1;">
+                <table class="custom-table">
+                  <thead>
+                    <tr>
+                      <th>Expense Item</th>
+                      <th>Amount</th>
+                      <th>Frequency</th>
+                      <th>Due Date</th>
+                      <th style="width: 150px; text-align: right;">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pending-expenses-list-body">
+                    <!-- Loaded dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            
+            <!-- Right Column: Expense History Ledger -->
+            <div class="glass-card" style="display: flex; flex-direction: column; height: 100%;">
+              <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 16px;">
+                <h3 class="glass-card-title"><i class="fa-solid fa-clock-rotate-left"></i> Expense History Ledger</h3>
+              </div>
+              <div class="table-responsive" style="flex-grow: 1;">
+                <table class="custom-table">
+                  <thead>
+                    <tr>
+                      <th>Expense Item</th>
+                      <th>Amount</th>
+                      <th>Frequency</th>
+                      <th>Payment Method</th>
+                      <th>Date Paid</th>
+                      <th style="width: 80px; text-align: right;">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="expenses-history-list-body">
+                    <!-- Loaded dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+        
         <!-- STANDALONE CONTENT CALENDAR VIEW -->
         <section class="view-pane" id="view-calendar">
           <div class="filter-bar">
@@ -1637,6 +1755,116 @@
             <button type="button" class="btn btn-secondary" onclick="closeModal('modal-post')">Cancel</button>
             <button type="submit" class="btn btn-primary" id="modal-post-submit-btn">Save Post</button>
           </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  
+  <!-- ADD / EDIT EXPENSE MODAL -->
+  <div class="modal-overlay" id="modal-expense">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-expense-title">Add Expense</h3>
+        <button class="modal-close" onclick="closeModal('modal-expense')">&times;</button>
+      </div>
+      <form id="modal-expense-form">
+        <input type="hidden" id="modal-expense-id">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="modal-expense-name">Expense Item / Name</label>
+            <input type="text" class="form-input" id="modal-expense-name" required placeholder="e.g. Office Rent, AWS Hosting, Adobe Subscription">
+          </div>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-expense-amount">Amount (AED)</label>
+              <input type="number" class="form-input" id="modal-expense-amount" step="0.01" required placeholder="0.00">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-expense-frequency">Frequency</label>
+              <select class="form-select" id="modal-expense-frequency" required>
+                <option value="One-off">One-off Bill</option>
+                <option value="Monthly">Monthly Recurring</option>
+                <option value="Yearly">Yearly Recurring</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="form-group" id="group-expense-due-date">
+            <label class="form-label" for="modal-expense-due-date">Due Date / Billing Date</label>
+            <input type="date" class="form-input" id="modal-expense-due-date" required>
+          </div>
+          
+          <div class="form-group" style="margin-top: 16px;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: var(--text-secondary);">
+              <input type="checkbox" id="modal-expense-log-paid" style="width: 16px; height: 16px; accent-color: var(--accent);">
+              <span>Log as Paid immediately (adds to History Ledger)</span>
+            </label>
+          </div>
+          
+          <div id="modal-expense-paid-fields" style="display: none; border-top: 1px dashed var(--border-light); padding-top: 16px; margin-top: 16px;">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="modal-expense-method">Payment Method</label>
+                <select class="form-select" id="modal-expense-method">
+                  <option value="Bank Transfer">Bank Transfer / Wire</option>
+                  <option value="Credit Card">Credit Card</option>
+                  <option value="Debit Card">Debit Card</option>
+                  <option value="Cheque">Cheque</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="modal-expense-date-paid">Date Paid</label>
+                <input type="date" class="form-input" id="modal-expense-date-paid">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-expense')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="modal-expense-submit-btn">Save Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  
+  <!-- LOG EXPENSE PAYMENT MODAL -->
+  <div class="modal-overlay" id="modal-pay-expense">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title">Record Expense Payment</h3>
+        <button class="modal-close" onclick="closeModal('modal-pay-expense')">&times;</button>
+      </div>
+      <form id="modal-pay-expense-form">
+        <input type="hidden" id="modal-pay-expense-id">
+        <div class="modal-body">
+          <p style="margin-bottom: 20px; font-size: 14px; color: var(--text-secondary);">
+            Confirm logging payment for: <strong id="modal-pay-expense-display" style="color: var(--text-primary);">Expense Name</strong>
+          </p>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-pay-method">Payment Method</label>
+              <select class="form-select" id="modal-pay-method" required>
+                <option value="Bank Transfer">Bank Transfer / Wire</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Debit Card">Debit Card</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Cash">Cash</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-pay-date">Date Paid</label>
+              <input type="date" class="form-input" id="modal-pay-date" required>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-pay-expense')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Payment</button>
         </div>
       </form>
     </div>

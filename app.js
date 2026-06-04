@@ -12,6 +12,8 @@ let state = {
   staff: [],
   payroll: [],
   calendarPosts: [],
+  expenses: [],
+  pendingExpenses: [],
   settings: {
     companyName: 'Novarae Nexus Agency',
     companyEmail: 'billing@novaraenexus.com',
@@ -63,6 +65,8 @@ function loadState() {
       if (!state.staff) state.staff = [];
       if (!state.payroll) state.payroll = [];
       if (!state.calendarPosts) state.calendarPosts = [];
+      if (!state.expenses) state.expenses = [];
+      if (!state.pendingExpenses) state.pendingExpenses = [];
       const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
     } catch (e) {
@@ -88,6 +92,18 @@ function seedDummyData() {
   state.staff = [...SEED_STAFF];
   state.payroll = [...SEED_PAYROLL];
   state.calendarPosts = [];
+  state.pendingExpenses = [
+    { id: 'exp-p-1', name: 'Office Rent', amount: 3500.00, frequency: 'Monthly', dueDate: '2026-06-15' },
+    { id: 'exp-p-2', name: 'AWS Cloud Hosting', amount: 480.00, frequency: 'Monthly', dueDate: '2026-06-10' },
+    { id: 'exp-p-3', name: 'Annual Trade License', amount: 12000.00, frequency: 'Yearly', dueDate: '2026-12-01' },
+    { id: 'exp-p-4', name: 'Adobe Creative Suite', amount: 290.00, frequency: 'Monthly', dueDate: '2026-06-20' },
+    { id: 'exp-p-5', name: 'Office Chairs Purchase', amount: 1500.00, frequency: 'One-off', dueDate: '2026-06-08' }
+  ];
+  state.expenses = [
+    { id: 'exp-h-1', name: 'Office Rent', amount: 3500.00, frequency: 'Monthly', paymentMethod: 'Bank Transfer', datePaid: '2026-05-15' },
+    { id: 'exp-h-2', name: 'AWS Cloud Hosting', amount: 462.50, frequency: 'Monthly', paymentMethod: 'Credit Card', datePaid: '2026-05-10' },
+    { id: 'exp-h-3', name: 'Freelancer - Graphic Design', amount: 800.00, frequency: 'One-off', paymentMethod: 'Other', datePaid: '2026-05-25' }
+  ];
   // settings are loaded from default state
   saveState();
 }
@@ -335,6 +351,7 @@ function switchView(viewName) {
     proposals: { title: 'Proposals & Quotations', sub: 'Design estimates, define project scopes, and convert contracts.' },
     payments: { title: 'Payment Tracking Ledger', sub: 'Log payments collected, track collection rate, and reference transactions.' },
     staff: { title: 'Staff & Payroll Management', sub: 'Manage employee profiles, roles, base salaries, and track payroll history.' },
+    expenses: { title: 'Expenses Management', sub: 'Track agency operations costs, manage recurring budgets, and log paid history.' },
     calendar: { title: 'Content Calendar Schedule', sub: 'Schedule marketing posts, plan social media campaigns, and filter by client.' },
     reports: { title: 'Business Performance Reports', sub: 'Analyze revenue metrics, invoice tracking and proposals acceptance.' },
     settings: { title: 'Settings & Agency Configuration', sub: 'Manage details, invoice preferences, prefixes, and notifications.' }
@@ -376,6 +393,9 @@ function refreshCurrentPane() {
       break;
     case 'staff':
       renderStaff();
+      break;
+    case 'expenses':
+      renderExpenses();
       break;
     case 'calendar':
       renderGlobalCalendar();
@@ -3365,6 +3385,140 @@ function initForms() {
       downloadGlobalCalendarPdf();
     });
   }
+
+  // --- EXPENSE EVENT LISTENERS ---
+  const expenseSearch = document.getElementById('expense-search');
+  if (expenseSearch) {
+    expenseSearch.addEventListener('input', () => {
+      renderExpenses();
+    });
+  }
+
+  const addExpenseTrigger = document.getElementById('add-expense-trigger');
+  if (addExpenseTrigger) {
+    addExpenseTrigger.addEventListener('click', () => {
+      openAddExpenseModal();
+    });
+  }
+
+  const logPaidCheckbox = document.getElementById('modal-expense-log-paid');
+  const paidFieldsGroup = document.getElementById('modal-expense-paid-fields');
+  if (logPaidCheckbox && paidFieldsGroup) {
+    logPaidCheckbox.addEventListener('change', (e) => {
+      paidFieldsGroup.style.display = e.target.checked ? 'block' : 'none';
+      if (e.target.checked) {
+        document.getElementById('modal-expense-date-paid').value = new Date().toISOString().substring(0, 10);
+      }
+    });
+  }
+
+  const expenseForm = document.getElementById('modal-expense-form');
+  if (expenseForm) {
+    expenseForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('modal-expense-id').value;
+      const name = document.getElementById('modal-expense-name').value;
+      const amount = parseFloat(document.getElementById('modal-expense-amount').value);
+      const frequency = document.getElementById('modal-expense-frequency').value;
+      const dueDate = document.getElementById('modal-expense-due-date').value;
+      const logPaid = logPaidCheckbox ? logPaidCheckbox.checked : false;
+      
+      if (id) {
+        // Editing an existing pending expense
+        const idx = state.pendingExpenses.findIndex(item => item.id === id);
+        if (idx !== -1) {
+          state.pendingExpenses[idx] = { id, name, amount, frequency, dueDate };
+          logActivity('expense', `Updated pending expense: ${name}`);
+          showToast(`Expense updated successfully`);
+        }
+      } else {
+        // Adding new expense
+        if (logPaid) {
+          const method = document.getElementById('modal-expense-method').value;
+          const datePaid = document.getElementById('modal-expense-date-paid').value || new Date().toISOString().substring(0, 10);
+          
+          // Log historical payment
+          const historyId = makeId('exp-h');
+          state.expenses.push({
+            id: historyId,
+            name: name,
+            amount: amount,
+            frequency: frequency,
+            paymentMethod: method,
+            datePaid: datePaid
+          });
+          
+          // If recurring, schedule the NEXT pending one
+          if (frequency !== 'One-off') {
+            const nextDueDate = shiftDate(dueDate, frequency);
+            state.pendingExpenses.push({
+              id: makeId('exp-p'),
+              name: name,
+              amount: amount,
+              frequency: frequency,
+              dueDate: nextDueDate
+            });
+          }
+          logActivity('expense', `Logged direct expense payment: ${name} (${formatCurr(amount)})`);
+          showToast(`Expense logged as paid`);
+        } else {
+          // Add to pending/recurring list only
+          const pendingId = makeId('exp-p');
+          state.pendingExpenses.push({
+            id: pendingId,
+            name: name,
+            amount: amount,
+            frequency: frequency,
+            dueDate: dueDate
+          });
+          logActivity('expense', `Added pending expense: ${name} (${formatCurr(amount)})`);
+          showToast(`Added pending expense`);
+        }
+      }
+      
+      saveState();
+      closeModal('modal-expense');
+      renderExpenses();
+    });
+  }
+
+  const payExpenseForm = document.getElementById('modal-pay-expense-form');
+  if (payExpenseForm) {
+    payExpenseForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const pendingId = document.getElementById('modal-pay-expense-id').value;
+      const method = document.getElementById('modal-pay-method').value;
+      const datePaid = document.getElementById('modal-pay-date').value;
+      
+      const item = state.pendingExpenses.find(i => i.id === pendingId);
+      if (item) {
+        // Create historical record
+        const historyId = makeId('exp-h');
+        state.expenses.push({
+          id: historyId,
+          name: item.name,
+          amount: item.amount,
+          frequency: item.frequency,
+          paymentMethod: method,
+          datePaid: datePaid
+        });
+        
+        // Shift recurring or delete one-off
+        if (item.frequency === 'One-off') {
+          state.pendingExpenses = state.pendingExpenses.filter(i => i.id !== pendingId);
+        } else {
+          item.dueDate = shiftDate(item.dueDate, item.frequency);
+        }
+        
+        logActivity('expense', `Paid expense: ${item.name} (${formatCurr(item.amount)})`);
+        showToast(`Recorded payment for ${item.name}`);
+        saveState();
+      }
+      
+      closeModal('modal-pay-expense');
+      renderExpenses();
+    });
+  }
 }
 
 function initHeaderActions() {
@@ -3482,6 +3636,8 @@ function initHeaderActions() {
           if (!state.staff) state.staff = [];
           if (!state.payroll) state.payroll = [];
           if (!state.calendarPosts) state.calendarPosts = [];
+          if (!state.expenses) state.expenses = [];
+          if (!state.pendingExpenses) state.pendingExpenses = [];
           activities = parsed.activities;
           saveState();
           showToast('State workspace restored successfully from backup.');
@@ -3539,3 +3695,159 @@ function createProposalTrigger() {
   openProposalBuilder();
 }
 document.getElementById('create-proposal-trigger').addEventListener('click', createProposalTrigger);
+
+// ==========================================
+// EXPENSES MANAGEMENT LOGIC
+// ==========================================
+
+function renderExpenses() {
+  const search = document.getElementById('expense-search').value.toLowerCase();
+  
+  // Calculate metric values
+  const totalPaid = state.expenses.reduce((sum, item) => sum + item.amount, 0);
+  const totalPending = state.pendingExpenses.reduce((sum, item) => sum + item.amount, 0);
+  const monthlyBudget = state.pendingExpenses.filter(item => item.frequency === 'Monthly').reduce((sum, item) => sum + item.amount, 0);
+  const yearlyBudget = state.pendingExpenses.filter(item => item.frequency === 'Yearly').reduce((sum, item) => sum + item.amount, 0);
+  
+  document.getElementById('expense-metric-total-paid').textContent = formatCurr(totalPaid);
+  document.getElementById('expense-metric-total-pending').textContent = formatCurr(totalPending);
+  document.getElementById('expense-metric-monthly-budget').textContent = formatCurr(monthlyBudget);
+  document.getElementById('expense-metric-yearly-budget').textContent = formatCurr(yearlyBudget);
+  
+  // Render Pending List Table
+  const pendingTbody = document.getElementById('pending-expenses-list-body');
+  pendingTbody.innerHTML = '';
+  const filteredPending = state.pendingExpenses.filter(item => item.name.toLowerCase().includes(search));
+  
+  if (filteredPending.length === 0) {
+    pendingTbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No pending expenses found.</td></tr>`;
+  } else {
+    // Sort pending by due date ascending
+    filteredPending.sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
+    filteredPending.forEach(item => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="font-weight: 600; color: var(--text-primary);">${item.name}</td>
+        <td style="font-weight: 600;">${formatCurr(item.amount)}</td>
+        <td><span class="badge-frequency ${item.frequency.toLowerCase().replace(' ', '-')}">${item.frequency}</span></td>
+        <td style="color: var(--text-secondary);">${item.dueDate}</td>
+        <td>
+          <div class="table-action-group" style="justify-content: flex-end;">
+            <button class="btn btn-success btn-icon" onclick="openPayExpenseModal('${item.id}')" title="Pay Expense"><i class="fa-solid fa-wallet"></i></button>
+            <button class="btn btn-secondary btn-icon" onclick="openEditExpenseModal('${item.id}')" title="Edit Expense"><i class="fa-solid fa-pen"></i></button>
+            <button class="btn btn-danger btn-icon" onclick="deletePendingExpense('${item.id}')" title="Delete Expense"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </td>
+      `;
+      pendingTbody.appendChild(tr);
+    });
+  }
+  
+  // Render History Ledger Table
+  const historyTbody = document.getElementById('expenses-history-list-body');
+  historyTbody.innerHTML = '';
+  const filteredHistory = state.expenses.filter(item => item.name.toLowerCase().includes(search));
+  
+  if (filteredHistory.length === 0) {
+    historyTbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No payment history found.</td></tr>`;
+  } else {
+    // Sort history by datePaid descending
+    filteredHistory.sort((a, b) => new Date(b.datePaid) - new Date(a.datePaid));
+    filteredHistory.forEach(item => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="font-weight: 600; color: var(--text-primary);">${item.name}</td>
+        <td style="font-weight: 600;">${formatCurr(item.amount)}</td>
+        <td><span class="badge-frequency ${item.frequency.toLowerCase().replace(' ', '-')}">${item.frequency}</span></td>
+        <td style="color: var(--text-secondary);">${item.paymentMethod}</td>
+        <td style="color: var(--success); font-weight: 500;">${item.datePaid}</td>
+        <td>
+          <div class="table-action-group" style="justify-content: flex-end;">
+            <button class="btn btn-danger btn-icon" onclick="deleteExpenseHistory('${item.id}')" title="Delete Log"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </td>
+      `;
+      historyTbody.appendChild(tr);
+    });
+  }
+}
+
+function openAddExpenseModal() {
+  document.getElementById('modal-expense-form').reset();
+  document.getElementById('modal-expense-id').value = '';
+  document.getElementById('modal-expense-title').textContent = 'Add Expense';
+  document.getElementById('modal-expense-submit-btn').textContent = 'Save Expense';
+  document.getElementById('modal-expense-log-paid').checked = false;
+  document.getElementById('modal-expense-paid-fields').style.display = 'none';
+  
+  // set default dates to today
+  const today = new Date().toISOString().substring(0, 10);
+  document.getElementById('modal-expense-due-date').value = today;
+  document.getElementById('modal-expense-date-paid').value = today;
+  
+  openModal('modal-expense');
+}
+
+function openEditExpenseModal(id) {
+  const item = state.pendingExpenses.find(i => i.id === id);
+  if (!item) return;
+  
+  document.getElementById('modal-expense-id').value = item.id;
+  document.getElementById('modal-expense-name').value = item.name;
+  document.getElementById('modal-expense-amount').value = item.amount;
+  document.getElementById('modal-expense-frequency').value = item.frequency;
+  document.getElementById('modal-expense-due-date').value = item.dueDate;
+  
+  document.getElementById('modal-expense-title').textContent = 'Edit Expense';
+  document.getElementById('modal-expense-submit-btn').textContent = 'Save Changes';
+  document.getElementById('modal-expense-log-paid').checked = false;
+  document.getElementById('modal-expense-paid-fields').style.display = 'none';
+  
+  openModal('modal-expense');
+}
+
+function deletePendingExpense(id) {
+  if (confirm('Are you sure you want to delete this pending/recurring expense?')) {
+    const item = state.pendingExpenses.find(i => i.id === id);
+    state.pendingExpenses = state.pendingExpenses.filter(i => i.id !== id);
+    logActivity('expense', `Deleted pending expense: ${item ? item.name : 'Unknown'}`);
+    showToast('Pending expense deleted.');
+    saveState();
+    renderExpenses();
+  }
+}
+
+function deleteExpenseHistory(id) {
+  if (confirm('Are you sure you want to delete this payment record from your history?')) {
+    const item = state.expenses.find(i => i.id === id);
+    state.expenses = state.expenses.filter(i => i.id !== id);
+    logActivity('expense', `Deleted paid expense record: ${item ? item.name : 'Unknown'}`);
+    showToast('Paid history record deleted.');
+    saveState();
+    renderExpenses();
+  }
+}
+
+function openPayExpenseModal(id) {
+  const item = state.pendingExpenses.find(i => i.id === id);
+  if (!item) return;
+  
+  document.getElementById('modal-pay-expense-id').value = item.id;
+  document.getElementById('modal-pay-expense-display').textContent = `${item.name} (${formatCurr(item.amount)})`;
+  document.getElementById('modal-pay-date').value = new Date().toISOString().substring(0, 10);
+  document.getElementById('modal-pay-method').value = 'Bank Transfer';
+  
+  openModal('modal-pay-expense');
+}
+
+function shiftDate(dateStr, frequency) {
+  let d = new Date(dateStr);
+  if (isNaN(d.getTime())) d = new Date();
+  if (frequency === 'Monthly') {
+    d.setMonth(d.getMonth() + 1);
+  } else if (frequency === 'Yearly') {
+    d.setFullYear(d.getFullYear() + 1);
+  }
+  return d.toISOString().substring(0, 10);
+}
+
