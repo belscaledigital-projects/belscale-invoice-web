@@ -79,6 +79,12 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" data-view="calendar">
+            <i class="fa-solid fa-calendar-days"></i>
+            <span>Content Calendar</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" data-view="reports">
             <i class="fa-solid fa-chart-line"></i>
             <span>Reports</span>
@@ -980,6 +986,64 @@
           </div>
         </section>
         
+        <!-- STANDALONE CONTENT CALENDAR VIEW -->
+        <section class="view-pane" id="view-calendar">
+          <div class="filter-bar">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <label class="form-label" for="global-calendar-client" style="margin: 0; white-space: nowrap; font-weight: 600;">Filter by Client:</label>
+              <select class="form-select" id="global-calendar-client" style="min-width: 220px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-light); border-radius: 8px; color: var(--text-primary); padding: 6px 12px;">
+                <option value="all">All Clients</option>
+                <!-- Populated dynamically via JS -->
+              </select>
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <button class="btn btn-secondary btn-icon" id="global-cal-prev-month-btn" style="width: 36px; height: 36px;"><i class="fa-solid fa-chevron-left"></i></button>
+              <h3 id="global-cal-month-title" style="font-size: 16px; font-weight: 700; min-width: 140px; text-align: center; margin: 0; color: var(--text-primary);">June 2026</h3>
+              <button class="btn btn-secondary btn-icon" id="global-cal-next-month-btn" style="width: 36px; height: 36px;"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+            
+            <button class="btn btn-primary" id="global-add-post-trigger">
+              <i class="fa-solid fa-plus"></i> Create Post
+            </button>
+          </div>
+          
+          <div class="glass-card">
+            <div class="calendar-wrapper">
+              <div class="calendar-weekdays" style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 600; font-size: 12px; color: var(--accent); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">
+                <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+              </div>
+              <div id="global-calendar-grid" class="calendar-grid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;">
+                <!-- Rendered dynamically -->
+              </div>
+            </div>
+          </div>
+          
+          <!-- Upcoming Feed for Selected Client(s) -->
+          <div class="glass-card" style="margin-top: 24px;">
+            <div class="glass-card-header">
+              <h3 class="glass-card-title"><i class="fa-solid fa-bullhorn"></i> Upcoming Content Feed</h3>
+            </div>
+            <div class="table-responsive">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Scheduled Date</th>
+                    <th>Client / Account</th>
+                    <th>Platform</th>
+                    <th>Post Title / Topic</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="global-upcoming-posts-list">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+        
         <!-- REPORTS VIEW -->
         <section class="view-pane" id="view-reports">
           <div class="dashboard-grid-row-1">
@@ -1475,6 +1539,12 @@
       <form id="modal-post-form">
         <div class="modal-body">
           <input type="hidden" id="modal-post-id">
+          <div class="form-group" id="modal-post-client-group">
+            <label class="form-label" for="modal-post-client">Client / Account</label>
+            <select class="form-select" id="modal-post-client" required>
+              <!-- Populated via JS -->
+            </select>
+          </div>
           <div class="form-group">
             <label class="form-label" for="modal-post-title-input">Post Title / Topic</label>
             <input type="text" class="form-input" id="modal-post-title-input" required placeholder="e.g. Summer Sale Promo Launch">

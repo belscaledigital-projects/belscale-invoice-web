@@ -231,6 +231,7 @@ function switchView(viewName) {
     proposals: { title: 'Proposals & Quotations', sub: 'Design estimates, define project scopes, and convert contracts.' },
     payments: { title: 'Payment Tracking Ledger', sub: 'Log payments collected, track collection rate, and reference transactions.' },
     staff: { title: 'Staff & Payroll Management', sub: 'Manage employee profiles, roles, base salaries, and track payroll history.' },
+    calendar: { title: 'Content Calendar Schedule', sub: 'Schedule marketing posts, plan social media campaigns, and filter by client.' },
     reports: { title: 'Business Performance Reports', sub: 'Analyze revenue metrics, invoice tracking and proposals acceptance.' },
     settings: { title: 'Settings & Agency Configuration', sub: 'Manage details, invoice preferences, prefixes, and notifications.' }
   };
@@ -271,6 +272,9 @@ function refreshCurrentPane() {
       break;
     case 'staff':
       renderStaff();
+      break;
+    case 'calendar':
+      renderGlobalCalendar();
       break;
     case 'reports':
       renderReports();
@@ -2454,7 +2458,7 @@ function renderUpcomingPosts(clientId) {
   });
 }
 
-function openPostModal(postId, defaultDate = null) {
+function openPostModal(postId, defaultDate = null, preselectClientId = null) {
   selectedPostId = postId;
   
   const form = document.getElementById('modal-post-form');
@@ -2463,6 +2467,18 @@ function openPostModal(postId, defaultDate = null) {
   const deleteBtn = document.getElementById('modal-post-delete-btn');
   const titleEl = document.getElementById('modal-post-title');
   const submitBtn = document.getElementById('modal-post-submit-btn');
+  const clientSelect = document.getElementById('modal-post-client');
+  
+  // Populate the client dropdown selector in the modal
+  if (clientSelect) {
+    clientSelect.innerHTML = '';
+    state.clients.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.company ? `${c.name} (${c.company})` : c.name;
+      clientSelect.appendChild(opt);
+    });
+  }
   
   if (postId) {
     // Edit Mode
@@ -2477,6 +2493,11 @@ function openPostModal(postId, defaultDate = null) {
     document.getElementById('modal-post-time').value = post.time;
     document.getElementById('modal-post-notes').value = post.notes || '';
     
+    if (clientSelect) {
+      clientSelect.value = post.clientId;
+      clientSelect.disabled = false;
+    }
+    
     deleteBtn.style.display = 'block';
     titleEl.textContent = 'Edit Scheduled Post';
     submitBtn.textContent = 'Save Changes';
@@ -2487,6 +2508,21 @@ function openPostModal(postId, defaultDate = null) {
     const todayStr = defaultDate || new Date().toISOString().substring(0, 10);
     document.getElementById('modal-post-date').value = todayStr;
     document.getElementById('modal-post-time').value = '12:00';
+    
+    if (clientSelect) {
+      if (currentView === 'clients' && selectedClientId) {
+        clientSelect.value = selectedClientId;
+        clientSelect.disabled = true;
+      } else if (preselectClientId) {
+        clientSelect.value = preselectClientId;
+        clientSelect.disabled = false;
+      } else {
+        clientSelect.disabled = false;
+        if (clientSelect.options.length > 0) {
+          clientSelect.selectedIndex = 0;
+        }
+      }
+    }
     
     deleteBtn.style.display = 'none';
     titleEl.textContent = 'Schedule Content Post';
@@ -2505,40 +2541,29 @@ function handlePostSubmit() {
   const time = document.getElementById('modal-post-time').value;
   const notes = document.getElementById('modal-post-notes').value.trim();
   
+  const clientSelect = document.getElementById('modal-post-client');
+  const clientId = clientSelect ? clientSelect.value : selectedClientId;
+  
+  if (!clientId) {
+    showToast('Please select a valid client.', 'error');
+    return;
+  }
   if (!title) {
     showToast('Please enter a post title or topic.', 'error');
     return;
   }
   
   if (id) {
-    // Update existing post
+    // Update
     const idx = state.calendarPosts.findIndex(p => p.id === id);
     if (idx !== -1) {
-      state.calendarPosts[idx] = {
-        id,
-        clientId: selectedClientId,
-        title,
-        platform,
-        status,
-        date,
-        time,
-        notes
-      };
+      state.calendarPosts[idx] = { id, clientId, title, platform, status, date, time, notes };
       showToast('Scheduled post updated successfully.');
       logActivity('proposal', `Updated ${platform} post: "${title}"`);
     }
   } else {
-    // Add new post
-    const newPost = {
-      id: makeId('post'),
-      clientId: selectedClientId,
-      title,
-      platform,
-      status,
-      date,
-      time,
-      notes
-    };
+    // Add
+    const newPost = { id: makeId('post'), clientId, title, platform, status, date, time, notes };
     state.calendarPosts.push(newPost);
     showToast('New post scheduled successfully.');
     logActivity('proposal', `Scheduled ${platform} post: "${title}"`);
@@ -2546,7 +2571,12 @@ function handlePostSubmit() {
   
   saveState();
   closeModal('modal-post');
-  renderClientCalendar(selectedClientId);
+  
+  if (currentView === 'clients' && selectedClientId) {
+    renderClientCalendar(selectedClientId);
+  } else if (currentView === 'calendar') {
+    renderGlobalCalendar();
+  }
 }
 
 function deletePost(postId) {
@@ -2561,8 +2591,168 @@ function deletePost(postId) {
     closeModal('modal-post');
     showToast('Scheduled post deleted.');
     logActivity('proposal', `Deleted scheduled post: "${post.title}"`);
-    renderClientCalendar(selectedClientId);
+    
+    if (currentView === 'clients' && selectedClientId) {
+      renderClientCalendar(selectedClientId);
+    } else if (currentView === 'calendar') {
+      renderGlobalCalendar();
+    }
   }
+}
+
+function renderGlobalCalendar() {
+  const monthTitle = document.getElementById('global-cal-month-title');
+  const calendarGrid = document.getElementById('global-calendar-grid');
+  const clientSelect = document.getElementById('global-calendar-client');
+  if (!monthTitle || !calendarGrid || !clientSelect) return;
+  
+  // Populate dropdown with clients, preserving selection
+  const currentSelectedValue = clientSelect.value;
+  clientSelect.innerHTML = '<option value="all">All Clients</option>';
+  state.clients.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.company ? `${c.name} (${c.company})` : c.name;
+    clientSelect.appendChild(opt);
+  });
+  
+  if (Array.from(clientSelect.options).some(o => o.value === currentSelectedValue)) {
+    clientSelect.value = currentSelectedValue;
+  } else {
+    clientSelect.value = 'all';
+  }
+  
+  const filterClientId = clientSelect.value;
+  
+  const year = currentCalendarDate.getFullYear();
+  const month = currentCalendarDate.getMonth();
+  
+  const monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  
+  monthTitle.textContent = `${monthNames[month]} ${year}`;
+  calendarGrid.innerHTML = '';
+  
+  const firstDayIndex = new Date(year, month, 1).getDay();
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const prevLastDay = new Date(year, month, 0).getDate();
+  const lastDayIndex = new Date(year, month, lastDay).getDay();
+  const nextDays = 7 - (lastDayIndex + 1);
+  
+  for (let x = firstDayIndex; x > 0; x--) {
+    const dayCell = document.createElement('div');
+    dayCell.className = 'calendar-day-cell other-month';
+    const prevDay = prevLastDay - x + 1;
+    dayCell.innerHTML = `<span class="day-number">${prevDay}</span>`;
+    calendarGrid.appendChild(dayCell);
+  }
+  
+  const today = new Date();
+  for (let i = 1; i <= lastDay; i++) {
+    const dayCell = document.createElement('div');
+    dayCell.className = 'calendar-day-cell';
+    
+    if (i === today.getDate() && month === today.getMonth() && year === today.getFullYear()) {
+      dayCell.classList.add('today');
+    }
+    
+    dayCell.innerHTML = `<span class="day-number">${i}</span>`;
+    
+    const formattedMonth = String(month + 1).padStart(2, '0');
+    const formattedDay = String(i).padStart(2, '0');
+    const dateStr = `${year}-${formattedMonth}-${formattedDay}`;
+    
+    const dayPosts = state.calendarPosts
+      .filter(p => {
+        const matchesClient = filterClientId === 'all' || p.clientId === filterClientId;
+        return matchesClient && p.date === dateStr;
+      })
+      .sort((a, b) => a.time.localeCompare(b.time));
+      
+    const postsContainer = document.createElement('div');
+    postsContainer.className = 'calendar-posts-container';
+    
+    dayPosts.forEach(post => {
+      const client = state.clients.find(c => c.id === post.clientId);
+      const clientPrefix = filterClientId === 'all' && client ? `${client.name}: ` : '';
+      
+      const badge = document.createElement('div');
+      badge.className = `calendar-post-badge ${post.platform.toLowerCase()}`;
+      badge.title = `${clientPrefix}${post.title} (${post.time}) - ${post.status}`;
+      badge.innerHTML = `<i class="${getPlatformIcon(post.platform)}"></i> ${clientPrefix}${post.title}`;
+      badge.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openPostModal(post.id);
+      });
+      postsContainer.appendChild(badge);
+    });
+    
+    dayCell.appendChild(postsContainer);
+    
+    dayCell.addEventListener('click', () => {
+      const preselect = filterClientId === 'all' ? null : filterClientId;
+      openPostModal(null, dateStr, preselect);
+    });
+    
+    calendarGrid.appendChild(dayCell);
+  }
+  
+  if (nextDays < 7) {
+    for (let j = 1; j <= nextDays; j++) {
+      const dayCell = document.createElement('div');
+      dayCell.className = 'calendar-day-cell other-month';
+      dayCell.innerHTML = `<span class="day-number">${j}</span>`;
+      calendarGrid.appendChild(dayCell);
+    }
+  }
+  
+  renderGlobalUpcomingPosts(filterClientId);
+}
+
+function renderGlobalUpcomingPosts(filterClientId) {
+  const tbody = document.getElementById('global-upcoming-posts-list');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  
+  const todayStr = new Date().toISOString().substring(0, 10);
+  
+  const upcoming = state.calendarPosts
+    .filter(p => {
+      const matchesClient = filterClientId === 'all' || p.clientId === filterClientId;
+      return matchesClient && p.date >= todayStr;
+    })
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return a.time.localeCompare(b.time);
+    })
+    .slice(0, 5);
+    
+  if (upcoming.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No upcoming posts scheduled.</td></tr>`;
+    return;
+  }
+  
+  upcoming.forEach(post => {
+    const client = state.clients.find(c => c.id === post.clientId);
+    const clientName = client ? `${client.name} (${client.company || 'N/A'})` : 'Unknown Client';
+    
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${post.date} at <code>${post.time}</code></td>
+      <td style="font-weight: 500;">${clientName}</td>
+      <td><span class="badge-platform ${post.platform.toLowerCase()}"><i class="${getPlatformIcon(post.platform)}"></i> ${post.platform}</span></td>
+      <td style="font-weight: 600;">${post.title}</td>
+      <td><span class="badge-post-status ${post.status.toLowerCase().replace(/ /g, '-')}">${post.status}</span></td>
+      <td>
+        <button class="btn btn-secondary btn-icon" onclick="openPostModal('${post.id}')" title="Edit Post">
+          <i class="fa-solid fa-pencil"></i>
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
 }
 
 // ==========================================
@@ -2865,6 +3055,38 @@ function initForms() {
     calNext.addEventListener('click', () => {
       currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
       renderClientCalendar(selectedClientId);
+    });
+  }
+
+  // Standalone Global Calendar Month Navigations
+  const gCalPrev = document.getElementById('global-cal-prev-month-btn');
+  if (gCalPrev) {
+    gCalPrev.addEventListener('click', () => {
+      currentCalendarDate.setMonth(currentCalendarDate.getMonth() - 1);
+      renderGlobalCalendar();
+    });
+  }
+  const gCalNext = document.getElementById('global-cal-next-month-btn');
+  if (gCalNext) {
+    gCalNext.addEventListener('click', () => {
+      currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
+      renderGlobalCalendar();
+    });
+  }
+
+  // Standalone Global Calendar Client Selection Change
+  const gCalClient = document.getElementById('global-calendar-client');
+  if (gCalClient) {
+    gCalClient.addEventListener('change', () => {
+      renderGlobalCalendar();
+    });
+  }
+
+  // Standalone Global Calendar Create Post Trigger
+  const gCalAddPost = document.getElementById('global-add-post-trigger');
+  if (gCalAddPost) {
+    gCalAddPost.addEventListener('click', () => {
+      openPostModal(null);
     });
   }
 }
