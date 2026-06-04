@@ -1,0 +1,2354 @@
+// ==========================================
+// APP STATE & CONSTANTS
+// ==========================================
+
+// Global state holding all business records
+let state = {
+  clients: [],
+  items: [],
+  invoices: [],
+  proposals: [],
+  payments: [],
+  settings: {
+    companyName: 'Novarae Nexus Agency',
+    companyEmail: 'billing@novaraenexus.com',
+    companyPhone: '+1 (555) 123-4567',
+    companyAddress: '456 Innovation Way, Suite 300\nSan Francisco, CA 94107\nUnited States',
+    companyTaxId: 'US-987654321',
+    invoicePrefix: 'INV-',
+    nextInvoiceNumber: 1001,
+    proposalPrefix: 'PROP-',
+    nextProposalNumber: 501,
+    defaultTaxRate: 10.0,
+    defaultCurrency: 'AED',
+    emailTemplateInvoice: 'Dear {clientName},\n\nPlease find attached invoice {invoiceNumber} for {invoiceAmount}.\nDue Date: {dueDate}\n\nBest regards,\n{companyName}',
+    emailTemplateProposal: 'Dear {clientName},\n\nWe have prepared a new proposal {proposalNumber} for your review.\nProposed Total: {proposalAmount}\nExpiry Date: {expiryDate}\n\nWarm regards,\n{companyName}',
+    emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}'
+  }
+};
+
+// ==========================================
+// SAMPLE DATA SEEDING
+// ==========================================
+
+const SEED_CLIENTS = [];
+
+const SEED_ITEMS = [];
+
+const SEED_INVOICES = [];
+
+const SEED_PROPOSALS = [];
+
+const SEED_PAYMENTS = [];
+
+// Seed sample actions/activities
+let activities = [];
+
+// ==========================================
+// STORAGE & UTILITIES
+// ==========================================
+
+function loadState() {
+  const savedState = localStorage.getItem('nexus_billing_state');
+  if (savedState) {
+    try {
+      state = JSON.parse(savedState);
+      const savedActs = localStorage.getItem('nexus_billing_activities');
+      if (savedActs) activities = JSON.parse(savedActs);
+    } catch (e) {
+      console.error('Error loading state from localStorage:', e);
+      seedDummyData();
+    }
+  } else {
+    seedDummyData();
+  }
+}
+
+function saveState() {
+  localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+  localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+}
+
+function seedDummyData() {
+  state.clients = [...SEED_CLIENTS];
+  state.items = [...SEED_ITEMS];
+  state.invoices = [...SEED_INVOICES];
+  state.proposals = [...SEED_PROPOSALS];
+  state.payments = [...SEED_PAYMENTS];
+  // settings are loaded from default state
+  saveState();
+}
+
+function logActivity(type, text) {
+  const dateStr = new Date().toISOString().replace('T', ' ').substring(0, 16);
+  activities.unshift({
+    id: 'act-' + Date.now(),
+    type: type,
+    text: text,
+    time: dateStr
+  });
+  // Keep only last 20 activities
+  if (activities.length > 20) activities.pop();
+  saveState();
+}
+
+// Generate unique ID
+function makeId(prefix) {
+  return prefix + '-' + Math.random().toString(36).substr(2, 9);
+}
+
+// Format currency
+function formatCurr(amount, currency = null) {
+  const curr = currency || state.settings.defaultCurrency || 'USD';
+  const symbols = {
+    USD: '$',
+    EUR: '€',
+    GBP: '£',
+    INR: '₹',
+    AED: 'د.إ'
+  };
+  const sym = symbols[curr] || '$';
+  return sym + Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// Global active view state
+let currentView = 'dashboard';
+// Active chart instances
+let charts = {};
+
+// ==========================================
+// TOAST MESSAGES
+// ==========================================
+
+function showToast(message, type = 'success') {
+  const container = document.getElementById('toast-notifications');
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  
+  const icons = {
+    success: 'fa-circle-check',
+    error: 'fa-circle-exclamation',
+    info: 'fa-circle-info'
+  };
+  
+  toast.innerHTML = `
+    <i class="fa-solid ${icons[type] || 'fa-bell'} toast-icon"></i>
+    <div class="toast-content">
+      <div class="toast-message">${message}</div>
+    </div>
+  `;
+  
+  container.appendChild(toast);
+  
+  // Slide out and destroy after 3.5 seconds
+  setTimeout(() => {
+    toast.style.animation = 'slideInRight 0.3s reverse forwards';
+    setTimeout(() => {
+      toast.remove();
+    }, 300);
+  }, 3500);
+}
+
+// ==========================================
+// VIEW NAVIGATION
+// ==========================================
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadState();
+  initNavigation();
+  initForms();
+  initHeaderActions();
+  refreshCurrentPane();
+});
+
+function initNavigation() {
+  const navLinks = document.querySelectorAll('.nav-link');
+  
+  navLinks.forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      
+      const targetView = link.getAttribute('data-view');
+      switchView(targetView);
+      
+      navLinks.forEach(l => l.classList.remove('active'));
+      link.classList.add('active');
+    });
+  });
+}
+
+function switchView(viewName) {
+  currentView = viewName;
+  
+  // Close any modal open
+  const modals = document.querySelectorAll('.modal-overlay');
+  modals.forEach(m => m.classList.remove('active'));
+  
+  // Hide all view panels
+  const panes = document.querySelectorAll('.view-pane');
+  panes.forEach(pane => pane.classList.remove('active'));
+  
+  // Show target panel
+  const targetPane = document.getElementById(`view-${viewName}`);
+  if (targetPane) targetPane.classList.add('active');
+  
+  // Reset sub-pages
+  document.getElementById('clients-main-panel').style.display = 'block';
+  document.getElementById('client-profile-panel').style.display = 'none';
+  document.getElementById('invoices-list-panel').style.display = 'block';
+  document.getElementById('invoice-builder-panel').style.display = 'none';
+  document.getElementById('proposals-list-panel').style.display = 'block';
+  document.getElementById('proposal-builder-panel').style.display = 'none';
+  
+  // Update header title / subtitle
+  const titleEl = document.getElementById('view-title');
+  const subtitleEl = document.getElementById('view-subtitle');
+  
+  const headers = {
+    dashboard: { title: 'Dashboard', sub: 'Welcome back, here is your business at a glance.' },
+    clients: { title: 'Clients Directory', sub: 'Manage your client accounts, billing information and history.' },
+    items: { title: 'Product & Services Database', sub: 'Track your agency services, rates, categories, and inventory.' },
+    invoices: { title: 'Invoices Hub', sub: 'Generate, send, print, and track details of invoices.' },
+    proposals: { title: 'Proposals & Quotations', sub: 'Design estimates, define project scopes, and convert contracts.' },
+    payments: { title: 'Payment Tracking Ledger', sub: 'Log payments collected, track collection rate, and reference transactions.' },
+    reports: { title: 'Business Performance Reports', sub: 'Analyze revenue metrics, invoice tracking and proposals acceptance.' },
+    settings: { title: 'Settings & Agency Configuration', sub: 'Manage details, invoice preferences, prefixes, and notifications.' }
+  };
+  
+  if (headers[viewName]) {
+    titleEl.textContent = headers[viewName].title;
+    subtitleEl.textContent = headers[viewName].sub;
+  }
+  
+  // Render updates
+  refreshCurrentPane();
+}
+
+function refreshCurrentPane() {
+  // Always update brand details in sidebar
+  document.getElementById('sidebar-user-name').textContent = state.settings.companyName;
+  const logoText = state.settings.companyName.split(' ').map(w => w[0]).join('').substring(0, 3).toUpperCase();
+  document.getElementById('sidebar-user-avatar').textContent = logoText || 'N';
+
+  switch (currentView) {
+    case 'dashboard':
+      renderDashboard();
+      break;
+    case 'clients':
+      renderClients();
+      break;
+    case 'items':
+      renderItems();
+      break;
+    case 'invoices':
+      renderInvoices();
+      break;
+    case 'proposals':
+      renderProposals();
+      break;
+    case 'payments':
+      renderPayments();
+      break;
+    case 'reports':
+      renderReports();
+      break;
+    case 'settings':
+      renderSettings();
+      break;
+  }
+}
+
+// ==========================================
+// MODALS CONTROLS
+// ==========================================
+
+function openModal(modalId) {
+  document.getElementById(modalId).classList.add('active');
+}
+
+function closeModal(modalId) {
+  document.getElementById(modalId).classList.remove('active');
+}
+
+// ==========================================
+// DASHBOARD RENDERING
+// ==========================================
+
+function renderDashboard() {
+  // 1. Calculate financials totals
+  let totalRevenue = 0; // sum of logged payments
+  let totalOutstanding = 0; // sum of unpaid balances on unpaid or overdue invoices
+  let paidCount = 0;
+  let overdueAmount = 0;
+  let overdueCount = 0;
+  let unpaidCount = 0;
+  
+  // Payments sum
+  state.payments.forEach(p => {
+    totalRevenue += Number(p.amount);
+  });
+  
+  // Invoices loops
+  state.invoices.forEach(inv => {
+    if (inv.status === 'Paid') {
+      paidCount++;
+    } else if (inv.status === 'Unpaid') {
+      unpaidCount++;
+      const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+      totalOutstanding += (Number(inv.totals.total) - paidOnInv);
+    } else if (inv.status === 'Overdue') {
+      overdueCount++;
+      const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+      const bal = (Number(inv.totals.total) - paidOnInv);
+      totalOutstanding += bal;
+      overdueAmount += bal;
+    }
+  });
+  
+  // Render metrics DOM
+  document.getElementById('dashboard-metric-revenue').textContent = formatCurr(totalRevenue);
+  document.getElementById('dashboard-metric-outstanding').textContent = formatCurr(totalOutstanding);
+  document.getElementById('dashboard-metric-paid-count').textContent = paidCount;
+  document.getElementById('dashboard-metric-overdue').textContent = formatCurr(overdueAmount);
+  
+  document.getElementById('dashboard-metric-unpaid-count').textContent = `${unpaidCount} unpaid invoices`;
+  document.getElementById('dashboard-metric-overdue-count').textContent = `${overdueCount} invoices overdue`;
+  
+  // 2. Render recent activities list
+  const actsList = document.getElementById('dashboard-recent-activities');
+  actsList.innerHTML = '';
+  
+  if (activities.length === 0) {
+    actsList.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px;">No recent activities logged.</div>`;
+  } else {
+    activities.slice(0, 5).forEach(act => {
+      const item = document.createElement('div');
+      item.className = 'timeline-item';
+      
+      const icons = {
+        paid: '<i class="fa-solid fa-circle-check"></i>',
+        created: '<i class="fa-solid fa-file-invoice"></i>',
+        proposal: '<i class="fa-solid fa-paper-plane"></i>',
+        client: '<i class="fa-solid fa-user-plus"></i>'
+      };
+      
+      item.innerHTML = `
+        <div class="timeline-icon ${act.type}">${icons[act.type] || '<i class="fa-solid fa-bell"></i>'}</div>
+        <div class="timeline-content">
+          <div class="timeline-title">${act.text}</div>
+          <div class="timeline-time">${act.time}</div>
+        </div>
+      `;
+      actsList.appendChild(item);
+    });
+  }
+  
+  // 3. Render charts
+  renderDashboardCharts(totalRevenue, totalOutstanding);
+}
+
+function renderDashboardCharts(revenue, outstanding) {
+  // Chart 1: Revenue trend over months
+  const ctxRevenue = document.getElementById('dashboard-revenue-chart').getContext('2d');
+  
+  // Destroy previous if exists
+  if (charts.dashRevenue) charts.dashRevenue.destroy();
+  
+  // Compile monthly earnings based on logged payments
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthlyData = new Array(12).fill(0);
+  
+  state.payments.forEach(p => {
+    const d = new Date(p.date);
+    if (!isNaN(d.getTime())) {
+      monthlyData[d.getMonth()] += Number(p.amount);
+    }
+  });
+  
+  charts.dashRevenue = new Chart(ctxRevenue, {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: [{
+        label: 'Collected Payments',
+        data: monthlyData,
+        borderColor: 'hsl(255, 75%, 65%)',
+        backgroundColor: 'rgba(255, 75%, 65%, 0.15)',
+        tension: 0.4,
+        fill: true,
+        borderWidth: 3,
+        pointBackgroundColor: 'hsl(255, 75%, 65%)',
+        pointRadius: 4,
+        pointHoverRadius: 7
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        y: {
+          grid: { color: 'rgba(255, 255, 255, 0.05)' },
+          ticks: { color: 'hsl(225, 15%, 70%)', font: { family: 'Outfit' } }
+        },
+        x: {
+          grid: { display: false },
+          ticks: { color: 'hsl(225, 15%, 70%)', font: { family: 'Outfit' } }
+        }
+      }
+    }
+  });
+  
+  // Chart 2: Collection rate doughnut
+  const ctxCollection = document.getElementById('dashboard-collection-chart').getContext('2d');
+  if (charts.dashCollection) charts.dashCollection.destroy();
+  
+  const totalInvoiced = revenue + outstanding;
+  const rate = totalInvoiced > 0 ? ((revenue / totalInvoiced) * 100).toFixed(1) : 100;
+  
+  charts.dashCollection = new Chart(ctxCollection, {
+    type: 'doughnut',
+    data: {
+      labels: ['Collected', 'Outstanding'],
+      datasets: [{
+        data: [revenue, outstanding],
+        backgroundColor: ['hsl(142, 70%, 45%)', 'hsla(225, 20%, 30%, 0.4)'],
+        borderColor: ['hsl(142, 70%, 45%)', 'var(--border-light)'],
+        borderWidth: 1,
+        cutout: '75%'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+}
+
+// ==========================================
+// CLIENTS DIRECTORY
+// ==========================================
+
+let selectedClientId = null;
+
+function renderClients() {
+  const search = document.getElementById('client-search').value.toLowerCase();
+  const grid = document.getElementById('clients-card-grid');
+  grid.innerHTML = '';
+  
+  const filtered = state.clients.filter(c => 
+    c.name.toLowerCase().includes(search) || 
+    c.company.toLowerCase().includes(search) ||
+    c.email.toLowerCase().includes(search)
+  );
+  
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 40px;">No clients found matching query. Click "Add Client" to register one.</div>`;
+    return;
+  }
+  
+  filtered.forEach(c => {
+    // calculate stats
+    const clientInvoices = state.invoices.filter(inv => inv.clientId === c.id);
+    const clientPayments = state.payments.filter(p => {
+      const inv = state.invoices.find(i => i.id === p.invoiceId);
+      return inv && inv.clientId === c.id;
+    });
+    
+    let totalBilled = clientInvoices.reduce((sum, inv) => sum + Number(inv.totals.total), 0);
+    let totalPaid = clientPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    let totalPending = Math.max(0, totalBilled - totalPaid);
+    
+    const card = document.createElement('div');
+    card.className = 'glass-card client-card';
+    card.addEventListener('click', () => {
+      openClientProfile(c.id);
+    });
+    
+    card.innerHTML = `
+      <h3 class="client-card-name">${c.name}</h3>
+      <div class="client-card-company">${c.company}</div>
+      <div class="client-card-info">
+        <div class="client-card-info-item"><i class="fa-solid fa-envelope"></i> <span>${c.email}</span></div>
+        <div class="client-card-info-item"><i class="fa-solid fa-phone"></i> <span>${c.phone || 'N/A'}</span></div>
+      </div>
+      <div class="client-card-financials">
+        <div class="client-card-fin-block">
+          <span>Total Paid</span>
+          <h5 style="color: var(--success);">${formatCurr(totalPaid)}</h5>
+        </div>
+        <div class="client-card-fin-block" style="text-align: right;">
+          <span>Outstanding</span>
+          <h5 style="color: ${totalPending > 0 ? 'var(--warning)' : 'var(--text-muted)'};">${formatCurr(totalPending)}</h5>
+        </div>
+      </div>
+    `;
+    
+    grid.appendChild(card);
+  });
+}
+
+function openClientProfile(clientId) {
+  selectedClientId = clientId;
+  const client = state.clients.find(c => c.id === clientId);
+  if (!client) return;
+  
+  // Toggle visibility
+  document.getElementById('clients-main-panel').style.display = 'none';
+  document.getElementById('client-profile-panel').style.display = 'block';
+  
+  // Populate profile fields
+  document.getElementById('profile-client-name').textContent = client.name;
+  document.getElementById('profile-client-company').textContent = client.company;
+  document.getElementById('profile-client-email').textContent = client.email;
+  document.getElementById('profile-client-phone').textContent = client.phone || 'N/A';
+  document.getElementById('profile-client-address').textContent = client.address || 'N/A';
+  document.getElementById('profile-client-tax').textContent = client.taxId || 'N/A';
+  document.getElementById('profile-client-notes').textContent = client.notes || 'No client notes listed.';
+  
+  // Run financials for specific client
+  const invoices = state.invoices.filter(i => i.clientId === clientId);
+  const totalBilled = invoices.reduce((sum, inv) => sum + Number(inv.totals.total), 0);
+  
+  const payments = state.payments.filter(p => {
+    const inv = state.invoices.find(i => i.id === p.invoiceId);
+    return inv && inv.clientId === clientId;
+  });
+  const totalPaid = payments.reduce((sum, p) => sum + Number(p.amount), 0);
+  const pendingAmount = Math.max(0, totalBilled - totalPaid);
+  
+  const proposals = state.proposals.filter(p => p.clientId === clientId);
+  
+  document.getElementById('profile-client-total-billed').textContent = formatCurr(totalBilled);
+  document.getElementById('profile-client-total-paid').textContent = formatCurr(totalPaid);
+  document.getElementById('profile-client-total-pending').textContent = formatCurr(pendingAmount);
+  document.getElementById('profile-client-proposals-count').textContent = `${proposals.length} Sent`;
+  
+  // Build client invoices table list
+  const invTbody = document.getElementById('profile-client-invoices-list');
+  invTbody.innerHTML = '';
+  
+  if (invoices.length === 0) {
+    invTbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No invoices generated for this client.</td></tr>`;
+  } else {
+    invoices.forEach(inv => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="previewInvoice('${inv.id}')">${inv.number}</td>
+        <td>${inv.date}</td>
+        <td>${inv.dueDate}</td>
+        <td>${formatCurr(inv.totals.total, inv.currency)}</td>
+        <td><span class="badge badge-${inv.status.toLowerCase()}">${inv.status}</span></td>
+      `;
+      invTbody.appendChild(tr);
+    });
+  }
+  
+  // Build client payment history table list
+  const payTbody = document.getElementById('profile-client-payments-list');
+  payTbody.innerHTML = '';
+  
+  if (payments.length === 0) {
+    payTbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No payments recorded.</td></tr>`;
+  } else {
+    payments.forEach(p => {
+      const inv = state.invoices.find(i => i.id === p.invoiceId);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${p.date}</td>
+        <td style="color: var(--success); font-weight: 600;">+ ${formatCurr(p.amount, inv ? inv.currency : null)}</td>
+        <td>${p.method}</td>
+        <td><code>${p.reference || 'N/A'}</code></td>
+      `;
+      payTbody.appendChild(tr);
+    });
+  }
+}
+
+// ==========================================
+// ITEMS DATABASE
+// ==========================================
+
+function renderItems() {
+  const search = document.getElementById('item-search').value.toLowerCase();
+  const tbody = document.getElementById('items-list-body');
+  tbody.innerHTML = '';
+  
+  const filtered = state.items.filter(item => 
+    item.name.toLowerCase().includes(search) || 
+    (item.sku && item.sku.toLowerCase().includes(search)) ||
+    item.category.toLowerCase().includes(search)
+  );
+  
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No items / services found.</td></tr>`;
+    return;
+  }
+  
+  filtered.forEach(item => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-weight: 600;">${item.name}</td>
+      <td><code>${item.sku || 'N/A'}</code></td>
+      <td><span class="badge" style="background-color: hsla(225, 20%, 30%, 0.15); color: var(--text-primary);">${item.category}</span></td>
+      <td style="font-weight: 600;">${formatCurr(item.price)}</td>
+      <td>${item.taxRate}%</td>
+      <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${item.desc || 'No description.'}</td>
+      <td>
+        <div class="table-action-group">
+          <button class="btn btn-secondary btn-icon" onclick="editItem('${item.id}')" title="Edit Item"><i class="fa-solid fa-pen"></i></button>
+          <button class="btn btn-danger btn-icon" onclick="deleteItem('${item.id}')" title="Delete Item"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function deleteItem(itemId) {
+  if (confirm('Are you sure you want to delete this service/product item? This will not affect existing generated invoices.')) {
+    state.items = state.items.filter(i => i.id !== itemId);
+    saveState();
+    showToast('Product item removed from system.');
+    renderItems();
+  }
+}
+
+// ==========================================
+// INVOICES & PROPOSALS SHARED DYNAMIC ROWS HELPERS
+// ==========================================
+
+function createBuilderRow(tbodyId, rowData = null) {
+  const tbody = document.getElementById(tbodyId);
+  const rowId = 'row-' + Date.now() + Math.random().toString(36).substr(2, 4);
+  const tr = document.createElement('tr');
+  tr.id = rowId;
+  
+  // Options options options for items selection
+  let itemOptions = `<option value="custom" ${!rowData || !rowData.itemId ? 'selected' : ''}>-- Custom Item Rate --</option>`;
+  state.items.forEach(it => {
+    const isSelected = rowData && rowData.itemId === it.id ? 'selected' : '';
+    itemOptions += `<option value="${it.id}" ${isSelected}>${it.name}</option>`;
+  });
+  
+  tr.innerHTML = `
+    <td>
+      <select class="form-select builder-item-select" style="margin-bottom: 6px;">
+        ${itemOptions}
+      </select>
+      <input type="text" class="form-input builder-item-name" placeholder="Item or Service Name" required value="${rowData ? rowData.name : ''}">
+    </td>
+    <td>
+      <input type="number" class="form-input builder-item-qty" min="1" step="1" required value="${rowData ? rowData.qty : '1'}">
+    </td>
+    <td>
+      <input type="number" class="form-input builder-item-rate" min="0" step="0.01" required placeholder="0.00" value="${rowData ? rowData.rate : '0.00'}">
+    </td>
+    <td>
+      <input type="number" class="form-input builder-item-tax" min="0" max="100" step="0.01" value="${rowData ? rowData.tax : state.settings.defaultTaxRate}">
+    </td>
+    <td>
+      <input type="number" class="form-input builder-item-discount" min="0" max="100" step="0.1" value="${rowData ? rowData.discount : '0'}">
+    </td>
+    <td style="text-align: right; font-weight: 600; padding-top: 18px;" class="builder-item-row-total">
+      $0.00
+    </td>
+    <td style="text-align: center;">
+      <button type="button" class="btn btn-danger btn-icon" onclick="document.getElementById('${rowId}').remove(); calculateBuilderTotals('${tbodyId}');" style="margin-top: 4px;">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </td>
+  `;
+  
+  tbody.appendChild(tr);
+  
+  // Attach change listeners to update calculations dynamically
+  const select = tr.querySelector('.builder-item-select');
+  const nameInput = tr.querySelector('.builder-item-name');
+  const qtyInput = tr.querySelector('.builder-item-qty');
+  const rateInput = tr.querySelector('.builder-item-rate');
+  const taxInput = tr.querySelector('.builder-item-tax');
+  const discInput = tr.querySelector('.builder-item-discount');
+  
+  select.addEventListener('change', () => {
+    if (select.value !== 'custom') {
+      const it = state.items.find(i => i.id === select.value);
+      if (it) {
+        nameInput.value = it.name;
+        rateInput.value = it.price.toFixed(2);
+        taxInput.value = it.taxRate.toFixed(2);
+      }
+    }
+    calculateBuilderTotals(tbodyId);
+  });
+  
+  [qtyInput, rateInput, taxInput, discInput, nameInput].forEach(inp => {
+    inp.addEventListener('input', () => calculateBuilderTotals(tbodyId));
+  });
+  
+  calculateBuilderTotals(tbodyId);
+}
+
+function calculateBuilderTotals(tbodyId) {
+  const tbody = document.getElementById(tbodyId);
+  const rows = tbody.querySelectorAll('tr');
+  
+  let subtotal = 0;
+  let totalDiscount = 0;
+  let totalTax = 0;
+  
+  const isInvoice = tbodyId === 'builder-items-tbody';
+  const currency = document.getElementById(isInvoice ? 'builder-invoice-currency' : 'builder-proposal-currency').value;
+  
+  rows.forEach(tr => {
+    const qty = Number(tr.querySelector('.builder-item-qty').value) || 0;
+    const rate = Number(tr.querySelector('.builder-item-rate').value) || 0;
+    const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
+    const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
+    
+    const baseTotal = qty * rate;
+    const discAmount = baseTotal * (discount / 100);
+    const taxedBase = baseTotal - discAmount;
+    const taxAmount = taxedBase * (tax / 100);
+    const rowTotal = taxedBase + taxAmount;
+    
+    tr.querySelector('.builder-item-row-total').textContent = formatCurr(rowTotal, currency);
+    
+    subtotal += baseTotal;
+    totalDiscount += discAmount;
+    totalTax += taxAmount;
+  });
+  
+  const grandTotal = subtotal - totalDiscount + totalTax;
+  
+  const prefix = isInvoice ? 'builder-calc-' : 'proposal-builder-calc-';
+  document.getElementById(prefix + 'subtotal').textContent = formatCurr(subtotal, currency);
+  document.getElementById(prefix + 'discount').textContent = `- ${formatCurr(totalDiscount, currency)}`;
+  document.getElementById(prefix + 'tax').textContent = `+ ${formatCurr(totalTax, currency)}`;
+  document.getElementById(prefix + 'total').textContent = formatCurr(grandTotal, currency);
+}
+
+// ==========================================
+// INVOICES MANAGEMENT
+// ==========================================
+
+let activeInvoiceFilter = 'all';
+
+function renderInvoices() {
+  const search = document.getElementById('invoice-search').value.toLowerCase();
+  const tbody = document.getElementById('invoices-list-body');
+  tbody.innerHTML = '';
+  
+  let filtered = state.invoices;
+  
+  // Status tab filtering
+  if (activeInvoiceFilter !== 'all') {
+    filtered = filtered.filter(inv => inv.status.toLowerCase() === activeInvoiceFilter);
+  }
+  
+  // Search filtering
+  if (search) {
+    filtered = filtered.filter(inv => {
+      const client = state.clients.find(c => c.id === inv.clientId);
+      return inv.number.toLowerCase().includes(search) || 
+             (client && client.name.toLowerCase().includes(search)) ||
+             (client && client.company.toLowerCase().includes(search));
+    });
+  }
+  
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No invoices found under this state.</td></tr>`;
+    return;
+  }
+  
+  filtered.forEach(inv => {
+    const client = state.clients.find(c => c.id === inv.clientId);
+    const clientText = client ? `${client.name} (${client.company})` : 'Unknown Client';
+    
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="previewInvoice('${inv.id}')">${inv.number}</td>
+      <td>${clientText}</td>
+      <td>${inv.date}</td>
+      <td>${inv.dueDate}</td>
+      <td style="font-weight: 600;">${formatCurr(inv.totals.total, inv.currency)}</td>
+      <td><span class="badge badge-${inv.status.toLowerCase()}">${inv.status}</span></td>
+      <td>
+        <div class="table-action-group">
+          <button class="btn btn-secondary btn-icon" onclick="previewInvoice('${inv.id}')" title="Print/Preview PDF"><i class="fa-solid fa-file-lines"></i></button>
+          <button class="btn btn-secondary btn-icon" onclick="duplicateInvoice('${inv.id}')" title="Duplicate Invoice"><i class="fa-solid fa-clone"></i></button>
+          ${inv.status !== 'Paid' && inv.status !== 'Cancelled' ? `
+            <button class="btn btn-success btn-icon" onclick="triggerLogPaymentForInv('${inv.id}')" title="Log Payment"><i class="fa-solid fa-dollar-sign"></i></button>
+          ` : ''}
+          <button class="btn btn-secondary btn-icon" onclick="editInvoice('${inv.id}')" title="Edit Invoice"><i class="fa-solid fa-pen"></i></button>
+          <button class="btn btn-danger btn-icon" onclick="deleteInvoice('${inv.id}')" title="Delete Invoice"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function openInvoiceBuilder(invoiceId = null) {
+  document.getElementById('invoices-list-panel').style.display = 'none';
+  document.getElementById('invoice-builder-panel').style.display = 'block';
+  
+  const clientSelect = document.getElementById('builder-invoice-client');
+  clientSelect.innerHTML = `<option value="" disabled selected>Select Client</option>`;
+  state.clients.forEach(c => {
+    clientSelect.innerHTML += `<option value="${c.id}">${c.name} (${c.company})</option>`;
+  });
+  
+  const tbody = document.getElementById('builder-items-tbody');
+  tbody.innerHTML = '';
+  
+  if (invoiceId) {
+    // Edit Mode
+    const inv = state.invoices.find(i => i.id === invoiceId);
+    if (!inv) return;
+    
+    document.getElementById('invoice-builder-title').textContent = `Edit Invoice ${inv.number}`;
+    document.getElementById('builder-invoice-id').value = inv.id;
+    document.getElementById('builder-invoice-number').value = inv.number;
+    document.getElementById('builder-invoice-client').value = inv.clientId;
+    document.getElementById('builder-invoice-currency').value = inv.currency;
+    document.getElementById('builder-invoice-date').value = inv.date;
+    document.getElementById('builder-invoice-due-date').value = inv.dueDate;
+    document.getElementById('builder-invoice-notes').value = inv.notes || '';
+    
+    // Load rows
+    inv.items.forEach(item => {
+      createBuilderRow('builder-items-tbody', item);
+    });
+  } else {
+    // New Mode
+    document.getElementById('invoice-builder-title').textContent = 'Create Invoice';
+    document.getElementById('builder-invoice-id').value = '';
+    
+    const prefix = state.settings.invoicePrefix || 'INV-';
+    const num = state.settings.nextInvoiceNumber || 1001;
+    document.getElementById('builder-invoice-number').value = prefix + num;
+    document.getElementById('builder-invoice-currency').value = state.settings.defaultCurrency;
+    
+    const today = new Date().toISOString().substring(0, 10);
+    document.getElementById('builder-invoice-date').value = today;
+    
+    const due = new Date();
+    due.setDate(due.getDate() + 30);
+    document.getElementById('builder-invoice-due-date').value = due.toISOString().substring(0, 10);
+    
+    document.getElementById('builder-invoice-notes').value = '';
+    
+    // Create initial row
+    createBuilderRow('builder-items-tbody');
+  }
+}
+
+function handleInvoiceSubmit(isDraft = false) {
+  const invId = document.getElementById('builder-invoice-id').value;
+  const num = document.getElementById('builder-invoice-number').value;
+  const clientId = document.getElementById('builder-invoice-client').value;
+  const currency = document.getElementById('builder-invoice-currency').value;
+  const date = document.getElementById('builder-invoice-date').value;
+  const dueDate = document.getElementById('builder-invoice-due-date').value;
+  const notes = document.getElementById('builder-invoice-notes').value;
+  
+  if (!clientId) {
+    showToast('Please select a client.', 'error');
+    return;
+  }
+  
+  const tbody = document.getElementById('builder-items-tbody');
+  const rows = tbody.querySelectorAll('tr');
+  if (rows.length === 0) {
+    showToast('Please add at least one line item to the invoice.', 'error');
+    return;
+  }
+  
+  const items = [];
+  let subtotal = 0;
+  let discountAmount = 0;
+  let taxAmount = 0;
+  
+  for (let i = 0; i < rows.length; i++) {
+    const tr = rows[i];
+    const select = tr.querySelector('.builder-item-select');
+    const name = tr.querySelector('.builder-item-name').value;
+    const qty = Number(tr.querySelector('.builder-item-qty').value) || 0;
+    const rate = Number(tr.querySelector('.builder-item-rate').value) || 0;
+    const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
+    const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
+    
+    if (!name) {
+      showToast('Please enter an item name for all rows.', 'error');
+      return;
+    }
+    
+    const rowBase = qty * rate;
+    const rowDisc = rowBase * (discount / 100);
+    const rowTax = (rowBase - rowDisc) * (tax / 100);
+    
+    subtotal += rowBase;
+    discountAmount += rowDisc;
+    taxAmount += rowTax;
+    
+    items.push({
+      itemId: select.value === 'custom' ? null : select.value,
+      name: name,
+      qty: qty,
+      rate: rate,
+      tax: tax,
+      discount: discount
+    });
+  }
+  
+  const total = subtotal - discountAmount + taxAmount;
+  
+  // Decide status
+  let status = isDraft ? 'Draft' : 'Unpaid';
+  // Check if editing existing and preserving Paid state
+  if (invId) {
+    const existing = state.invoices.find(i => i.id === invId);
+    if (existing && existing.status === 'Paid') {
+      status = 'Paid';
+    }
+  }
+  
+  const invoiceData = {
+    id: invId || makeId('inv'),
+    number: num,
+    clientId: clientId,
+    date: date,
+    dueDate: dueDate,
+    currency: currency,
+    status: status,
+    notes: notes,
+    items: items,
+    totals: { subtotal, discountAmount, taxAmount, total }
+  };
+  
+  if (invId) {
+    // Update
+    const idx = state.invoices.findIndex(i => i.id === invId);
+    state.invoices[idx] = invoiceData;
+    logActivity('created', `Updated Invoice ${num}`);
+    showToast(`Invoice ${num} updated successfully.`);
+  } else {
+    // Insert
+    state.invoices.push(invoiceData);
+    // Increment config
+    state.settings.nextInvoiceNumber++;
+    logActivity('created', `Created Invoice ${num} for ${state.clients.find(c => c.id === clientId).name}`);
+    showToast(`Invoice ${num} generated successfully.`);
+  }
+  
+  saveState();
+  switchView('invoices');
+}
+
+function duplicateInvoice(invoiceId) {
+  const orig = state.invoices.find(i => i.id === invoiceId);
+  if (!orig) return;
+  
+  const prefix = state.settings.invoicePrefix || 'INV-';
+  const numVal = state.settings.nextInvoiceNumber || 1001;
+  const num = prefix + numVal;
+  
+  const clone = JSON.parse(JSON.stringify(orig));
+  clone.id = makeId('inv');
+  clone.number = num;
+  clone.status = 'Draft';
+  clone.date = new Date().toISOString().substring(0, 10);
+  
+  state.invoices.push(clone);
+  state.settings.nextInvoiceNumber++;
+  saveState();
+  
+  logActivity('created', `Duplicated Invoice ${orig.number} to new Draft ${num}`);
+  showToast(`Duplicated into draft ${num}.`);
+  renderInvoices();
+}
+
+function editInvoice(invoiceId) {
+  openInvoiceBuilder(invoiceId);
+}
+
+function deleteInvoice(invoiceId) {
+  const inv = state.invoices.find(i => i.id === invoiceId);
+  if (!inv) return;
+  
+  if (confirm(`Are you sure you want to delete Invoice ${inv.number}? This will also delete any payment logs pointing to this invoice.`)) {
+    state.invoices = state.invoices.filter(i => i.id !== invoiceId);
+    state.payments = state.payments.filter(p => p.invoiceId !== invoiceId);
+    saveState();
+    
+    logActivity('created', `Deleted Invoice ${inv.number}`);
+    showToast(`Invoice ${inv.number} deleted.`);
+    renderInvoices();
+  }
+}
+
+function triggerLogPaymentForInv(invoiceId) {
+  openModal('modal-payment');
+  
+  const select = document.getElementById('modal-payment-invoice');
+  select.innerHTML = '';
+  
+  state.invoices.forEach(inv => {
+    if (inv.status !== 'Paid' && inv.status !== 'Cancelled') {
+      const client = state.clients.find(c => c.id === inv.clientId);
+      const clientName = client ? client.name : 'Unknown';
+      
+      const paidAmt = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+      const bal = inv.totals.total - paidAmt;
+      
+      const isSelected = inv.id === invoiceId ? 'selected' : '';
+      select.innerHTML += `<option value="${inv.id}" ${isSelected} data-bal="${bal}">${inv.number} - ${clientName} (Bal: ${formatCurr(bal, inv.currency)})</option>`;
+    }
+  });
+  
+  // Set default amount
+  updateLogPaymentBalanceHint();
+  document.getElementById('modal-payment-date').value = new Date().toISOString().substring(0, 10);
+}
+
+// ==========================================
+// PROPOSALS MANAGEMENT
+// ==========================================
+
+let activeProposalFilter = 'all';
+
+function renderProposals() {
+  const search = document.getElementById('proposal-search').value.toLowerCase();
+  const tbody = document.getElementById('proposals-list-body');
+  tbody.innerHTML = '';
+  
+  let filtered = state.proposals;
+  
+  if (activeProposalFilter !== 'all') {
+    filtered = filtered.filter(p => p.status.toLowerCase() === activeProposalFilter);
+  }
+  
+  if (search) {
+    filtered = filtered.filter(p => {
+      const client = state.clients.find(c => c.id === p.clientId);
+      return p.number.toLowerCase().includes(search) || 
+             (client && client.name.toLowerCase().includes(search)) ||
+             (client && client.company.toLowerCase().includes(search));
+    });
+  }
+  
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No proposals found.</td></tr>`;
+    return;
+  }
+  
+  filtered.forEach(p => {
+    const client = state.clients.find(c => c.id === p.clientId);
+    const clientText = client ? `${client.name} (${client.company})` : 'Unknown Client';
+    
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="previewProposal('${p.id}')">${p.number}</td>
+      <td>${clientText}</td>
+      <td>${p.date}</td>
+      <td>${p.expiryDate}</td>
+      <td style="font-weight: 600;">${formatCurr(p.totals.total, p.currency)}</td>
+      <td><span class="badge badge-${p.status.toLowerCase()}">${p.status}</span></td>
+      <td>
+        <div class="table-action-group">
+          <button class="btn btn-secondary btn-icon" onclick="previewProposal('${p.id}')" title="Print/Preview PDF"><i class="fa-solid fa-file-lines"></i></button>
+          ${p.status === 'Accepted' ? `
+            <button class="btn btn-success btn-icon" onclick="convertProposalToInvoice('${p.id}')" title="Convert to Invoice"><i class="fa-solid fa-exchange"></i></button>
+          ` : ''}
+          <button class="btn btn-secondary btn-icon" onclick="editProposal('${p.id}')" title="Edit Proposal"><i class="fa-solid fa-pen"></i></button>
+          <button class="btn btn-secondary btn-icon" onclick="setProposalStatus('${p.id}', 'Accepted')" title="Mark Accepted" style="color: var(--success);"><i class="fa-solid fa-check"></i></button>
+          <button class="btn btn-secondary btn-icon" onclick="setProposalStatus('${p.id}', 'Rejected')" title="Mark Rejected" style="color: var(--danger);"><i class="fa-solid fa-xmark"></i></button>
+          <button class="btn btn-danger btn-icon" onclick="deleteProposal('${p.id}')" title="Delete Proposal"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function openProposalBuilder(proposalId = null) {
+  document.getElementById('proposals-list-panel').style.display = 'none';
+  document.getElementById('proposal-builder-panel').style.display = 'block';
+  
+  const clientSelect = document.getElementById('builder-proposal-client');
+  clientSelect.innerHTML = `<option value="" disabled selected>Select Client</option>`;
+  state.clients.forEach(c => {
+    clientSelect.innerHTML += `<option value="${c.id}">${c.name} (${c.company})</option>`;
+  });
+  
+  const tbody = document.getElementById('proposal-builder-items-tbody');
+  tbody.innerHTML = '';
+  
+  if (proposalId) {
+    const prop = state.proposals.find(p => p.id === proposalId);
+    if (!prop) return;
+    
+    document.getElementById('proposal-builder-title').textContent = `Edit Proposal ${prop.number}`;
+    document.getElementById('builder-proposal-id').value = prop.id;
+    document.getElementById('builder-proposal-number').value = prop.number;
+    document.getElementById('builder-proposal-client').value = prop.clientId;
+    document.getElementById('builder-proposal-currency').value = prop.currency;
+    document.getElementById('builder-proposal-date').value = prop.date;
+    document.getElementById('builder-proposal-expiry').value = prop.expiryDate;
+    document.getElementById('builder-proposal-terms').value = prop.terms || '';
+    
+    prop.items.forEach(item => {
+      createBuilderRow('proposal-builder-items-tbody', item);
+    });
+  } else {
+    document.getElementById('proposal-builder-title').textContent = 'Create Proposal';
+    document.getElementById('builder-proposal-id').value = '';
+    
+    const prefix = state.settings.proposalPrefix || 'PROP-';
+    const numVal = state.settings.nextProposalNumber || 501;
+    document.getElementById('builder-proposal-number').value = prefix + numVal;
+    document.getElementById('builder-proposal-currency').value = state.settings.defaultCurrency;
+    
+    const today = new Date().toISOString().substring(0, 10);
+    document.getElementById('builder-proposal-date').value = today;
+    
+    const exp = new Date();
+    exp.setDate(exp.getDate() + 15);
+    document.getElementById('builder-proposal-expiry').value = exp.toISOString().substring(0, 10);
+    
+    document.getElementById('builder-proposal-terms').value = '';
+    
+    createBuilderRow('proposal-builder-items-tbody');
+  }
+}
+
+function handleProposalSubmit(isDraft = false) {
+  const propId = document.getElementById('builder-proposal-id').value;
+  const num = document.getElementById('builder-proposal-number').value;
+  const clientId = document.getElementById('builder-proposal-client').value;
+  const currency = document.getElementById('builder-proposal-currency').value;
+  const date = document.getElementById('builder-proposal-date').value;
+  const expiryDate = document.getElementById('builder-proposal-expiry').value;
+  const terms = document.getElementById('builder-proposal-terms').value;
+  
+  if (!clientId) {
+    showToast('Please select a client.', 'error');
+    return;
+  }
+  
+  const tbody = document.getElementById('proposal-builder-items-tbody');
+  const rows = tbody.querySelectorAll('tr');
+  if (rows.length === 0) {
+    showToast('Please add at least one line item.', 'error');
+    return;
+  }
+  
+  const items = [];
+  let subtotal = 0;
+  let discountAmount = 0;
+  let taxAmount = 0;
+  
+  for (let i = 0; i < rows.length; i++) {
+    const tr = rows[i];
+    const select = tr.querySelector('.builder-item-select');
+    const name = tr.querySelector('.builder-item-name').value;
+    const qty = Number(tr.querySelector('.builder-item-qty').value) || 0;
+    const rate = Number(tr.querySelector('.builder-item-rate').value) || 0;
+    const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
+    const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
+    
+    if (!name) {
+      showToast('Please enter an item name.', 'error');
+      return;
+    }
+    
+    const rowBase = qty * rate;
+    const rowDisc = rowBase * (discount / 100);
+    const rowTax = (rowBase - rowDisc) * (tax / 100);
+    
+    subtotal += rowBase;
+    discountAmount += rowDisc;
+    taxAmount += rowTax;
+    
+    items.push({
+      itemId: select.value === 'custom' ? null : select.value,
+      name: name,
+      qty: qty,
+      rate: rate,
+      tax: tax,
+      discount: discount
+    });
+  }
+  
+  const total = subtotal - discountAmount + taxAmount;
+  
+  let status = isDraft ? 'Draft' : 'Sent';
+  if (propId) {
+    const existing = state.proposals.find(p => p.id === propId);
+    if (existing) status = existing.status;
+  }
+  
+  const proposalData = {
+    id: propId || makeId('prop'),
+    number: num,
+    clientId: clientId,
+    date: date,
+    expiryDate: expiryDate,
+    currency: currency,
+    status: status,
+    terms: terms,
+    items: items,
+    totals: { subtotal, discountAmount, taxAmount, total }
+  };
+  
+  if (propId) {
+    const idx = state.proposals.findIndex(p => p.id === propId);
+    state.proposals[idx] = proposalData;
+    logActivity('proposal', `Updated Proposal ${num}`);
+    showToast(`Proposal ${num} updated.`);
+  } else {
+    state.proposals.push(proposalData);
+    state.settings.nextProposalNumber++;
+    logActivity('proposal', `Created Proposal ${num} for ${state.clients.find(c => c.id === clientId).name}`);
+    showToast(`Proposal ${num} sent successfully.`);
+  }
+  
+  saveState();
+  switchView('proposals');
+}
+
+function setProposalStatus(proposalId, newStatus) {
+  const prop = state.proposals.find(p => p.id === proposalId);
+  if (!prop) return;
+  
+  prop.status = newStatus;
+  saveState();
+  
+  logActivity('proposal', `Proposal ${prop.number} marked as ${newStatus}`);
+  showToast(`Proposal status updated to ${newStatus}`);
+  renderProposals();
+}
+
+function convertProposalToInvoice(proposalId) {
+  const prop = state.proposals.find(p => p.id === proposalId);
+  if (!prop) return;
+  
+  const prefix = state.settings.invoicePrefix || 'INV-';
+  const numVal = state.settings.nextInvoiceNumber || 1001;
+  const num = prefix + numVal;
+  
+  // Clone totals & items structure
+  const inv = {
+    id: makeId('inv'),
+    number: num,
+    clientId: prop.clientId,
+    date: new Date().toISOString().substring(0, 10),
+    dueDate: new Date(Date.now() + 30*24*60*60*1000).toISOString().substring(0, 10),
+    currency: prop.currency,
+    status: 'Unpaid',
+    notes: `Converted from Proposal ${prop.number}.\n\nTerms: ${prop.terms || ''}`,
+    items: JSON.parse(JSON.stringify(prop.items)),
+    totals: JSON.parse(JSON.stringify(prop.totals))
+  };
+  
+  state.invoices.push(inv);
+  state.settings.nextInvoiceNumber++;
+  
+  // Update proposal status
+  prop.status = 'Accepted';
+  
+  saveState();
+  
+  logActivity('created', `Converted Proposal ${prop.number} → Invoice ${num}`);
+  showToast(`Proposal ${prop.number} converted to Invoice ${num}!`);
+  switchView('invoices');
+}
+
+function editProposal(proposalId) {
+  openProposalBuilder(proposalId);
+}
+
+function deleteProposal(proposalId) {
+  const prop = state.proposals.find(p => p.id === proposalId);
+  if (!prop) return;
+  
+  if (confirm(`Are you sure you want to delete Proposal ${prop.number}?`)) {
+    state.proposals = state.proposals.filter(p => p.id !== proposalId);
+    saveState();
+    logActivity('proposal', `Deleted Proposal ${prop.number}`);
+    showToast(`Proposal ${prop.number} deleted.`);
+    renderProposals();
+  }
+}
+
+// ==========================================
+// PAYMENT TRACKING LEDGER
+// ==========================================
+
+function renderPayments() {
+  const search = document.getElementById('payment-search').value.toLowerCase();
+  const tbody = document.getElementById('payments-list-body');
+  tbody.innerHTML = '';
+  
+  const filtered = state.payments.filter(p => {
+    const inv = state.invoices.find(i => i.id === p.invoiceId);
+    const client = inv ? state.clients.find(c => c.id === inv.clientId) : null;
+    
+    return (inv && inv.number.toLowerCase().includes(search)) ||
+           (client && client.name.toLowerCase().includes(search)) ||
+           (client && client.company.toLowerCase().includes(search)) ||
+           p.method.toLowerCase().includes(search) ||
+           (p.reference && p.reference.toLowerCase().includes(search));
+  });
+  
+  // Calculate payments metrics
+  let totalPaid = 0;
+  let totalPending = 0;
+  
+  state.payments.forEach(p => {
+    totalPaid += Number(p.amount);
+  });
+  
+  state.invoices.forEach(inv => {
+    if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
+      const invPaid = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+      totalPending += Math.max(0, inv.totals.total - invPaid);
+    }
+  });
+  
+  const totalBilled = totalPaid + totalPending;
+  const colRate = totalBilled > 0 ? ((totalPaid / totalBilled) * 100).toFixed(1) : '100.0';
+  
+  document.getElementById('payments-metric-total-paid').textContent = formatCurr(totalPaid);
+  document.getElementById('payments-metric-total-pending').textContent = formatCurr(totalPending);
+  document.getElementById('payments-metric-total-billed').textContent = formatCurr(totalBilled);
+  document.getElementById('payments-metric-collection-rate').textContent = `${colRate}%`;
+  
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No payment records logged.</td></tr>`;
+    return;
+  }
+  
+  filtered.forEach(p => {
+    const inv = state.invoices.find(i => i.id === p.invoiceId);
+    const client = inv ? state.clients.find(c => c.id === inv.clientId) : null;
+    
+    const clientText = client ? `${client.name} (${client.company})` : 'Unknown Client';
+    const invText = inv ? inv.number : 'Unknown Invoice';
+    
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${p.date}</td>
+      <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="previewInvoice('${p.invoiceId}')">${invText}</td>
+      <td>${clientText}</td>
+      <td style="color: var(--success); font-weight: 600;">${formatCurr(p.amount, inv ? inv.currency : null)}</td>
+      <td>${p.method}</td>
+      <td><code>${p.reference || 'N/A'}</code></td>
+      <td>
+        <button class="btn btn-danger btn-icon" onclick="deletePayment('${p.id}')" title="Delete Receipt"><i class="fa-solid fa-trash"></i></button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function updateLogPaymentBalanceHint() {
+  const select = document.getElementById('modal-payment-invoice');
+  const amountInput = document.getElementById('modal-payment-amount');
+  const hintEl = document.getElementById('modal-payment-outstanding-hint');
+  
+  if (select.selectedIndex >= 0) {
+    const opt = select.options[select.selectedIndex];
+    const bal = opt.getAttribute('data-bal');
+    amountInput.value = Number(bal).toFixed(2);
+    hintEl.textContent = `Max unpaid balance: $${Number(bal).toFixed(2)}`;
+  }
+}
+
+function handlePaymentSubmit() {
+  const invoiceId = document.getElementById('modal-payment-invoice').value;
+  const amount = Number(document.getElementById('modal-payment-amount').value);
+  const date = document.getElementById('modal-payment-date').value;
+  const method = document.getElementById('modal-payment-method').value;
+  const ref = document.getElementById('modal-payment-ref').value;
+  
+  if (!invoiceId) {
+    showToast('Please select a valid invoice.', 'error');
+    return;
+  }
+  
+  const inv = state.invoices.find(i => i.id === invoiceId);
+  if (!inv) return;
+  
+  const paidOnInv = state.payments.filter(p => p.invoiceId === invoiceId).reduce((sum, p) => sum + Number(p.amount), 0);
+  const remainingBal = inv.totals.total - paidOnInv;
+  
+  if (amount <= 0 || amount > (remainingBal + 0.01)) {
+    showToast(`Payment must be positive and not exceed outstanding balance of ${formatCurr(remainingBal, inv.currency)}`, 'error');
+    return;
+  }
+  
+  const pData = {
+    id: makeId('pay'),
+    invoiceId: invoiceId,
+    date: date,
+    amount: amount,
+    method: method,
+    reference: ref
+  };
+  
+  state.payments.push(pData);
+  
+  // Recalculate invoice status
+  const finalPaid = paidOnInv + amount;
+  if (finalPaid >= (inv.totals.total - 0.01)) {
+    inv.status = 'Paid';
+  } else {
+    inv.status = 'Partially Paid';
+  }
+  
+  saveState();
+  closeModal('modal-payment');
+  
+  const client = state.clients.find(c => c.id === inv.clientId);
+  logActivity('paid', `${client ? client.name : 'Client'} paid ${formatCurr(amount, inv.currency)} on Invoice ${inv.number}`);
+  showToast(`Recorded payment of ${formatCurr(amount, inv.currency)} against ${inv.number}`);
+  
+  refreshCurrentPane();
+}
+
+function deletePayment(paymentId) {
+  const pay = state.payments.find(p => p.id === paymentId);
+  if (!pay) return;
+  
+  if (confirm('Are you sure you want to delete this payment receipt? This will revert the paid status on the invoice.')) {
+    state.payments = state.payments.filter(p => p.id !== paymentId);
+    
+    // Recalculate invoice status
+    const inv = state.invoices.find(i => i.id === pay.invoiceId);
+    if (inv) {
+      const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+      if (paidOnInv <= 0) {
+        // If invoice date is past today, flag overdue, otherwise unpaid
+        const due = new Date(inv.dueDate);
+        const today = new Date();
+        inv.status = (due < today) ? 'Overdue' : 'Unpaid';
+      } else {
+        inv.status = 'Partially Paid';
+      }
+    }
+    
+    saveState();
+    showToast('Payment transaction log reverted.');
+    renderPayments();
+  }
+}
+
+// ==========================================
+// REPORTS ANALYTICS
+// ==========================================
+
+function renderReports() {
+  // 1. Monthly Revenue Chart (Bar/Line)
+  const ctxRevenue = document.getElementById('reports-revenue-chart').getContext('2d');
+  if (charts.reportsRevenue) charts.reportsRevenue.destroy();
+  
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthlyData = new Array(12).fill(0);
+  
+  state.payments.forEach(p => {
+    const d = new Date(p.date);
+    if (!isNaN(d.getTime())) monthlyData[d.getMonth()] += Number(p.amount);
+  });
+  
+  charts.reportsRevenue = new Chart(ctxRevenue, {
+    type: 'bar',
+    data: {
+      labels: months,
+      datasets: [{
+        label: 'Collected Payments',
+        data: monthlyData,
+        backgroundColor: 'hsl(255, 75%, 65%)',
+        borderColor: 'hsl(255, 75%, 65%)',
+        borderWidth: 1,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        y: {
+          grid: { color: 'rgba(255, 255, 255, 0.05)' },
+          ticks: { color: 'hsl(225, 15%, 70%)', font: { family: 'Outfit' } }
+        },
+        x: {
+          grid: { display: false },
+          ticks: { color: 'hsl(225, 15%, 70%)', font: { family: 'Outfit' } }
+        }
+      }
+    }
+  });
+  
+  // 2. Client Contributions Pie Chart
+  const ctxClient = document.getElementById('reports-client-chart').getContext('2d');
+  if (charts.reportsClient) charts.reportsClient.destroy();
+  
+  const clientRevenueMap = {};
+  state.clients.forEach(c => { clientRevenueMap[c.id] = { name: c.company, amt: 0 }; });
+  
+  state.payments.forEach(p => {
+    const inv = state.invoices.find(i => i.id === p.invoiceId);
+    if (inv && clientRevenueMap[inv.clientId]) {
+      clientRevenueMap[inv.clientId].amt += Number(p.amount);
+    }
+  });
+  
+  const clientLabels = [];
+  const clientData = [];
+  Object.values(clientRevenueMap).forEach(val => {
+    if (val.amt > 0) {
+      clientLabels.push(val.name);
+      clientData.push(val.amt);
+    }
+  });
+  
+  charts.reportsClient = new Chart(ctxClient, {
+    type: 'pie',
+    data: {
+      labels: clientLabels.length > 0 ? clientLabels : ['No data'],
+      datasets: [{
+        data: clientData.length > 0 ? clientData : [1],
+        backgroundColor: [
+          'hsl(255, 75%, 65%)',
+          'hsl(142, 70%, 45%)',
+          'hsl(199, 89%, 48%)',
+          'hsl(38, 92%, 50%)',
+          'hsl(280, 80%, 55%)'
+        ],
+        borderWidth: 1,
+        borderColor: 'var(--bg-base)'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#fff', font: { family: 'Outfit', size: 11 } } }
+      }
+    }
+  });
+  
+  // 3. Invoice States Doughnut
+  const ctxInvoice = document.getElementById('reports-invoice-chart').getContext('2d');
+  if (charts.reportsInvoice) charts.reportsInvoice.destroy();
+  
+  const counts = { Paid: 0, Unpaid: 0, Overdue: 0, Draft: 0, Cancelled: 0 };
+  state.invoices.forEach(inv => {
+    if (counts[inv.status] !== undefined) counts[inv.status]++;
+  });
+  
+  charts.reportsInvoice = new Chart(ctxInvoice, {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(counts),
+      datasets: [{
+        data: Object.values(counts),
+        backgroundColor: [
+          'hsl(142, 70%, 45%)',
+          'hsl(38, 92%, 50%)',
+          'hsl(0, 84%, 60%)',
+          'hsla(225, 20%, 30%, 0.4)',
+          'hsl(225, 12%, 48%)'
+        ],
+        borderWidth: 1,
+        borderColor: 'var(--bg-base)'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#fff', font: { family: 'Outfit', size: 11 } } }
+      }
+    }
+  });
+  
+  // 4. Proposal Acceptance
+  const ctxProposal = document.getElementById('reports-proposal-chart').getContext('2d');
+  if (charts.reportsProposal) charts.reportsProposal.destroy();
+  
+  const propCounts = { Draft: 0, Sent: 0, Accepted: 0, Rejected: 0 };
+  state.proposals.forEach(p => {
+    if (propCounts[p.status] !== undefined) propCounts[p.status]++;
+  });
+  
+  charts.reportsProposal = new Chart(ctxProposal, {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(propCounts),
+      datasets: [{
+        data: Object.values(propCounts),
+        backgroundColor: [
+          'hsla(225, 20%, 30%, 0.4)',
+          'hsl(199, 89%, 48%)',
+          'hsl(142, 70%, 45%)',
+          'hsl(0, 84%, 60%)'
+        ],
+        borderWidth: 1,
+        borderColor: 'var(--bg-base)'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#fff', font: { family: 'Outfit', size: 11 } } }
+      }
+    }
+  });
+}
+
+// ==========================================
+// SETTINGS RENDERING
+// ==========================================
+
+function renderSettings() {
+  const s = state.settings;
+  
+  // Company Form
+  document.getElementById('settings-company-name').value = s.companyName;
+  document.getElementById('settings-company-email').value = s.companyEmail;
+  document.getElementById('settings-company-phone').value = s.companyPhone || '';
+  document.getElementById('settings-company-address').value = s.companyAddress;
+  document.getElementById('settings-company-tax').value = s.companyTaxId || '';
+  
+  // Format Form
+  document.getElementById('settings-invoice-prefix').value = s.invoicePrefix || 'INV-';
+  document.getElementById('settings-invoice-number').value = s.nextInvoiceNumber || 1001;
+  document.getElementById('settings-proposal-prefix').value = s.proposalPrefix || 'PROP-';
+  document.getElementById('settings-proposal-number').value = s.nextProposalNumber || 501;
+  document.getElementById('settings-default-tax').value = s.defaultTaxRate || 0;
+  document.getElementById('settings-default-currency').value = s.defaultCurrency || 'USD';
+  
+  // Email Form
+  document.getElementById('settings-email-template-invoice').value = s.emailTemplateInvoice;
+  document.getElementById('settings-email-template-proposal').value = s.emailTemplateProposal;
+  document.getElementById('settings-email-template-reminder').value = s.emailTemplateReminder;
+}
+
+// ==========================================
+// DOCUMENTS PREVIEW SHEET & PDF GENERATOR
+// ==========================================
+
+let previewingDocType = 'invoice'; // 'invoice' or 'proposal'
+let previewingDocId = null;
+
+function previewInvoice(invoiceId) {
+  previewingDocType = 'invoice';
+  previewingDocId = invoiceId;
+  
+  const inv = state.invoices.find(i => i.id === invoiceId);
+  if (!inv) return;
+  
+  const client = state.clients.find(c => c.id === inv.clientId);
+  if (!client) return;
+  
+  const s = state.settings;
+  const logoText = s.companyName.split(' ').map(w => w[0]).join('').substring(0, 3).toUpperCase();
+  
+  // Compile items table rows
+  let rowsHtml = '';
+  inv.items.forEach((item, index) => {
+    const base = item.qty * item.rate;
+    const disc = base * (item.discount / 100);
+    const rowTax = (base - disc) * (item.tax / 100);
+    const rowTotal = base - disc + rowTax;
+    
+    rowsHtml += `
+      <tr>
+        <td>${index + 1}</td>
+        <td>
+          <div style="font-weight: 600;">${item.name}</div>
+        </td>
+        <td class="right">${item.qty}</td>
+        <td class="right">${formatCurr(item.rate, inv.currency)}</td>
+        <td class="right">${item.discount > 0 ? `${item.discount}%` : '-'}</td>
+        <td class="right">${item.tax > 0 ? `${item.tax}%` : '-'}</td>
+        <td class="right" style="font-weight: 600;">${formatCurr(rowTotal, inv.currency)}</td>
+      </tr>
+    `;
+  });
+  
+  const outstandingPaid = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+  const remainingBal = inv.totals.total - outstandingPaid;
+  
+  const container = document.getElementById('printable-document-content');
+  container.innerHTML = `
+    <div class="doc-header">
+      <div class="doc-logo-placeholder">${logoText}</div>
+      <div class="doc-info">
+        <h2>INVOICE</h2>
+        <div><strong>Invoice Number:</strong> ${inv.number}</div>
+        <div><strong>Issue Date:</strong> ${inv.date}</div>
+        <div><strong>Due Date:</strong> ${inv.dueDate}</div>
+        <div><strong>Status:</strong> <span class="badge badge-${inv.status.toLowerCase()}">${inv.status}</span></div>
+      </div>
+    </div>
+    
+    <div class="doc-details-row">
+      <div class="doc-from">
+        <h4>From</h4>
+        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">${s.companyName}</div>
+        <div style="white-space: pre-line;">${s.companyAddress}</div>
+        ${s.companyTaxId ? `<div><strong>Tax ID:</strong> ${s.companyTaxId}</div>` : ''}
+        <div><strong>Email:</strong> ${s.companyEmail}</div>
+        <div><strong>Phone:</strong> ${s.companyPhone || ''}</div>
+      </div>
+      
+      <div class="doc-bill-to">
+        <h4>Bill To</h4>
+        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">${client.name}</div>
+        <div style="font-weight: 600; color: #4a4a4a; margin-bottom: 4px;">${client.company}</div>
+        <div style="white-space: pre-line;">${client.address || 'No address provided.'}</div>
+        ${client.taxId ? `<div><strong>Client Tax ID:</strong> ${client.taxId}</div>` : ''}
+        <div><strong>Email:</strong> ${client.email}</div>
+      </div>
+    </div>
+    
+    <table class="doc-items-table">
+      <thead>
+        <tr>
+          <th style="width: 5%;">#</th>
+          <th style="width: 45%;">Service Line Details</th>
+          <th style="width: 8%;" class="right">Qty</th>
+          <th style="width: 12%;" class="right">Rate</th>
+          <th style="width: 10%;" class="right">Discount</th>
+          <th style="width: 10%;" class="right">Tax</th>
+          <th style="width: 15%;" class="right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+    
+    <div class="doc-totals">
+      <table class="doc-totals-table">
+        <tr>
+          <td class="label">Subtotal</td>
+          <td class="value">${formatCurr(inv.totals.subtotal, inv.currency)}</td>
+        </tr>
+        ${inv.totals.discountAmount > 0 ? `
+          <tr>
+            <td class="label">Discounts</td>
+            <td class="value" style="color: #c53030;">- ${formatCurr(inv.totals.discountAmount, inv.currency)}</td>
+          </tr>
+        ` : ''}
+        ${inv.totals.taxAmount > 0 ? `
+          <tr>
+            <td class="label">Tax Charges</td>
+            <td class="value">+ ${formatCurr(inv.totals.taxAmount, inv.currency)}</td>
+          </tr>
+        ` : ''}
+        <tr class="grand-total">
+          <td class="label">Grand Total</td>
+          <td class="value">${formatCurr(inv.totals.total, inv.currency)}</td>
+        </tr>
+        <tr>
+          <td class="label" style="padding-top: 8px;">Paid to Date</td>
+          <td class="value" style="color: #2f855a; padding-top: 8px; font-weight: 600;">${formatCurr(outstandingPaid, inv.currency)}</td>
+        </tr>
+        <tr style="font-weight: 700; font-size: 14px;">
+          <td class="label">Balance Due</td>
+          <td class="value" style="color: ${remainingBal > 0 ? '#b7791f' : '#2f855a'};">${formatCurr(remainingBal, inv.currency)}</td>
+        </tr>
+      </table>
+    </div>
+    
+    <div class="doc-notes">
+      <h5>Terms & Notes</h5>
+      <p style="white-space: pre-line;">${inv.notes || 'Payment terms: Net 30. Thank you for choosing Novarae Nexus.'}</p>
+    </div>
+  `;
+  
+  document.getElementById('modal-document-preview-title').textContent = `Invoice ${inv.number} Preview`;
+  openModal('modal-document-preview');
+}
+
+function previewProposal(proposalId) {
+  previewingDocType = 'proposal';
+  previewingDocId = proposalId;
+  
+  const prop = state.proposals.find(p => p.id === proposalId);
+  if (!prop) return;
+  
+  const client = state.clients.find(c => c.id === prop.clientId);
+  if (!client) return;
+  
+  const s = state.settings;
+  const logoText = s.companyName.split(' ').map(w => w[0]).join('').substring(0, 3).toUpperCase();
+  
+  let rowsHtml = '';
+  prop.items.forEach((item, index) => {
+    const base = item.qty * item.rate;
+    const disc = base * (item.discount / 100);
+    const rowTax = (base - disc) * (item.tax / 100);
+    const rowTotal = base - disc + rowTax;
+    
+    rowsHtml += `
+      <tr>
+        <td>${index + 1}</td>
+        <td>
+          <div style="font-weight: 600;">${item.name}</div>
+        </td>
+        <td class="right">${item.qty}</td>
+        <td class="right">${formatCurr(item.rate, prop.currency)}</td>
+        <td class="right">${item.discount > 0 ? `${item.discount}%` : '-'}</td>
+        <td class="right">${item.tax > 0 ? `${item.tax}%` : '-'}</td>
+        <td class="right" style="font-weight: 600;">${formatCurr(rowTotal, prop.currency)}</td>
+      </tr>
+    `;
+  });
+  
+  const container = document.getElementById('printable-document-content');
+  container.innerHTML = `
+    <div class="doc-header">
+      <div class="doc-logo-placeholder">${logoText}</div>
+      <div class="doc-info">
+        <h2>PROPOSAL</h2>
+        <div><strong>Proposal Number:</strong> ${prop.number}</div>
+        <div><strong>Proposal Date:</strong> ${prop.date}</div>
+        <div><strong>Expiry Date:</strong> ${prop.expiryDate}</div>
+        <div><strong>Status:</strong> <span class="badge badge-${prop.status.toLowerCase()}">${prop.status}</span></div>
+      </div>
+    </div>
+    
+    <div class="doc-details-row">
+      <div class="doc-from">
+        <h4>Prepared By</h4>
+        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">${s.companyName}</div>
+        <div style="white-space: pre-line;">${s.companyAddress}</div>
+        <div><strong>Email:</strong> ${s.companyEmail}</div>
+        <div><strong>Phone:</strong> ${s.companyPhone || ''}</div>
+      </div>
+      
+      <div class="doc-bill-to">
+        <h4>Prepared For</h4>
+        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">${client.name}</div>
+        <div style="font-weight: 600; color: #4a4a4a; margin-bottom: 4px;">${client.company}</div>
+        <div style="white-space: pre-line;">${client.address || 'No address provided.'}</div>
+        <div><strong>Email:</strong> ${client.email}</div>
+      </div>
+    </div>
+    
+    <table class="doc-items-table">
+      <thead>
+        <tr>
+          <th style="width: 5%;">#</th>
+          <th style="width: 45%;">Project Scope & deliverables</th>
+          <th style="width: 8%;" class="right">Qty</th>
+          <th style="width: 12%;" class="right">Rate</th>
+          <th style="width: 10%;" class="right">Discount</th>
+          <th style="width: 10%;" class="right">Tax</th>
+          <th style="width: 15%;" class="right">Estimated Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+    
+    <div class="doc-totals">
+      <table class="doc-totals-table">
+        <tr>
+          <td class="label">Subtotal</td>
+          <td class="value">${formatCurr(prop.totals.subtotal, prop.currency)}</td>
+        </tr>
+        ${prop.totals.discountAmount > 0 ? `
+          <tr>
+            <td class="label">Discounts</td>
+            <td class="value" style="color: #c53030;">- ${formatCurr(prop.totals.discountAmount, prop.currency)}</td>
+          </tr>
+        ` : ''}
+        ${prop.totals.taxAmount > 0 ? `
+          <tr>
+            <td class="label">Estimated Taxes</td>
+            <td class="value">+ ${formatCurr(prop.totals.taxAmount, prop.currency)}</td>
+          </tr>
+        ` : ''}
+        <tr class="grand-total">
+          <td class="label">Estimated Total</td>
+          <td class="value">${formatCurr(prop.totals.total, prop.currency)}</td>
+        </tr>
+      </table>
+    </div>
+    
+    <div class="doc-notes">
+      <h5>Terms & Scope of Work</h5>
+      <p style="white-space: pre-line;">${prop.terms || 'This proposal estimates project deliverables. Valid for 30 days.'}</p>
+    </div>
+  `;
+  
+  document.getElementById('modal-document-preview-title').textContent = `Proposal ${prop.number} Preview`;
+  openModal('modal-document-preview');
+}
+
+function handlePdfDownload() {
+  const element = document.getElementById('printable-document-content');
+  const filename = previewingDocType === 'invoice' 
+    ? `Invoice_${previewingDocId}.pdf` 
+    : `Proposal_${previewingDocId}.pdf`;
+  
+  const opt = {
+    margin:       10,
+    filename:     filename,
+    image:        { type: 'jpeg', quality: 0.98 },
+    html2canvas:  { scale: 2 },
+    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  };
+  
+  // Temporary style changes for nice rendering on PDF
+  element.style.boxShadow = 'none';
+  
+  html2pdf().set(opt).from(element).save().then(() => {
+    showToast(`PDF download initiated successfully!`);
+    element.style.boxShadow = 'var(--shadow-md)';
+  }).catch(err => {
+    console.error(err);
+    showToast('Failed to output PDF.', 'error');
+  });
+}
+
+function handlePrintAction() {
+  window.print();
+}
+
+function handleSendEmail() {
+  const s = state.settings;
+  let client = null;
+  let subject = '';
+  let emailBody = '';
+  let toEmail = '';
+
+  if (previewingDocType === 'invoice') {
+    const inv = state.invoices.find(i => i.id === previewingDocId);
+    if (!inv) return;
+    client = state.clients.find(c => c.id === inv.clientId);
+    if (!client) return;
+
+    toEmail = client.email;
+    subject = `Invoice ${inv.number} from ${s.companyName}`;
+    
+    // Replace template parameters
+    let template = s.emailTemplateInvoice || '';
+    emailBody = template
+      .replace(/{clientName}/g, client.name)
+      .replace(/{invoiceNumber}/g, inv.number)
+      .replace(/{invoiceAmount}/g, formatCurr(inv.totals.total, inv.currency))
+      .replace(/{dueDate}/g, inv.dueDate)
+      .replace(/{companyName}/g, s.companyName);
+
+  } else if (previewingDocType === 'proposal') {
+    const prop = state.proposals.find(p => p.id === previewingDocId);
+    if (!prop) return;
+    client = state.clients.find(c => c.id === prop.clientId);
+    if (!client) return;
+
+    toEmail = client.email;
+    subject = `Proposal ${prop.number} from ${s.companyName}`;
+
+    // Replace template parameters
+    let template = s.emailTemplateProposal || '';
+    emailBody = template
+      .replace(/{clientName}/g, client.name)
+      .replace(/{proposalNumber}/g, prop.number)
+      .replace(/{proposalAmount}/g, formatCurr(prop.totals.total, prop.currency))
+      .replace(/{expiryDate}/g, prop.expiryDate)
+      .replace(/{companyName}/g, s.companyName);
+  }
+
+  if (!toEmail) {
+    showToast('Client email not found.', 'error');
+    return;
+  }
+
+  // Compose Gmail Web URL
+  const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}`;
+  
+  // Open Gmail web compose in a new tab
+  window.open(gmailComposeUrl, '_blank');
+  showToast('Gmail compose tab opened!');
+}
+
+// ==========================================
+// FORM SUBMIT HANDLERS & MODAL EDIT POPULATORS
+// ==========================================
+
+function initForms() {
+  // 1. Client Form Submission
+  const clientForm = document.getElementById('modal-client-form');
+  clientForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = document.getElementById('modal-client-id').value;
+    const name = document.getElementById('modal-client-name').value;
+    const company = document.getElementById('modal-client-company').value;
+    const email = document.getElementById('modal-client-email').value;
+    const phone = document.getElementById('modal-client-phone').value;
+    const address = document.getElementById('modal-client-address').value;
+    const taxId = document.getElementById('modal-client-tax').value;
+    const notes = document.getElementById('modal-client-notes').value;
+    
+    if (id) {
+      // Edit mode
+      const idx = state.clients.findIndex(c => c.id === id);
+      state.clients[idx] = { id, name, company, email, phone, address, taxId, notes };
+      logActivity('client', `Updated profile for client: ${name} (${company})`);
+      showToast(`Updated profile for ${name}.`);
+    } else {
+      // Add mode
+      const newId = makeId('c');
+      state.clients.push({ id: newId, name, company, email, phone, address, taxId, notes });
+      logActivity('client', `Registered new client: ${name} (${company})`);
+      showToast(`Registered client ${name}!`);
+    }
+    
+    saveState();
+    closeModal('modal-client');
+    refreshCurrentPane();
+  });
+  
+  // 2. Product/Item Form Submission
+  const itemForm = document.getElementById('modal-item-form');
+  itemForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = document.getElementById('modal-item-id').value;
+    const name = document.getElementById('modal-item-name').value;
+    const sku = document.getElementById('modal-item-sku').value;
+    const category = document.getElementById('modal-item-category').value;
+    const price = Number(document.getElementById('modal-item-price').value);
+    const taxRate = Number(document.getElementById('modal-item-tax').value) || 0;
+    const desc = document.getElementById('modal-item-desc').value;
+    
+    if (id) {
+      const idx = state.items.findIndex(i => i.id === id);
+      state.items[idx] = { id, name, sku, category, price, taxRate, desc };
+      showToast(`Updated product details for ${name}.`);
+    } else {
+      const newId = makeId('i');
+      state.items.push({ id: newId, name, sku, category, price, taxRate, desc });
+      showToast(`Added new item ${name} to inventory database.`);
+    }
+    
+    saveState();
+    closeModal('modal-item');
+    refreshCurrentPane();
+  });
+  
+  // 3. Payment Form Submission
+  const paymentForm = document.getElementById('modal-payment-form');
+  paymentForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    handlePaymentSubmit();
+  });
+  
+  // 4. Invoice Builder row adding
+  document.getElementById('builder-add-row-btn').addEventListener('click', () => {
+    createBuilderRow('builder-items-tbody');
+  });
+  
+  // 5. Invoice Builder Submission
+  document.getElementById('invoice-builder-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    handleInvoiceSubmit(false); // save & send
+  });
+  document.getElementById('builder-save-draft-btn').addEventListener('click', () => {
+    handleInvoiceSubmit(true); // save as draft
+  });
+  
+  // 6. Proposal Builder row adding
+  document.getElementById('proposal-builder-add-row-btn').addEventListener('click', () => {
+    createBuilderRow('proposal-builder-items-tbody');
+  });
+  
+  // 7. Proposal Builder Submission
+  document.getElementById('proposal-builder-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    handleProposalSubmit(false); // save & send
+  });
+  document.getElementById('proposal-builder-save-draft-btn').addEventListener('click', () => {
+    handleProposalSubmit(true); // save draft
+  });
+  
+  // 8. Company profile settings submission
+  document.getElementById('settings-company-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.settings.companyName = document.getElementById('settings-company-name').value;
+    state.settings.companyEmail = document.getElementById('settings-company-email').value;
+    state.settings.companyPhone = document.getElementById('settings-company-phone').value;
+    state.settings.companyAddress = document.getElementById('settings-company-address').value;
+    state.settings.companyTaxId = document.getElementById('settings-company-tax').value;
+    
+    saveState();
+    showToast('Company information settings saved.');
+    refreshCurrentPane();
+  });
+  
+  // 9. Format configurations settings submission
+  document.getElementById('settings-formats-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.settings.invoicePrefix = document.getElementById('settings-invoice-prefix').value;
+    state.settings.nextInvoiceNumber = parseInt(document.getElementById('settings-invoice-number').value);
+    state.settings.proposalPrefix = document.getElementById('settings-proposal-prefix').value;
+    state.settings.nextProposalNumber = parseInt(document.getElementById('settings-proposal-number').value);
+    state.settings.defaultTaxRate = parseFloat(document.getElementById('settings-default-tax').value) || 0;
+    state.settings.defaultCurrency = document.getElementById('settings-default-currency').value;
+    
+    saveState();
+    showToast('Invoicing structure and number formatting updated.');
+    refreshCurrentPane();
+  });
+  
+  // 10. Email templates settings submission
+  document.getElementById('settings-emails-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.settings.emailTemplateInvoice = document.getElementById('settings-email-template-invoice').value;
+    state.settings.emailTemplateProposal = document.getElementById('settings-email-template-proposal').value;
+    state.settings.emailTemplateReminder = document.getElementById('settings-email-template-reminder').value;
+    
+    saveState();
+    showToast('Email template structures saved successfully.');
+    refreshCurrentPane();
+  });
+  
+  // Attach search listeners
+  document.getElementById('client-search').addEventListener('input', renderClients);
+  document.getElementById('item-search').addEventListener('input', renderItems);
+  document.getElementById('invoice-search').addEventListener('input', renderInvoices);
+  document.getElementById('proposal-search').addEventListener('input', renderProposals);
+  document.getElementById('payment-search').addEventListener('input', renderPayments);
+  
+  // Status filter tab clicks
+  const invFilters = document.getElementById('invoice-status-filters').querySelectorAll('.filter-tab');
+  invFilters.forEach(tab => {
+    tab.addEventListener('click', () => {
+      invFilters.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      activeInvoiceFilter = tab.getAttribute('data-filter');
+      renderInvoices();
+    });
+  });
+  
+  const propFilters = document.getElementById('proposal-status-filters').querySelectorAll('.filter-tab');
+  propFilters.forEach(tab => {
+    tab.addEventListener('click', () => {
+      propFilters.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      activeProposalFilter = tab.getAttribute('data-filter');
+      renderProposals();
+    });
+  });
+  
+  // Back button listeners
+  document.getElementById('client-profile-back-btn').addEventListener('click', () => {
+    document.getElementById('client-profile-panel').style.display = 'none';
+    document.getElementById('clients-main-panel').style.display = 'block';
+  });
+  document.getElementById('invoice-builder-back-btn').addEventListener('click', () => {
+    document.getElementById('invoice-builder-panel').style.display = 'none';
+    document.getElementById('invoices-list-panel').style.display = 'block';
+  });
+  document.getElementById('proposal-builder-back-btn').addEventListener('click', () => {
+    document.getElementById('proposal-builder-panel').style.display = 'none';
+    document.getElementById('proposals-list-panel').style.display = 'block';
+  });
+  
+  // Add dialog triggers
+  document.getElementById('add-client-trigger').addEventListener('click', () => {
+    document.getElementById('modal-client-form').reset();
+    document.getElementById('modal-client-id').value = '';
+    document.getElementById('modal-client-title').textContent = 'Add Client';
+    document.getElementById('modal-client-submit-btn').textContent = 'Save Client';
+    openModal('modal-client');
+  });
+  
+  document.getElementById('add-item-trigger').addEventListener('click', () => {
+    document.getElementById('modal-item-form').reset();
+    document.getElementById('modal-item-id').value = '';
+    document.getElementById('modal-item-title').textContent = 'Add Item or Service';
+    document.getElementById('modal-item-submit-btn').textContent = 'Save Product';
+    openModal('modal-item');
+  });
+  
+  document.getElementById('log-payment-trigger').addEventListener('click', () => {
+    triggerLogPaymentForInv(null);
+  });
+  
+  // Payment selected invoice change
+  document.getElementById('modal-payment-invoice').addEventListener('change', updateLogPaymentBalanceHint);
+}
+
+function initHeaderActions() {
+  document.getElementById('header-quick-invoice-btn').addEventListener('click', () => {
+    switchView('invoices');
+    openInvoiceBuilder();
+  });
+  
+  // Quick actions inside dashboard
+  document.getElementById('qa-create-invoice').addEventListener('click', () => {
+    switchView('invoices');
+    openInvoiceBuilder();
+  });
+  document.getElementById('qa-create-proposal').addEventListener('click', () => {
+    switchView('proposals');
+    openProposalBuilder();
+  });
+  document.getElementById('qa-add-client').addEventListener('click', () => {
+    document.getElementById('add-client-trigger').click();
+  });
+  document.getElementById('qa-add-item').addEventListener('click', () => {
+    document.getElementById('add-item-trigger').click();
+  });
+  
+  // Client Profile Actions
+  document.getElementById('client-profile-edit-btn').addEventListener('click', () => {
+    if (!selectedClientId) return;
+    const c = state.clients.find(item => item.id === selectedClientId);
+    if (!c) return;
+    
+    document.getElementById('modal-client-id').value = c.id;
+    document.getElementById('modal-client-name').value = c.name;
+    document.getElementById('modal-client-company').value = c.company;
+    document.getElementById('modal-client-email').value = c.email;
+    document.getElementById('modal-client-phone').value = c.phone || '';
+    document.getElementById('modal-client-address').value = c.address || '';
+    document.getElementById('modal-client-tax').value = c.taxId || '';
+    document.getElementById('modal-client-notes').value = c.notes || '';
+    
+    document.getElementById('modal-client-title').textContent = 'Edit Client';
+    document.getElementById('modal-client-submit-btn').textContent = 'Save Changes';
+    openModal('modal-client');
+  });
+  
+  document.getElementById('client-profile-delete-btn').addEventListener('click', () => {
+    if (!selectedClientId) return;
+    const c = state.clients.find(item => item.id === selectedClientId);
+    if (!c) return;
+    
+    if (confirm(`Are you sure you want to delete client ${c.name}? This will delete all their invoices, proposals and payments records from this system.`)) {
+      state.clients = state.clients.filter(item => item.id !== selectedClientId);
+      state.invoices = state.invoices.filter(inv => inv.clientId !== selectedClientId);
+      state.proposals = state.proposals.filter(p => p.clientId !== selectedClientId);
+      // Clean up orphaned payments
+      state.payments = state.payments.filter(p => {
+        const inv = state.invoices.find(i => i.id === p.invoiceId);
+        return inv !== undefined;
+      });
+      
+      saveState();
+      logActivity('client', `Deleted client: ${c.name}`);
+      showToast(`Client ${c.name} deleted.`);
+      
+      document.getElementById('client-profile-back-btn').click();
+      renderClients();
+    }
+  });
+  
+  // Document preview actions
+  document.getElementById('modal-document-pdf-btn').addEventListener('click', handlePdfDownload);
+  document.getElementById('modal-document-print-btn').addEventListener('click', handlePrintAction);
+  document.getElementById('modal-document-email-btn').addEventListener('click', handleSendEmail);
+  
+  // State Backup / Restore Actions
+  document.getElementById('export-state-btn').addEventListener('click', () => {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ state, activities }));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href",     dataStr);
+    downloadAnchor.setAttribute("download", `novarae_nexus_backup_${new Date().toISOString().substring(0, 10)}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    showToast('State backup configuration JSON generated.');
+  });
+  
+  const fileInput = document.getElementById('state-file-input');
+  document.getElementById('import-state-btn').addEventListener('click', () => {
+    fileInput.click();
+  });
+  
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const parsed = JSON.parse(event.target.result);
+        if (parsed.state && parsed.activities) {
+          state = parsed.state;
+          activities = parsed.activities;
+          saveState();
+          showToast('State workspace restored successfully from backup.');
+          refreshCurrentPane();
+        } else {
+          showToast('Invalid backup file structure.', 'error');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Error parsing JSON backup file.', 'error');
+      }
+    };
+    reader.readAsText(file);
+  });
+  
+  // Danger Zone Reset
+  const dangerResetBtn = document.getElementById('danger-reset-btn');
+  if (dangerResetBtn) {
+    dangerResetBtn.addEventListener('click', () => {
+      if (confirm('CRITICAL WARNING: This will permanently delete all clients, invoices, proposals, payments, and custom items. Are you absolutely sure?')) {
+        localStorage.removeItem('nexus_billing_state');
+        localStorage.removeItem('nexus_billing_activities');
+        showToast('System reset initiated. Reloading...', 'info');
+        setTimeout(() => {
+          location.reload();
+        }, 1000);
+      }
+    });
+  }
+}
+
+function editItem(itemId) {
+  const item = state.items.find(i => i.id === itemId);
+  if (!item) return;
+  
+  document.getElementById('modal-item-id').value = item.id;
+  document.getElementById('modal-item-name').value = item.name;
+  document.getElementById('modal-item-sku').value = item.sku || '';
+  document.getElementById('modal-item-category').value = item.category;
+  document.getElementById('modal-item-price').value = item.price.toFixed(2);
+  document.getElementById('modal-item-tax').value = item.taxRate.toFixed(2);
+  document.getElementById('modal-item-desc').value = item.desc || '';
+  
+  document.getElementById('modal-item-title').textContent = 'Edit Item/Service';
+  document.getElementById('modal-item-submit-btn').textContent = 'Save Changes';
+  openModal('modal-item');
+}
+
+function createInvoiceTrigger() {
+  openInvoiceBuilder();
+}
+document.getElementById('create-invoice-trigger').addEventListener('click', createInvoiceTrigger);
+
+function createProposalTrigger() {
+  openProposalBuilder();
+}
+document.getElementById('create-proposal-trigger').addEventListener('click', createProposalTrigger);
