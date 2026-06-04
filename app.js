@@ -6,9 +6,9 @@ let currentUser = null;
 
 function getAdminUser() {
   return {
-    name: 'Admin User',
-    email: (localStorage.getItem('nexus_admin_email') || 'admin@novaraenexus.com').trim().toLowerCase(),
-    password: localStorage.getItem('nexus_admin_password') || 'admin123'
+    name: 'Novarae Nexus',
+    email: (localStorage.getItem('nexus_admin_email') || 'novaraenexus@gmail.com').trim().toLowerCase(),
+    password: localStorage.getItem('nexus_admin_password') || 'Novarae@960'
   };
 }
 
