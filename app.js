@@ -3406,9 +3406,13 @@ function initForms() {
 
   const logPaidCheckbox = document.getElementById('modal-expense-log-paid');
   const paidFieldsGroup = document.getElementById('modal-expense-paid-fields');
+  const expenseReceiptInput = document.getElementById('modal-expense-receipt');
   if (logPaidCheckbox && paidFieldsGroup) {
     logPaidCheckbox.addEventListener('change', (e) => {
       paidFieldsGroup.style.display = e.target.checked ? 'block' : 'none';
+      if (expenseReceiptInput) {
+        expenseReceiptInput.required = e.target.checked;
+      }
       if (e.target.checked) {
         document.getElementById('modal-expense-date-paid').value = new Date().toISOString().substring(0, 10);
       }
@@ -3486,6 +3490,10 @@ function initForms() {
       } else {
         // Adding new expense
         if (logPaid) {
+          if (!expenseReceiptBase64) {
+            showToast('Receipt proof image is required to log as paid.', 'error');
+            return;
+          }
           const method = document.getElementById('modal-expense-method').value;
           const datePaid = document.getElementById('modal-expense-date-paid').value || new Date().toISOString().substring(0, 10);
           
