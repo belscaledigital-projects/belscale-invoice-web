@@ -12,12 +12,8 @@ function getAdminUser() {
   };
 }
 
-async function hashCredentials(email, password) {
-  const msgUint8 = new TextEncoder().encode(email.trim().toLowerCase() + ":" + password.trim());
-  const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-  return hashHex;
+function hashCredentials(email, password) {
+  return sha256(email.trim().toLowerCase() + ":" + password.trim());
 }
 
 // Global state holding all business records
