@@ -3729,7 +3729,7 @@ function renderExpenses() {
       tr.innerHTML = `
         <td style="font-weight: 600; color: var(--text-primary);">${item.name}</td>
         <td style="font-weight: 600;">${formatCurr(item.amount)}</td>
-        <td><span class="badge-frequency ${item.frequency.toLowerCase().replace(' ', '-')}">${item.frequency}</span></td>
+        <td class="hide-mobile"><span class="badge-frequency ${item.frequency.toLowerCase().replace(' ', '-')}">${item.frequency}</span></td>
         <td style="color: var(--text-secondary);">${item.dueDate}</td>
         <td>
           <div class="table-action-group" style="justify-content: flex-end;">
@@ -3758,7 +3758,7 @@ function renderExpenses() {
       tr.innerHTML = `
         <td style="font-weight: 600; color: var(--text-primary);">${item.name}</td>
         <td style="font-weight: 600;">${formatCurr(item.amount)}</td>
-        <td><span class="badge-frequency ${item.frequency.toLowerCase().replace(' ', '-')}">${item.frequency}</span></td>
+        <td class="hide-mobile"><span class="badge-frequency ${item.frequency.toLowerCase().replace(' ', '-')}">${item.frequency}</span></td>
         <td style="color: var(--text-secondary);">${item.paymentMethod}</td>
         <td style="color: var(--success); font-weight: 500;">${item.datePaid}</td>
         <td>
