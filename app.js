@@ -208,17 +208,26 @@ function sendProposalEmail(proposalId) {
   if (!client) return;
   const s = state.settings;
 
+  // Render the proposal into the DOM first (WITHOUT opening the modal!)
+  previewProposal(proposalId, false);
+
+  // Trigger PDF download automatically!
+  handlePdfDownload();
+
   const toEmail = client.email;
   const subject = `Proposal ${prop.number} from ${s.companyName}`;
   
   // Replace template parameters
   let template = s.emailTemplateProposal || '';
-  const emailBody = template
+  let emailBody = template
     .replace(/{clientName}/g, client.name)
     .replace(/{proposalNumber}/g, prop.number)
     .replace(/{proposalAmount}/g, formatCurr(prop.totals.total, prop.currency))
     .replace(/{expiryDate}/g, prop.expiryDate)
     .replace(/{companyName}/g, s.companyName);
+
+  // Append instructions for drag & drop attachment
+  emailBody += `\n\n[Note: Please drag and drop the downloaded Proposal_${prop.number}.pdf file into this Gmail window to attach it before sending.]`;
 
   if (!toEmail) {
     showToast('Client email not found.', 'error');
@@ -230,7 +239,7 @@ function sendProposalEmail(proposalId) {
   
   // Open Gmail web compose in a new tab
   window.open(gmailComposeUrl, '_blank');
-  showToast('Gmail compose tab opened!');
+  showToast('Gmail compose tab opened & PDF download initiated!');
 }
 
 // ==========================================
@@ -2074,7 +2083,7 @@ function switchSettingsTab(tabName) {
 let previewingDocType = 'invoice'; // 'invoice' or 'proposal'
 let previewingDocId = null;
 
-function previewInvoice(invoiceId) {
+function previewInvoice(invoiceId, showModal = true) {
   previewingDocType = 'invoice';
   previewingDocId = invoiceId;
   
@@ -2202,11 +2211,13 @@ function previewInvoice(invoiceId) {
     </div>
   `;
   
-  document.getElementById('modal-document-preview-title').textContent = `Invoice ${inv.number} Preview`;
-  openModal('modal-document-preview');
+  if (showModal) {
+    document.getElementById('modal-document-preview-title').textContent = `Invoice ${inv.number} Preview`;
+    openModal('modal-document-preview');
+  }
 }
 
-function previewProposal(proposalId) {
+function previewProposal(proposalId, showModal = true) {
   previewingDocType = 'proposal';
   previewingDocId = proposalId;
   
@@ -2320,8 +2331,10 @@ function previewProposal(proposalId) {
     </div>
   `;
   
-  document.getElementById('modal-document-preview-title').textContent = `Proposal ${prop.number} Preview`;
-  openModal('modal-document-preview');
+  if (showModal) {
+    document.getElementById('modal-document-preview-title').textContent = `Proposal ${prop.number} Preview`;
+    openModal('modal-document-preview');
+  }
 }
 
 function handlePdfDownload() {
@@ -2361,6 +2374,9 @@ function handleSendEmail() {
   let emailBody = '';
   let toEmail = '';
 
+  // Trigger PDF download first so the file is ready to be attached!
+  handlePdfDownload();
+
   if (previewingDocType === 'invoice') {
     const inv = state.invoices.find(i => i.id === previewingDocId);
     if (!inv) return;
@@ -2379,6 +2395,9 @@ function handleSendEmail() {
       .replace(/{dueDate}/g, inv.dueDate)
       .replace(/{companyName}/g, s.companyName);
 
+    // Append instructions for drag & drop attachment
+    emailBody += `\n\n[Note: Please drag and drop the downloaded Invoice_${inv.number}.pdf file into this Gmail window to attach it before sending.]`;
+
   } else if (previewingDocType === 'proposal') {
     const prop = state.proposals.find(p => p.id === previewingDocId);
     if (!prop) return;
@@ -2396,6 +2415,9 @@ function handleSendEmail() {
       .replace(/{proposalAmount}/g, formatCurr(prop.totals.total, prop.currency))
       .replace(/{expiryDate}/g, prop.expiryDate)
       .replace(/{companyName}/g, s.companyName);
+
+    // Append instructions for drag & drop attachment
+    emailBody += `\n\n[Note: Please drag and drop the downloaded Proposal_${prop.number}.pdf file into this Gmail window to attach it before sending.]`;
   }
 
   if (!toEmail) {
