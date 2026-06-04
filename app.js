@@ -2495,7 +2495,11 @@ function openPostModal(postId, defaultDate = null, preselectClientId = null) {
     
     if (clientSelect) {
       clientSelect.value = post.clientId;
-      clientSelect.disabled = false;
+      if (currentView === 'clients' && selectedClientId) {
+        clientSelect.disabled = true;
+      } else {
+        clientSelect.disabled = false;
+      }
     }
     
     deleteBtn.style.display = 'block';
