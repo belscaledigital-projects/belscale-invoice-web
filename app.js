@@ -2604,6 +2604,115 @@ function deletePost(postId) {
   }
 }
 
+function downloadClientCalendarPdf() {
+  if (!selectedClientId) return;
+  const client = state.clients.find(c => c.id === selectedClientId);
+  if (!client) return;
+  
+  const element = document.getElementById('client-calendar-tab-content');
+  if (!element) return;
+  
+  const filename = `${client.name.replace(/\s+/g, '_')}_Content_Calendar_${new Date().toISOString().substring(0, 10)}.pdf`;
+  
+  const opt = {
+    margin:       [10, 10, 10, 10],
+    filename:     filename,
+    image:        { type: 'jpeg', quality: 0.98 },
+    html2canvas:  { 
+      scale: 2, 
+      useCORS: true, 
+      backgroundColor: '#0a0b10'
+    },
+    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' }
+  };
+  
+  showToast('Generating calendar PDF... Please wait.', 'info');
+  
+  const prevBtn = document.getElementById('cal-prev-month-btn');
+  const nextBtn = document.getElementById('cal-next-month-btn');
+  const addTrigger = document.getElementById('add-post-trigger');
+  const dlBtn = document.getElementById('download-client-calendar-btn');
+  
+  if (prevBtn) prevBtn.style.display = 'none';
+  if (nextBtn) nextBtn.style.display = 'none';
+  if (addTrigger) addTrigger.style.display = 'none';
+  if (dlBtn) dlBtn.style.display = 'none';
+  
+  html2pdf().set(opt).from(element).save().then(() => {
+    showToast('Calendar PDF downloaded successfully!');
+    if (prevBtn) prevBtn.style.display = 'inline-flex';
+    if (nextBtn) nextBtn.style.display = 'inline-flex';
+    if (addTrigger) addTrigger.style.display = 'inline-flex';
+    if (dlBtn) dlBtn.style.display = 'inline-flex';
+  }).catch(err => {
+    console.error(err);
+    showToast('Failed to download calendar PDF.', 'error');
+    if (prevBtn) prevBtn.style.display = 'inline-flex';
+    if (nextBtn) nextBtn.style.display = 'inline-flex';
+    if (addTrigger) addTrigger.style.display = 'inline-flex';
+    if (dlBtn) dlBtn.style.display = 'inline-flex';
+  });
+}
+
+function downloadGlobalCalendarPdf() {
+  const clientSelect = document.getElementById('global-calendar-client');
+  const filterClientId = clientSelect ? clientSelect.value : 'all';
+  
+  let clientName = 'All';
+  if (filterClientId !== 'all') {
+    const client = state.clients.find(c => c.id === filterClientId);
+    if (client) clientName = client.name;
+  }
+  
+  const element = document.getElementById('view-calendar');
+  if (!element) return;
+  
+  const filename = `${clientName.replace(/\s+/g, '_')}_Content_Calendar_${new Date().toISOString().substring(0, 10)}.pdf`;
+  
+  const opt = {
+    margin:       [10, 10, 10, 10],
+    filename:     filename,
+    image:        { type: 'jpeg', quality: 0.98 },
+    html2canvas:  { 
+      scale: 2, 
+      useCORS: true, 
+      backgroundColor: '#0a0b10'
+    },
+    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' }
+  };
+  
+  showToast('Generating calendar PDF... Please wait.', 'info');
+  
+  const prevBtn = document.getElementById('global-cal-prev-month-btn');
+  const nextBtn = document.getElementById('global-cal-next-month-btn');
+  const addTrigger = document.getElementById('global-add-post-trigger');
+  const dlBtn = document.getElementById('download-global-calendar-btn');
+  const filterGroup = document.querySelector('#view-calendar .filter-bar div:first-child');
+  
+  if (prevBtn) prevBtn.style.display = 'none';
+  if (nextBtn) nextBtn.style.display = 'none';
+  if (addTrigger) addTrigger.style.display = 'none';
+  if (dlBtn) dlBtn.style.display = 'none';
+  if (filterGroup) filterGroup.style.display = 'none';
+  
+  html2pdf().set(opt).from(element).save().then(() => {
+    showToast('Calendar PDF downloaded successfully!');
+    if (prevBtn) prevBtn.style.display = 'inline-flex';
+    if (nextBtn) nextBtn.style.display = 'inline-flex';
+    if (addTrigger) addTrigger.style.display = 'inline-flex';
+    if (dlBtn) dlBtn.style.display = 'inline-flex';
+    if (filterGroup) filterGroup.style.display = 'flex';
+  }).catch(err => {
+    console.error(err);
+    showToast('Failed to download calendar PDF.', 'error');
+    if (prevBtn) prevBtn.style.display = 'inline-flex';
+    if (nextBtn) nextBtn.style.display = 'inline-flex';
+    if (addTrigger) addTrigger.style.display = 'inline-flex';
+    if (dlBtn) dlBtn.style.display = 'inline-flex';
+    if (filterGroup) filterGroup.style.display = 'flex';
+  });
+}
+
 function renderGlobalCalendar() {
   const monthTitle = document.getElementById('global-cal-month-title');
   const calendarGrid = document.getElementById('global-calendar-grid');
@@ -3091,6 +3200,22 @@ function initForms() {
   if (gCalAddPost) {
     gCalAddPost.addEventListener('click', () => {
       openPostModal(null);
+    });
+  }
+
+  // Download Individual Calendar PDF Listener
+  const downloadClientCalBtn = document.getElementById('download-client-calendar-btn');
+  if (downloadClientCalBtn) {
+    downloadClientCalBtn.addEventListener('click', () => {
+      downloadClientCalendarPdf();
+    });
+  }
+
+  // Download Global Calendar PDF Listener
+  const downloadGlobalCalBtn = document.getElementById('download-global-calendar-btn');
+  if (downloadGlobalCalBtn) {
+    downloadGlobalCalBtn.addEventListener('click', () => {
+      downloadGlobalCalendarPdf();
     });
   }
 }
