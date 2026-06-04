@@ -3,8 +3,11 @@
 // ==========================================
 
 let currentUser = null;
-let usersList = [];
-let authMode = 'login'; // 'login' or 'signup'
+const ADMIN_USER = {
+  name: 'Admin User',
+  email: 'admin@novaraenexus.com',
+  password: 'admin123'
+};
 
 // Global state holding all business records
 let state = {
@@ -134,8 +137,7 @@ function compressStateImages() {
 }
 
 function loadState() {
-  if (!currentUser) return;
-  const savedState = localStorage.getItem(`nexus_billing_state_${currentUser.email}`);
+  const savedState = localStorage.getItem('nexus_billing_state');
   if (savedState) {
     try {
       state = JSON.parse(savedState);
@@ -144,7 +146,7 @@ function loadState() {
       if (!state.calendarPosts) state.calendarPosts = [];
       if (!state.expenses) state.expenses = [];
       if (!state.pendingExpenses) state.pendingExpenses = [];
-      const savedActs = localStorage.getItem(`nexus_billing_activities_${currentUser.email}`);
+      const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
       
       // Compress any oversized receipt images in the loaded state
@@ -159,9 +161,8 @@ function loadState() {
 }
 
 function saveState() {
-  if (!currentUser) return;
-  localStorage.setItem(`nexus_billing_state_${currentUser.email}`, JSON.stringify(state));
-  localStorage.setItem(`nexus_billing_activities_${currentUser.email}`, JSON.stringify(activities));
+  localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+  localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
 }
 
 function seedDummyData() {
@@ -344,16 +345,6 @@ function sendProposalEmail(proposalId) {
 // ==========================================
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Load users list
-  const savedUsers = localStorage.getItem('nexus_users');
-  if (savedUsers) {
-    try {
-      usersList = JSON.parse(savedUsers);
-    } catch(e) {
-      console.error('Error loading users list:', e);
-    }
-  }
-
   // Check if session exists
   const savedSession = localStorage.getItem('nexus_current_user');
   if (savedSession) {
@@ -4065,37 +4056,8 @@ function viewReceiptImage(id) {
 }
 
 function initAuth() {
-  const switchLink = document.getElementById('auth-switch-link');
   const authForm = document.getElementById('auth-form-submit');
   const logoutBtn = document.getElementById('btn-logout');
-
-  if (switchLink) {
-    switchLink.addEventListener('click', (e) => {
-      e.preventDefault();
-      const errorMsg = document.getElementById('auth-error-msg');
-      if (errorMsg) errorMsg.style.display = 'none';
-
-      if (authMode === 'login') {
-        authMode = 'signup';
-        document.getElementById('auth-card-title').textContent = 'Create Account';
-        document.getElementById('auth-card-subtitle').textContent = 'Sign up for a new billing workspace';
-        document.getElementById('auth-group-name').style.display = 'flex';
-        document.getElementById('auth-input-name').required = true;
-        document.getElementById('auth-btn-action').textContent = 'Sign Up';
-        document.getElementById('auth-switch-text').textContent = 'Already have an account?';
-        switchLink.textContent = 'Sign In';
-      } else {
-        authMode = 'login';
-        document.getElementById('auth-card-title').textContent = 'Welcome to Nexus Billing';
-        document.getElementById('auth-card-subtitle').textContent = 'Please sign in to access your dashboard';
-        document.getElementById('auth-group-name').style.display = 'none';
-        document.getElementById('auth-input-name').required = false;
-        document.getElementById('auth-btn-action').textContent = 'Sign In';
-        document.getElementById('auth-switch-text').textContent = "Don't have an account?";
-        switchLink.textContent = 'Sign Up';
-      }
-    });
-  }
 
   if (authForm) {
     authForm.addEventListener('submit', (e) => {
@@ -4107,89 +4069,25 @@ function initAuth() {
 
       if (errorMsg) errorMsg.style.display = 'none';
 
-      if (authMode === 'login') {
-        const user = usersList.find(u => u.email === email);
-        if (user && user.password === password) {
-          currentUser = user;
-          localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
-          
-          document.getElementById('auth-container').style.display = 'none';
-          document.getElementById('app-workspace-layout').style.display = 'flex';
-          
-          loadState();
-          refreshCurrentPane();
-          showToast(`Welcome back, ${currentUser.name}!`);
-          
-          // Reset form fields
-          authForm.reset();
-        } else {
-          if (errorMsg && errorText) {
-            errorText.textContent = 'Incorrect email or password.';
-            errorMsg.style.display = 'flex';
-          }
-        }
-      } else {
-        // Sign Up Mode
-        const name = document.getElementById('auth-input-name').value.trim();
-        
-        // Validation
-        const userExists = usersList.some(u => u.email === email);
-        if (userExists) {
-          if (errorMsg && errorText) {
-            errorText.textContent = 'Email address already registered.';
-            errorMsg.style.display = 'flex';
-          }
-          return;
-        }
-
-        const newUser = { name, email, password };
-        usersList.push(newUser);
-        localStorage.setItem('nexus_users', JSON.stringify(usersList));
-        
-        currentUser = newUser;
+      // Check against single admin credentials
+      if (email === ADMIN_USER.email && password === ADMIN_USER.password) {
+        currentUser = ADMIN_USER;
         localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
         
         document.getElementById('auth-container').style.display = 'none';
         document.getElementById('app-workspace-layout').style.display = 'flex';
         
-        // Seed default blank/dummy data for new user
-        state = {
-          clients: [],
-          items: [],
-          invoices: [],
-          proposals: [],
-          payments: [],
-          staff: [],
-          payroll: [],
-          calendarPosts: [],
-          expenses: [],
-          pendingExpenses: [],
-          settings: {
-            companyName: `${name}'s Agency`,
-            companyEmail: email,
-            companyPhone: '',
-            companyAddress: '',
-            companyTaxId: '',
-            invoicePrefix: 'INV-',
-            nextInvoiceNumber: 1001,
-            proposalPrefix: 'PROP-',
-            nextProposalNumber: 501,
-            defaultTaxRate: 10.0,
-            defaultCurrency: 'AED',
-            emailTemplateInvoice: 'Dear {clientName},\n\nPlease find attached invoice {invoiceNumber} for {invoiceAmount}.\nDue Date: {dueDate}\n\nBest regards,\n{companyName}',
-            emailTemplateProposal: 'Dear {clientName},\n\nWe have prepared a new proposal {proposalNumber} for your review.\nProposed Total: {proposalAmount}\nExpiry Date: {expiryDate}\n\nWarm regards,\n{companyName}',
-            emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}'
-          }
-        };
-        activities = [];
-        
-        saveState();
         loadState();
         refreshCurrentPane();
-        showToast(`Workspace created. Welcome, ${name}!`);
+        showToast(`Welcome back, ${currentUser.name}!`);
         
         // Reset form fields
         authForm.reset();
+      } else {
+        if (errorMsg && errorText) {
+          errorText.textContent = 'Incorrect email or password.';
+          errorMsg.style.display = 'flex';
+        }
       }
     });
   }
