@@ -111,6 +111,19 @@ async function supabaseFetch(path, options = {}) {
     headers
   });
 
+  if (!response.ok) {
+    let errMsg = `HTTP ${response.status} ${response.statusText}`;
+    try {
+      const errData = await response.json();
+      if (errData && errData.message) {
+        errMsg = `${errData.message} (${errData.code || ''})`;
+      } else if (errData && errData.error_description) {
+        errMsg = errData.error_description;
+      }
+    } catch (e) {}
+    throw new Error(errMsg);
+  }
+
   return response;
 }
 
@@ -4687,16 +4700,13 @@ async function syncStateToSupabase() {
     // 1. Sync Settings
     if (state.settings) {
       const settingsPayload = mapSettingsToDB(state.settings, userId);
-      const settingsRes = await supabaseFetch('/rest/v1/settings', {
+      await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
         method: 'POST',
         headers: {
-          'Prefer': 'resolution=merge-duplicates, on-conflict=user_id'
+          'Prefer': 'resolution=merge-duplicates'
         },
         body: JSON.stringify(settingsPayload)
       });
-      if (!settingsRes.ok) {
-        throw new Error(`Settings sync failed: ${settingsRes.statusText}`);
-      }
     }
 
     // List of array-based tables to sync
@@ -4720,35 +4730,27 @@ async function syncStateToSupabase() {
 
       // A. Fetch remote IDs first to find deleted ones
       const remoteRes = await supabaseFetch(`/rest/v1/${tableName}?select=id&user_id=eq.${userId}`);
-      if (remoteRes.ok) {
-        const remoteItems = await remoteRes.json();
-        const remoteIds = remoteItems.map(item => item.id);
-        const localIds = new Set(localArray.map(item => item.id));
+      const remoteItems = await remoteRes.json();
+      const remoteIds = remoteItems.map(item => item.id);
+      const localIds = new Set(localArray.map(item => item.id));
 
-        const idsToDelete = remoteIds.filter(id => !localIds.has(id));
-        if (idsToDelete.length > 0) {
-          const deleteRes = await supabaseFetch(`/rest/v1/${tableName}?id=in.(${idsToDelete.map(id => `"${id}"`).join(',')})`, {
-            method: 'DELETE'
-          });
-          if (!deleteRes.ok) {
-            console.warn(`Failed to delete remote records for ${tableName}:`, deleteRes.statusText);
-          }
-        }
+      const idsToDelete = remoteIds.filter(id => !localIds.has(id));
+      if (idsToDelete.length > 0) {
+        await supabaseFetch(`/rest/v1/${tableName}?id=in.(${idsToDelete.map(id => `"${id}"`).join(',')})`, {
+          method: 'DELETE'
+        });
       }
 
       // B. Upsert local items
       if (localArray.length > 0) {
         const payload = localArray.map(item => mapper(item, userId));
-        const upsertRes = await supabaseFetch(`/rest/v1/${tableName}`, {
+        await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
           method: 'POST',
           headers: {
-            'Prefer': 'resolution=merge-duplicates, on-conflict=id'
+            'Prefer': 'resolution=merge-duplicates'
           },
           body: JSON.stringify(payload)
         });
-        if (!upsertRes.ok) {
-          throw new Error(`Sync failed for table ${tableName}: ${upsertRes.statusText}`);
-        }
       }
     }
 
@@ -4757,10 +4759,20 @@ async function syncStateToSupabase() {
     const lastSyncText = document.getElementById('sync-last-timestamp');
     if (lastSyncText) {
       lastSyncText.textContent = `Last synced: ${nowStr}`;
+      lastSyncText.style.color = 'var(--text-muted)';
     }
     console.log('Supabase full push sync completed successfully.');
   } catch (error) {
     console.error('Error in syncStateToSupabase:', error);
+    const lastSyncText = document.getElementById('sync-last-timestamp');
+    const isNetworkError = error instanceof TypeError || error.message.includes('Failed to fetch') || error.message.includes('NetworkError');
+    if (lastSyncText) {
+      lastSyncText.textContent = isNetworkError ? 'Sync Offline' : `Sync Error: ${error.message}`;
+      lastSyncText.style.color = 'var(--danger)';
+    }
+    if (!isNetworkError) {
+      showToast(`Supabase Sync Error: ${error.message}`, 'error');
+    }
     throw error;
   }
 }
@@ -4777,11 +4789,9 @@ async function pullStateFromSupabase() {
   try {
     // 1. Pull Settings
     const settingsRes = await supabaseFetch(`/rest/v1/settings?user_id=eq.${userId}&select=*`);
-    if (settingsRes.ok) {
-      const settingsRows = await settingsRes.json();
-      if (settingsRows && settingsRows.length > 0) {
-        state.settings = mapSettingsFromDB(settingsRows[0]);
-      }
+    const settingsRows = await settingsRes.json();
+    if (settingsRows && settingsRows.length > 0) {
+      state.settings = mapSettingsFromDB(settingsRows[0]);
     }
 
     // List of tables to pull
@@ -4800,20 +4810,14 @@ async function pullStateFromSupabase() {
 
     for (const [stateKey, tableName, mapper] of tables) {
       const res = await supabaseFetch(`/rest/v1/${tableName}?user_id=eq.${userId}&select=*`);
-      if (res.ok) {
-        const rows = await res.json();
-        state[stateKey] = rows.map(mapper);
-      } else {
-        console.warn(`Failed to pull table ${tableName}:`, res.statusText);
-      }
+      const rows = await res.json();
+      state[stateKey] = rows.map(mapper);
     }
 
     // Pull Activities
     const actRes = await supabaseFetch(`/rest/v1/activities?user_id=eq.${userId}&select=*&order=time.desc&limit=20`);
-    if (actRes.ok) {
-      const rows = await actRes.json();
-      activities = rows.map(mapActivityFromDB);
-    }
+    const rows = await actRes.json();
+    activities = rows.map(mapActivityFromDB);
 
     // Save to LocalStorage
     localStorage.setItem('nexus_billing_state', JSON.stringify(state));
@@ -4824,11 +4828,21 @@ async function pullStateFromSupabase() {
     const lastSyncText = document.getElementById('sync-last-timestamp');
     if (lastSyncText) {
       lastSyncText.textContent = `Last synced: ${nowStr}`;
+      lastSyncText.style.color = 'var(--text-muted)';
     }
 
     console.log('Supabase full pull sync completed successfully.');
   } catch (error) {
     console.error('Error in pullStateFromSupabase:', error);
+    const lastSyncText = document.getElementById('sync-last-timestamp');
+    const isNetworkError = error instanceof TypeError || error.message.includes('Failed to fetch') || error.message.includes('NetworkError');
+    if (lastSyncText) {
+      lastSyncText.textContent = isNetworkError ? 'Sync Offline' : `Sync Error: ${error.message}`;
+      lastSyncText.style.color = 'var(--danger)';
+    }
+    if (!isNetworkError) {
+      showToast(`Supabase Sync Error: ${error.message}`, 'error');
+    }
     throw error;
   }
 }
