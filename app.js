@@ -31,7 +31,70 @@ function loadSupabaseSession() {
   return null;
 }
 
+function isTokenExpired(token) {
+  if (!token) return true;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    const exp = payload.exp;
+    const now = Math.floor(Date.now() / 1000);
+    return now >= (exp - 60); // Refresh if within 60s of expiration
+  } catch (e) {
+    return true;
+  }
+}
+
+async function refreshSupabaseToken() {
+  const sessionData = localStorage.getItem('nexus_supabase_session');
+  if (!sessionData) return null;
+  
+  try {
+    const session = JSON.parse(sessionData);
+    if (!session || !session.refresh_token) return null;
+
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        refresh_token: session.refresh_token
+      })
+    });
+
+    if (response.ok) {
+      const newSession = await response.json();
+      localStorage.setItem('nexus_supabase_session', JSON.stringify(newSession));
+      console.log('Supabase session token refreshed successfully.');
+      return newSession;
+    } else {
+      console.warn('Failed to refresh Supabase session token, logging out.');
+      currentUser = null;
+      localStorage.removeItem('nexus_supabase_session');
+      const authContainer = document.getElementById('auth-container');
+      if (authContainer) {
+        authContainer.style.display = 'flex';
+        document.getElementById('app-workspace-layout').style.display = 'none';
+      }
+      return null;
+    }
+  } catch (error) {
+    console.error('Error refreshing token:', error);
+    return null;
+  }
+}
+
 async function supabaseFetch(path, options = {}) {
+  let session = loadSupabaseSession();
+  if (session && session.access_token) {
+    if (isTokenExpired(session.access_token)) {
+      console.log('Session token expired or expiring soon. Refreshing...');
+      session = await refreshSupabaseToken();
+    }
+  }
+
   const url = `${SUPABASE_URL}${path}`;
   const headers = {
     'apikey': SUPABASE_ANON_KEY,
@@ -39,7 +102,6 @@ async function supabaseFetch(path, options = {}) {
     ...options.headers
   };
   
-  const session = loadSupabaseSession();
   if (session && session.access_token) {
     headers['Authorization'] = `Bearer ${session.access_token}`;
   }
@@ -409,6 +471,13 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('auth-container').style.display = 'flex';
     document.getElementById('app-workspace-layout').style.display = 'none';
   }
+
+  // Start background auto-pull interval every 30 seconds to sync multi-device changes
+  setInterval(() => {
+    if (currentUser) {
+      pullCloudSyncSilent();
+    }
+  }, 30000);
 });
 
 function initNavigation() {
@@ -4779,12 +4848,29 @@ async function pushCloudSyncSilent() {
   }
 }
 
+function isUserInteracting() {
+  const activeEl = document.activeElement;
+  if (activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName)) {
+    return true;
+  }
+  if (document.querySelector('.modal-overlay.active')) {
+    return true;
+  }
+  return false;
+}
+
 async function pullCloudSyncSilent() {
   const session = loadSupabaseSession();
   if (!session) return;
 
   try {
     await pullStateFromSupabase();
+    if (!isUserInteracting()) {
+      refreshCurrentPane();
+      console.log('Background cloud state pull succeeded. UI updated.');
+    } else {
+      console.log('Background cloud state pull succeeded. UI refresh deferred because user is interacting.');
+    }
   } catch (error) {
     console.warn('Background Supabase state pull failed:', error);
   }
