@@ -4,16 +4,52 @@
 
 let currentUser = null;
 
-function getAdminUser() {
-  return {
-    name: 'Novarae Nexus',
-    email: (localStorage.getItem('nexus_admin_email') || 'novaraenexus@gmail.com').trim().toLowerCase(),
-    password: localStorage.getItem('nexus_admin_password') || 'Novarae@960'
-  };
+// ==========================================
+// SUPABASE CONFIGURATION
+// ==========================================
+const SUPABASE_URL = 'https://oygjuqdudgruljzprvji.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
+
+function loadSupabaseSession() {
+  const sessionData = localStorage.getItem('nexus_supabase_session');
+  if (sessionData) {
+    try {
+      const session = JSON.parse(sessionData);
+      if (session && session.user) {
+        currentUser = {
+          id: session.user.id,
+          name: session.user.user_metadata?.full_name || session.user.email.split('@')[0],
+          email: session.user.email
+        };
+        return session;
+      }
+    } catch (e) {
+      console.error('Error loading Supabase session:', e);
+    }
+  }
+  currentUser = null;
+  return null;
 }
 
-function hashCredentials(email, password) {
-  return sha256(email.trim().toLowerCase() + ":" + password.trim());
+async function supabaseFetch(path, options = {}) {
+  const url = `${SUPABASE_URL}${path}`;
+  const headers = {
+    'apikey': SUPABASE_ANON_KEY,
+    'Content-Type': 'application/json',
+    ...options.headers
+  };
+  
+  const session = loadSupabaseSession();
+  if (session && session.access_token) {
+    headers['Authorization'] = `Bearer ${session.access_token}`;
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers
+  });
+
+  return response;
 }
 
 // Global state holding all business records
@@ -354,14 +390,7 @@ function sendProposalEmail(proposalId) {
 
 document.addEventListener('DOMContentLoaded', () => {
   // Check if session exists
-  const savedSession = localStorage.getItem('nexus_current_user');
-  if (savedSession) {
-    try {
-      currentUser = JSON.parse(savedSession);
-    } catch(e) {
-      console.error('Error loading current user session:', e);
-    }
-  }
+  loadSupabaseSession();
 
   initNavigation();
   initForms();
@@ -2180,11 +2209,11 @@ function renderSettings() {
   // Admin Credentials and Sync Form
   const adminEmailInput = document.getElementById('settings-admin-email');
   if (adminEmailInput) {
-    adminEmailInput.value = localStorage.getItem('nexus_admin_email') || 'admin@novaraenexus.com';
+    adminEmailInput.value = currentUser ? currentUser.email : '';
   }
   const adminPasswordInput = document.getElementById('settings-admin-password');
   if (adminPasswordInput) {
-    adminPasswordInput.value = localStorage.getItem('nexus_admin_password') || 'admin123';
+    adminPasswordInput.value = '********';
   }
   const lastSyncText = document.getElementById('sync-last-timestamp');
   if (lastSyncText) {
@@ -4079,9 +4108,40 @@ function viewReceiptImage(id) {
   }
 }
 
+let authMode = 'login'; // 'login' or 'signup'
+
 function initAuth() {
+  const switchLink = document.getElementById('auth-switch-link');
   const authForm = document.getElementById('auth-form-submit');
   const logoutBtn = document.getElementById('btn-logout');
+
+  if (switchLink) {
+    switchLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      const errorMsg = document.getElementById('auth-error-msg');
+      if (errorMsg) errorMsg.style.display = 'none';
+
+      if (authMode === 'login') {
+        authMode = 'signup';
+        document.getElementById('auth-card-title').textContent = 'Create Account';
+        document.getElementById('auth-card-subtitle').textContent = 'Sign up for a new billing workspace';
+        document.getElementById('auth-group-name').style.display = 'flex';
+        document.getElementById('auth-input-name').required = true;
+        document.getElementById('auth-btn-action').textContent = 'Sign Up';
+        document.getElementById('auth-switch-text').textContent = 'Already have an account?';
+        switchLink.textContent = 'Sign In';
+      } else {
+        authMode = 'login';
+        document.getElementById('auth-card-title').textContent = 'Welcome to Nexus Billing';
+        document.getElementById('auth-card-subtitle').textContent = 'Please sign in to access your dashboard';
+        document.getElementById('auth-group-name').style.display = 'none';
+        document.getElementById('auth-input-name').required = false;
+        document.getElementById('auth-btn-action').textContent = 'Sign In';
+        document.getElementById('auth-switch-text').textContent = "Don't have an account?";
+        switchLink.textContent = 'Sign Up';
+      }
+    });
+  }
 
   if (authForm) {
     authForm.addEventListener('submit', async (e) => {
@@ -4097,73 +4157,137 @@ function initAuth() {
       // Set loading state
       const originalBtnText = submitBtn.innerHTML;
       submitBtn.disabled = true;
-      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in & Syncing...';
+      submitBtn.innerHTML = authMode === 'login' 
+        ? '<i class="fa-solid fa-spinner fa-spin"></i> Signing in & Syncing...'
+        : '<i class="fa-solid fa-spinner fa-spin"></i> Creating Workspace...';
 
       try {
-        const hash = await hashCredentials(email, password);
+        if (authMode === 'signup') {
+          const name = document.getElementById('auth-input-name').value.trim();
+          
+          // Call Supabase Auth Signup
+          const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+            method: 'POST',
+            headers: {
+              'apikey': SUPABASE_ANON_KEY,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              email: email,
+              password: password,
+              options: {
+                data: {
+                  full_name: name
+                }
+              }
+            })
+          });
 
-        // Try to fetch state from KVdb.io
-        let remoteState = null;
-        try {
-          const response = await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`);
-          if (response.ok) {
-            remoteState = await response.json();
+          if (!response.ok) {
+            const errData = await response.json();
+            throw new Error(errData.msg || errData.error_description || 'Signup failed.');
           }
-        } catch (err) {
-          console.warn('Could not query state on KVdb.io:', err);
-        }
 
-        // If remote state is found and valid, load it and log in
-        if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
-          state = remoteState;
-          localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-          
-          // Store updated credentials locally
-          localStorage.setItem('nexus_admin_email', email);
-          localStorage.setItem('nexus_admin_password', password);
-          
-          currentUser = getAdminUser();
-          localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
-          
-          document.getElementById('auth-container').style.display = 'none';
-          document.getElementById('app-workspace-layout').style.display = 'flex';
-          
-          refreshCurrentPane();
-          showToast(`Welcome back, ${currentUser.name}! (Synced from Cloud)`);
-          authForm.reset();
-          return;
-        }
+          const session = await response.json();
+          if (session && session.access_token) {
+            localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+            loadSupabaseSession();
+            
+            // Seed a blank state locally first
+            state = {
+              clients: [],
+              items: [],
+              invoices: [],
+              proposals: [],
+              payments: [],
+              staff: [],
+              payroll: [],
+              calendarPosts: [],
+              expenses: [],
+              pendingExpenses: [],
+              settings: {
+                companyName: `${name}'s Agency`,
+                companyEmail: email,
+                companyPhone: '',
+                companyAddress: '',
+                companyTaxId: '',
+                invoicePrefix: 'INV-',
+                nextInvoiceNumber: 1001,
+                proposalPrefix: 'PROP-',
+                nextProposalNumber: 501,
+                defaultTaxRate: 10.0,
+                defaultCurrency: 'AED',
+                emailTemplateInvoice: 'Dear {clientName},\n\nPlease find attached invoice {invoiceNumber} for {invoiceAmount}.\nDue Date: {dueDate}\n\nBest regards,\n{companyName}',
+                emailTemplateProposal: 'Dear {clientName},\n\nWe have prepared a new proposal {proposalNumber} for your review.\nProposed Total: {proposalAmount}\nExpiry Date: {expiryDate}\n\nWarm regards,\n{companyName}',
+                emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}'
+              }
+            };
+            activities = [];
 
-        // If not found in cloud, check if it matches local credentials (either custom or default)
-        const localAdmin = getAdminUser();
-        if (email === localAdmin.email && password === localAdmin.password) {
-          // Correct local login
-          currentUser = localAdmin;
-          localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
-          
-          document.getElementById('auth-container').style.display = 'none';
-          document.getElementById('app-workspace-layout').style.display = 'flex';
-          
-          loadState();
-          refreshCurrentPane();
-          showToast(`Welcome back, ${currentUser.name}!`);
-          
-          // Trigger immediate push to sync this local state to KVdb.io moving forward
-          pushCloudSyncSilent();
-          
-          authForm.reset();
+            // Save state locally
+            localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+            localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+
+            // Sync/Push new workspace structure to Supabase
+            await syncStateToSupabase();
+
+            document.getElementById('auth-container').style.display = 'none';
+            document.getElementById('app-workspace-layout').style.display = 'flex';
+
+            refreshCurrentPane();
+            showToast(`Workspace created. Welcome, ${name}!`);
+            authForm.reset();
+          } else {
+            showToast('Verification email sent! Please check your inbox.', 'warning');
+            if (errorMsg && errorText) {
+              errorText.textContent = 'Verification email sent. Please verify to sign in.';
+              errorMsg.style.display = 'flex';
+              errorMsg.style.background = 'rgba(255, 152, 0, 0.1)';
+              errorMsg.style.color = 'var(--warning)';
+            }
+          }
         } else {
-          // If typed credentials do not match local, show error
-          if (errorMsg && errorText) {
-            errorText.textContent = 'Incorrect email or password, or no synced workspace found.';
-            errorMsg.style.display = 'flex';
+          // Sign In Mode
+          const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+            method: 'POST',
+            headers: {
+              'apikey': SUPABASE_ANON_KEY,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              email: email,
+              password: password
+            })
+          });
+
+          if (!response.ok) {
+            const errData = await response.json();
+            throw new Error(errData.error_description || errData.msg || 'Invalid email or password.');
+          }
+
+          const session = await response.json();
+          if (session && session.access_token) {
+            localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+            loadSupabaseSession();
+
+            document.getElementById('auth-container').style.display = 'none';
+            document.getElementById('app-workspace-layout').style.display = 'flex';
+
+            // Pull latest state from Supabase Structured Database!
+            await pullStateFromSupabase();
+
+            refreshCurrentPane();
+            showToast(`Welcome back, ${currentUser.name}!`);
+            authForm.reset();
           }
         }
       } catch (error) {
         console.error('Authentication process failed:', error);
         if (errorMsg && errorText) {
-          errorText.textContent = 'An error occurred during authentication. Please try again.';
+          errorText.textContent = error.message || 'An error occurred during authentication.';
           errorMsg.style.display = 'flex';
+          errorMsg.style.background = 'var(--danger-bg)';
+          errorMsg.style.color = 'var(--danger)';
         }
       } finally {
         submitBtn.disabled = false;
@@ -4177,6 +4301,7 @@ function initAuth() {
       e.preventDefault();
       if (confirm('Are you sure you want to sign out of your billing workspace?')) {
         currentUser = null;
+        localStorage.removeItem('nexus_supabase_session');
         localStorage.removeItem('nexus_current_user');
         
         // Hide workspace, show login card
@@ -4198,61 +4323,470 @@ function initAuth() {
 
 let isSyncing = false;
 
+// ==========================================
+// SUPABASE STATE MAPPING FUNCTIONS
+// ==========================================
+
+const mapClientToDB = (c, userId) => ({
+  id: c.id,
+  user_id: userId,
+  name: c.name || '',
+  company: c.company || '',
+  email: c.email || '',
+  phone: c.phone || '',
+  address: c.address || '',
+  tax_id: c.taxId || '',
+  notes: c.notes || ''
+});
+
+const mapClientFromDB = (row) => ({
+  id: row.id,
+  name: row.name,
+  company: row.company || '',
+  email: row.email || '',
+  phone: row.phone || '',
+  address: row.address || '',
+  taxId: row.tax_id || '',
+  notes: row.notes || ''
+});
+
+const mapItemToDB = (item, userId) => ({
+  id: item.id,
+  user_id: userId,
+  name: item.name || '',
+  sku: item.sku || '',
+  category: item.category || '',
+  price: Number(item.price) || 0,
+  tax_rate: Number(item.taxRate) || 0,
+  description: item.desc || '',
+  unit: item.unit || 'Qty'
+});
+
+const mapItemFromDB = (row) => ({
+  id: row.id,
+  name: row.name,
+  sku: row.sku || '',
+  category: row.category || '',
+  price: Number(row.price) || 0,
+  taxRate: Number(row.tax_rate) || 0,
+  desc: row.description || '',
+  unit: row.unit || 'Qty'
+});
+
+const mapInvoiceToDB = (inv, userId) => ({
+  id: inv.id,
+  user_id: userId,
+  client_id: inv.clientId,
+  number: inv.number,
+  date: inv.date,
+  due_date: inv.dueDate,
+  currency: inv.currency || 'AED',
+  status: inv.status,
+  notes: inv.notes || '',
+  items: inv.items || [],
+  totals: inv.totals || {}
+});
+
+const mapInvoiceFromDB = (row) => ({
+  id: row.id,
+  number: row.number,
+  clientId: row.client_id,
+  date: row.date,
+  dueDate: row.due_date,
+  currency: row.currency || 'AED',
+  status: row.status,
+  notes: row.notes || '',
+  items: row.items || [],
+  totals: row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total || 0) }
+});
+
+const mapProposalToDB = (prop, userId) => ({
+  id: prop.id,
+  user_id: userId,
+  client_id: prop.clientId,
+  number: prop.number,
+  date: prop.date,
+  expiry_date: prop.expiryDate,
+  currency: prop.currency || 'AED',
+  status: prop.status,
+  terms: prop.terms || '',
+  notes: prop.notes || '',
+  items: prop.items || [],
+  totals: prop.totals || {}
+});
+
+const mapProposalFromDB = (row) => ({
+  id: row.id,
+  number: row.number,
+  clientId: row.client_id,
+  date: row.date,
+  expiryDate: row.expiry_date,
+  currency: row.currency || 'AED',
+  status: row.status,
+  terms: row.terms || '',
+  notes: row.notes || '',
+  items: row.items || [],
+  totals: row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total || 0) }
+});
+
+const mapExpenseToDB = (exp, userId) => ({
+  id: exp.id,
+  user_id: userId,
+  name: exp.name || '',
+  amount: Number(exp.amount) || 0,
+  frequency: exp.frequency || 'One-off',
+  payment_method: exp.paymentMethod || 'Bank Transfer',
+  date_paid: exp.datePaid,
+  receipt_image: exp.receiptImage || ''
+});
+
+const mapExpenseFromDB = (row) => ({
+  id: row.id,
+  name: row.name,
+  amount: Number(row.amount) || 0,
+  frequency: row.frequency || 'One-off',
+  paymentMethod: row.payment_method || 'Bank Transfer',
+  datePaid: row.date_paid,
+  receiptImage: row.receipt_image || ''
+});
+
+const mapPendingExpenseToDB = (pe, userId) => ({
+  id: pe.id,
+  user_id: userId,
+  name: pe.name || '',
+  amount: Number(pe.amount) || 0,
+  frequency: pe.frequency || 'Monthly',
+  due_date: pe.dueDate
+});
+
+const mapPendingExpenseFromDB = (row) => ({
+  id: row.id,
+  name: row.name,
+  amount: Number(row.amount) || 0,
+  frequency: row.frequency || 'Monthly',
+  dueDate: row.due_date
+});
+
+const mapPaymentToDB = (p, userId) => ({
+  id: p.id,
+  user_id: userId,
+  invoice_id: p.invoiceId,
+  date: p.date,
+  amount: Number(p.amount) || 0,
+  method: p.method || 'Bank Transfer',
+  reference: p.reference || ''
+});
+
+const mapPaymentFromDB = (row) => ({
+  id: row.id,
+  invoiceId: row.invoice_id,
+  date: row.date,
+  amount: Number(row.amount) || 0,
+  method: row.method || 'Bank Transfer',
+  reference: row.reference || ''
+});
+
+const mapStaffToDB = (s, userId) => ({
+  id: s.id,
+  user_id: userId,
+  name: s.name || '',
+  position: s.position || '',
+  email: s.email || '',
+  phone: s.phone || '',
+  salary: Number(s.salary) || 0,
+  join_date: s.joinDate || '',
+  status: s.status || 'Active'
+});
+
+const mapStaffFromDB = (row) => ({
+  id: row.id,
+  name: row.name,
+  position: row.position || '',
+  email: row.email || '',
+  phone: row.phone || '',
+  salary: Number(row.salary) || 0,
+  joinDate: row.join_date || '',
+  status: row.status || 'Active'
+});
+
+const mapPayrollToDB = (pr, userId) => ({
+  id: pr.id,
+  user_id: userId,
+  staff_id: pr.staffId,
+  amount: Number(pr.amount) || 0,
+  date: pr.date,
+  method: pr.method || 'Bank Transfer',
+  reference: pr.reference || ''
+});
+
+const mapPayrollFromDB = (row) => ({
+  id: row.id,
+  staffId: row.staff_id,
+  amount: Number(row.amount) || 0,
+  date: row.date,
+  method: row.method || 'Bank Transfer',
+  reference: row.reference || ''
+});
+
+const mapCalendarPostToDB = (cp, userId) => ({
+  id: cp.id,
+  user_id: userId,
+  client_id: cp.clientId,
+  title: cp.title || '',
+  platform: cp.platform || 'Instagram',
+  status: cp.status || 'Draft',
+  date: cp.date,
+  time: cp.time || '',
+  notes: cp.notes || ''
+});
+
+const mapCalendarPostFromDB = (row) => ({
+  id: row.id,
+  clientId: row.client_id,
+  title: row.title || '',
+  platform: row.platform || 'Instagram',
+  status: row.status || 'Draft',
+  date: row.date,
+  time: row.time || '',
+  notes: row.notes || ''
+});
+
+const mapActivityToDB = (act, userId) => ({
+  id: act.id,
+  user_id: userId,
+  type: act.type || 'system',
+  text: act.text || '',
+  time: act.time || new Date().toISOString()
+});
+
+const mapActivityFromDB = (row) => ({
+  id: row.id,
+  type: row.type || 'system',
+  text: row.text || '',
+  time: row.time || ''
+});
+
+const mapSettingsToDB = (s, userId) => ({
+  user_id: userId,
+  company_name: s.companyName || '',
+  company_email: s.companyEmail || '',
+  company_phone: s.companyPhone || '',
+  company_address: s.companyAddress || '',
+  company_tax_id: s.companyTaxId || '',
+  invoice_prefix: s.invoicePrefix || 'INV-',
+  next_invoice_number: Number(s.nextInvoiceNumber) || 1001,
+  proposal_prefix: s.proposalPrefix || 'PROP-',
+  next_proposal_number: Number(s.nextProposalNumber) || 501,
+  default_tax_rate: Number(s.defaultTaxRate) || 10.0,
+  default_currency: s.defaultCurrency || 'AED',
+  email_template_invoice: s.emailTemplateInvoice || '',
+  email_template_proposal: s.emailTemplateProposal || '',
+  email_template_reminder: s.emailTemplateReminder || ''
+});
+
+const mapSettingsFromDB = (row) => ({
+  companyName: row.company_name || '',
+  companyEmail: row.company_email || '',
+  companyPhone: row.company_phone || '',
+  companyAddress: row.company_address || '',
+  companyTaxId: row.company_tax_id || '',
+  invoicePrefix: row.invoice_prefix || 'INV-',
+  nextInvoiceNumber: Number(row.next_invoice_number) || 1001,
+  proposalPrefix: row.proposal_prefix || 'PROP-',
+  nextProposalNumber: Number(row.next_proposal_number) || 501,
+  defaultTaxRate: Number(row.default_tax_rate) || 10.0,
+  defaultCurrency: row.default_currency || 'AED',
+  emailTemplateInvoice: row.email_template_invoice || '',
+  emailTemplateProposal: row.email_template_proposal || '',
+  emailTemplateReminder: row.email_template_reminder || ''
+});
+
+// ==========================================
+// SUPABASE SYNC AND PULL IMPLEMENTATIONS
+// ==========================================
+
+async function syncStateToSupabase() {
+  const session = loadSupabaseSession();
+  if (!session || !currentUser) {
+    console.warn('Sync cancelled: No active Supabase session.');
+    return;
+  }
+
+  const userId = currentUser.id;
+
+  try {
+    // 1. Sync Settings
+    if (state.settings) {
+      const settingsPayload = mapSettingsToDB(state.settings, userId);
+      const settingsRes = await supabaseFetch('/rest/v1/settings', {
+        method: 'POST',
+        headers: {
+          'Prefer': 'resolution=merge-duplicates, on-conflict=user_id'
+        },
+        body: JSON.stringify(settingsPayload)
+      });
+      if (!settingsRes.ok) {
+        throw new Error(`Settings sync failed: ${settingsRes.statusText}`);
+      }
+    }
+
+    // List of array-based tables to sync
+    const tables = [
+      ['clients', 'clients', mapClientToDB],
+      ['items', 'items', mapItemToDB],
+      ['invoices', 'invoices', mapInvoiceToDB],
+      ['proposals', 'proposals', mapProposalToDB],
+      ['expenses', 'expenses', mapExpenseToDB],
+      ['pendingExpenses', 'pending_expenses', mapPendingExpenseToDB],
+      ['payments', 'payments', mapPaymentToDB],
+      ['staff', 'staff', mapStaffToDB],
+      ['payroll', 'payroll', mapPayrollToDB],
+      ['calendarPosts', 'calendar_posts', mapCalendarPostToDB],
+      ['activities', 'activities', mapActivityToDB]
+    ];
+
+    for (const [arrayKey, tableName, mapper] of tables) {
+      const localArray = arrayKey === 'activities' ? activities : state[arrayKey];
+      if (!Array.isArray(localArray)) continue;
+
+      // A. Fetch remote IDs first to find deleted ones
+      const remoteRes = await supabaseFetch(`/rest/v1/${tableName}?select=id&user_id=eq.${userId}`);
+      if (remoteRes.ok) {
+        const remoteItems = await remoteRes.json();
+        const remoteIds = remoteItems.map(item => item.id);
+        const localIds = new Set(localArray.map(item => item.id));
+
+        const idsToDelete = remoteIds.filter(id => !localIds.has(id));
+        if (idsToDelete.length > 0) {
+          const deleteRes = await supabaseFetch(`/rest/v1/${tableName}?id=in.(${idsToDelete.map(id => `"${id}"`).join(',')})`, {
+            method: 'DELETE'
+          });
+          if (!deleteRes.ok) {
+            console.warn(`Failed to delete remote records for ${tableName}:`, deleteRes.statusText);
+          }
+        }
+      }
+
+      // B. Upsert local items
+      if (localArray.length > 0) {
+        const payload = localArray.map(item => mapper(item, userId));
+        const upsertRes = await supabaseFetch(`/rest/v1/${tableName}`, {
+          method: 'POST',
+          headers: {
+            'Prefer': 'resolution=merge-duplicates, on-conflict=id'
+          },
+          body: JSON.stringify(payload)
+        });
+        if (!upsertRes.ok) {
+          throw new Error(`Sync failed for table ${tableName}: ${upsertRes.statusText}`);
+        }
+      }
+    }
+
+    const nowStr = new Date().toLocaleString();
+    localStorage.setItem('nexus_last_sync_time', nowStr);
+    const lastSyncText = document.getElementById('sync-last-timestamp');
+    if (lastSyncText) {
+      lastSyncText.textContent = `Last synced: ${nowStr}`;
+    }
+    console.log('Supabase full push sync completed successfully.');
+  } catch (error) {
+    console.error('Error in syncStateToSupabase:', error);
+    throw error;
+  }
+}
+
+async function pullStateFromSupabase() {
+  const session = loadSupabaseSession();
+  if (!session || !currentUser) {
+    console.warn('Pull cancelled: No active Supabase session.');
+    return;
+  }
+
+  const userId = currentUser.id;
+
+  try {
+    // 1. Pull Settings
+    const settingsRes = await supabaseFetch(`/rest/v1/settings?user_id=eq.${userId}&select=*`);
+    if (settingsRes.ok) {
+      const settingsRows = await settingsRes.json();
+      if (settingsRows && settingsRows.length > 0) {
+        state.settings = mapSettingsFromDB(settingsRows[0]);
+      }
+    }
+
+    // List of tables to pull
+    const tables = [
+      ['clients', 'clients', mapClientFromDB],
+      ['items', 'items', mapItemFromDB],
+      ['invoices', 'invoices', mapInvoiceFromDB],
+      ['proposals', 'proposals', mapProposalFromDB],
+      ['expenses', 'expenses', mapExpenseFromDB],
+      ['pendingExpenses', 'pending_expenses', mapPendingExpenseFromDB],
+      ['payments', 'payments', mapPaymentFromDB],
+      ['staff', 'staff', mapStaffFromDB],
+      ['payroll', 'payroll', mapPayrollFromDB],
+      ['calendarPosts', 'calendar_posts', mapCalendarPostFromDB]
+    ];
+
+    for (const [stateKey, tableName, mapper] of tables) {
+      const res = await supabaseFetch(`/rest/v1/${tableName}?user_id=eq.${userId}&select=*`);
+      if (res.ok) {
+        const rows = await res.json();
+        state[stateKey] = rows.map(mapper);
+      } else {
+        console.warn(`Failed to pull table ${tableName}:`, res.statusText);
+      }
+    }
+
+    // Pull Activities
+    const actRes = await supabaseFetch(`/rest/v1/activities?user_id=eq.${userId}&select=*&order=time.desc&limit=20`);
+    if (actRes.ok) {
+      const rows = await actRes.json();
+      activities = rows.map(mapActivityFromDB);
+    }
+
+    // Save to LocalStorage
+    localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+    localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+
+    const nowStr = new Date().toLocaleString();
+    localStorage.setItem('nexus_last_sync_time', nowStr);
+    const lastSyncText = document.getElementById('sync-last-timestamp');
+    if (lastSyncText) {
+      lastSyncText.textContent = `Last synced: ${nowStr}`;
+    }
+
+    console.log('Supabase full pull sync completed successfully.');
+  } catch (error) {
+    console.error('Error in pullStateFromSupabase:', error);
+    throw error;
+  }
+}
+
 async function pushCloudSyncSilent() {
   if (isSyncing) return;
-  const admin = getAdminUser();
-  if (!admin || !admin.email || !admin.password) return;
+  const session = loadSupabaseSession();
+  if (!session) return;
 
   isSyncing = true;
   try {
-    const hash = await hashCredentials(admin.email, admin.password);
-    const payload = JSON.parse(JSON.stringify(state));
-    const response = await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-    if (response.ok) {
-      console.log('Background cloud state push succeeded.');
-      const nowStr = new Date().toLocaleString();
-      localStorage.setItem('nexus_last_sync_time', nowStr);
-      const lastSyncText = document.getElementById('sync-last-timestamp');
-      if (lastSyncText) {
-        lastSyncText.textContent = `Last synced: ${nowStr}`;
-      }
-    }
+    await syncStateToSupabase();
   } catch (error) {
-    console.warn('Background cloud state push failed:', error);
+    console.warn('Background Supabase state push failed:', error);
   } finally {
     isSyncing = false;
   }
 }
 
 async function pullCloudSyncSilent() {
-  const admin = getAdminUser();
-  if (!admin || !admin.email || !admin.password) return;
+  const session = loadSupabaseSession();
+  if (!session) return;
 
   try {
-    const hash = await hashCredentials(admin.email, admin.password);
-    const response = await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${hash}`);
-    if (response.ok) {
-      const remoteState = await response.json();
-      if (remoteState && typeof remoteState === 'object' && remoteState.settings) {
-        state = remoteState;
-        localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-        
-        const nowStr = new Date().toLocaleString();
-        localStorage.setItem('nexus_last_sync_time', nowStr);
-        const lastSyncText = document.getElementById('sync-last-timestamp');
-        if (lastSyncText) {
-          lastSyncText.textContent = `Last synced: ${nowStr}`;
-        }
-        
-        refreshCurrentPane();
-        console.log('Background cloud state pull succeeded. UI updated.');
-      }
-    }
+    await pullStateFromSupabase();
   } catch (error) {
-    console.warn('Background cloud state pull failed:', error);
+    console.warn('Background Supabase state pull failed:', error);
   }
 }
 
@@ -4271,52 +4805,51 @@ function initCredentialsSettings() {
         return;
       }
       
-      const oldAdmin = getAdminUser();
-      if (confirm('This will update your login credentials across all synchronized devices. You will need to use this new email and password to log in from now on. Proceed?')) {
+      const session = loadSupabaseSession();
+      if (!session || !currentUser) {
+        showToast('No active session. Please sign in.', 'error');
+        return;
+      }
+
+      if (confirm('This will update your login credentials in Supabase. You will need to use this new email and password to log in from now on. Proceed?')) {
         const originalHtml = saveBtn.innerHTML;
         saveBtn.disabled = true;
         saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating & Syncing...';
         
         try {
-          const oldHash = await hashCredentials(oldAdmin.email, oldAdmin.password);
-          const newHash = await hashCredentials(newEmail, newPassword);
-          
-          // 1. Save new data payload to the new credentials hash on KVdb.io
-          const payload = JSON.parse(JSON.stringify(state));
-          const registerResponse = await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${newHash}`, {
-            method: 'POST',
-            body: JSON.stringify(payload)
-          });
-          if (!registerResponse.ok) {
-            throw new Error('Failed to register and upload state to KVdb.io.');
+          const updateBody = {};
+          if (newPassword && newPassword !== '********') {
+            updateBody.password = newPassword;
           }
-          
-          // 2. Try to clean up/delete the old hash mapping on KVdb.io
-          try {
-            await fetch(`https://kvdb.io/68ArwwQt7yLmECKv4fdqbb/${oldHash}`, {
-              method: 'DELETE'
+          if (newEmail && newEmail !== currentUser.email) {
+            updateBody.email = newEmail;
+          }
+
+          if (Object.keys(updateBody).length > 0) {
+            const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+              method: 'PUT',
+              headers: {
+                'apikey': SUPABASE_ANON_KEY,
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session.access_token}`
+              },
+              body: JSON.stringify(updateBody)
             });
-          } catch (delErr) {
-            console.warn('Failed to delete old credentials key (non-fatal):', delErr);
+            
+            if (!response.ok) {
+              const errData = await response.json();
+              throw new Error(errData.msg || errData.error_description || 'Failed to update credentials in Supabase Auth.');
+            }
+            
+            const updatedUser = await response.json();
+            session.user = updatedUser;
+            localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+            loadSupabaseSession();
           }
-          
-          // 3. Update local storage credentials
-          localStorage.setItem('nexus_admin_email', newEmail);
-          localStorage.setItem('nexus_admin_password', newPassword);
-          
-          // 4. Update active currentUser session
-          currentUser = getAdminUser();
-          localStorage.setItem('nexus_current_user', JSON.stringify(currentUser));
-          
-          const nowStr = new Date().toLocaleString();
-          localStorage.setItem('nexus_last_sync_time', nowStr);
-          const lastSyncText = document.getElementById('sync-last-timestamp');
-          if (lastSyncText) {
-            lastSyncText.textContent = `Last synced: ${nowStr}`;
-          }
-          
-          showToast('Credentials updated successfully and synchronized to cloud!');
-          logActivity('system', 'Updated admin login credentials and synced to cloud.');
+
+          await syncStateToSupabase();
+          showToast('Credentials updated successfully!');
+          logActivity('system', 'Updated admin login credentials in Supabase.');
           
         } catch (error) {
           console.error('Error updating credentials:', error);
