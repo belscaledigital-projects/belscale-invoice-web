@@ -2021,13 +2021,22 @@ function renderStaff() {
   }
   
   filtered.forEach(s => {
+    let displayedSalary = '';
+    if (s.position === 'CEO / FOUNDER' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
+      displayedSalary = 'Profit / Share';
+    } else if (s.position === 'SENIOR EDITOR' || s.position === 'JUNIOR EDITOR') {
+      displayedSalary = 'Commision based';
+    } else {
+      displayedSalary = formatCurr(s.salary);
+    }
+
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="openStaffProfile('${s.id}')">${s.name}</td>
       <td>${s.position}</td>
       <td>${s.email}</td>
       <td>${s.phone || 'N/A'}</td>
-      <td style="font-weight: 600;">${formatCurr(s.salary)}</td>
+      <td style="font-weight: 600;">${displayedSalary}</td>
       <td><span class="badge ${s.status === 'Active' ? 'badge-paid' : 'badge-cancelled'}">${s.status}</span></td>
       <td>
         <div class="table-action-group">
@@ -2066,7 +2075,15 @@ function openStaffProfile(staffId) {
     statusIcon.style.color = 'var(--danger)';
   }
   
-  document.getElementById('profile-staff-base-salary').textContent = formatCurr(s.salary);
+  let displayedSalary = '';
+  if (s.position === 'CEO / FOUNDER' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
+    displayedSalary = 'Profit / Share';
+  } else if (s.position === 'SENIOR EDITOR' || s.position === 'JUNIOR EDITOR') {
+    displayedSalary = 'Commision based';
+  } else {
+    displayedSalary = formatCurr(s.salary);
+  }
+  document.getElementById('profile-staff-base-salary').textContent = displayedSalary;
   
   // Render payroll history
   const payrolls = state.payroll.filter(p => p.staffId === staffId);
@@ -2122,7 +2139,17 @@ function editStaff(staffId) {
   
   document.getElementById('modal-staff-email').value = s.email;
   document.getElementById('modal-staff-phone').value = s.phone || '';
-  document.getElementById('modal-staff-salary').value = s.salary || '';
+  
+  let displayedSalary = '';
+  if (s.position === 'CEO / FOUNDER' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
+    displayedSalary = 'Profit / Share';
+  } else if (s.position === 'SENIOR EDITOR' || s.position === 'JUNIOR EDITOR') {
+    displayedSalary = 'Commision based';
+  } else {
+    displayedSalary = s.salary || '';
+  }
+  document.getElementById('modal-staff-salary').value = displayedSalary;
+  
   document.getElementById('modal-staff-join-date').value = s.joinDate;
   document.getElementById('modal-staff-status').value = s.status;
   
@@ -2165,7 +2192,7 @@ function triggerLogSalaryForStaff(staffId) {
   
   state.staff.forEach(s => {
     const isSelected = s.id === staffId ? 'selected' : '';
-    select.innerHTML += `<option value="${s.id}" ${isSelected} data-sal="${s.salary}">${s.name} (${s.position})</option>`;
+    select.innerHTML += `<option value="${s.id}" ${isSelected} data-sal="${s.salary}" data-pos="${s.position}">${s.name} (${s.position})</option>`;
   });
   
   updateSalaryModalHint();
@@ -2181,14 +2208,17 @@ function updateSalaryModalHint() {
   if (select.selectedIndex >= 0) {
     const opt = select.options[select.selectedIndex];
     const sal = opt.getAttribute('data-sal');
-    if (sal) {
-      if (isNaN(Number(sal))) {
-        amtInput.value = '';
-        hintEl.textContent = `Compensation scheme: ${sal}`;
-      } else {
-        amtInput.value = Number(sal).toFixed(2);
-        hintEl.textContent = `Recommended monthly salary: AED ${Number(sal).toFixed(2)}`;
-      }
+    const pos = opt.getAttribute('data-pos');
+    
+    if (pos === 'CEO / FOUNDER' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
+      amtInput.value = '';
+      hintEl.textContent = 'Compensation scheme: Profit / Share';
+    } else if (pos === 'SENIOR EDITOR' || pos === 'JUNIOR EDITOR') {
+      amtInput.value = '';
+      hintEl.textContent = 'Compensation scheme: Commision based';
+    } else if (sal) {
+      amtInput.value = Number(sal).toFixed(2);
+      hintEl.textContent = `Recommended monthly salary: AED ${Number(sal).toFixed(2)}`;
     } else {
       amtInput.value = '';
       hintEl.textContent = '';
@@ -4883,17 +4913,23 @@ const mapPaymentFromDB = (row) => ({
   proofImage: row.proof_image || ''
 });
 
-const mapStaffToDB = (s, userId) => ({
-  id: s.id,
-  user_id: userId,
-  name: s.name || '',
-  position: s.position || '',
-  email: s.email || '',
-  phone: s.phone || '',
-  salary: s.salary !== undefined ? String(s.salary) : '',
-  join_date: s.joinDate || '',
-  status: s.status || 'Active'
-});
+const mapStaffToDB = (s, userId) => {
+  let salaryNum = 0;
+  if (s.salary !== 'Profit / Share' && s.salary !== 'Commision based' && s.salary !== 'Commission based') {
+    salaryNum = Number(s.salary) || 0;
+  }
+  return {
+    id: s.id,
+    user_id: userId,
+    name: s.name || '',
+    position: s.position || '',
+    email: s.email || '',
+    phone: s.phone || '',
+    salary: salaryNum,
+    join_date: s.joinDate || '',
+    status: s.status || 'Active'
+  };
+};
 
 const mapStaffFromDB = (row) => ({
   id: row.id,
@@ -4901,7 +4937,7 @@ const mapStaffFromDB = (row) => ({
   position: row.position || '',
   email: row.email || '',
   phone: row.phone || '',
-  salary: isNaN(Number(row.salary)) ? (row.salary || '') : (Number(row.salary) || 0),
+  salary: Number(row.salary) || 0,
   joinDate: row.join_date || '',
   status: row.status || 'Active'
 });
