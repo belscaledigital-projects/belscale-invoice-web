@@ -1786,7 +1786,10 @@ function renderPayments() {
       <td><code>${p.reference || 'N/A'}</code></td>
       <td>${proofCell}</td>
       <td>
-        <button class="btn btn-danger btn-icon" onclick="deletePayment('${p.id}')" title="Delete Receipt"><i class="fa-solid fa-trash"></i></button>
+        <div class="table-action-group">
+          <button class="btn btn-secondary btn-icon" onclick="previewInvoice('${p.invoiceId}')" title="Print/Preview PDF"><i class="fa-solid fa-file-lines"></i></button>
+          <button class="btn btn-danger btn-icon" onclick="deletePayment('${p.id}')" title="Delete Receipt"><i class="fa-solid fa-trash"></i></button>
+        </div>
       </td>
     `;
     tbody.appendChild(tr);
