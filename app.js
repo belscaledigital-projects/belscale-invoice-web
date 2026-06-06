@@ -2187,6 +2187,9 @@ function triggerLogSalaryForStaff(staffId) {
   const previewImg = document.getElementById('modal-salary-receipt-img');
   if (previewImg) previewImg.src = '';
   
+  const labelEl = document.getElementById('modal-salary-amount-label');
+  if (labelEl) labelEl.textContent = 'Salary Amount Paid (AED)';
+  
   const select = document.getElementById('modal-salary-staff');
   select.innerHTML = `<option value="" disabled selected>Select Employee</option>`;
   
@@ -2204,13 +2207,25 @@ function updateSalaryModalHint() {
   const select = document.getElementById('modal-salary-staff');
   const amtInput = document.getElementById('modal-salary-amount');
   const hintEl = document.getElementById('modal-salary-amount-hint');
+  const labelEl = document.getElementById('modal-salary-amount-label');
   
   if (select.selectedIndex >= 0) {
     const opt = select.options[select.selectedIndex];
     const sal = opt.getAttribute('data-sal');
     const pos = opt.getAttribute('data-pos');
     
-    if (pos === 'CEO / FOUNDER' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
+    let labelText = 'Salary Amount Paid (AED)';
+    if (pos === 'CEO / FOUNDER' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTOR') {
+      labelText = 'Share Amount Paid (AED)';
+    } else if (pos === 'SENIOR EDITOR' || pos === 'JUNIOR EDITOR') {
+      labelText = 'Commission Amount Paid (AED)';
+    }
+    
+    if (labelEl) {
+      labelEl.textContent = labelText;
+    }
+    
+    if (pos === 'CEO / FOUNDER' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTOR') {
       amtInput.value = '';
       hintEl.textContent = 'Compensation scheme: Profit / Share';
     } else if (pos === 'SENIOR EDITOR' || pos === 'JUNIOR EDITOR') {
