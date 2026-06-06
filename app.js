@@ -1911,6 +1911,11 @@ function handlePaymentSubmit() {
     return;
   }
   
+  if (!paymentProofBase64) {
+    showToast('Please upload a proof of payment receipt image.', 'error');
+    return;
+  }
+  
   const pData = {
     id: makeId('pay'),
     invoiceId: invoiceId,
