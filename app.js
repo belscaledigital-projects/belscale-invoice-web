@@ -179,6 +179,7 @@ const SEED_PAYROLL = [];
 let activities = [];
 let paymentProofBase64 = null;
 let salaryProofBase64 = null;
+let staffExpenseProofBase64 = null;
 
 // ==========================================
 // STORAGE & UTILITIES
@@ -2043,6 +2044,7 @@ function renderStaff() {
           <button class="btn btn-secondary btn-icon" onclick="openStaffProfile('${s.id}')" title="View Profile"><i class="fa-solid fa-id-card"></i></button>
           <button class="btn btn-secondary btn-icon" onclick="editStaff('${s.id}')" title="Edit Employee"><i class="fa-solid fa-user-pen"></i></button>
           <button class="btn btn-success btn-icon" onclick="triggerLogSalaryForStaff('${s.id}')" title="Log Payroll"><i class="fa-solid fa-hand-holding-dollar"></i></button>
+          <button class="btn btn-warning btn-icon" onclick="triggerLogExpenseForStaff('${s.id}')" title="Log Personal Expense" style="color: #000;"><i class="fa-solid fa-wallet"></i></button>
           <button class="btn btn-danger btn-icon" onclick="deleteStaff('${s.id}')" title="Remove Employee"><i class="fa-solid fa-user-xmark"></i></button>
         </div>
       </td>
@@ -2111,6 +2113,41 @@ function openStaffProfile(staffId) {
       `;
       payTbody.appendChild(tr);
     });
+  }
+
+  // Render personal expenses history
+  const staffExpenses = state.expenses.filter(e => e.staffId === staffId);
+  const expTbody = document.getElementById('profile-staff-expense-list');
+  if (expTbody) {
+    expTbody.innerHTML = '';
+    if (staffExpenses.length === 0) {
+      expTbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No personal expenses recorded.</td></tr>`;
+    } else {
+      staffExpenses.forEach(e => {
+        const proofCell = e.receiptImage
+          ? `<button class="btn btn-secondary btn-sm" onclick="viewReceiptImage('${e.id}')" style="padding: 4px 8px; font-size: 12px; height: auto;"><i class="fa-solid fa-image"></i> View Proof</button>`
+          : `<span style="color: var(--text-muted); font-size: 12px;">No proof</span>`;
+          
+        let cleanTitle = e.name;
+        const prefix = `${s.name} - `;
+        if (cleanTitle.startsWith(prefix)) {
+          cleanTitle = cleanTitle.substring(prefix.length);
+        }
+        
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${e.datePaid}</td>
+          <td style="font-weight: 600;">${cleanTitle}</td>
+          <td style="color: var(--danger); font-weight: 600;">- ${formatCurr(e.amount)}</td>
+          <td>${e.paymentMethod}</td>
+          <td>${proofCell}</td>
+          <td>
+            <button class="btn btn-danger btn-icon" onclick="deleteStaffExpense('${e.id}')" title="Delete Log"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        `;
+        expTbody.appendChild(tr);
+      });
+    }
   }
 }
 
@@ -2330,6 +2367,103 @@ function deletePayroll(payrollId) {
     saveState();
     
     showToast('Salary payment record deleted.');
+    if (selectedStaffId === staffId) {
+      openStaffProfile(staffId);
+    } else {
+      refreshCurrentPane();
+    }
+  }
+}
+
+function triggerLogExpenseForStaff(staffId) {
+  openModal('modal-staff-expense');
+  
+  staffExpenseProofBase64 = null;
+  const receiptInput = document.getElementById('modal-staff-expense-receipt');
+  if (receiptInput) receiptInput.value = '';
+  const previewDiv = document.getElementById('modal-staff-expense-receipt-preview');
+  if (previewDiv) previewDiv.style.display = 'none';
+  const previewImg = document.getElementById('modal-staff-expense-receipt-img');
+  if (previewImg) previewImg.src = '';
+  
+  const select = document.getElementById('modal-staff-expense-staff');
+  select.innerHTML = `<option value="" disabled selected>Select Employee</option>`;
+  
+  state.staff.forEach(s => {
+    const isSelected = s.id === staffId ? 'selected' : '';
+    select.innerHTML += `<option value="${s.id}" ${isSelected}>${s.name} (${s.position})</option>`;
+  });
+  
+  document.getElementById('modal-staff-expense-title').value = '';
+  document.getElementById('modal-staff-expense-amount').value = '';
+  document.getElementById('modal-staff-expense-date').value = new Date().toISOString().substring(0, 10);
+  document.getElementById('modal-staff-expense-ref').value = '';
+}
+
+function handleStaffExpenseSubmit() {
+  const staffId = document.getElementById('modal-staff-expense-staff').value;
+  const title = document.getElementById('modal-staff-expense-title').value;
+  const amount = Number(document.getElementById('modal-staff-expense-amount').value);
+  const date = document.getElementById('modal-staff-expense-date').value;
+  const method = document.getElementById('modal-staff-expense-method').value;
+  const ref = document.getElementById('modal-staff-expense-ref').value;
+  
+  if (!staffId) {
+    showToast('Please select a valid employee.', 'error');
+    return;
+  }
+  if (!title.trim()) {
+    showToast('Please enter an expense title.', 'error');
+    return;
+  }
+  if (amount <= 0) {
+    showToast('Expense amount must be positive.', 'error');
+    return;
+  }
+  if (!staffExpenseProofBase64) {
+    showToast('Please upload a proof of payment receipt image', 'error');
+    return;
+  }
+  
+  const emp = state.staff.find(s => s.id === staffId);
+  if (!emp) return;
+  
+  const expId = makeId('exps');
+  const expData = {
+    id: expId,
+    name: `${emp.name} - ${title}`,
+    amount: amount,
+    frequency: 'One-off',
+    paymentMethod: method,
+    datePaid: date,
+    receiptImage: staffExpenseProofBase64,
+    staffId: staffId,
+    reference: ref
+  };
+  
+  state.expenses.push(expData);
+  staffExpenseProofBase64 = null;
+  saveState();
+  closeModal('modal-staff-expense');
+  
+  logActivity('expense', `Logged staff personal expense of ${formatCurr(amount)} for ${emp.name}`);
+  showToast(`Recorded personal expense for ${emp.name}!`);
+  
+  if (currentView === 'staff' && selectedStaffId === staffId) {
+    openStaffProfile(staffId);
+  } else {
+    refreshCurrentPane();
+  }
+}
+
+function deleteStaffExpense(expenseId) {
+  if (confirm('Are you sure you want to delete this personal expense record?')) {
+    const item = state.expenses.find(i => i.id === expenseId);
+    const staffId = item ? item.staffId : null;
+    state.expenses = state.expenses.filter(i => i.id !== expenseId);
+    logActivity('expense', `Deleted staff expense record: ${item ? item.name : 'Unknown'}`);
+    showToast('Personal expense record deleted.');
+    saveState();
     if (selectedStaffId === staffId) {
       openStaffProfile(staffId);
     } else {
@@ -3833,6 +3967,39 @@ function initForms() {
     });
   }
   
+  // Profile Log Salary Trigger
+  const profileLogSalBtn = document.getElementById('staff-profile-log-salary-btn');
+  if (profileLogSalBtn) {
+    profileLogSalBtn.addEventListener('click', () => {
+      triggerLogSalaryForStaff(selectedStaffId);
+    });
+  }
+
+  // Log Staff Expense Modal Trigger
+  const logStaffExpTrig = document.getElementById('log-staff-expense-trigger');
+  if (logStaffExpTrig) {
+    logStaffExpTrig.addEventListener('click', () => {
+      triggerLogExpenseForStaff(null);
+    });
+  }
+
+  // Profile Log Staff Expense Trigger
+  const profileLogExpBtn = document.getElementById('staff-profile-log-expense-btn');
+  if (profileLogExpBtn) {
+    profileLogExpBtn.addEventListener('click', () => {
+      triggerLogExpenseForStaff(selectedStaffId);
+    });
+  }
+
+  // Staff Expense Form Submission
+  const staffExpenseForm = document.getElementById('modal-staff-expense-form');
+  if (staffExpenseForm) {
+    staffExpenseForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      handleStaffExpenseSubmit();
+    });
+  }
+  
   // Salary select employee change
   const salSelect = document.getElementById('modal-salary-staff');
   if (salSelect) salSelect.addEventListener('change', updateSalaryModalHint);
@@ -4058,6 +4225,32 @@ function initForms() {
       } else {
         salaryProofBase64 = null;
         const previewDiv = document.getElementById('modal-salary-receipt-preview');
+        if (previewDiv) previewDiv.style.display = 'none';
+      }
+    });
+  }
+
+  const staffExpenseProofInput = document.getElementById('modal-staff-expense-receipt');
+  if (staffExpenseProofInput) {
+    staffExpenseProofInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          compressBase64Image(event.target.result, (compressed) => {
+            staffExpenseProofBase64 = compressed;
+            const previewImg = document.getElementById('modal-staff-expense-receipt-img');
+            const previewDiv = document.getElementById('modal-staff-expense-receipt-preview');
+            if (previewImg && previewDiv) {
+              previewImg.src = staffExpenseProofBase64;
+              previewDiv.style.display = 'block';
+            }
+          });
+        };
+        reader.readAsDataURL(file);
+      } else {
+        staffExpenseProofBase64 = null;
+        const previewDiv = document.getElementById('modal-staff-expense-receipt-preview');
         if (previewDiv) previewDiv.style.display = 'none';
       }
     });
@@ -4877,7 +5070,9 @@ const mapExpenseToDB = (exp, userId) => ({
   frequency: exp.frequency || 'One-off',
   payment_method: exp.paymentMethod || 'Bank Transfer',
   date_paid: exp.datePaid,
-  receipt_image: exp.receiptImage || ''
+  receipt_image: exp.receiptImage || '',
+  staff_id: exp.staffId || null,
+  reference: exp.reference || ''
 });
 
 const mapExpenseFromDB = (row) => ({
@@ -4887,7 +5082,9 @@ const mapExpenseFromDB = (row) => ({
   frequency: row.frequency || 'One-off',
   paymentMethod: row.payment_method || 'Bank Transfer',
   datePaid: row.date_paid,
-  receiptImage: row.receipt_image || ''
+  receiptImage: row.receipt_image || '',
+  staffId: row.staff_id || '',
+  reference: row.reference || ''
 });
 
 const mapPendingExpenseToDB = (pe, userId) => ({

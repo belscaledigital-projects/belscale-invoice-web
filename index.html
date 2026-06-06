@@ -958,6 +958,9 @@
                 <button class="btn btn-secondary" id="log-salary-trigger">
                   <i class="fa-solid fa-hand-holding-dollar"></i> Log Salary Paid
                 </button>
+                <button class="btn btn-secondary" id="log-staff-expense-trigger">
+                  <i class="fa-solid fa-wallet"></i> Log Personal Expense
+                </button>
                 <button class="btn btn-primary" id="add-staff-trigger">
                   <i class="fa-solid fa-user-plus"></i> Add Staff Member
                 </button>
@@ -993,6 +996,12 @@
                 <i class="fa-solid fa-arrow-left"></i> Back to Staff List
               </button>
               <div class="table-action-group">
+                <button class="btn btn-success" id="staff-profile-log-salary-btn">
+                  <i class="fa-solid fa-hand-holding-dollar"></i> Log Salary
+                </button>
+                <button class="btn btn-warning" id="staff-profile-log-expense-btn" style="color: #000;">
+                  <i class="fa-solid fa-wallet"></i> Log Expense
+                </button>
                 <button class="btn btn-secondary" id="staff-profile-edit-btn">
                   <i class="fa-solid fa-user-pen"></i> Edit Profile
                 </button>
@@ -1054,6 +1063,29 @@
                         </tr>
                       </thead>
                       <tbody id="profile-staff-payroll-list">
+                        <!-- Loaded dynamically -->
+                      </tbody>
+                    </table>
+                </div>
+                
+                <!-- Personal Expenses Table -->
+                <div class="glass-card">
+                  <div class="glass-card-header">
+                    <h3 class="glass-card-title"><i class="fa-solid fa-wallet"></i> Personal Expenses History</h3>
+                  </div>
+                  <div class="table-responsive">
+                    <table class="custom-table">
+                      <thead>
+                        <tr>
+                          <th>Payment Date</th>
+                          <th>Expense Title</th>
+                          <th>Amount Paid</th>
+                          <th>Payment Method</th>
+                          <th>Receipt Proof</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody id="profile-staff-expense-list">
                         <!-- Loaded dynamically -->
                       </tbody>
                     </table>
@@ -1816,7 +1848,71 @@
       </form>
     </div>
   </div>
-  
+
+  <!-- LOG STAFF EXPENSE MODAL -->
+  <div class="modal-overlay" id="modal-staff-expense">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title">Record Personal Expense Claim</h3>
+        <button class="modal-close" onclick="closeModal('modal-staff-expense')">&times;</button>
+      </div>
+      <form id="modal-staff-expense-form">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-expense-staff">Select Employee</label>
+              <select class="form-select" id="modal-staff-expense-staff" required>
+                <option value="" disabled selected>Select Employee</option>
+                <!-- Populated via JS -->
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-expense-title">Expense Title / Description</label>
+              <input type="text" class="form-input" id="modal-staff-expense-title" required placeholder="e.g. Travel Allowance">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-expense-amount">Amount Paid (AED)</label>
+              <input type="number" class="form-input" id="modal-staff-expense-amount" step="0.01" required placeholder="0.00">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-expense-date">Payment Date</label>
+              <input type="date" class="form-input" id="modal-staff-expense-date" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-expense-method">Payment Method</label>
+              <select class="form-select" id="modal-staff-expense-method" required>
+                <option value="UPI">UPI</option>
+                <option value="Bank Transfer">Bank Transfer / Wires</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Cash">Cash</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-staff-expense-ref">Transaction Reference / Receipt #</label>
+              <input type="text" class="form-input" id="modal-staff-expense-ref" placeholder="TXN-EXP-0821">
+            </div>
+          </div>
+          <div class="form-group" style="margin-top: 12px;">
+            <label class="form-label" for="modal-staff-expense-receipt">Receipt Image Proof (Required)</label>
+            <input type="file" class="form-input" id="modal-staff-expense-receipt" accept="image/*" required>
+            <div id="modal-staff-expense-receipt-preview" style="display: none; margin-top: 8px;">
+              <img src="" id="modal-staff-expense-receipt-img" style="max-width: 120px; max-height: 120px; border-radius: 8px; border: 1px solid var(--border-light); object-fit: contain;">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-staff-expense')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Log Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- CALENDAR POST MODAL (ADD / EDIT) -->
   <div class="modal-overlay" id="modal-post">
     <div class="modal-wrapper">

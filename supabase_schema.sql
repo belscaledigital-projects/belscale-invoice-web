@@ -119,6 +119,8 @@ CREATE TABLE public.expenses (
     payment_method TEXT DEFAULT 'Bank Transfer',
     date_paid TEXT NOT NULL,
     receipt_image TEXT DEFAULT '',
+    staff_id TEXT REFERENCES public.staff(id) ON DELETE SET NULL,
+    reference TEXT DEFAULT '',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
