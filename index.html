@@ -711,6 +711,14 @@
                         <span>Grand Total:</span>
                         <span id="builder-calc-total" style="color: var(--accent);">$0.00</span>
                       </div>
+                      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-light); padding-top: 12px; font-size: 14px;">
+                        <span style="color: var(--text-secondary);">Amount Paid:</span>
+                        <input type="number" step="0.01" class="form-input" id="builder-invoice-amount-paid" value="0.00" style="width: 120px; text-align: right; height: 32px; padding: 4px 8px; font-size: 14px; font-weight: 600;">
+                      </div>
+                      <div style="display: flex; justify-content: space-between; border-top: 1px solid var(--border-light); padding-top: 12px; font-size: 15px; font-weight: 600;">
+                        <span style="color: var(--text-secondary);">Balance Due:</span>
+                        <span id="builder-calc-balance-due" style="color: var(--warning);">$0.00</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -932,6 +940,7 @@
                     <th>Amount Paid</th>
                     <th>Payment Method</th>
                     <th>Reference Number</th>
+                    <th>Receipt Proof</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -1625,6 +1634,13 @@
             <div class="form-group">
               <label class="form-label" for="modal-payment-ref">Reference Code (Optional)</label>
               <input type="text" class="form-input" id="modal-payment-ref" placeholder="TXN-9871628">
+            </div>
+          </div>
+          <div class="form-group" style="margin-top: 12px;">
+            <label class="form-label" for="modal-payment-receipt">Receipt Image Proof (Optional)</label>
+            <input type="file" class="form-input" id="modal-payment-receipt" accept="image/*">
+            <div id="modal-payment-receipt-preview" style="display: none; margin-top: 8px;">
+              <img src="" id="modal-payment-receipt-img" style="max-width: 120px; max-height: 120px; border-radius: 8px; border: 1px solid var(--border-light); object-fit: contain;">
             </div>
           </div>
         </div>

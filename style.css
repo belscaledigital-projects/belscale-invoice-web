@@ -583,6 +583,7 @@ body {
 }
 
 .badge-paid { background-color: var(--success-bg); color: var(--success); }
+.badge-partially-paid { background-color: var(--info-bg); color: var(--info); }
 .badge-unpaid { background-color: var(--warning-bg); color: var(--warning); }
 .badge-overdue { background-color: var(--danger-bg); color: var(--danger); }
 .badge-draft { background-color: hsla(225, 20%, 30%, 0.2); color: var(--text-secondary); }

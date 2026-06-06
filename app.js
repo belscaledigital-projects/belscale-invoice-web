@@ -652,8 +652,8 @@ function closeModal(modalId) {
 
 function renderDashboard() {
   // 1. Calculate financials totals
-  let totalRevenue = 0; // sum of logged payments
-  let totalOutstanding = 0; // sum of unpaid balances on unpaid or overdue invoices
+  let totalRevenue = 0; // sum of logged payments + initial payments
+  let totalOutstanding = 0; // sum of unpaid balances on active invoices
   let paidCount = 0;
   let overdueAmount = 0;
   let overdueCount = 0;
@@ -664,20 +664,26 @@ function renderDashboard() {
     totalRevenue += Number(p.amount);
   });
   
-  // Invoices loops
+  // Initial payments sum (revenue) & outstanding balances
   state.invoices.forEach(inv => {
-    if (inv.status === 'Paid') {
-      paidCount++;
-    } else if (inv.status === 'Unpaid') {
-      unpaidCount++;
+    if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
+      totalRevenue += Number(inv.totals.amountPaid || 0);
+      
+      const isOverdue = new Date(inv.dueDate) < new Date() && inv.status !== 'Paid';
+      const initialPaid = Number(inv.totals.amountPaid) || 0;
       const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-      totalOutstanding += (Number(inv.totals.total) - paidOnInv);
-    } else if (inv.status === 'Overdue') {
-      overdueCount++;
-      const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-      const bal = (Number(inv.totals.total) - paidOnInv);
-      totalOutstanding += bal;
-      overdueAmount += bal;
+      const bal = Math.max(0, Number(inv.totals.total) - initialPaid - paidOnInv);
+      
+      if (inv.status === 'Paid') {
+        paidCount++;
+      } else {
+        unpaidCount++;
+        totalOutstanding += bal;
+        if (isOverdue) {
+          overdueCount++;
+          overdueAmount += bal;
+        }
+      }
     }
   });
   
@@ -749,6 +755,15 @@ function renderDashboardCharts(revenue, outstanding) {
     const d = new Date(p.date);
     if (!isNaN(d.getTime())) {
       monthlyData[d.getMonth()] += Number(p.amount);
+    }
+  });
+  
+  state.invoices.forEach(inv => {
+    if (inv.status !== 'Cancelled' && inv.status !== 'Draft' && inv.totals.amountPaid > 0) {
+      const d = new Date(inv.date);
+      if (!isNaN(d.getTime())) {
+        monthlyData[d.getMonth()] += Number(inv.totals.amountPaid);
+      }
     }
   });
   
@@ -1123,6 +1138,17 @@ function calculateBuilderTotals(tbodyId) {
   document.getElementById(prefix + 'discount').textContent = `- ${formatCurr(totalDiscount, currency)}`;
   document.getElementById(prefix + 'tax').textContent = `+ ${formatCurr(totalTax, currency)}`;
   document.getElementById(prefix + 'total').textContent = formatCurr(grandTotal, currency);
+
+  if (isInvoice) {
+    const amountPaidInput = document.getElementById('builder-invoice-amount-paid');
+    const balanceDueSpan = document.getElementById('builder-calc-balance-due');
+    if (amountPaidInput && balanceDueSpan) {
+      const amountPaid = Number(amountPaidInput.value) || 0;
+      const balanceDue = grandTotal - amountPaid;
+      balanceDueSpan.textContent = formatCurr(balanceDue, currency);
+      balanceDueSpan.style.color = balanceDue > 0.01 ? 'var(--warning)' : 'var(--success)';
+    }
+  }
 }
 
 // ==========================================
@@ -1212,6 +1238,7 @@ function openInvoiceBuilder(invoiceId = null) {
     document.getElementById('builder-invoice-date').value = inv.date;
     document.getElementById('builder-invoice-due-date').value = inv.dueDate;
     document.getElementById('builder-invoice-notes').value = inv.notes || '';
+    document.getElementById('builder-invoice-amount-paid').value = (inv.totals.amountPaid || 0).toFixed(2);
     
     // Load rows
     inv.items.forEach(item => {
@@ -1235,6 +1262,7 @@ function openInvoiceBuilder(invoiceId = null) {
     document.getElementById('builder-invoice-due-date').value = due.toISOString().substring(0, 10);
     
     document.getElementById('builder-invoice-notes').value = '';
+    document.getElementById('builder-invoice-amount-paid').value = '0.00';
     
     // Create initial row
     createBuilderRow('builder-items-tbody');
@@ -1301,13 +1329,21 @@ function handleInvoiceSubmit(isDraft = false) {
   
   const total = subtotal - discountAmount + taxAmount;
   
+  const amountPaid = Number(document.getElementById('builder-invoice-amount-paid').value) || 0;
+
   // Decide status
   let status = isDraft ? 'Draft' : 'Unpaid';
-  // Check if editing existing and preserving Paid state
-  if (invId) {
-    const existing = state.invoices.find(i => i.id === invId);
-    if (existing && existing.status === 'Paid') {
+  if (!isDraft) {
+    const outstandingPaid = invId ? state.payments.filter(p => p.invoiceId === invId).reduce((sum, p) => sum + Number(p.amount), 0) : 0;
+    const totalPaid = amountPaid + outstandingPaid;
+    if (totalPaid >= total - 0.01) {
       status = 'Paid';
+    } else if (totalPaid > 0) {
+      status = 'Partially Paid';
+    } else {
+      const due = new Date(dueDate);
+      const today = new Date();
+      status = (due < today) ? 'Overdue' : 'Unpaid';
     }
   }
   
@@ -1321,7 +1357,7 @@ function handleInvoiceSubmit(isDraft = false) {
     status: status,
     notes: notes,
     items: items,
-    totals: { subtotal, discountAmount, taxAmount, total }
+    totals: { subtotal, discountAmount, taxAmount, total, amountPaid }
   };
   
   if (invId) {
@@ -1388,6 +1424,15 @@ function deleteInvoice(invoiceId) {
 function triggerLogPaymentForInv(invoiceId) {
   openModal('modal-payment');
   
+  // Reset payment proof preview
+  paymentProofBase64 = null;
+  const proofInput = document.getElementById('modal-payment-receipt');
+  if (proofInput) proofInput.value = '';
+  const proofPreview = document.getElementById('modal-payment-receipt-preview');
+  if (proofPreview) proofPreview.style.display = 'none';
+  const proofImg = document.getElementById('modal-payment-receipt-img');
+  if (proofImg) proofImg.src = '';
+  
   const select = document.getElementById('modal-payment-invoice');
   select.innerHTML = '';
   
@@ -1396,11 +1441,12 @@ function triggerLogPaymentForInv(invoiceId) {
       const client = state.clients.find(c => c.id === inv.clientId);
       const clientName = client ? client.name : 'Unknown';
       
+      const initialPaid = Number(inv.totals.amountPaid) || 0;
       const paidAmt = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-      const bal = inv.totals.total - paidAmt;
+      const bal = inv.totals.total - initialPaid - paidAmt;
       
       const isSelected = inv.id === invoiceId ? 'selected' : '';
-      select.innerHTML += `<option value="${inv.id}" ${isSelected} data-bal="${bal}">${inv.number} - ${clientName} (Bal: ${formatCurr(bal, inv.currency)})</option>`;
+      select.innerHTML += `<option value="${inv.id}" ${isSelected} data-bal="${bal}" data-curr="${inv.currency || 'USD'}">${inv.number} - ${clientName} (Bal: ${formatCurr(bal, inv.currency)})</option>`;
     }
   });
   
@@ -1710,8 +1756,10 @@ function renderPayments() {
   
   state.invoices.forEach(inv => {
     if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
+      const initialPaid = Number(inv.totals.amountPaid) || 0;
+      totalPaid += initialPaid;
       const invPaid = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-      totalPending += Math.max(0, inv.totals.total - invPaid);
+      totalPending += Math.max(0, inv.totals.total - initialPaid - invPaid);
     }
   });
   
@@ -1724,7 +1772,7 @@ function renderPayments() {
   document.getElementById('payments-metric-collection-rate').textContent = `${colRate}%`;
   
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No payment records logged.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No payment records logged.</td></tr>`;
     return;
   }
   
@@ -1735,6 +1783,10 @@ function renderPayments() {
     const clientText = client ? `${client.name} (${client.company})` : 'Unknown Client';
     const invText = inv ? inv.number : 'Unknown Invoice';
     
+    const proofCell = p.proofImage
+      ? `<button class="btn btn-secondary btn-sm" onclick="viewPaymentReceipt('${p.id}')" style="padding: 4px 8px; font-size: 12px; height: auto;"><i class="fa-solid fa-image"></i> View Proof</button>`
+      : `<span style="color: var(--text-muted); font-size: 12px;">No proof</span>`;
+      
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${p.date}</td>
@@ -1743,12 +1795,24 @@ function renderPayments() {
       <td style="color: var(--success); font-weight: 600;">${formatCurr(p.amount, inv ? inv.currency : null)}</td>
       <td>${p.method}</td>
       <td><code>${p.reference || 'N/A'}</code></td>
+      <td>${proofCell}</td>
       <td>
         <button class="btn btn-danger btn-icon" onclick="deletePayment('${p.id}')" title="Delete Receipt"><i class="fa-solid fa-trash"></i></button>
       </td>
     `;
     tbody.appendChild(tr);
   });
+}
+
+function viewPaymentReceipt(paymentId) {
+  const p = state.payments.find(x => x.id === paymentId);
+  if (p && p.proofImage) {
+    const previewImg = document.getElementById('receipt-preview-img');
+    if (previewImg) {
+      previewImg.src = p.proofImage;
+      openModal('modal-receipt-view');
+    }
+  }
 }
 
 function updateLogPaymentBalanceHint() {
@@ -1758,9 +1822,10 @@ function updateLogPaymentBalanceHint() {
   
   if (select.selectedIndex >= 0) {
     const opt = select.options[select.selectedIndex];
-    const bal = opt.getAttribute('data-bal');
-    amountInput.value = Number(bal).toFixed(2);
-    hintEl.textContent = `Max unpaid balance: $${Number(bal).toFixed(2)}`;
+    const bal = Number(opt.getAttribute('data-bal'));
+    const curr = opt.getAttribute('data-curr') || state.settings.defaultCurrency;
+    amountInput.value = bal.toFixed(2);
+    hintEl.textContent = `Max unpaid balance: ${formatCurr(bal, curr)}`;
   }
 }
 
@@ -1779,8 +1844,9 @@ function handlePaymentSubmit() {
   const inv = state.invoices.find(i => i.id === invoiceId);
   if (!inv) return;
   
+  const initialPaid = Number(inv.totals.amountPaid) || 0;
   const paidOnInv = state.payments.filter(p => p.invoiceId === invoiceId).reduce((sum, p) => sum + Number(p.amount), 0);
-  const remainingBal = inv.totals.total - paidOnInv;
+  const remainingBal = inv.totals.total - initialPaid - paidOnInv;
   
   if (amount <= 0 || amount > (remainingBal + 0.01)) {
     showToast(`Payment must be positive and not exceed outstanding balance of ${formatCurr(remainingBal, inv.currency)}`, 'error');
@@ -1793,18 +1859,22 @@ function handlePaymentSubmit() {
     date: date,
     amount: amount,
     method: method,
-    reference: ref
+    reference: ref,
+    proofImage: paymentProofBase64 || ''
   };
   
   state.payments.push(pData);
   
   // Recalculate invoice status
-  const finalPaid = paidOnInv + amount;
+  const finalPaid = initialPaid + paidOnInv + amount;
   if (finalPaid >= (inv.totals.total - 0.01)) {
     inv.status = 'Paid';
   } else {
     inv.status = 'Partially Paid';
   }
+  
+  // Reset preview variable
+  paymentProofBase64 = null;
   
   saveState();
   closeModal('modal-payment');
@@ -1827,13 +1897,15 @@ function deletePayment(paymentId) {
     const inv = state.invoices.find(i => i.id === pay.invoiceId);
     if (inv) {
       const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-      if (paidOnInv <= 0) {
-        // If invoice date is past today, flag overdue, otherwise unpaid
+      const totalPaid = (inv.totals.amountPaid || 0) + paidOnInv;
+      if (totalPaid >= (inv.totals.total - 0.01)) {
+        inv.status = 'Paid';
+      } else if (totalPaid > 0) {
+        inv.status = 'Partially Paid';
+      } else {
         const due = new Date(inv.dueDate);
         const today = new Date();
         inv.status = (due < today) ? 'Overdue' : 'Unpaid';
-      } else {
-        inv.status = 'Partially Paid';
       }
     }
     
@@ -2378,11 +2450,42 @@ function previewInvoice(invoiceId, showModal = true) {
     `;
   });
   
-  const outstandingPaid = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-  const remainingBal = inv.totals.total - outstandingPaid;
+  const initialPaid = Number(inv.totals.amountPaid) || 0;
+  const subsequentPaid = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+  const totalPaid = initialPaid + subsequentPaid;
+  const remainingBal = Math.max(0, inv.totals.total - totalPaid);
+  const payPercentage = inv.totals.total > 0 ? ((totalPaid / inv.totals.total) * 100).toFixed(0) : '0';
+  
+  let statusBannerHtml = '';
+  if (inv.status === 'Paid') {
+    statusBannerHtml = `
+      <div style="background: rgba(47, 133, 90, 0.1); border: 1px solid #2f855a; color: #2f855a; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; text-align: center; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <i class="fa-solid fa-circle-check"></i> Paid - Thank You!
+      </div>
+    `;
+  } else if (inv.status === 'Partially Paid') {
+    statusBannerHtml = `
+      <div style="background: rgba(183, 121, 31, 0.1); border: 1px solid #b7791f; color: #b7791f; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; text-align: center; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <i class="fa-solid fa-circle-notch fa-spin"></i> Partially Paid (${payPercentage}% Paid) - Balance Due: ${formatCurr(remainingBal, inv.currency)}
+      </div>
+    `;
+  } else if (inv.status === 'Overdue') {
+    statusBannerHtml = `
+      <div style="background: rgba(197, 48, 48, 0.1); border: 1px solid #c53030; color: #c53030; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; text-align: center; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <i class="fa-solid fa-triangle-exclamation"></i> Overdue - Balance Due: ${formatCurr(remainingBal, inv.currency)}
+      </div>
+    `;
+  } else if (inv.status === 'Unpaid') {
+    statusBannerHtml = `
+      <div style="background: rgba(74, 85, 104, 0.1); border: 1px solid #4a5568; color: #4a5568; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; text-align: center; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <i class="fa-solid fa-clock"></i> Unpaid - Balance Due: ${formatCurr(remainingBal, inv.currency)}
+      </div>
+    `;
+  }
   
   const container = document.getElementById('printable-document-content');
   container.innerHTML = `
+    ${statusBannerHtml}
     <div class="doc-header">
       <div class="doc-logo-placeholder">${logoText}</div>
       <div class="doc-info">
@@ -2454,7 +2557,7 @@ function previewInvoice(invoiceId, showModal = true) {
         </tr>
         <tr>
           <td class="label" style="padding-top: 8px;">Paid to Date</td>
-          <td class="value" style="color: #2f855a; padding-top: 8px; font-weight: 600;">${formatCurr(outstandingPaid, inv.currency)}</td>
+          <td class="value" style="color: #2f855a; padding-top: 8px; font-weight: 600;">${formatCurr(totalPaid, inv.currency)}</td>
         </tr>
         <tr style="font-weight: 700; font-size: 14px;">
           <td class="label">Balance Due</td>
@@ -3350,6 +3453,14 @@ function initForms() {
     createBuilderRow('builder-items-tbody');
   });
   
+  // Invoice currency & amount paid change/input listeners
+  document.getElementById('builder-invoice-currency').addEventListener('change', () => {
+    calculateBuilderTotals('builder-items-tbody');
+  });
+  document.getElementById('builder-invoice-amount-paid').addEventListener('input', () => {
+    calculateBuilderTotals('builder-items-tbody');
+  });
+  
   // 5. Invoice Builder Submission
   document.getElementById('invoice-builder-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -3362,6 +3473,11 @@ function initForms() {
   // 6. Proposal Builder row adding
   document.getElementById('proposal-builder-add-row-btn').addEventListener('click', () => {
     createBuilderRow('proposal-builder-items-tbody');
+  });
+  
+  // Proposal currency change listener
+  document.getElementById('builder-proposal-currency').addEventListener('change', () => {
+    calculateBuilderTotals('proposal-builder-items-tbody');
   });
   
   // 7. Proposal Builder Submission
@@ -3628,6 +3744,7 @@ function initForms() {
   // --- EXPENSE EVENT LISTENERS ---
   let expenseReceiptBase64 = null;
   let payReceiptBase64 = null;
+  let paymentProofBase64 = null;
 
   const expenseSearch = document.getElementById('expense-search');
   if (expenseSearch) {
@@ -3705,6 +3822,32 @@ function initForms() {
       } else {
         payReceiptBase64 = null;
         const previewDiv = document.getElementById('modal-pay-receipt-preview');
+        if (previewDiv) previewDiv.style.display = 'none';
+      }
+    });
+  }
+
+  const paymentProofInput = document.getElementById('modal-payment-receipt');
+  if (paymentProofInput) {
+    paymentProofInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          compressBase64Image(event.target.result, (compressed) => {
+            paymentProofBase64 = compressed;
+            const previewImg = document.getElementById('modal-payment-receipt-img');
+            const previewDiv = document.getElementById('modal-payment-receipt-preview');
+            if (previewImg && previewDiv) {
+              previewImg.src = paymentProofBase64;
+              previewDiv.style.display = 'block';
+            }
+          });
+        };
+        reader.readAsDataURL(file);
+      } else {
+        paymentProofBase64 = null;
+        const previewDiv = document.getElementById('modal-payment-receipt-preview');
         if (previewDiv) previewDiv.style.display = 'none';
       }
     });
@@ -4556,7 +4699,8 @@ const mapPaymentToDB = (p, userId) => ({
   date: p.date,
   amount: Number(p.amount) || 0,
   method: p.method || 'Bank Transfer',
-  reference: p.reference || ''
+  reference: p.reference || '',
+  proof_image: p.proofImage || ''
 });
 
 const mapPaymentFromDB = (row) => ({
@@ -4565,7 +4709,8 @@ const mapPaymentFromDB = (row) => ({
   date: row.date,
   amount: Number(row.amount) || 0,
   method: row.method || 'Bank Transfer',
-  reference: row.reference || ''
+  reference: row.reference || '',
+  proofImage: row.proof_image || ''
 });
 
 const mapStaffToDB = (s, userId) => ({
