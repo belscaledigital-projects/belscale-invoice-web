@@ -177,6 +177,7 @@ const SEED_PAYROLL = [];
 
 // Seed sample actions/activities
 let activities = [];
+let paymentProofBase64 = null;
 
 // ==========================================
 // STORAGE & UTILITIES
@@ -3805,7 +3806,6 @@ function initForms() {
   // --- EXPENSE EVENT LISTENERS ---
   let expenseReceiptBase64 = null;
   let payReceiptBase64 = null;
-  let paymentProofBase64 = null;
 
   const expenseSearch = document.getElementById('expense-search');
   if (expenseSearch) {
