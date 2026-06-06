@@ -1139,16 +1139,6 @@ function calculateBuilderTotals(tbodyId) {
   document.getElementById(prefix + 'tax').textContent = `+ ${formatCurr(totalTax, currency)}`;
   document.getElementById(prefix + 'total').textContent = formatCurr(grandTotal, currency);
 
-  if (isInvoice) {
-    const amountPaidInput = document.getElementById('builder-invoice-amount-paid');
-    const balanceDueSpan = document.getElementById('builder-calc-balance-due');
-    if (amountPaidInput && balanceDueSpan) {
-      const amountPaid = Number(amountPaidInput.value) || 0;
-      const balanceDue = grandTotal - amountPaid;
-      balanceDueSpan.textContent = formatCurr(balanceDue, currency);
-      balanceDueSpan.style.color = balanceDue > 0.01 ? 'var(--warning)' : 'var(--success)';
-    }
-  }
 }
 
 // ==========================================
@@ -1238,7 +1228,6 @@ function openInvoiceBuilder(invoiceId = null) {
     document.getElementById('builder-invoice-date').value = inv.date;
     document.getElementById('builder-invoice-due-date').value = inv.dueDate;
     document.getElementById('builder-invoice-notes').value = inv.notes || '';
-    document.getElementById('builder-invoice-amount-paid').value = (inv.totals.amountPaid || 0).toFixed(2);
     
     // Load rows
     inv.items.forEach(item => {
@@ -1262,7 +1251,6 @@ function openInvoiceBuilder(invoiceId = null) {
     document.getElementById('builder-invoice-due-date').value = due.toISOString().substring(0, 10);
     
     document.getElementById('builder-invoice-notes').value = '';
-    document.getElementById('builder-invoice-amount-paid').value = '0.00';
     
     // Create initial row
     createBuilderRow('builder-items-tbody');
@@ -1329,7 +1317,7 @@ function handleInvoiceSubmit(isDraft = false) {
   
   const total = subtotal - discountAmount + taxAmount;
   
-  const amountPaid = Number(document.getElementById('builder-invoice-amount-paid').value) || 0;
+  const amountPaid = invId ? (state.invoices.find(i => i.id === invId)?.totals?.amountPaid || 0) : 0;
 
   // Decide status
   let status = isDraft ? 'Draft' : 'Unpaid';
@@ -2552,15 +2540,15 @@ function previewInvoice(invoiceId, showModal = true) {
           </tr>
         ` : ''}
         <tr class="grand-total">
-          <td class="label">Grand Total</td>
+          <td class="label">Total Invoice Amount</td>
           <td class="value">${formatCurr(inv.totals.total, inv.currency)}</td>
         </tr>
         <tr>
-          <td class="label" style="padding-top: 8px;">Paid to Date</td>
-          <td class="value" style="color: #2f855a; padding-top: 8px; font-weight: 600;">${formatCurr(totalPaid, inv.currency)}</td>
+          <td class="label" style="padding-top: 8px;">Total Amount Received</td>
+          <td class="value" style="color: #2f855a; padding-top: 8px; font-weight: 600;">${formatCurr(totalPaid, inv.currency)} (${payPercentage}%)</td>
         </tr>
         <tr style="font-weight: 700; font-size: 14px;">
-          <td class="label">Balance Due</td>
+          <td class="label">Remaining Balance</td>
           <td class="value" style="color: ${remainingBal > 0 ? '#b7791f' : '#2f855a'};">${formatCurr(remainingBal, inv.currency)}</td>
         </tr>
       </table>
@@ -3453,11 +3441,8 @@ function initForms() {
     createBuilderRow('builder-items-tbody');
   });
   
-  // Invoice currency & amount paid change/input listeners
+  // Invoice currency change listener
   document.getElementById('builder-invoice-currency').addEventListener('change', () => {
-    calculateBuilderTotals('builder-items-tbody');
-  });
-  document.getElementById('builder-invoice-amount-paid').addEventListener('input', () => {
     calculateBuilderTotals('builder-items-tbody');
   });
   
