@@ -1815,6 +1815,76 @@ function updateLogPaymentBalanceHint() {
     amountInput.value = bal.toFixed(2);
     hintEl.textContent = `Max unpaid balance: ${formatCurr(bal, curr)}`;
   }
+  updateLogPaymentSummary();
+}
+
+function updateLogPaymentSummary() {
+  const select = document.getElementById('modal-payment-invoice');
+  const amountInput = document.getElementById('modal-payment-amount');
+  const summaryCard = document.getElementById('modal-payment-summary-card');
+  
+  if (select && select.value) {
+    const invId = select.value;
+    const inv = state.invoices.find(i => i.id === invId);
+    if (inv) {
+      const total = inv.totals.total;
+      const initialPaid = Number(inv.totals.amountPaid) || 0;
+      const subsequentPaid = state.payments.filter(p => p.invoiceId === invId).reduce((sum, p) => sum + Number(p.amount), 0);
+      const received = initialPaid + subsequentPaid;
+      const balance = Math.max(0, total - received);
+      const percentage = total > 0 ? ((received / total) * 100).toFixed(0) : '0';
+      
+      // Update DOM
+      document.getElementById('modal-pay-summary-total').textContent = formatCurr(total, inv.currency);
+      document.getElementById('modal-pay-summary-received').textContent = formatCurr(received, inv.currency);
+      document.getElementById('modal-pay-summary-balance').textContent = formatCurr(balance, inv.currency);
+      document.getElementById('modal-pay-summary-percentage').textContent = `${percentage}%`;
+      
+      const statusEl = document.getElementById('modal-pay-summary-status');
+      statusEl.textContent = inv.status;
+      statusEl.className = `badge badge-${inv.status.toLowerCase()}`;
+      
+      summaryCard.style.display = 'block';
+      
+      // Calculate live projections based on the typed amount
+      const typedAmount = Number(amountInput.value) || 0;
+      const liveDiv = document.getElementById('modal-pay-summary-live');
+      
+      if (typedAmount > 0) {
+        const projectedReceived = received + typedAmount;
+        const projectedBalance = Math.max(0, total - projectedReceived);
+        const projectedPercentage = total > 0 ? ((projectedReceived / total) * 100).toFixed(0) : '0';
+        
+        let projectedStatus = 'Partially Paid';
+        if (projectedReceived >= total - 0.01) {
+          projectedStatus = 'Paid';
+        } else if (projectedReceived <= 0) {
+          projectedStatus = inv.status;
+        }
+        
+        document.getElementById('modal-pay-live-balance').textContent = formatCurr(projectedBalance, inv.currency);
+        document.getElementById('modal-pay-live-percentage').textContent = `${projectedPercentage}%`;
+        
+        const liveStatusEl = document.getElementById('modal-pay-live-status');
+        liveStatusEl.textContent = projectedStatus;
+        
+        // Style based on status
+        if (projectedStatus === 'Paid') {
+          liveStatusEl.style.color = 'var(--success)';
+        } else {
+          liveStatusEl.style.color = 'var(--warning)';
+        }
+        
+        liveDiv.style.display = 'block';
+      } else {
+        liveDiv.style.display = 'none';
+      }
+    } else {
+      summaryCard.style.display = 'none';
+    }
+  } else {
+    if (summaryCard) summaryCard.style.display = 'none';
+  }
 }
 
 function handlePaymentSubmit() {
@@ -3580,6 +3650,7 @@ function initForms() {
   
   // Payment selected invoice change
   document.getElementById('modal-payment-invoice').addEventListener('change', updateLogPaymentBalanceHint);
+  document.getElementById('modal-payment-amount').addEventListener('input', updateLogPaymentSummary);
   
   // 11. Staff Form Submission
   const staffForm = document.getElementById('modal-staff-form');

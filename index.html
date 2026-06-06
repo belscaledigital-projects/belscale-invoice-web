@@ -1601,6 +1601,27 @@
               <!-- Loaded via JS -->
             </select>
           </div>
+          
+          <!-- Invoice Payment Details Panel -->
+          <div id="modal-payment-summary-card" class="glass-card" style="margin-top: 12px; margin-bottom: 16px; padding: 12px 16px; display: none; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px;">
+            <div style="font-size: 13px; font-weight: 600; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Invoice Payment Ledger Summary</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 13px;">
+              <div>Total Invoice Amount: <strong id="modal-pay-summary-total" style="color: var(--text-primary);">₹0.00</strong></div>
+              <div>Total Amount Received: <strong id="modal-pay-summary-received" style="color: var(--success);">₹0.00</strong></div>
+              <div>Remaining Balance: <strong id="modal-pay-summary-balance" style="color: var(--warning);">₹0.00</strong></div>
+              <div>Payment Percentage: <strong id="modal-pay-summary-percentage" style="color: var(--info);">0%</strong></div>
+              <div style="grid-column: span 2; display: flex; align-items: center; gap: 8px; margin-top: 4px;">
+                <span>Current Status:</span>
+                <span id="modal-pay-summary-status" class="badge">Unpaid</span>
+              </div>
+            </div>
+            <!-- Live calculation helper -->
+            <div id="modal-pay-summary-live" style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-light); font-size: 12px; color: var(--text-secondary); display: none;">
+              New Remaining Balance: <strong id="modal-pay-live-balance" style="color: var(--text-primary);">₹0.00</strong> 
+              (<span id="modal-pay-live-percentage">0%</span> Paid - Status: <span id="modal-pay-live-status" style="font-weight: 600;">Unpaid</span>)
+            </div>
+          </div>
+
           <div class="form-row">
             <div class="form-group">
               <label class="form-label" for="modal-payment-amount">Payment Amount</label>
