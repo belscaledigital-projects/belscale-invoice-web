@@ -178,6 +178,7 @@ const SEED_PAYROLL = [];
 // Seed sample actions/activities
 let activities = [];
 let paymentProofBase64 = null;
+let salaryProofBase64 = null;
 
 // ==========================================
 // STORAGE & UTILITIES
@@ -330,6 +331,10 @@ function makeId(prefix) {
 
 // Format currency
 function formatCurr(amount, currency = null) {
+  if (amount === undefined || amount === null) return '';
+  if (isNaN(Number(amount))) {
+    return amount;
+  }
   const curr = currency || state.settings.defaultCurrency || 'USD';
   const symbols = {
     USD: '$',
@@ -1807,6 +1812,17 @@ function viewPaymentReceipt(paymentId) {
   }
 }
 
+function viewPayrollReceipt(payrollId) {
+  const pr = state.payroll.find(x => x.id === payrollId);
+  if (pr && pr.proofImage) {
+    const previewImg = document.getElementById('receipt-preview-img');
+    if (previewImg) {
+      previewImg.src = pr.proofImage;
+      openModal('modal-receipt-view');
+    }
+  }
+}
+
 function updateLogPaymentBalanceHint() {
   const select = document.getElementById('modal-payment-invoice');
   const amountInput = document.getElementById('modal-payment-amount');
@@ -2058,15 +2074,20 @@ function openStaffProfile(staffId) {
   payTbody.innerHTML = '';
   
   if (payrolls.length === 0) {
-    payTbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No payroll disbursements recorded.</td></tr>`;
+    payTbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No payroll disbursements recorded.</td></tr>`;
   } else {
     payrolls.forEach(p => {
+      const proofCell = p.proofImage
+        ? `<button class="btn btn-secondary btn-sm" onclick="viewPayrollReceipt('${p.id}')" style="padding: 4px 8px; font-size: 12px; height: auto;"><i class="fa-solid fa-image"></i> View Proof</button>`
+        : `<span style="color: var(--text-muted); font-size: 12px;">No proof</span>`;
+        
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${p.date}</td>
         <td style="color: var(--success); font-weight: 600;">+ ${formatCurr(p.amount)}</td>
         <td>${p.method}</td>
         <td><code>${p.reference || 'N/A'}</code></td>
+        <td>${proofCell}</td>
         <td>
           <button class="btn btn-danger btn-icon" onclick="deletePayroll('${p.id}')" title="Delete Log"><i class="fa-solid fa-trash"></i></button>
         </td>
@@ -2082,10 +2103,26 @@ function editStaff(staffId) {
   
   document.getElementById('modal-staff-id').value = s.id;
   document.getElementById('modal-staff-name').value = s.name;
-  document.getElementById('modal-staff-position').value = s.position;
+  
+  const standardPositions = ['CEO / FOUNDER', 'MANAGING DIRECTOR / CREATIVE DIRECTTOR', 'SENIOR EDITOR', 'JUNIOR EDITOR'];
+  const posSelect = document.getElementById('modal-staff-position');
+  if (posSelect) {
+    Array.from(posSelect.options).forEach(opt => {
+      if (opt.dataset.temp) opt.remove();
+    });
+    if (s.position && !standardPositions.includes(s.position)) {
+      const opt = document.createElement('option');
+      opt.value = s.position;
+      opt.textContent = s.position;
+      opt.dataset.temp = "true";
+      posSelect.appendChild(opt);
+    }
+    posSelect.value = s.position;
+  }
+  
   document.getElementById('modal-staff-email').value = s.email;
   document.getElementById('modal-staff-phone').value = s.phone || '';
-  document.getElementById('modal-staff-salary').value = Number(s.salary).toFixed(2);
+  document.getElementById('modal-staff-salary').value = s.salary || '';
   document.getElementById('modal-staff-join-date').value = s.joinDate;
   document.getElementById('modal-staff-status').value = s.status;
   
@@ -2115,6 +2152,14 @@ function deleteStaff(staffId) {
 function triggerLogSalaryForStaff(staffId) {
   openModal('modal-salary');
   
+  salaryProofBase64 = null;
+  const receiptInput = document.getElementById('modal-salary-receipt');
+  if (receiptInput) receiptInput.value = '';
+  const previewDiv = document.getElementById('modal-salary-receipt-preview');
+  if (previewDiv) previewDiv.style.display = 'none';
+  const previewImg = document.getElementById('modal-salary-receipt-img');
+  if (previewImg) previewImg.src = '';
+  
   const select = document.getElementById('modal-salary-staff');
   select.innerHTML = `<option value="" disabled selected>Select Employee</option>`;
   
@@ -2137,8 +2182,16 @@ function updateSalaryModalHint() {
     const opt = select.options[select.selectedIndex];
     const sal = opt.getAttribute('data-sal');
     if (sal) {
-      amtInput.value = Number(sal).toFixed(2);
-      hintEl.textContent = `Recommended monthly salary: AED ${Number(sal).toFixed(2)}`;
+      if (isNaN(Number(sal))) {
+        amtInput.value = '';
+        hintEl.textContent = `Compensation scheme: ${sal}`;
+      } else {
+        amtInput.value = Number(sal).toFixed(2);
+        hintEl.textContent = `Recommended monthly salary: AED ${Number(sal).toFixed(2)}`;
+      }
+    } else {
+      amtInput.value = '';
+      hintEl.textContent = '';
     }
   }
 }
@@ -2149,7 +2202,8 @@ function handleStaffSubmit() {
   const position = document.getElementById('modal-staff-position').value;
   const email = document.getElementById('modal-staff-email').value;
   const phone = document.getElementById('modal-staff-phone').value;
-  const salary = Number(document.getElementById('modal-staff-salary').value) || 0;
+  const salaryVal = document.getElementById('modal-staff-salary').value;
+  const salary = isNaN(Number(salaryVal)) ? salaryVal : (Number(salaryVal) || 0);
   const joinDate = document.getElementById('modal-staff-join-date').value;
   const status = document.getElementById('modal-staff-status').value;
   
@@ -2187,6 +2241,10 @@ function handlePayrollSubmit() {
     showToast('Disbursed salary must be positive.', 'error');
     return;
   }
+  if (!salaryProofBase64) {
+    showToast('Please upload a proof of payment receipt image', 'error');
+    return;
+  }
   
   const emp = state.staff.find(s => s.id === staffId);
   if (!emp) return;
@@ -2198,10 +2256,12 @@ function handlePayrollSubmit() {
     amount: amount,
     date: date,
     method: method,
-    reference: ref
+    reference: ref,
+    proofImage: salaryProofBase64
   };
   
   state.payroll.push(payData);
+  salaryProofBase64 = null;
   saveState();
   closeModal('modal-salary');
   
@@ -3444,6 +3504,21 @@ function renderGlobalUpcomingPosts(filterClientId) {
   });
 }
 
+function updateStaffSalaryFieldBasedOnPosition() {
+  const posSelect = document.getElementById('modal-staff-position');
+  const salInput = document.getElementById('modal-staff-salary');
+  if (!posSelect || !salInput) return;
+  
+  const val = posSelect.value;
+  if (val === 'CEO / FOUNDER' || val === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
+    salInput.value = 'Profit / Share';
+  } else if (val === 'SENIOR EDITOR' || val === 'JUNIOR EDITOR') {
+    salInput.value = 'Commision based';
+  } else {
+    salInput.value = '';
+  }
+}
+
 // ==========================================
 // FORM SUBMIT HANDLERS & MODAL EDIT POPULATORS
 // ==========================================
@@ -3915,6 +3990,37 @@ function initForms() {
         if (previewDiv) previewDiv.style.display = 'none';
       }
     });
+  }
+
+  const salaryProofInput = document.getElementById('modal-salary-receipt');
+  if (salaryProofInput) {
+    salaryProofInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          compressBase64Image(event.target.result, (compressed) => {
+            salaryProofBase64 = compressed;
+            const previewImg = document.getElementById('modal-salary-receipt-img');
+            const previewDiv = document.getElementById('modal-salary-receipt-preview');
+            if (previewImg && previewDiv) {
+              previewImg.src = salaryProofBase64;
+              previewDiv.style.display = 'block';
+            }
+          });
+        };
+        reader.readAsDataURL(file);
+      } else {
+        salaryProofBase64 = null;
+        const previewDiv = document.getElementById('modal-salary-receipt-preview');
+        if (previewDiv) previewDiv.style.display = 'none';
+      }
+    });
+  }
+
+  const staffPositionSelect = document.getElementById('modal-staff-position');
+  if (staffPositionSelect) {
+    staffPositionSelect.addEventListener('change', updateStaffSalaryFieldBasedOnPosition);
   }
 
   const expenseForm = document.getElementById('modal-expense-form');
@@ -4784,7 +4890,7 @@ const mapStaffToDB = (s, userId) => ({
   position: s.position || '',
   email: s.email || '',
   phone: s.phone || '',
-  salary: Number(s.salary) || 0,
+  salary: s.salary !== undefined ? String(s.salary) : '',
   join_date: s.joinDate || '',
   status: s.status || 'Active'
 });
@@ -4795,7 +4901,7 @@ const mapStaffFromDB = (row) => ({
   position: row.position || '',
   email: row.email || '',
   phone: row.phone || '',
-  salary: Number(row.salary) || 0,
+  salary: isNaN(Number(row.salary)) ? (row.salary || '') : (Number(row.salary) || 0),
   joinDate: row.join_date || '',
   status: row.status || 'Active'
 });
@@ -4807,7 +4913,8 @@ const mapPayrollToDB = (pr, userId) => ({
   amount: Number(pr.amount) || 0,
   date: pr.date,
   method: pr.method || 'Bank Transfer',
-  reference: pr.reference || ''
+  reference: pr.reference || '',
+  proof_image: pr.proofImage || ''
 });
 
 const mapPayrollFromDB = (row) => ({
@@ -4816,7 +4923,8 @@ const mapPayrollFromDB = (row) => ({
   amount: Number(row.amount) || 0,
   date: row.date,
   method: row.method || 'Bank Transfer',
-  reference: row.reference || ''
+  reference: row.reference || '',
+  proofImage: row.proof_image || ''
 });
 
 const mapCalendarPostToDB = (cp, userId) => ({

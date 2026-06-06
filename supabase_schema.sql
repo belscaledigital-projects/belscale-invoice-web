@@ -154,7 +154,7 @@ CREATE TABLE public.staff (
     position TEXT DEFAULT '',
     email TEXT DEFAULT '',
     phone TEXT DEFAULT '',
-    salary NUMERIC DEFAULT 0.0,
+    salary TEXT DEFAULT '',
     join_date TEXT DEFAULT '',
     status TEXT DEFAULT 'Active',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
@@ -169,6 +169,7 @@ CREATE TABLE public.payroll (
     date TEXT NOT NULL,
     method TEXT DEFAULT 'Bank Transfer',
     reference TEXT DEFAULT '',
+    proof_image TEXT DEFAULT '',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
