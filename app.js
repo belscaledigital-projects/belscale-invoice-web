@@ -139,6 +139,7 @@ let state = {
   calendarPosts: [],
   expenses: [],
   pendingExpenses: [],
+  workLogs: [],
   settings: {
     companyName: 'Novarae Nexus Agency',
     companyEmail: 'billing@novaraenexus.com',
@@ -175,11 +176,21 @@ const SEED_STAFF = [];
 
 const SEED_PAYROLL = [];
 
+const DEFAULT_PROPOSAL_TERMS = `1. Validity: This quotation is valid for 30 days from the date of issue.
+2. Commencement: Project work will begin only upon receipt of the 50% non-refundable deposit.
+3. Revisions: The number of included revisions is determined by the specific service plan selected in this quote. Any additional revisions beyond the plan limit will be billed.
+4. Ad Spend: All advertising budgets (Meta, TikTok, Google, etc.) must be paid directly by the Client via their own payment methods linked to the respective platforms. Novarae Nexus is not responsible for platform-side payment failures.`;
+
 // Seed sample actions/activities
 let activities = [];
 let paymentProofBase64 = null;
 let salaryProofBase64 = null;
 let staffExpenseProofBase64 = null;
+let payCommProofBase64 = null;
+let uploadTargetPayrollId = null;
+let activeReceiptFilename = 'receipt_proof.jpg';
+let currentWorkProofUrls = [];
+let currentWorkProofFiles = [];
 
 // ==========================================
 // STORAGE & UTILITIES
@@ -267,6 +278,7 @@ function loadState() {
       if (!state.calendarPosts) state.calendarPosts = [];
       if (!state.expenses) state.expenses = [];
       if (!state.pendingExpenses) state.pendingExpenses = [];
+      if (!state.workLogs) state.workLogs = [];
       const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
       
@@ -308,6 +320,7 @@ function seedDummyData() {
     { id: 'exp-h-2', name: 'AWS Cloud Hosting', amount: 462.50, frequency: 'Monthly', paymentMethod: 'Credit Card', datePaid: '2026-05-10' },
     { id: 'exp-h-3', name: 'Freelancer - Graphic Design', amount: 800.00, frequency: 'One-off', paymentMethod: 'Other', datePaid: '2026-05-25' }
   ];
+  state.workLogs = [];
   // settings are loaded from default state
   saveState();
 }
@@ -580,6 +593,7 @@ function switchView(viewName) {
     proposals: { title: 'Proposals & Quotations', sub: 'Design estimates, define project scopes, and convert contracts.' },
     payments: { title: 'Payment Tracking Ledger', sub: 'Log payments collected, track collection rate, and reference transactions.' },
     staff: { title: 'Staff & Payroll Management', sub: 'Manage employee profiles, roles, base salaries, and track payroll history.' },
+    commissions: { title: 'Work Attribution & Commission Tracking', sub: 'Assign client work, track tasks, and monitor employee commissions.' },
     expenses: { title: 'Expenses Management', sub: 'Track agency operations costs, manage recurring budgets, and log paid history.' },
     calendar: { title: 'Content Calendar Schedule', sub: 'Schedule marketing posts, plan social media campaigns, and filter by client.' },
     reports: { title: 'Business Performance Reports', sub: 'Analyze revenue metrics, invoice tracking and proposals acceptance.' },
@@ -625,6 +639,9 @@ function refreshCurrentPane() {
       break;
     case 'staff':
       renderStaff();
+      break;
+    case 'commissions':
+      renderCommissions();
       break;
     case 'expenses':
       renderExpenses();
@@ -741,6 +758,89 @@ function renderDashboard() {
       `;
       actsList.appendChild(item);
     });
+  }
+  
+  // 2.5. Render expense reminders list
+  const remindersList = document.getElementById('dashboard-expense-reminders-list');
+  const remindersCount = document.getElementById('dashboard-expense-reminders-count');
+  
+  if (remindersList && remindersCount) {
+    remindersList.innerHTML = '';
+    
+    if (!state.pendingExpenses) state.pendingExpenses = [];
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    // Sort, parse, and filter: only include expenses due within 7 days (or overdue)
+    const displayPending = [...state.pendingExpenses]
+      .map(item => {
+        const dueDateObj = new Date(item.dueDate + 'T00:00:00');
+        dueDateObj.setHours(0, 0, 0, 0);
+        const diffTime = dueDateObj - today;
+        const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+        return { ...item, dueDateObj, diffDays };
+      })
+      .filter(item => item.diffDays <= 7)
+      .sort((a, b) => a.dueDateObj - b.dueDateObj);
+      
+    remindersCount.textContent = `${displayPending.length} Due`;
+    
+    if (displayPending.length === 0) {
+      remindersList.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px; font-size: 13px;">No reminders for this week.</div>`;
+    } else {
+      displayPending.forEach(item => {
+        const diffDays = item.diffDays;
+        const dueDateObj = item.dueDateObj;
+        
+        let statusClass = 'upcoming';
+        let statusIcon = '<i class="fa-solid fa-calendar"></i>';
+        let relativeText = '';
+        
+        const dateOptions = { day: 'numeric', month: 'short', year: 'numeric' };
+        const fullDateText = dueDateObj.toLocaleDateString('en-US', dateOptions);
+        
+        if (diffDays < 0) {
+          statusClass = 'overdue';
+          statusIcon = '<i class="fa-solid fa-triangle-exclamation"></i>';
+          relativeText = `Overdue by ${Math.abs(diffDays)} day${Math.abs(diffDays) !== 1 ? 's' : ''}`;
+        } else if (diffDays === 0) {
+          statusClass = 'soon';
+          statusIcon = '<i class="fa-solid fa-clock"></i>';
+          relativeText = 'Due today';
+        } else if (diffDays === 1) {
+          statusClass = 'soon';
+          statusIcon = '<i class="fa-solid fa-clock"></i>';
+          relativeText = 'Due tomorrow';
+        } else {
+          statusClass = 'soon';
+          statusIcon = '<i class="fa-solid fa-clock"></i>';
+          relativeText = `Due in ${diffDays} days`;
+        }
+        
+        const div = document.createElement('div');
+        div.className = 'reminder-item';
+        div.innerHTML = `
+          <div class="reminder-item-icon ${statusClass}">
+            ${statusIcon}
+          </div>
+          <div class="reminder-item-details">
+            <div class="reminder-item-name" title="${item.name}">${item.name}</div>
+            <div class="reminder-item-meta">
+              <span class="badge" style="padding: 2px 6px; font-size: 9px; background: hsla(225, 20%, 30%, 0.2); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; border-radius: 4px;">${item.frequency}</span>
+              <span style="font-size: 11px; color: ${statusClass === 'overdue' ? 'var(--danger)' : 'var(--text-muted)'}; font-weight: 500;">${relativeText} (${fullDateText})</span>
+            </div>
+          </div>
+          <div class="reminder-item-amount">${formatCurr(item.amount)}</div>
+          <div class="reminder-item-action">
+            <button class="btn btn-success btn-sm-icon" onclick="openPayExpenseModal('${item.id}')" title="Pay Expense">
+              <i class="fa-solid fa-wallet"></i>
+            </button>
+          </div>
+        `;
+        remindersList.appendChild(div);
+      });
+    }
   }
   
   // 3. Render charts
@@ -1555,7 +1655,7 @@ function openProposalBuilder(proposalId = null) {
     exp.setDate(exp.getDate() + 15);
     document.getElementById('builder-proposal-expiry').value = exp.toISOString().substring(0, 10);
     
-    document.getElementById('builder-proposal-terms').value = '';
+    document.getElementById('builder-proposal-terms').value = DEFAULT_PROPOSAL_TERMS;
     
     createBuilderRow('proposal-builder-items-tbody');
   }
@@ -1624,7 +1724,15 @@ function handleProposalSubmit(isDraft = false) {
   let status = isDraft ? 'Draft' : 'Sent';
   if (propId) {
     const existing = state.proposals.find(p => p.id === propId);
-    if (existing) status = existing.status;
+    if (existing) {
+      if (existing.status === 'Draft' && !isDraft) {
+        status = 'Sent';
+      } else if (isDraft) {
+        status = 'Draft';
+      } else {
+        status = existing.status;
+      }
+    }
   }
   
   const proposalData = {
@@ -1819,8 +1927,31 @@ function viewPayrollReceipt(payrollId) {
     const previewImg = document.getElementById('receipt-preview-img');
     if (previewImg) {
       previewImg.src = pr.proofImage;
+      activeReceiptFilename = pr.proofFilename || `receipt_${payrollId}.jpg`;
       openModal('modal-receipt-view');
     }
+  }
+}
+
+function downloadReceiptImage() {
+  const img = document.getElementById('receipt-preview-img');
+  if (img && img.src && img.src.startsWith('data:image')) {
+    const link = document.createElement('a');
+    link.href = img.src;
+    link.download = activeReceiptFilename || 'receipt_proof.jpg';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  } else {
+    showToast('No valid proof image to download.', 'error');
+  }
+}
+
+function triggerProofUpload(payrollId) {
+  uploadTargetPayrollId = payrollId;
+  const inputEl = document.getElementById('action-payroll-proof-input');
+  if (inputEl) {
+    inputEl.click();
   }
 }
 
@@ -2044,7 +2175,7 @@ function renderStaff() {
           <button class="btn btn-secondary btn-icon" onclick="openStaffProfile('${s.id}')" title="View Profile"><i class="fa-solid fa-id-card"></i></button>
           <button class="btn btn-secondary btn-icon" onclick="editStaff('${s.id}')" title="Edit Employee"><i class="fa-solid fa-user-pen"></i></button>
           <button class="btn btn-success btn-icon" onclick="triggerLogSalaryForStaff('${s.id}')" title="Log Payroll"><i class="fa-solid fa-hand-holding-dollar"></i></button>
-          <button class="btn btn-warning btn-icon" onclick="triggerLogExpenseForStaff('${s.id}')" title="Log Personal Expense" style="color: #000;"><i class="fa-solid fa-wallet"></i></button>
+          ${isEligibleForPersonalExpense(s.position) ? `<button class="btn btn-warning btn-icon" onclick="triggerLogExpenseForStaff('${s.id}')" title="Log Personal Expense" style="color: #000;"><i class="fa-solid fa-wallet"></i></button>` : ''}
           <button class="btn btn-danger btn-icon" onclick="deleteStaff('${s.id}')" title="Remove Employee"><i class="fa-solid fa-user-xmark"></i></button>
         </div>
       </td>
@@ -2060,6 +2191,11 @@ function openStaffProfile(staffId) {
   
   document.getElementById('staff-main-panel').style.display = 'none';
   document.getElementById('staff-profile-panel').style.display = 'block';
+  
+  const profileLogExpBtn = document.getElementById('staff-profile-log-expense-btn');
+  if (profileLogExpBtn) {
+    profileLogExpBtn.style.display = isEligibleForPersonalExpense(s.position) ? 'inline-flex' : 'none';
+  }
   
   document.getElementById('profile-staff-name').textContent = s.name;
   document.getElementById('profile-staff-position').textContent = s.position;
@@ -2093,22 +2229,49 @@ function openStaffProfile(staffId) {
   payTbody.innerHTML = '';
   
   if (payrolls.length === 0) {
-    payTbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No payroll disbursements recorded.</td></tr>`;
+    payTbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No payroll disbursements recorded.</td></tr>`;
   } else {
     payrolls.forEach(p => {
-      const proofCell = p.proofImage
-        ? `<button class="btn btn-secondary btn-sm" onclick="viewPayrollReceipt('${p.id}')" style="padding: 4px 8px; font-size: 12px; height: auto;"><i class="fa-solid fa-image"></i> View Proof</button>`
-        : `<span style="color: var(--text-muted); font-size: 12px;">No proof</span>`;
+      let proofCell = '';
+      if (p.proofImage) {
+        let fileInfo = '';
+        if (p.proofFilename && p.proofUploadedAt) {
+          fileInfo = `<div style="font-size: 10px; color: var(--text-muted); margin-top: 4px; line-height: 1.2;">
+            File: ${p.proofFilename}<br>
+            Uploaded: ${p.proofUploadedAt}
+          </div>`;
+        }
+        proofCell = `
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <button class="btn btn-secondary btn-sm" onclick="viewPayrollReceipt('${p.id}')" style="padding: 4px 8px; font-size: 12px; height: auto; display: inline-flex; align-items: center; gap: 4px;"><i class="fa-solid fa-image"></i> View Proof</button>
+            ${fileInfo}
+          </div>
+        `;
+      } else {
+        proofCell = `<span style="color: var(--text-muted); font-size: 12px;">No proof</span>`;
+      }
+      
+      const uploadActionBtn = p.proofImage
+        ? `<button class="btn btn-secondary btn-icon" onclick="triggerProofUpload('${p.id}')" title="Replace/Update Proof" style="width: 32px; height: 32px;"><i class="fa-solid fa-arrows-rotate"></i></button>`
+        : `<button class="btn btn-secondary btn-icon" onclick="triggerProofUpload('${p.id}')" title="Upload Proof" style="width: 32px; height: 32px;"><i class="fa-solid fa-upload"></i></button>`;
         
+      const typeBadge = p.workLogId 
+        ? `<span class="badge badge-wip" style="text-transform: none;">Commission</span>`
+        : `<span class="badge badge-paid" style="text-transform: none;">Salary</span>`;
+
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${p.date}</td>
+        <td>${typeBadge}</td>
         <td style="color: var(--success); font-weight: 600;">+ ${formatCurr(p.amount)}</td>
         <td>${p.method}</td>
         <td><code>${p.reference || 'N/A'}</code></td>
         <td>${proofCell}</td>
         <td>
-          <button class="btn btn-danger btn-icon" onclick="deletePayroll('${p.id}')" title="Delete Log"><i class="fa-solid fa-trash"></i></button>
+          <div style="display: flex; gap: 6px;">
+            ${uploadActionBtn}
+            <button class="btn btn-danger btn-icon" onclick="deletePayroll('${p.id}')" title="Delete Log" style="width: 32px; height: 32px;"><i class="fa-solid fa-trash"></i></button>
+          </div>
         </td>
       `;
       payTbody.appendChild(tr);
@@ -2158,7 +2321,7 @@ function editStaff(staffId) {
   document.getElementById('modal-staff-id').value = s.id;
   document.getElementById('modal-staff-name').value = s.name;
   
-  const standardPositions = ['CEO / FOUNDER', 'MANAGING DIRECTOR / CREATIVE DIRECTTOR', 'SENIOR EDITOR', 'JUNIOR EDITOR'];
+  const standardPositions = ['CEO / FOUNDER', 'MANAGING DIRECTOR / CREATIVE DIRECTTOR', 'SENIOR EDITOR', 'JUNIOR EDITOR', 'FREELANCER'];
   const posSelect = document.getElementById('modal-staff-position');
   if (posSelect) {
     Array.from(posSelect.options).forEach(opt => {
@@ -2361,18 +2524,42 @@ function deletePayroll(payrollId) {
   const pay = state.payroll.find(p => p.id === payrollId);
   if (!pay) return;
   
-  if (confirm('Are you sure you want to delete this salary disbursement record?')) {
+  if (confirm('Are you sure you want to delete this payment record?')) {
     const staffId = pay.staffId;
+    
+    // If it's a commission payment, update the associated work log!
+    if (pay.workLogId) {
+      const wl = state.workLogs.find(x => x.id === pay.workLogId);
+      if (wl) {
+        wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - pay.amount);
+        // Recalculate status
+        if (wl.amountPaid >= wl.commissionEarned - 0.01) {
+          wl.paymentStatus = 'Paid';
+        } else if (wl.amountPaid > 0) {
+          wl.paymentStatus = 'Partially Paid';
+        } else {
+          wl.paymentStatus = 'Unpaid';
+        }
+      }
+    }
+    
     state.payroll = state.payroll.filter(p => p.id !== payrollId);
     saveState();
     
-    showToast('Salary payment record deleted.');
+    showToast('Payment record deleted.');
     if (selectedStaffId === staffId) {
       openStaffProfile(staffId);
     } else {
       refreshCurrentPane();
     }
   }
+}
+
+function isEligibleForPersonalExpense(position) {
+  if (!position) return false;
+  const p = position.toLowerCase();
+  const allowed = ['ceo', 'founder', 'creative director', 'managing director'];
+  return allowed.some(pos => p.includes(pos));
 }
 
 function triggerLogExpenseForStaff(staffId) {
@@ -2390,8 +2577,10 @@ function triggerLogExpenseForStaff(staffId) {
   select.innerHTML = `<option value="" disabled selected>Select Employee</option>`;
   
   state.staff.forEach(s => {
-    const isSelected = s.id === staffId ? 'selected' : '';
-    select.innerHTML += `<option value="${s.id}" ${isSelected}>${s.name} (${s.position})</option>`;
+    if (isEligibleForPersonalExpense(s.position)) {
+      const isSelected = s.id === staffId ? 'selected' : '';
+      select.innerHTML += `<option value="${s.id}" ${isSelected}>${s.name} (${s.position})</option>`;
+    }
   });
   
   document.getElementById('modal-staff-expense-title').value = '';
@@ -2470,6 +2659,764 @@ function deleteStaffExpense(expenseId) {
       refreshCurrentPane();
     }
   }
+}
+
+// ==========================================
+// WORK ATTRIBUTION & COMMISSIONS MODULE
+// ==========================================
+
+function updateWorkProofRequiredStar() {
+  const progress = document.getElementById('modal-work-progress').value;
+  const star = document.getElementById('modal-work-proof-required-star');
+  if (star) {
+    star.style.display = progress === 'Work Done' ? 'inline' : 'none';
+  }
+}
+
+function openWorkLogModal(workLogId = null, presetProgress = null) {
+  const staffSelect = document.getElementById('modal-work-staff');
+  const clientSelect = document.getElementById('modal-work-client');
+  const titleEl = document.getElementById('modal-work-title');
+  const submitBtn = document.getElementById('modal-work-submit-btn');
+  const idInput = document.getElementById('modal-work-id');
+  const form = document.getElementById('modal-work-log-form');
+
+  if (!staffSelect || !clientSelect || !form) return;
+
+  // Reset proof values
+  currentWorkProofUrls = [];
+  currentWorkProofFiles = [];
+  const urlInput = document.getElementById('modal-work-proof-url');
+  if (urlInput) urlInput.value = '';
+  const fileInput = document.getElementById('modal-work-proof-files');
+  if (fileInput) fileInput.value = '';
+
+  // Populate staff dropdown
+  staffSelect.innerHTML = '<option value="" disabled selected>Select Employee</option>';
+  state.staff.forEach(s => {
+    staffSelect.innerHTML += `<option value="${s.id}">${s.name} (${s.position})</option>`;
+  });
+
+  // Populate client dropdown
+  clientSelect.innerHTML = '<option value="" disabled selected>Select Client</option>';
+  state.clients.forEach(c => {
+    clientSelect.innerHTML += `<option value="${c.id}">${c.company || c.name}</option>`;
+  });
+
+  const progressSelect = document.getElementById('modal-work-progress');
+  if (progressSelect) {
+    progressSelect.removeEventListener('change', updateWorkProofRequiredStar);
+    progressSelect.addEventListener('change', updateWorkProofRequiredStar);
+  }
+
+  if (workLogId) {
+    const wl = state.workLogs.find(x => x.id === workLogId);
+    if (!wl) return;
+    idInput.value = wl.id;
+    staffSelect.value = wl.staffId || '';
+    clientSelect.value = wl.clientId || '';
+    document.getElementById('modal-work-details').value = wl.taskDetails || '';
+    document.getElementById('modal-work-date').value = wl.completionDate || '';
+    document.getElementById('modal-work-status').value = wl.paymentStatus || 'Unpaid';
+    document.getElementById('modal-work-paid').value = wl.amountPaid || 0;
+    document.getElementById('modal-work-earned').value = wl.commissionEarned || 0;
+    document.getElementById('modal-work-progress').value = presetProgress || wl.workProgress || 'Work Assigned';
+    toggleModalWorkPaidField();
+
+    if (wl.workProof) {
+      currentWorkProofUrls = Array.isArray(wl.workProof.urls) ? [...wl.workProof.urls] : [];
+      currentWorkProofFiles = Array.isArray(wl.workProof.files) ? [...wl.workProof.files] : [];
+    }
+
+    if (titleEl) titleEl.textContent = 'Edit Work Log';
+    if (submitBtn) submitBtn.textContent = 'Save Changes';
+  } else {
+    form.reset();
+    idInput.value = '';
+    document.getElementById('modal-work-date').value = new Date().toISOString().substring(0, 10);
+    document.getElementById('modal-work-status').value = 'Unpaid';
+    document.getElementById('modal-work-paid').value = '0.00';
+    document.getElementById('modal-work-earned').value = '';
+    document.getElementById('modal-work-progress').value = 'Work Assigned';
+    toggleModalWorkPaidField();
+
+    if (titleEl) titleEl.textContent = 'Log Completed Work';
+    if (submitBtn) submitBtn.textContent = 'Save Log';
+  }
+
+  renderModalWorkProofLists();
+  updateWorkProofRequiredStar();
+  openModal('modal-work-log');
+}
+
+function toggleModalWorkPaidField() {
+  const status = document.getElementById('modal-work-status').value;
+  const group = document.getElementById('modal-work-paid-group');
+  if (group) {
+    group.style.display = status === 'Partially Paid' ? 'flex' : 'none';
+  }
+}
+
+function addWorkProofUrl() {
+  const urlInput = document.getElementById('modal-work-proof-url');
+  if (!urlInput) return;
+  const url = urlInput.value.trim();
+  if (!url) return;
+  
+  try {
+    new URL(url);
+  } catch (e) {
+    showToast('Please enter a valid absolute URL (e.g., https://figma.com/...)', 'error');
+    return;
+  }
+
+  currentWorkProofUrls.push(url);
+  urlInput.value = '';
+  renderModalWorkProofLists();
+  urlInput.focus();
+}
+
+function removeWorkProofUrl(index) {
+  currentWorkProofUrls.splice(index, 1);
+  renderModalWorkProofLists();
+}
+
+function handleWorkProofFileSelect(event) {
+  const files = event.target.files;
+  if (!files || files.length === 0) return;
+
+  const maxSize = 5 * 1024 * 1024;
+  let filesProcessed = 0;
+  const filesArray = Array.from(files);
+
+  filesArray.forEach(file => {
+    if (file.size > maxSize) {
+      showToast(`File "${file.name}" exceeds 5MB limit.`, 'error');
+      filesProcessed++;
+      if (filesProcessed === filesArray.length) {
+        event.target.value = '';
+      }
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const base64Data = e.target.result;
+      
+      if (file.type.startsWith('image/')) {
+        compressBase64Image(base64Data, (compressed) => {
+          currentWorkProofFiles.push({
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            data: compressed,
+            uploadedAt: new Date().toISOString().substring(0, 10)
+          });
+          filesProcessed++;
+          if (filesProcessed === filesArray.length) {
+            renderModalWorkProofLists();
+            event.target.value = '';
+          }
+        });
+      } else {
+        currentWorkProofFiles.push({
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          data: base64Data,
+          uploadedAt: new Date().toISOString().substring(0, 10)
+        });
+        filesProcessed++;
+        if (filesProcessed === filesArray.length) {
+          renderModalWorkProofLists();
+          event.target.value = '';
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function removeWorkProofFile(index) {
+  currentWorkProofFiles.splice(index, 1);
+  renderModalWorkProofLists();
+}
+
+function renderModalWorkProofLists() {
+  const urlsListEl = document.getElementById('modal-work-proof-urls-list');
+  const filesListEl = document.getElementById('modal-work-proof-files-list');
+  if (!urlsListEl || !filesListEl) return;
+
+  urlsListEl.innerHTML = '';
+  currentWorkProofUrls.forEach((url, index) => {
+    urlsListEl.innerHTML += `
+      <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.05); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-light);">
+        <span style="font-size: 13px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80%;"><i class="fa-solid fa-link" style="margin-right: 6px;"></i><a href="${url}" target="_blank" style="color: var(--accent); text-decoration: none;">${url}</a></span>
+        <button type="button" class="btn btn-danger btn-icon" onclick="removeWorkProofUrl(${index})" style="width: 24px; height: 24px; min-width: 24px; padding: 0; font-size: 11px;"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    `;
+  });
+
+  filesListEl.innerHTML = '';
+  currentWorkProofFiles.forEach((file, index) => {
+    const sizeKB = (file.size / 1024).toFixed(1);
+    const sizeStr = sizeKB > 1000 ? `${(sizeKB / 1024).toFixed(1)} MB` : `${sizeKB} KB`;
+
+    filesListEl.innerHTML += `
+      <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.05); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-light);">
+        <div style="display: flex; flex-direction: column; gap: 2px; max-width: 80%;">
+          <span style="font-size: 13px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><i class="fa-solid fa-file" style="margin-right: 6px; color: var(--accent);"></i>${file.name}</span>
+          <span style="font-size: 10px; color: var(--text-muted);">Size: ${sizeStr} | Uploaded: ${file.uploadedAt}</span>
+        </div>
+        <button type="button" class="btn btn-danger btn-icon" onclick="removeWorkProofFile(${index})" style="width: 24px; height: 24px; min-width: 24px; padding: 0; font-size: 11px;"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    `;
+  });
+}
+
+function handleWorkLogSubmit() {
+  const id = document.getElementById('modal-work-id').value;
+  const staffId = document.getElementById('modal-work-staff').value;
+  const clientId = document.getElementById('modal-work-client').value;
+  const taskDetails = document.getElementById('modal-work-details').value.trim();
+  const completionDate = document.getElementById('modal-work-date').value;
+  const paymentStatus = document.getElementById('modal-work-status').value;
+  const commissionEarned = parseFloat(document.getElementById('modal-work-earned').value) || 0;
+  const workProgress = document.getElementById('modal-work-progress').value || 'Work Assigned';
+  const taskValue = 0;
+  const commissionRate = 0;
+
+  if (!staffId || !clientId || !taskDetails || !completionDate) {
+    showToast('Please fill out all required fields.', 'error');
+    return;
+  }
+
+  // Work Proof validation when marked as "Work Done"
+  if (workProgress === 'Work Done') {
+    if (currentWorkProofUrls.length === 0 && currentWorkProofFiles.length === 0) {
+      showToast('Work Proof is required when work progress is Work Done. Please upload files or add links.', 'error');
+      return;
+    }
+  }
+
+  let amountPaid = 0;
+  let finalStatus = paymentStatus;
+  if (paymentStatus === 'Paid') {
+    amountPaid = commissionEarned;
+  } else if (paymentStatus === 'Partially Paid') {
+    amountPaid = parseFloat(document.getElementById('modal-work-paid').value) || 0;
+    if (amountPaid >= commissionEarned) {
+      amountPaid = commissionEarned;
+      finalStatus = 'Paid';
+    } else if (amountPaid <= 0) {
+      amountPaid = 0;
+      finalStatus = 'Unpaid';
+    }
+  } else {
+    amountPaid = 0;
+  }
+
+  const staffName = state.staff.find(s => s.id === staffId)?.name || 'Unknown Staff';
+  const workProof = {
+    urls: currentWorkProofUrls,
+    files: currentWorkProofFiles
+  };
+
+  if (id) {
+    // Edit mode
+    const idx = state.workLogs.findIndex(wl => wl.id === id);
+    if (idx !== -1) {
+      state.workLogs[idx] = {
+        id,
+        staffId,
+        clientId,
+        taskDetails,
+        completionDate,
+        taskValue,
+        commissionRate,
+        commissionEarned,
+        amountPaid,
+        paymentStatus: finalStatus,
+        workProgress,
+        workProof
+      };
+      logActivity('system', `Updated work log: ${taskDetails} for ${staffName}`);
+      showToast('Work log updated successfully.');
+    }
+  } else {
+    // Add mode
+    const newId = makeId('wl');
+    state.workLogs.push({
+      id: newId,
+      staffId,
+      clientId,
+      taskDetails,
+      completionDate,
+      taskValue,
+      commissionRate,
+      commissionEarned,
+      amountPaid,
+      paymentStatus: finalStatus,
+      workProgress,
+      workProof
+    });
+    logActivity('system', `Logged completed work: ${taskDetails} completed by ${staffName}`);
+    showToast('Completed work logged successfully.');
+  }
+
+  saveState();
+  closeModal('modal-work-log');
+  refreshCurrentPane();
+}
+
+function toggleWorkLogStatus(workLogId) {
+  const wl = state.workLogs.find(x => x.id === workLogId);
+  if (!wl) return;
+
+  const currentStatus = wl.paymentStatus || 'Unpaid';
+  if (currentStatus === 'Paid') {
+    wl.paymentStatus = 'Unpaid';
+    wl.amountPaid = 0;
+  } else {
+    wl.paymentStatus = 'Paid';
+    wl.amountPaid = wl.commissionEarned;
+  }
+  const staffName = state.staff.find(s => s.id === wl.staffId)?.name || 'Staff member';
+
+  logActivity('system', `Changed commission status for ${staffName} to ${wl.paymentStatus}`);
+  showToast(`Status updated to ${wl.paymentStatus}`);
+  saveState();
+  refreshCurrentPane();
+}
+
+function openPayCommissionModal(workLogId) {
+  const wl = state.workLogs.find(x => x.id === workLogId);
+  if (!wl) return;
+
+  const staff = state.staff.find(s => s.id === wl.staffId);
+  const staffName = staff ? staff.name : 'Unknown Staff';
+
+  document.getElementById('modal-pay-comm-work-log-id').value = wl.id;
+  document.getElementById('modal-pay-comm-staff').value = staffName;
+  document.getElementById('modal-pay-comm-task').value = wl.taskDetails || '';
+  
+  const earned = wl.commissionEarned || 0;
+  const paid = wl.amountPaid || 0;
+  const balance = Math.max(0, earned - paid);
+
+  document.getElementById('modal-pay-comm-earned-display').textContent = formatCurr(earned);
+  document.getElementById('modal-pay-comm-paid-display').textContent = formatCurr(paid);
+  document.getElementById('modal-pay-comm-balance-display').textContent = formatCurr(balance);
+
+  const amountInput = document.getElementById('modal-pay-comm-amount');
+  amountInput.value = balance.toFixed(2);
+  amountInput.max = balance;
+
+  document.getElementById('modal-pay-comm-date').value = new Date().toISOString().substring(0, 10);
+  document.getElementById('modal-pay-comm-ref').value = '';
+
+  payCommProofBase64 = null;
+  const receiptInput = document.getElementById('modal-pay-comm-receipt');
+  if (receiptInput) receiptInput.value = '';
+  const previewDiv = document.getElementById('modal-pay-comm-receipt-preview');
+  if (previewDiv) previewDiv.style.display = 'none';
+  const previewImg = document.getElementById('modal-pay-comm-receipt-img');
+  if (previewImg) previewImg.src = '';
+
+  openModal('modal-pay-commission');
+}
+
+function handlePayCommissionSubmit() {
+  const workLogId = document.getElementById('modal-pay-comm-work-log-id').value;
+  const wl = state.workLogs.find(x => x.id === workLogId);
+  if (!wl) return;
+
+  const amount = parseFloat(document.getElementById('modal-pay-comm-amount').value) || 0;
+  const date = document.getElementById('modal-pay-comm-date').value;
+  const method = document.getElementById('modal-pay-comm-method').value;
+  const ref = document.getElementById('modal-pay-comm-ref').value;
+
+  if (amount <= 0) {
+    showToast('Payment amount must be greater than zero.', 'error');
+    return;
+  }
+
+  const earned = wl.commissionEarned || 0;
+  const paid = wl.amountPaid || 0;
+  const balance = Math.max(0, earned - paid);
+
+  if (amount > balance + 0.01) {
+    showToast(`Payment amount cannot exceed remaining balance of ${formatCurr(balance)}.`, 'error');
+    return;
+  }
+
+  if (!payCommProofBase64) {
+    showToast('Please upload a proof of payment receipt image', 'error');
+    return;
+  }
+
+  // Record payroll transaction
+  const payId = makeId('payl');
+  const payData = {
+    id: payId,
+    staffId: wl.staffId,
+    amount: amount,
+    date: date,
+    method: method,
+    reference: ref || `Comm. Pay: ${wl.taskDetails.substring(0, 30)}`,
+    proofImage: payCommProofBase64,
+    workLogId: wl.id
+  };
+
+  state.payroll.push(payData);
+  payCommProofBase64 = null;
+
+  // Update work log amounts and status
+  wl.amountPaid = (wl.amountPaid || 0) + amount;
+  if (wl.amountPaid >= wl.commissionEarned - 0.01) {
+    wl.amountPaid = wl.commissionEarned;
+    wl.paymentStatus = 'Paid';
+  } else if (wl.amountPaid > 0) {
+    wl.paymentStatus = 'Partially Paid';
+  } else {
+    wl.paymentStatus = 'Unpaid';
+  }
+
+  const empName = state.staff.find(s => s.id === wl.staffId)?.name || 'Employee';
+  logActivity('paid', `Disbursed commission payment of ${formatCurr(amount)} to ${empName}`);
+  showToast(`Recorded commission payment to ${empName}!`);
+
+  saveState();
+  closeModal('modal-pay-commission');
+  refreshCurrentPane();
+}
+
+function toggleWorkLogProgress(workLogId) {
+  const wl = state.workLogs.find(x => x.id === workLogId);
+  if (!wl) return;
+
+  const statuses = ['Work Assigned', 'Work In Progress', 'Work Done'];
+  const currentIndex = statuses.indexOf(wl.workProgress || 'Work Assigned');
+  const nextIndex = (currentIndex + 1) % statuses.length;
+  const nextStatus = statuses[nextIndex];
+
+  if (nextStatus === 'Work Done') {
+    const hasProof = wl.workProof && (
+      (Array.isArray(wl.workProof.urls) && wl.workProof.urls.length > 0) || 
+      (Array.isArray(wl.workProof.files) && wl.workProof.files.length > 0)
+    );
+    if (!hasProof) {
+      showToast('Work Proof is required to mark this task as Work Done. Please upload files or add links.', 'error');
+      openWorkLogModal(workLogId, 'Work Done');
+      return;
+    }
+  }
+
+  wl.workProgress = nextStatus;
+
+  const staffName = state.staff.find(s => s.id === wl.staffId)?.name || 'Staff member';
+  logActivity('system', `Changed progress status for ${staffName} to ${wl.workProgress}`);
+  showToast(`Progress updated to ${wl.workProgress}`);
+  saveState();
+  refreshCurrentPane();
+}
+
+function disburseAllCommissionsForStaff(staffId) {
+  const s = state.staff.find(x => x.id === staffId);
+  if (!s) return;
+
+  const unpaidLogs = state.workLogs.filter(wl => wl.staffId === staffId && wl.paymentStatus !== 'Paid');
+  if (unpaidLogs.length === 0) {
+    showToast(`No outstanding commissions found for ${s.name}.`, 'info');
+    return;
+  }
+
+  // Calculate total outstanding balance
+  let totalOutstanding = 0;
+  unpaidLogs.forEach(wl => {
+    const earned = wl.commissionEarned || 0;
+    const paid = wl.amountPaid || 0;
+    totalOutstanding += Math.max(0, earned - paid);
+  });
+
+  if (totalOutstanding <= 0) {
+    showToast(`No outstanding commission balances found for ${s.name}.`, 'info');
+    return;
+  }
+
+  if (confirm(`Are you sure you want to disburse all outstanding commissions of ${formatCurr(totalOutstanding)} for ${s.name}?`)) {
+    let transactionCount = 0;
+    unpaidLogs.forEach(wl => {
+      const earned = wl.commissionEarned || 0;
+      const paid = wl.amountPaid || 0;
+      const outstanding = Math.max(0, earned - paid);
+
+      if (outstanding > 0) {
+        // Record payroll transaction
+        const payId = makeId('payl');
+        state.payroll.push({
+          id: payId,
+          staffId: staffId,
+          amount: outstanding,
+          date: new Date().toISOString().substring(0, 10),
+          method: 'Bank Transfer',
+          reference: `Bulk Disb. Task: ${wl.taskDetails.substring(0, 30)}`,
+          proofImage: '', // Bulk disbursement placeholder
+          workLogId: wl.id
+        });
+        
+        wl.amountPaid = earned;
+        wl.paymentStatus = 'Paid';
+        transactionCount++;
+      }
+    });
+
+    logActivity('paid', `Bulk disbursed commissions of ${formatCurr(totalOutstanding)} to ${s.name}`);
+    showToast(`Disbursed AED ${totalOutstanding.toFixed(2)} across ${transactionCount} tasks for ${s.name}.`);
+    saveState();
+    refreshCurrentPane();
+  }
+}
+
+function deleteWorkLog(workLogId) {
+  const wl = state.workLogs.find(x => x.id === workLogId);
+  if (!wl) return;
+
+  if (confirm(`Are you sure you want to delete this work log?`)) {
+    state.workLogs = state.workLogs.filter(x => x.id !== workLogId);
+    logActivity('system', `Deleted work log: ${wl.taskDetails}`);
+    showToast(`Work log deleted.`);
+    saveState();
+    refreshCurrentPane();
+  }
+}
+
+function renderCommissions() {
+  // 1. High-level metrics
+  const totalTasks = state.workLogs.length;
+  const totalAmount = state.workLogs.reduce((sum, wl) => sum + (wl.commissionEarned || 0), 0);
+  const paidAmount = state.workLogs.reduce((sum, wl) => sum + (wl.amountPaid || 0), 0);
+  const unpaidAmount = Math.max(0, totalAmount - paidAmount);
+
+  const totalTasksEl = document.getElementById('commission-metric-total-tasks');
+  const totalAmountEl = document.getElementById('commission-metric-total-amount');
+  const unpaidAmountEl = document.getElementById('commission-metric-unpaid-amount');
+  const paidAmountEl = document.getElementById('commission-metric-paid-amount');
+
+  if (totalTasksEl) totalTasksEl.textContent = totalTasks;
+  if (totalAmountEl) totalAmountEl.textContent = formatCurr(totalAmount);
+  if (unpaidAmountEl) unpaidAmountEl.textContent = formatCurr(unpaidAmount);
+  if (paidAmountEl) paidAmountEl.textContent = formatCurr(paidAmount);
+
+  // 2. Staff dropdown filter list update
+  const filterStaffSelect = document.getElementById('commission-filter-staff');
+  if (filterStaffSelect) {
+    const selectedStaffFilter = filterStaffSelect.value || 'all';
+    filterStaffSelect.innerHTML = '<option value="all">All Staff Members</option>';
+    state.staff.forEach(s => {
+      filterStaffSelect.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+    });
+    filterStaffSelect.value = selectedStaffFilter;
+  }
+
+  // 3. Employee summary reports table
+  const summaryBody = document.getElementById('commission-staff-summary-body');
+  if (summaryBody) {
+    summaryBody.innerHTML = '';
+    state.staff.forEach(s => {
+      const logs = state.workLogs.filter(wl => wl.staffId === s.id);
+      const completedTasks = logs.length;
+      const totalCommission = logs.reduce((sum, wl) => sum + (wl.commissionEarned || 0), 0);
+      const paidCommission = logs.reduce((sum, wl) => sum + (wl.amountPaid || 0), 0);
+      const unpaidCommission = Math.max(0, totalCommission - paidCommission);
+
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="switchView('staff'); openStaffProfile('${s.id}')">${s.name}</td>
+        <td>${s.position || 'Staff'}</td>
+        <td>${completedTasks}</td>
+        <td>${formatCurr(totalCommission)}</td>
+        <td style="color: ${unpaidCommission > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-weight: 500;">${formatCurr(unpaidCommission)}</td>
+        <td style="color: var(--success); font-weight: 500;">${formatCurr(paidCommission)}</td>
+        <td style="text-align: right;">
+          <button class="btn btn-secondary btn-sm" onclick="disburseAllCommissionsForStaff('${s.id}')" ${unpaidCommission === 0 ? 'disabled' : ''}>
+            <i class="fa-solid fa-hand-holding-dollar"></i> Disburse
+          </button>
+        </td>
+      `;
+      summaryBody.appendChild(row);
+    });
+  }
+
+  // 4. Ledger logs table
+  const ledgerBody = document.getElementById('commission-ledger-body');
+  if (ledgerBody) {
+    ledgerBody.innerHTML = '';
+
+    const searchQuery = (document.getElementById('commission-search')?.value || '').toLowerCase().trim();
+    const staffFilter = document.getElementById('commission-filter-staff')?.value || 'all';
+    const statusFilter = document.getElementById('commission-filter-status')?.value || 'all';
+
+    let filteredLogs = state.workLogs.filter(wl => {
+      if (staffFilter !== 'all' && wl.staffId !== staffFilter) return false;
+      if (statusFilter !== 'all' && wl.paymentStatus !== statusFilter) return false;
+
+      if (searchQuery) {
+        const staffName = state.staff.find(s => s.id === wl.staffId)?.name.toLowerCase() || '';
+        const client = state.clients.find(c => c.id === wl.clientId);
+        const clientName = (client?.name || '').toLowerCase();
+        const clientCompany = (client?.company || '').toLowerCase();
+        const taskDetails = (wl.taskDetails || '').toLowerCase();
+        
+        const match = staffName.includes(searchQuery) ||
+                      clientName.includes(searchQuery) ||
+                      clientCompany.includes(searchQuery) ||
+                      taskDetails.includes(searchQuery);
+        if (!match) return false;
+      }
+      return true;
+    });
+
+    filteredLogs.sort((a, b) => new Date(b.completionDate) - new Date(a.completionDate));
+
+    if (filteredLogs.length === 0) {
+      ledgerBody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 20px;">No work logs found.</td></tr>`;
+    } else {
+      filteredLogs.forEach(wl => {
+        const staffMember = state.staff.find(s => s.id === wl.staffId);
+        const client = state.clients.find(c => c.id === wl.clientId);
+        
+        const staffName = staffMember ? staffMember.name : 'Unknown Staff';
+        const clientName = client ? (client.company || client.name) : 'Unknown Client';
+        
+        let statusBadge = '';
+        if (wl.paymentStatus === 'Paid') {
+          statusBadge = `<span class="badge badge-paid"><i class="fa-solid fa-circle-check"></i> Paid</span>`;
+        } else if (wl.paymentStatus === 'Partially Paid') {
+          statusBadge = `<span class="badge badge-partially-paid"><i class="fa-solid fa-circle-half-stroke"></i> Partial</span>`;
+        } else {
+          statusBadge = `<span class="badge badge-unpaid"><i class="fa-solid fa-clock"></i> Unpaid</span>`;
+        }
+
+        let progressBadge = '';
+        const progress = wl.workProgress || 'Work Assigned';
+        if (progress === 'Work Done') {
+          progressBadge = `<span class="badge badge-done" onclick="toggleWorkLogProgress('${wl.id}')" style="cursor: pointer;" title="Click to cycle progress status"><i class="fa-solid fa-circle-check"></i> Done</span>`;
+        } else if (progress === 'Work In Progress') {
+          progressBadge = `<span class="badge badge-wip" onclick="toggleWorkLogProgress('${wl.id}')" style="cursor: pointer;" title="Click to cycle progress status"><i class="fa-solid fa-spinner fa-spin"></i> In Progress</span>`;
+        } else {
+          progressBadge = `<span class="badge badge-assigned" onclick="toggleWorkLogProgress('${wl.id}')" style="cursor: pointer;" title="Click to cycle progress status"><i class="fa-solid fa-clipboard-list"></i> Assigned</span>`;
+        }
+
+        const earned = wl.commissionEarned || 0;
+        const paid = wl.amountPaid || 0;
+        const balance = Math.max(0, earned - paid);
+
+        const hasProof = wl.workProof && (
+          (Array.isArray(wl.workProof.urls) && wl.workProof.urls.length > 0) ||
+          (Array.isArray(wl.workProof.files) && wl.workProof.files.length > 0)
+        );
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${wl.completionDate}</td>
+          <td style="font-weight: 500;">${staffName}</td>
+          <td>${clientName}</td>
+          <td>${wl.taskDetails}</td>
+          <td>${progressBadge}</td>
+          <td style="font-weight: 600; color: var(--text-primary);">${formatCurr(earned)}</td>
+          <td style="color: var(--success); font-weight: 500;">${formatCurr(paid)}</td>
+          <td style="color: ${balance > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-weight: 500;">${formatCurr(balance)}</td>
+          <td>${statusBadge}</td>
+          <td style="text-align: right;">
+            <div style="display: flex; gap: 8px; justify-content: flex-end;">
+              <button class="btn btn-secondary btn-sm" onclick="openWorkProofViewModal('${wl.id}')" title="View Work Proof" ${hasProof ? '' : 'disabled'} style="${hasProof ? 'color: var(--accent);' : ''}">
+                <i class="fa-solid fa-folder-open"></i>
+              </button>
+              <button class="btn btn-secondary btn-sm" onclick="openPayCommissionModal('${wl.id}')" title="Pay Commission" ${wl.paymentStatus === 'Paid' ? 'disabled' : ''}>
+                <i class="fa-solid fa-money-bill-transfer"></i> Pay
+              </button>
+              <button class="btn btn-secondary btn-sm" onclick="openWorkLogModal('${wl.id}')" title="Edit Log">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button class="btn btn-danger btn-sm" onclick="deleteWorkLog('${wl.id}')" title="Delete Log">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </td>
+        `;
+        ledgerBody.appendChild(row);
+      });
+    }
+  }
+}
+
+function openWorkProofViewModal(workLogId) {
+  const wl = state.workLogs.find(x => x.id === workLogId);
+  if (!wl) return;
+
+  const linksListEl = document.getElementById('proof-view-links-list');
+  const filesListEl = document.getElementById('proof-view-files-list');
+  if (!linksListEl || !filesListEl) return;
+
+  // Render links
+  linksListEl.innerHTML = '';
+  const urls = wl.workProof && Array.isArray(wl.workProof.urls) ? wl.workProof.urls : [];
+  if (urls.length === 0) {
+    linksListEl.innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">No published links provided.</span>';
+  } else {
+    urls.forEach(url => {
+      linksListEl.innerHTML += `
+        <div style="background: rgba(255,255,255,0.03); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-light); display: flex; align-items: center; justify-content: space-between;">
+          <a href="${url}" target="_blank" style="color: var(--accent); font-size: 13px; text-decoration: none; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 85%;"><i class="fa-solid fa-arrow-up-right-from-square" style="margin-right: 8px;"></i>${url}</a>
+          <a href="${url}" target="_blank" class="btn btn-secondary btn-icon" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px;"><i class="fa-solid fa-external-link"></i></a>
+        </div>
+      `;
+    });
+  }
+
+  // Render files
+  filesListEl.innerHTML = '';
+  const files = wl.workProof && Array.isArray(wl.workProof.files) ? wl.workProof.files : [];
+  if (files.length === 0) {
+    filesListEl.innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">No attached files provided.</span>';
+  } else {
+    files.forEach(file => {
+      const sizeKB = (file.size / 1024).toFixed(1);
+      const sizeStr = sizeKB > 1000 ? `${(sizeKB / 1024).toFixed(1)} MB` : `${sizeKB} KB`;
+
+      filesListEl.innerHTML += `
+        <div style="background: rgba(255,255,255,0.03); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-light); display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; flex-direction: column; gap: 2px; max-width: 80%;">
+            <span style="font-size: 13px; color: var(--text-primary); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><i class="fa-solid fa-file" style="margin-right: 8px; color: var(--accent);"></i>${file.name}</span>
+            <span style="font-size: 10px; color: var(--text-muted);">Size: ${sizeStr} | Uploaded: ${file.uploadedAt}</span>
+          </div>
+          <button class="btn btn-secondary btn-icon" onclick="downloadWorkProofFile('${workLogId}', '${file.name}')" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px;" title="Download File"><i class="fa-solid fa-download"></i></button>
+        </div>
+      `;
+    });
+  }
+
+  openModal('modal-work-proof-view');
+}
+
+function downloadWorkProofFile(workLogId, fileName) {
+  const wl = state.workLogs.find(x => x.id === workLogId);
+  if (!wl || !wl.workProof || !Array.isArray(wl.workProof.files)) return;
+
+  const file = wl.workProof.files.find(f => f.name === fileName);
+  if (!file || !file.data) {
+    showToast('File data not found.', 'error');
+    return;
+  }
+
+  const link = document.createElement('a');
+  link.href = file.data;
+  link.download = file.name;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  showToast(`Downloading: ${file.name}`);
 }
 
 // ==========================================
@@ -2793,7 +3740,10 @@ function previewInvoice(invoiceId, showModal = true) {
   container.innerHTML = `
     ${statusBannerHtml}
     <div class="doc-header">
-      <div class="doc-logo-placeholder">${logoText}</div>
+      <div class="doc-logo-container">
+        <img src="novarae%20nexus%20logo.jpg" alt="Novarae Nexus Logo" style="max-height: 60px; max-width: 200px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <div class="doc-logo-placeholder" style="display: none;">${logoText}</div>
+      </div>
       <div class="doc-info">
         <h2>INVOICE</h2>
         <div><strong>Invoice Number:</strong> ${inv.number}</div>
@@ -2922,7 +3872,10 @@ function previewProposal(proposalId, showModal = true) {
   const container = document.getElementById('printable-document-content');
   container.innerHTML = `
     <div class="doc-header">
-      <div class="doc-logo-placeholder">${logoText}</div>
+      <div class="doc-logo-container">
+        <img src="novarae%20nexus%20logo.jpg" alt="Novarae Nexus Logo" style="max-height: 60px; max-width: 200px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <div class="doc-logo-placeholder" style="display: none;">${logoText}</div>
+      </div>
       <div class="doc-info">
         <h2>PROPOSAL</h2>
         <div><strong>Proposal Number:</strong> ${prop.number}</div>
@@ -2992,8 +3945,8 @@ function previewProposal(proposalId, showModal = true) {
     </div>
     
     <div class="doc-notes">
-      <h5>Terms & Scope of Work</h5>
-      <p style="white-space: pre-line;">${prop.terms || 'This proposal estimates project deliverables. Valid for 30 days.'}</p>
+      <h5>Terms & Conditions Applied</h5>
+      <p style="white-space: pre-line;">${prop.terms || DEFAULT_PROPOSAL_TERMS}</p>
     </div>
   `;
   
@@ -3005,9 +3958,28 @@ function previewProposal(proposalId, showModal = true) {
 
 function handlePdfDownload() {
   const element = document.getElementById('printable-document-content');
-  const filename = previewingDocType === 'invoice' 
-    ? `Invoice_${previewingDocId}.pdf` 
-    : `Proposal_${previewingDocId}.pdf`;
+  
+  let filename = '';
+  
+  if (previewingDocType === 'invoice') {
+    const inv = state.invoices.find(i => i.id === previewingDocId);
+    if (inv) {
+      const client = state.clients.find(c => c.id === inv.clientId);
+      const clientCompanyName = (client && client.company ? client.company : (client ? client.name : 'Client')).trim();
+      filename = `${inv.number} - ${clientCompanyName}.pdf`;
+    } else {
+      filename = `Invoice_${previewingDocId}.pdf`;
+    }
+  } else {
+    const prop = state.proposals.find(p => p.id === previewingDocId);
+    if (prop) {
+      const client = state.clients.find(c => c.id === prop.clientId);
+      const clientCompanyName = (client && client.company ? client.company : (client ? client.name : 'Client')).trim();
+      filename = `${prop.number} - ${clientCompanyName}.pdf`;
+    } else {
+      filename = `Proposal_${previewingDocId}.pdf`;
+    }
+  }
   
   const opt = {
     margin:       10,
@@ -3702,6 +4674,56 @@ function updateStaffSalaryFieldBasedOnPosition() {
 // FORM SUBMIT HANDLERS & MODAL EDIT POPULATORS
 // ==========================================
 
+// Reusable Helper for Receipt File Upload & Validation
+function bindReceiptUpload(inputId, previewImgId, previewDivId, callbackSetter) {
+  const inputEl = document.getElementById(inputId);
+  if (!inputEl) return;
+  
+  inputEl.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Size check (max 5MB)
+      const maxSize = 5 * 1024 * 1024;
+      if (file.size > maxSize) {
+        showToast('Receipt image size must be under 5MB.', 'error');
+        inputEl.value = ''; // Clear selection
+        callbackSetter(null);
+        const previewDiv = document.getElementById(previewDivId);
+        if (previewDiv) previewDiv.style.display = 'none';
+        return;
+      }
+      
+      // Type check
+      if (!file.type.startsWith('image/')) {
+        showToast('Only image files are allowed.', 'error');
+        inputEl.value = ''; // Clear selection
+        callbackSetter(null);
+        const previewDiv = document.getElementById(previewDivId);
+        if (previewDiv) previewDiv.style.display = 'none';
+        return;
+      }
+      
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        compressBase64Image(event.target.result, (compressed) => {
+          callbackSetter(compressed);
+          const previewImg = document.getElementById(previewImgId);
+          const previewDiv = document.getElementById(previewDivId);
+          if (previewImg && previewDiv) {
+            previewImg.src = compressed;
+            previewDiv.style.display = 'block';
+          }
+        });
+      };
+      reader.readAsDataURL(file);
+    } else {
+      callbackSetter(null);
+      const previewDiv = document.getElementById(previewDivId);
+      if (previewDiv) previewDiv.style.display = 'none';
+    }
+  });
+}
+
 function initForms() {
   // 1. Client Form Submission
   const clientForm = document.getElementById('modal-client-form');
@@ -3932,6 +4954,15 @@ function initForms() {
       handlePayrollSubmit();
     });
   }
+
+  // Commission Payment Form Submission
+  const payCommForm = document.getElementById('modal-pay-commission-form');
+  if (payCommForm) {
+    payCommForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      handlePayCommissionSubmit();
+    });
+  }
   
   // Staff search listener
   const staffSearch = document.getElementById('staff-search');
@@ -4126,132 +5157,58 @@ function initForms() {
     });
   }
 
-  // File Upload Listeners
-  if (expenseReceiptInput) {
-    expenseReceiptInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          compressBase64Image(event.target.result, (compressed) => {
-            expenseReceiptBase64 = compressed;
-            const previewImg = document.getElementById('modal-expense-receipt-img');
-            const previewDiv = document.getElementById('modal-expense-receipt-preview');
-            if (previewImg && previewDiv) {
-              previewImg.src = expenseReceiptBase64;
-              previewDiv.style.display = 'block';
-            }
-          });
-        };
-        reader.readAsDataURL(file);
-      } else {
-        expenseReceiptBase64 = null;
-        const previewDiv = document.getElementById('modal-expense-receipt-preview');
-        if (previewDiv) previewDiv.style.display = 'none';
-      }
-    });
-  }
+  // File Upload Listeners with validation
+  bindReceiptUpload('modal-expense-receipt', 'modal-expense-receipt-img', 'modal-expense-receipt-preview', val => expenseReceiptBase64 = val);
+  bindReceiptUpload('modal-pay-receipt', 'modal-pay-receipt-img', 'modal-pay-receipt-preview', val => payReceiptBase64 = val);
+  bindReceiptUpload('modal-payment-receipt', 'modal-payment-receipt-img', 'modal-payment-receipt-preview', val => paymentProofBase64 = val);
+  bindReceiptUpload('modal-salary-receipt', 'modal-salary-receipt-img', 'modal-salary-receipt-preview', val => salaryProofBase64 = val);
+  bindReceiptUpload('modal-pay-comm-receipt', 'modal-pay-comm-receipt-img', 'modal-pay-comm-receipt-preview', val => payCommProofBase64 = val);
+  bindReceiptUpload('modal-staff-expense-receipt', 'modal-staff-expense-receipt-img', 'modal-staff-expense-receipt-preview', val => staffExpenseProofBase64 = val);
 
-  const payReceiptInput = document.getElementById('modal-pay-receipt');
-  if (payReceiptInput) {
-    payReceiptInput.addEventListener('change', (e) => {
+  // Hidden action-level payroll proof upload input handler
+  const actionProofInput = document.getElementById('action-payroll-proof-input');
+  if (actionProofInput) {
+    actionProofInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (file) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          compressBase64Image(event.target.result, (compressed) => {
-            payReceiptBase64 = compressed;
-            const previewImg = document.getElementById('modal-pay-receipt-img');
-            const previewDiv = document.getElementById('modal-pay-receipt-preview');
-            if (previewImg && previewDiv) {
-              previewImg.src = payReceiptBase64;
-              previewDiv.style.display = 'block';
-            }
-          });
-        };
-        reader.readAsDataURL(file);
-      } else {
-        payReceiptBase64 = null;
-        const previewDiv = document.getElementById('modal-pay-receipt-preview');
-        if (previewDiv) previewDiv.style.display = 'none';
-      }
-    });
-  }
+        // Size validation: max 5MB
+        const maxSize = 5 * 1024 * 1024;
+        if (file.size > maxSize) {
+          showToast('Proof image size must be under 5MB.', 'error');
+          actionProofInput.value = '';
+          return;
+        }
+        // Format validation: images only
+        if (!file.type.startsWith('image/')) {
+          showToast('Only image files are allowed as payment proofs.', 'error');
+          actionProofInput.value = '';
+          return;
+        }
 
-  const paymentProofInput = document.getElementById('modal-payment-receipt');
-  if (paymentProofInput) {
-    paymentProofInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (file) {
         const reader = new FileReader();
         reader.onload = (event) => {
           compressBase64Image(event.target.result, (compressed) => {
-            paymentProofBase64 = compressed;
-            const previewImg = document.getElementById('modal-payment-receipt-img');
-            const previewDiv = document.getElementById('modal-payment-receipt-preview');
-            if (previewImg && previewDiv) {
-              previewImg.src = paymentProofBase64;
-              previewDiv.style.display = 'block';
-            }
-          });
-        };
-        reader.readAsDataURL(file);
-      } else {
-        paymentProofBase64 = null;
-        const previewDiv = document.getElementById('modal-payment-receipt-preview');
-        if (previewDiv) previewDiv.style.display = 'none';
-      }
-    });
-  }
+            const payrollId = uploadTargetPayrollId;
+            if (!payrollId) return;
 
-  const salaryProofInput = document.getElementById('modal-salary-receipt');
-  if (salaryProofInput) {
-    salaryProofInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          compressBase64Image(event.target.result, (compressed) => {
-            salaryProofBase64 = compressed;
-            const previewImg = document.getElementById('modal-salary-receipt-img');
-            const previewDiv = document.getElementById('modal-salary-receipt-preview');
-            if (previewImg && previewDiv) {
-              previewImg.src = salaryProofBase64;
-              previewDiv.style.display = 'block';
+            const pr = state.payroll.find(x => x.id === payrollId);
+            if (pr) {
+              pr.proofImage = compressed;
+              pr.proofFilename = file.name;
+              pr.proofUploadedAt = new Date().toISOString().substring(0, 10);
+              
+              saveState();
+              showToast('Proof of payment uploaded successfully.');
+              
+              // Refresh payroll list in UI
+              if (selectedStaffId) {
+                openStaffProfile(selectedStaffId);
+              }
             }
+            actionProofInput.value = '';
           });
         };
         reader.readAsDataURL(file);
-      } else {
-        salaryProofBase64 = null;
-        const previewDiv = document.getElementById('modal-salary-receipt-preview');
-        if (previewDiv) previewDiv.style.display = 'none';
-      }
-    });
-  }
-
-  const staffExpenseProofInput = document.getElementById('modal-staff-expense-receipt');
-  if (staffExpenseProofInput) {
-    staffExpenseProofInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          compressBase64Image(event.target.result, (compressed) => {
-            staffExpenseProofBase64 = compressed;
-            const previewImg = document.getElementById('modal-staff-expense-receipt-img');
-            const previewDiv = document.getElementById('modal-staff-expense-receipt-preview');
-            if (previewImg && previewDiv) {
-              previewImg.src = staffExpenseProofBase64;
-              previewDiv.style.display = 'block';
-            }
-          });
-        };
-        reader.readAsDataURL(file);
-      } else {
-        staffExpenseProofBase64 = null;
-        const previewDiv = document.getElementById('modal-staff-expense-receipt-preview');
-        if (previewDiv) previewDiv.style.display = 'none';
       }
     });
   }
@@ -4372,8 +5329,30 @@ function initForms() {
       
       closeModal('modal-pay-expense');
       renderExpenses();
+      if (currentView === 'dashboard') {
+        renderDashboard();
+      }
     });
   }
+
+  // Work Log Form Submission
+  const workLogForm = document.getElementById('modal-work-log-form');
+  if (workLogForm) {
+    workLogForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      handleWorkLogSubmit();
+    });
+  }
+
+
+
+  // Commission Search & Filter Listeners
+  const commSearch = document.getElementById('commission-search');
+  if (commSearch) commSearch.addEventListener('input', renderCommissions);
+  const commStaff = document.getElementById('commission-filter-staff');
+  if (commStaff) commStaff.addEventListener('change', renderCommissions);
+  const commStatus = document.getElementById('commission-filter-status');
+  if (commStatus) commStatus.addEventListener('change', renderCommissions);
 }
 
 function initHeaderActions() {
@@ -4737,6 +5716,7 @@ function viewReceiptImage(id) {
   const item = state.expenses.find(i => i.id === id);
   if (item && item.receiptImage) {
     document.getElementById('receipt-preview-img').src = item.receiptImage;
+    activeReceiptFilename = `expense_receipt_${id}.jpg`;
     openModal('modal-receipt-view');
   }
 }
@@ -5162,7 +6142,10 @@ const mapPayrollToDB = (pr, userId) => ({
   date: pr.date,
   method: pr.method || 'Bank Transfer',
   reference: pr.reference || '',
-  proof_image: pr.proofImage || ''
+  proof_image: pr.proofImage || '',
+  work_log_id: pr.workLogId || null,
+  proof_uploaded_at: pr.proofUploadedAt || null,
+  proof_filename: pr.proofFilename || null
 });
 
 const mapPayrollFromDB = (row) => ({
@@ -5172,7 +6155,10 @@ const mapPayrollFromDB = (row) => ({
   date: row.date,
   method: row.method || 'Bank Transfer',
   reference: row.reference || '',
-  proofImage: row.proof_image || ''
+  proofImage: row.proof_image || '',
+  workLogId: row.work_log_id || null,
+  proofUploadedAt: row.proof_uploaded_at || null,
+  proofFilename: row.proof_filename || null
 });
 
 const mapCalendarPostToDB = (cp, userId) => ({
@@ -5197,6 +6183,49 @@ const mapCalendarPostFromDB = (row) => ({
   time: row.time || '',
   notes: row.notes || ''
 });
+
+const mapWorkLogToDB = (wl, userId) => ({
+  id: wl.id,
+  user_id: userId,
+  staff_id: wl.staffId,
+  client_id: wl.clientId,
+  task_details: wl.taskDetails || '',
+  completion_date: wl.completionDate || '',
+  task_value: Number(wl.taskValue) || 0,
+  commission_rate: Number(wl.commissionRate) || 0,
+  commission_earned: Number(wl.commissionEarned) || 0,
+  amount_paid: Number(wl.amountPaid) || 0,
+  payment_status: wl.paymentStatus || 'Unpaid',
+  work_progress: wl.workProgress || 'Work Assigned',
+  work_proof: wl.workProof ? (typeof wl.workProof === 'string' ? wl.workProof : JSON.stringify(wl.workProof)) : null
+});
+
+const mapWorkLogFromDB = (row) => {
+  let workProofObj = { urls: [], files: [] };
+  if (row.work_proof) {
+    try {
+      workProofObj = typeof row.work_proof === 'string' ? JSON.parse(row.work_proof) : row.work_proof;
+      if (!workProofObj.urls) workProofObj.urls = [];
+      if (!workProofObj.files) workProofObj.files = [];
+    } catch (e) {
+      console.error("Error parsing work_proof JSON:", e);
+    }
+  }
+  return {
+    id: row.id,
+    staffId: row.staff_id,
+    clientId: row.client_id,
+    taskDetails: row.task_details || '',
+    completionDate: row.completion_date || '',
+    taskValue: Number(row.task_value) || 0,
+    commissionRate: Number(row.commission_rate) || 0,
+    commissionEarned: Number(row.commission_earned) || 0,
+    amountPaid: Number(row.amount_paid) || 0,
+    paymentStatus: row.payment_status || 'Unpaid',
+    workProgress: row.work_progress || 'Work Assigned',
+    workProof: workProofObj
+  };
+};
 
 const mapActivityToDB = (act, userId) => ({
   id: act.id,
@@ -5286,6 +6315,7 @@ async function syncStateToSupabase() {
       ['staff', 'staff', mapStaffToDB],
       ['payroll', 'payroll', mapPayrollToDB],
       ['calendarPosts', 'calendar_posts', mapCalendarPostToDB],
+      ['workLogs', 'work_logs', mapWorkLogToDB],
       ['activities', 'activities', mapActivityToDB]
     ];
 
@@ -5308,14 +6338,39 @@ async function syncStateToSupabase() {
 
       // B. Upsert local items
       if (localArray.length > 0) {
-        const payload = localArray.map(item => mapper(item, userId));
-        await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
-          method: 'POST',
-          headers: {
-            'Prefer': 'resolution=merge-duplicates'
-          },
-          body: JSON.stringify(payload)
-        });
+        let payload = localArray.map(item => mapper(item, userId));
+        try {
+          await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
+            method: 'POST',
+            headers: {
+              'Prefer': 'resolution=merge-duplicates'
+            },
+            body: JSON.stringify(payload)
+          });
+        } catch (err) {
+          if (err.message && err.message.includes('PGRST204')) {
+            console.warn(`PGRST204 error detected for ${tableName}. Retrying sync after removing missing columns from payload...`);
+            payload = payload.map(item => {
+              const cleaned = { ...item };
+              if (tableName === 'payroll') {
+                delete cleaned.proof_filename;
+                delete cleaned.proof_uploaded_at;
+              } else if (tableName === 'work_logs') {
+                delete cleaned.work_proof;
+              }
+              return cleaned;
+            });
+            await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
+              method: 'POST',
+              headers: {
+                'Prefer': 'resolution=merge-duplicates'
+              },
+              body: JSON.stringify(payload)
+            });
+          } else {
+            throw err;
+          }
+        }
       }
     }
 
@@ -5370,7 +6425,8 @@ async function pullStateFromSupabase() {
       ['payments', 'payments', mapPaymentFromDB],
       ['staff', 'staff', mapStaffFromDB],
       ['payroll', 'payroll', mapPayrollFromDB],
-      ['calendarPosts', 'calendar_posts', mapCalendarPostFromDB]
+      ['calendarPosts', 'calendar_posts', mapCalendarPostFromDB],
+      ['workLogs', 'work_logs', mapWorkLogFromDB]
     ];
 
     for (const [stateKey, tableName, mapper] of tables) {

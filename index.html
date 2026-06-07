@@ -132,6 +132,12 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" data-view="commissions">
+            <i class="fa-solid fa-coins"></i>
+            <span>Commissions & Logs</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" data-view="expenses">
             <i class="fa-solid fa-money-bill-wave"></i>
             <span>Expenses</span>
@@ -317,6 +323,16 @@
                 <canvas id="dashboard-collection-chart" style="max-height: 220px; max-width: 220px;"></canvas>
               </div>
             </div>
+            
+            <div class="glass-card">
+              <div class="glass-card-header" style="margin-bottom: 16px;">
+                <h3 class="glass-card-title"><i class="fa-solid fa-bell"></i> Expense Reminders</h3>
+                <span class="badge" id="dashboard-expense-reminders-count" style="background: var(--warning-bg); color: var(--warning);">0 Pending</span>
+              </div>
+              <div class="reminder-list" id="dashboard-expense-reminders-list" style="max-height: 250px; overflow-y: auto;">
+                <!-- Reminders will be injected via JS -->
+              </div>
+            </div>
           </div>
         </section>
         
@@ -392,7 +408,7 @@
                   <div class="glass-card-header">
                     <h4 style="font-size: 14px; text-transform: uppercase; color: var(--text-secondary);">Client Stats</h4>
                   </div>
-                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                  <div class="form-row" style="gap: 16px;">
                     <div>
                       <span style="font-size: 11px; color: var(--text-muted); display: block; text-transform: uppercase;">Total Billed</span>
                       <h4 style="font-size: 20px; font-weight: 700; color: var(--text-primary);" id="profile-client-total-billed">$0.00</h4>
@@ -848,7 +864,7 @@
                 
                 <div class="form-row" style="align-items: flex-start;">
                   <div class="form-group">
-                    <label class="form-label" for="builder-proposal-terms">Terms & Conditions / Project Scope</label>
+                    <label class="form-label" for="builder-proposal-terms">Terms & Conditions Applied</label>
                     <textarea class="form-textarea" id="builder-proposal-terms" placeholder="Describe scope of work, client responsibilities, terms of business..."></textarea>
                   </div>
                   
@@ -1055,6 +1071,7 @@
                       <thead>
                         <tr>
                           <th>Payment Date</th>
+                          <th>Type</th>
                           <th>Amount Paid</th>
                           <th>Payment Method</th>
                           <th>Reference Code</th>
@@ -1211,7 +1228,7 @@
           <div class="filter-bar">
             <div style="display: flex; align-items: center; gap: 12px;">
               <label class="form-label" for="global-calendar-client" style="margin: 0; white-space: nowrap; font-weight: 600;">Filter by Client:</label>
-              <select class="form-select" id="global-calendar-client" style="min-width: 220px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-light); border-radius: 8px; color: var(--text-primary); padding: 6px 12px;">
+              <select class="form-select" id="global-calendar-client" style="min-width: 220px; background-color: rgba(255,255,255,0.05); border: 1px solid var(--border-light); border-radius: 8px; color: var(--text-primary); padding: 6px 12px;">
                 <option value="all">All Clients</option>
                 <!-- Populated dynamically via JS -->
               </select>
@@ -1265,6 +1282,140 @@
                   <!-- Loaded dynamically -->
                 </tbody>
               </table>
+            </div>
+          </div>
+        </section>
+        
+        <!-- COMMISSIONS VIEW -->
+        <section class="view-pane" id="view-commissions">
+          <!-- Action Bar -->
+          <div style="display: flex; justify-content: flex-end; margin-bottom: 24px;">
+            <button class="btn btn-primary" onclick="openWorkLogModal()">
+              <i class="fa-solid fa-plus"></i> Log Completed Work
+            </button>
+          </div>
+
+          <!-- Metrics Row -->
+          <div class="dashboard-metrics-grid" style="margin-bottom: 32px;">
+            <div class="glass-card metric-card" style="border-left: 4px solid var(--info);">
+              <div class="metric-card-header">
+                <span>Total Tasks Logged</span>
+                <i class="fa-solid fa-list-check metric-card-icon" style="color: var(--info);"></i>
+              </div>
+              <div class="metric-card-value" id="commission-metric-total-tasks">0</div>
+              <div class="metric-card-footer">
+                <span>Completed project milestones</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card" style="border-left: 4px solid var(--accent);">
+              <div class="metric-card-header">
+                <span>Total Commissions</span>
+                <i class="fa-solid fa-coins metric-card-icon" style="color: var(--accent);"></i>
+              </div>
+              <div class="metric-card-value" id="commission-metric-total-amount">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span>Cumulative earnings tracker</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card" style="border-left: 4px solid var(--warning);">
+              <div class="metric-card-header">
+                <span>Unpaid Commissions</span>
+                <i class="fa-solid fa-clock metric-card-icon" style="color: var(--warning);"></i>
+              </div>
+              <div class="metric-card-value" id="commission-metric-unpaid-amount">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span>Awaiting disbursement</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card" style="border-left: 4px solid var(--success);">
+              <div class="metric-card-header">
+                <span>Paid Commissions</span>
+                <i class="fa-solid fa-circle-check metric-card-icon" style="color: var(--success);"></i>
+              </div>
+              <div class="metric-card-value" id="commission-metric-paid-amount">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span>Disbursed commission payout</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Reports & Ledger Columns -->
+          <div class="dashboard-grid-row-1" style="display: grid; grid-template-columns: 1fr; gap: 24px; margin-bottom: 32px;">
+            <!-- Employee Summary Report -->
+            <div class="glass-card">
+              <div class="glass-card-header" style="margin-bottom: 20px;">
+                <h3 class="glass-card-title"><i class="fa-solid fa-users"></i> Staff Commission Summary</h3>
+              </div>
+              <div class="table-responsive">
+                <table class="custom-table">
+                  <thead>
+                    <tr>
+                      <th>Staff Member</th>
+                      <th>Job Title</th>
+                      <th>Completed Tasks</th>
+                      <th>Total Commission</th>
+                      <th>Unpaid Commission</th>
+                      <th>Paid Commission</th>
+                      <th style="text-align: right;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="commission-staff-summary-body">
+                    <!-- Dynamic Aggregates -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Detailed Task Log Ledger -->
+            <div class="glass-card">
+              <div class="glass-card-header" style="display: flex; flex-direction: column; align-items: stretch; gap: 16px; margin-bottom: 20px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <h3 class="glass-card-title"><i class="fa-solid fa-book-open"></i> Work Logs & Commission Ledger</h3>
+                </div>
+                
+                <!-- Filters Bar -->
+                <div class="filter-bar" style="padding: 0; background: transparent; border: none; flex-wrap: wrap; gap: 12px;">
+                  <div class="search-input-wrapper" style="max-width: 300px; flex-grow: 1;">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="form-input" id="commission-search" placeholder="Search task details or client name...">
+                  </div>
+                  <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                    <select class="form-select" id="commission-filter-staff" style="max-width: 200px;">
+                      <option value="all">All Staff Members</option>
+                    </select>
+                    <select class="form-select" id="commission-filter-status" style="max-width: 150px;">
+                      <option value="all">All Statuses</option>
+                      <option value="Unpaid">Unpaid</option>
+                      <option value="Paid">Paid</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="table-responsive">
+                <table class="custom-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Staff Member</th>
+                      <th>Client</th>
+                      <th>Task Details</th>
+                      <th>Progress</th>
+                      <th>Earned</th>
+                      <th>Paid</th>
+                      <th>Balance</th>
+                      <th>Status</th>
+                      <th style="text-align: right;">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="commission-ledger-body">
+                    <!-- Dynamic Logs -->
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
@@ -1593,6 +1744,8 @@
                 <option value="Graphic Design">Graphic Design</option>
                 <option value="Advertising">Advertising</option>
                 <option value="Hosting">Hosting</option>
+                <option value="Video shoot">Video shoot</option>
+                <option value="Photo shoot">Photo shoot</option>
               </select>
             </div>
           </div>
@@ -1639,7 +1792,7 @@
           <!-- Invoice Payment Details Panel -->
           <div id="modal-payment-summary-card" class="glass-card" style="margin-top: 12px; margin-bottom: 16px; padding: 12px 16px; display: none; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px;">
             <div style="font-size: 13px; font-weight: 600; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Invoice Payment Ledger Summary</div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 13px;">
+            <div class="form-row" style="gap: 8px; font-size: 13px;">
               <div>Total Invoice Amount: <strong id="modal-pay-summary-total" style="color: var(--text-primary);">₹0.00</strong></div>
               <div>Total Amount Received: <strong id="modal-pay-summary-received" style="color: var(--success);">₹0.00</strong></div>
               <div>Remaining Balance: <strong id="modal-pay-summary-balance" style="color: var(--warning);">₹0.00</strong></div>
@@ -1751,6 +1904,7 @@
                 <option value="MANAGING DIRECTOR / CREATIVE DIRECTTOR">MANAGING DIRECTOR / CREATIVE DIRECTTOR</option>
                 <option value="SENIOR EDITOR">SENIOR EDITOR</option>
                 <option value="JUNIOR EDITOR">JUNIOR EDITOR</option>
+                <option value="FREELANCER">FREELANCER</option>
               </select>
             </div>
           </div>
@@ -2120,10 +2274,218 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal('modal-receipt-view')">Close Preview</button>
+        <button type="button" class="btn btn-primary" onclick="downloadReceiptImage()"><i class="fa-solid fa-download"></i> Download</button>
       </div>
     </div>
   </div>
   
+  <!-- WORK LOG MODAL -->
+  <div class="modal-overlay" id="modal-work-log">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-work-title">Log Completed Work</h3>
+        <button class="modal-close" onclick="closeModal('modal-work-log')">&times;</button>
+      </div>
+      <form id="modal-work-log-form">
+        <input type="hidden" id="modal-work-id">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-work-staff">Assign Staff Member</label>
+              <select class="form-select" id="modal-work-staff" required>
+                <option value="" disabled selected>Select Employee</option>
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-work-client">Select Client</label>
+              <select class="form-select" id="modal-work-client" required>
+                <option value="" disabled selected>Select Client</option>
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-work-details">Task / Service Details</label>
+            <input type="text" class="form-input" id="modal-work-details" required placeholder="e.g. SEO Audit & Optimization Campaign">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-work-date">Completion Date</label>
+              <input type="date" class="form-input" id="modal-work-date" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-work-status">Payment Status</label>
+              <select class="form-select" id="modal-work-status" required onchange="toggleModalWorkPaidField()">
+                <option value="Unpaid">Unpaid</option>
+                <option value="Partially Paid">Partially Paid</option>
+                <option value="Paid">Paid</option>
+              </select>
+            </div>
+            <div class="form-group" id="modal-work-paid-group" style="display: none;">
+              <label class="form-label" for="modal-work-paid">Amount Paid (AED)</label>
+              <input type="number" class="form-input" id="modal-work-paid" min="0" step="0.01" value="0.00">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-work-progress">Work Progress</label>
+              <select class="form-select" id="modal-work-progress" required>
+                <option value="Work Assigned">Work Assigned</option>
+                <option value="Work In Progress">Work In Progress</option>
+                <option value="Work Done">Work Done</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-work-earned">Commission Earned (AED)</label>
+              <input type="number" class="form-input" id="modal-work-earned" min="0" step="0.01" required placeholder="0.00">
+            </div>
+          </div>
+          <!-- WORK PROOF SECTION -->
+          <div class="form-group" style="margin-top: 16px; border-top: 1px solid var(--border-light); padding-top: 16px;">
+            <label class="form-label" id="modal-work-proof-label" style="display: flex; align-items: center; justify-content: space-between;">
+              <span>Work Proof Deliverables <span id="modal-work-proof-required-star" style="color: var(--danger); display: none;">*</span></span>
+              <span style="font-size: 11px; font-weight: normal; color: var(--text-muted);">Links or Files are accepted</span>
+            </label>
+            
+            <!-- Link inputs -->
+            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+              <input type="url" id="modal-work-proof-url" class="form-input" style="flex-grow: 1;" placeholder="Add URL/link to published work (e.g. Figma, Live Site)">
+              <button type="button" class="btn btn-secondary" onclick="addWorkProofUrl()" style="padding: 0 16px; height: 42px; display: inline-flex; align-items: center; gap: 6px;"><i class="fa-solid fa-plus"></i> Add Link</button>
+            </div>
+            <div id="modal-work-proof-urls-list" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;"></div>
+
+            <!-- File upload input -->
+            <div class="file-upload-wrapper" style="position: relative;">
+              <input type="file" class="form-input" id="modal-work-proof-files" multiple style="position: absolute; opacity: 0; width: 100%; height: 100%; top: 0; left: 0; cursor: pointer; z-index: 2;" onchange="handleWorkProofFileSelect(event)">
+              <div style="border: 1px dashed var(--border-light); border-radius: 8px; padding: 16px; text-align: center; background: hsla(225, 20%, 10%, 0.2); transition: border-color var(--transition-fast);">
+                <i class="fa-solid fa-cloud-arrow-up" style="font-size: 20px; color: var(--accent); margin-bottom: 6px;"></i>
+                <p style="margin: 0; font-size: 13px; color: var(--text-secondary);">Click or drag & drop files here to upload proof</p>
+                <p style="margin: 4px 0 0 0; font-size: 11px; color: var(--text-muted);">Supported: Images, Documents, PDFs, Designs (Max 5MB per file)</p>
+              </div>
+            </div>
+            <div id="modal-work-proof-files-list" style="display: flex; flex-direction: column; gap: 6px; margin-top: 10px;"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-work-log')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="modal-work-submit-btn">Save Log</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  
+  <!-- WORK PROOF VIEW MODAL -->
+  <div class="modal-overlay" id="modal-work-proof-view">
+    <div class="modal-wrapper" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-folder-open" style="color: var(--accent); margin-right: 8px;"></i>Work Proof Deliverables</h3>
+        <button class="modal-close" onclick="closeModal('modal-work-proof-view')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Links section -->
+        <div style="margin-bottom: 20px;">
+          <h4 style="margin: 0 0 10px 0; font-size: 13px; text-transform: uppercase; color: var(--text-secondary); letter-spacing: 0.5px; font-weight: 600;"><i class="fa-solid fa-link" style="margin-right: 6px;"></i>Published Links</h4>
+          <div id="proof-view-links-list" style="display: flex; flex-direction: column; gap: 8px;">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+        <hr style="border: 0; border-top: 1px solid var(--border-light); margin: 20px 0;">
+        <!-- Files section -->
+        <div>
+          <h4 style="margin: 0 0 10px 0; font-size: 13px; text-transform: uppercase; color: var(--text-secondary); letter-spacing: 0.5px; font-weight: 600;"><i class="fa-solid fa-paperclip" style="margin-right: 6px;"></i>Attached Files</h4>
+          <div id="proof-view-files-list" style="display: flex; flex-direction: column; gap: 8px;">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-work-proof-view')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAY COMMISSION MODAL -->
+  <div class="modal-overlay" id="modal-pay-commission">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title">Pay Commission</h3>
+        <button class="modal-close" onclick="closeModal('modal-pay-commission')">&times;</button>
+      </div>
+      <form id="modal-pay-commission-form">
+        <input type="hidden" id="modal-pay-comm-work-log-id">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-pay-comm-staff">Employee</label>
+              <input type="text" class="form-input" id="modal-pay-comm-staff" readonly style="background: rgba(255,255,255,0.05); cursor: not-allowed;">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-pay-comm-task">Task / Service Details</label>
+              <input type="text" class="form-input" id="modal-pay-comm-task" readonly style="background: rgba(255,255,255,0.05); cursor: not-allowed;">
+            </div>
+          </div>
+          
+          <!-- Payment Info Cards -->
+          <div class="form-row-3" style="margin-bottom: 20px;">
+            <div class="glass-card" style="padding: 10px; text-align: center; background: rgba(255,255,255,0.02); display: flex; flex-direction: column; gap: 4px; justify-content: center;">
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Total Earned</div>
+              <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);" id="modal-pay-comm-earned-display">AED 0.00</div>
+            </div>
+            <div class="glass-card" style="padding: 10px; text-align: center; background: rgba(255,255,255,0.02); display: flex; flex-direction: column; gap: 4px; justify-content: center;">
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Paid Already</div>
+              <div style="font-size: 14px; font-weight: 700; color: var(--success);" id="modal-pay-comm-paid-display">AED 0.00</div>
+            </div>
+            <div class="glass-card" style="padding: 10px; text-align: center; background: rgba(255,255,255,0.02); display: flex; flex-direction: column; gap: 4px; justify-content: center;">
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Remaining</div>
+              <div style="font-size: 14px; font-weight: 700; color: var(--warning);" id="modal-pay-comm-balance-display">AED 0.00</div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-pay-comm-amount">Payment Amount (AED)</label>
+              <input type="number" class="form-input" id="modal-pay-comm-amount" min="0.01" step="0.01" required placeholder="0.00">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-pay-comm-date">Payment Date</label>
+              <input type="date" class="form-input" id="modal-pay-comm-date" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-pay-comm-method">Payment Method</label>
+              <select class="form-select" id="modal-pay-comm-method" required>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Cash">Cash</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Online Payment">Online Payment</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-pay-comm-ref">Transaction Reference / Receipt #</label>
+              <input type="text" class="form-input" id="modal-pay-comm-ref" placeholder="TXN-COMM-0182">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-pay-comm-receipt">Receipt Image Proof (Required)</label>
+            <input type="file" class="form-input" id="modal-pay-comm-receipt" accept="image/*" required>
+            <div id="modal-pay-comm-receipt-preview" style="display: none; margin-top: 8px;">
+              <img src="" id="modal-pay-comm-receipt-img" style="max-width: 120px; max-height: 120px; border-radius: 8px; border: 1px solid var(--border-light); object-fit: contain;">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-pay-commission')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Log Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  
+  <!-- Hidden File Input for Action Uploads -->
+  <input type="file" id="action-payroll-proof-input" style="display: none;" accept="image/*">
+
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div class="toast-container" id="toast-notifications">
     <!-- Notifications will pop here -->

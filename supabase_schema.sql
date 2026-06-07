@@ -6,6 +6,7 @@
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 DROP FUNCTION IF EXISTS public.handle_new_user();
 
+DROP TABLE IF EXISTS public.work_logs CASCADE;
 DROP TABLE IF EXISTS public.activities CASCADE;
 DROP TABLE IF EXISTS public.calendar_posts CASCADE;
 DROP TABLE IF EXISTS public.payroll CASCADE;
@@ -109,7 +110,21 @@ CREATE TABLE public.proposals (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 7. Expenses
+-- 7. Staff
+CREATE TABLE public.staff (
+    id TEXT PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+    name TEXT NOT NULL,
+    position TEXT DEFAULT '',
+    email TEXT DEFAULT '',
+    phone TEXT DEFAULT '',
+    salary TEXT DEFAULT '',
+    join_date TEXT DEFAULT '',
+    status TEXT DEFAULT 'Active',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 8. Expenses
 CREATE TABLE public.expenses (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
@@ -124,7 +139,7 @@ CREATE TABLE public.expenses (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 8. Pending Expenses
+-- 9. Pending Expenses
 CREATE TABLE public.pending_expenses (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
@@ -135,7 +150,7 @@ CREATE TABLE public.pending_expenses (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 9. Payments
+-- 10. Payments
 CREATE TABLE public.payments (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
@@ -148,21 +163,25 @@ CREATE TABLE public.payments (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 10. Staff
-CREATE TABLE public.staff (
+-- 11. Work Logs
+CREATE TABLE public.work_logs (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
-    name TEXT NOT NULL,
-    position TEXT DEFAULT '',
-    email TEXT DEFAULT '',
-    phone TEXT DEFAULT '',
-    salary TEXT DEFAULT '',
-    join_date TEXT DEFAULT '',
-    status TEXT DEFAULT 'Active',
+    staff_id TEXT REFERENCES public.staff(id) ON DELETE SET NULL,
+    client_id TEXT REFERENCES public.clients(id) ON DELETE SET NULL,
+    task_details TEXT NOT NULL,
+    completion_date TEXT NOT NULL,
+    task_value NUMERIC DEFAULT 0.0 NOT NULL,
+    commission_rate NUMERIC DEFAULT 0.0 NOT NULL,
+    commission_earned NUMERIC DEFAULT 0.0 NOT NULL,
+    amount_paid NUMERIC DEFAULT 0.0 NOT NULL,
+    payment_status TEXT DEFAULT 'Unpaid' NOT NULL,
+    work_progress TEXT DEFAULT 'Work Assigned' NOT NULL,
+    work_proof TEXT DEFAULT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 11. Payroll Records
+-- 12. Payroll Records
 CREATE TABLE public.payroll (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
@@ -172,10 +191,13 @@ CREATE TABLE public.payroll (
     method TEXT DEFAULT 'Bank Transfer',
     reference TEXT DEFAULT '',
     proof_image TEXT DEFAULT '',
+    work_log_id TEXT REFERENCES public.work_logs(id) ON DELETE SET NULL,
+    proof_uploaded_at TEXT DEFAULT NULL,
+    proof_filename TEXT DEFAULT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 12. Content Calendar Posts
+-- 13. Content Calendar Posts
 CREATE TABLE public.calendar_posts (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
@@ -189,7 +211,7 @@ CREATE TABLE public.calendar_posts (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 13. System Activities/Logs
+-- 14. System Activities/Logs
 CREATE TABLE public.activities (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
@@ -213,6 +235,7 @@ ALTER TABLE public.staff ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payroll ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.calendar_posts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.work_logs ENABLE ROW LEVEL SECURITY;
 
 -- Create Security Policies (One Policy per Table - Allowing owners to perform all operations)
 CREATE POLICY "Allow individual read/write profiles" ON public.profiles FOR ALL TO authenticated USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
@@ -228,6 +251,7 @@ CREATE POLICY "Allow individual read/write staff" ON public.staff FOR ALL TO aut
 CREATE POLICY "Allow individual read/write payroll" ON public.payroll FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Allow individual read/write calendar_posts" ON public.calendar_posts FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Allow individual read/write activities" ON public.activities FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Allow individual read/write work_logs" ON public.work_logs FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 -- Trigger to automatically create a profile and settings row when a user signs up
 CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -246,3 +270,6 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE PROCEDURE public.handle_new_user();
+
+-- Migration: Add work_proof to work_logs
+ALTER TABLE public.work_logs ADD COLUMN IF NOT EXISTS work_proof TEXT DEFAULT NULL;
