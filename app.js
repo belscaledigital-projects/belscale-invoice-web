@@ -296,6 +296,10 @@ function loadState() {
 function saveState() {
   localStorage.setItem('nexus_billing_state', JSON.stringify(state));
   localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+  let changeCount = parseInt(localStorage.getItem('nexus_change_count') || '0', 10);
+  changeCount++;
+  localStorage.setItem('nexus_change_count', changeCount.toString());
+  localStorage.setItem('nexus_needs_sync', 'true');
   pushCloudSyncSilent();
 }
 
@@ -5881,6 +5885,8 @@ function initAuth() {
           const session = await response.json();
           if (session && session.access_token) {
             localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+            localStorage.removeItem('nexus_needs_sync');
+            localStorage.removeItem('nexus_change_count');
             loadSupabaseSession();
 
             document.getElementById('auth-container').style.display = 'none';
@@ -6289,6 +6295,7 @@ async function syncStateToSupabase() {
   }
 
   const userId = currentUser.id;
+  const syncStartCount = localStorage.getItem('nexus_change_count') || '0';
 
   try {
     // 1. Sync Settings
@@ -6374,6 +6381,10 @@ async function syncStateToSupabase() {
       }
     }
 
+    const currentCount = localStorage.getItem('nexus_change_count') || '0';
+    if (currentCount === syncStartCount) {
+      localStorage.removeItem('nexus_needs_sync');
+    }
     const nowStr = new Date().toLocaleString();
     localStorage.setItem('nexus_last_sync_time', nowStr);
     const lastSyncText = document.getElementById('sync-last-timestamp');
@@ -6473,6 +6484,7 @@ async function pushCloudSyncSilent() {
   const session = loadSupabaseSession();
   if (!session) return;
 
+  const pushStartCount = localStorage.getItem('nexus_change_count') || '0';
   isSyncing = true;
   try {
     await syncStateToSupabase();
@@ -6480,6 +6492,11 @@ async function pushCloudSyncSilent() {
     console.warn('Background Supabase state push failed:', error);
   } finally {
     isSyncing = false;
+    const currentCount = localStorage.getItem('nexus_change_count') || '0';
+    if (currentCount !== pushStartCount && localStorage.getItem('nexus_needs_sync') === 'true') {
+      console.log('New changes detected during sync. Retrying push.');
+      pushCloudSyncSilent();
+    }
   }
 }
 
@@ -6497,6 +6514,12 @@ function isUserInteracting() {
 async function pullCloudSyncSilent() {
   const session = loadSupabaseSession();
   if (!session) return;
+
+  if (localStorage.getItem('nexus_needs_sync') === 'true') {
+    console.log('Background pull skipped: local state has unsynced changes. Pushing instead.');
+    pushCloudSyncSilent();
+    return;
+  }
 
   try {
     await pullStateFromSupabase();
