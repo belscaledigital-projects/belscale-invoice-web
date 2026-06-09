@@ -612,13 +612,13 @@ body {
 
 .form-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 16px;
 }
 
 .form-row-3 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 16px;
 }
 
@@ -1605,6 +1605,11 @@ input[type="file"].form-input::file-selector-button:hover {
 
 
 @media (max-width: 576px) {
+  .auth-card {
+    padding: 24px;
+    border-radius: 20px;
+  }
+
   /* Compact Header buttons (hide text labels) */
   .header-actions .btn span {
     display: none;

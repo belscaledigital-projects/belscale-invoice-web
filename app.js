@@ -609,6 +609,16 @@ function switchView(viewName) {
     subtitleEl.textContent = headers[viewName].sub;
   }
   
+  // Update nav menu active highlights
+  const navLinks = document.querySelectorAll('.nav-link');
+  navLinks.forEach(l => {
+    if (l.getAttribute('data-view') === viewName) {
+      l.classList.add('active');
+    } else {
+      l.classList.remove('active');
+    }
+  });
+
   // Render updates
   refreshCurrentPane();
 }
