@@ -3196,10 +3196,27 @@ function deleteWorkLog(workLogId) {
 }
 
 function renderCommissions() {
+  const dateType = document.getElementById('commission-filter-date-type')?.value || 'all';
+  const singleDate = document.getElementById('commission-filter-date-single')?.value;
+  const startDate = document.getElementById('commission-filter-date-start')?.value;
+  const endDate = document.getElementById('commission-filter-date-end')?.value;
+
+  // Filter logs by date criteria globally for this page
+  const dateFilteredLogs = state.workLogs.filter(wl => {
+    const compDate = wl.completionDate || '';
+    if (dateType === 'single') {
+      if (singleDate && compDate !== singleDate) return false;
+    } else if (dateType === 'range') {
+      if (startDate && compDate < startDate) return false;
+      if (endDate && compDate > endDate) return false;
+    }
+    return true;
+  });
+
   // 1. High-level metrics
-  const totalTasks = state.workLogs.length;
-  const totalAmount = state.workLogs.reduce((sum, wl) => sum + (wl.commissionEarned || 0), 0);
-  const paidAmount = state.workLogs.reduce((sum, wl) => sum + (wl.amountPaid || 0), 0);
+  const totalTasks = dateFilteredLogs.length;
+  const totalAmount = dateFilteredLogs.reduce((sum, wl) => sum + (wl.commissionEarned || 0), 0);
+  const paidAmount = dateFilteredLogs.reduce((sum, wl) => sum + (wl.amountPaid || 0), 0);
   const unpaidAmount = Math.max(0, totalAmount - paidAmount);
 
   const totalTasksEl = document.getElementById('commission-metric-total-tasks');
@@ -3228,7 +3245,7 @@ function renderCommissions() {
   if (summaryBody) {
     summaryBody.innerHTML = '';
     state.staff.forEach(s => {
-      const logs = state.workLogs.filter(wl => wl.staffId === s.id);
+      const logs = dateFilteredLogs.filter(wl => wl.staffId === s.id);
       const completedTasks = logs.length;
       const totalCommission = logs.reduce((sum, wl) => sum + (wl.commissionEarned || 0), 0);
       const paidCommission = logs.reduce((sum, wl) => sum + (wl.amountPaid || 0), 0);
@@ -3261,7 +3278,7 @@ function renderCommissions() {
     const staffFilter = document.getElementById('commission-filter-staff')?.value || 'all';
     const statusFilter = document.getElementById('commission-filter-status')?.value || 'all';
 
-    let filteredLogs = state.workLogs.filter(wl => {
+    let filteredLogs = dateFilteredLogs.filter(wl => {
       if (staffFilter !== 'all' && wl.staffId !== staffFilter) return false;
       if (statusFilter !== 'all' && wl.paymentStatus !== statusFilter) return false;
 
@@ -5357,6 +5374,34 @@ function initForms() {
   if (commStaff) commStaff.addEventListener('change', renderCommissions);
   const commStatus = document.getElementById('commission-filter-status');
   if (commStatus) commStatus.addEventListener('change', renderCommissions);
+
+  // Commission Date Filter Listeners
+  const commDateType = document.getElementById('commission-filter-date-type');
+  if (commDateType) {
+    commDateType.addEventListener('change', (e) => {
+      const type = e.target.value;
+      const singleInput = document.getElementById('commission-filter-date-single');
+      const rangeWrapper = document.getElementById('commission-filter-date-range-wrapper');
+      
+      if (type === 'single') {
+        if (singleInput) singleInput.style.display = 'block';
+        if (rangeWrapper) rangeWrapper.style.display = 'none';
+      } else if (type === 'range') {
+        if (singleInput) singleInput.style.display = 'none';
+        if (rangeWrapper) rangeWrapper.style.display = 'flex';
+      } else {
+        if (singleInput) singleInput.style.display = 'none';
+        if (rangeWrapper) rangeWrapper.style.display = 'none';
+      }
+      renderCommissions();
+    });
+  }
+  const commDateSingle = document.getElementById('commission-filter-date-single');
+  if (commDateSingle) commDateSingle.addEventListener('change', renderCommissions);
+  const commDateStart = document.getElementById('commission-filter-date-start');
+  if (commDateStart) commDateStart.addEventListener('change', renderCommissions);
+  const commDateEnd = document.getElementById('commission-filter-date-end');
+  if (commDateEnd) commDateEnd.addEventListener('change', renderCommissions);
 }
 
 function initHeaderActions() {

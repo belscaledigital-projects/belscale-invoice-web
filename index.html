@@ -1382,15 +1382,26 @@
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <input type="text" class="form-input" id="commission-search" placeholder="Search task details or client name...">
                   </div>
-                  <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                    <select class="form-select" id="commission-filter-staff" style="max-width: 200px;">
+                  <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+                    <select class="form-select" id="commission-filter-staff" style="max-width: 180px;">
                       <option value="all">All Staff Members</option>
                     </select>
-                    <select class="form-select" id="commission-filter-status" style="max-width: 150px;">
+                    <select class="form-select" id="commission-filter-status" style="max-width: 130px;">
                       <option value="all">All Statuses</option>
                       <option value="Unpaid">Unpaid</option>
                       <option value="Paid">Paid</option>
                     </select>
+                    <select class="form-select" id="commission-filter-date-type" style="max-width: 130px;">
+                      <option value="all">All Dates</option>
+                      <option value="single">Single Date</option>
+                      <option value="range">Date Range</option>
+                    </select>
+                    <input type="date" class="form-input" id="commission-filter-date-single" style="display: none; max-width: 150px;">
+                    <div id="commission-filter-date-range-wrapper" style="display: none; align-items: center; gap: 8px;">
+                      <input type="date" class="form-input" id="commission-filter-date-start" style="max-width: 140px;">
+                      <span style="font-size: 13px; color: var(--text-muted);">to</span>
+                      <input type="date" class="form-input" id="commission-filter-date-end" style="max-width: 140px;">
+                    </div>
                   </div>
                 </div>
               </div>
