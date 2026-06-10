@@ -917,12 +917,14 @@ input[type="file"].form-input::file-selector-button:hover {
   justify-content: center;
   z-index: 100;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity var(--transition-normal);
+  transition: opacity var(--transition-normal), visibility var(--transition-normal);
 }
 
 .modal-overlay.active {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 
@@ -1225,6 +1227,7 @@ input[type="file"].form-input::file-selector-button:hover {
     background: none;
     backdrop-filter: none;
     opacity: 1;
+    visibility: visible !important;
     pointer-events: auto;
     width: auto;
     height: auto;
@@ -1455,12 +1458,14 @@ input[type="file"].form-input::file-selector-button:hover {
   backdrop-filter: blur(8px);
   z-index: 998;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity var(--transition-normal);
+  transition: opacity var(--transition-normal), visibility var(--transition-normal);
 }
 
 .sidebar-overlay.active {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 
@@ -1499,10 +1504,12 @@ input[type="file"].form-input::file-selector-button:hover {
     background-color: hsla(225, 22%, 8%, 0.98);
     backdrop-filter: blur(20px);
     box-shadow: none;
-    transition: transform var(--transition-normal);
+    visibility: hidden;
+    transition: transform var(--transition-normal), visibility var(--transition-normal);
   }
   .sidebar.active {
     transform: translateX(0);
+    visibility: visible;
     box-shadow: 0 0 50px rgba(0, 0, 0, 0.8), 0 0 20px var(--accent-glow);
   }
 
