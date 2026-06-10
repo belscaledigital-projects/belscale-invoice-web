@@ -273,3 +273,7 @@ CREATE TRIGGER on_auth_user_created
 
 -- Migration: Add work_proof to work_logs
 ALTER TABLE public.work_logs ADD COLUMN IF NOT EXISTS work_proof TEXT DEFAULT NULL;
+
+-- Migration: Add assignment_type to work_logs
+ALTER TABLE public.work_logs ADD COLUMN IF NOT EXISTS assignment_type TEXT DEFAULT 'Paid' NOT NULL;
+

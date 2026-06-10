@@ -350,7 +350,8 @@ function makeId(prefix) {
 // Format currency
 function formatCurr(amount, currency = null) {
   if (amount === undefined || amount === null) return '';
-  if (isNaN(Number(amount))) {
+  const num = Number(amount);
+  if (isNaN(num)) {
     return amount;
   }
   const curr = currency || state.settings.defaultCurrency || 'USD';
@@ -362,7 +363,10 @@ function formatCurr(amount, currency = null) {
     AED: 'د.إ'
   };
   const sym = symbols[curr] || '$';
-  return sym + Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const isNegative = num < 0;
+  const absVal = Math.abs(num);
+  const formattedNum = absVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (isNegative ? '-' : '') + sym + formattedNum;
 }
 
 // Global active view state
@@ -497,6 +501,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initSettingsTabs();
   initAuth();
   initCredentialsSettings();
+  initStatementFilters();
 
   if (currentUser) {
     document.getElementById('auth-container').style.display = 'none';
@@ -601,6 +606,7 @@ function switchView(viewName) {
     expenses: { title: 'Expenses Management', sub: 'Track agency operations costs, manage recurring budgets, and log paid history.' },
     calendar: { title: 'Content Calendar Schedule', sub: 'Schedule marketing posts, plan social media campaigns, and filter by client.' },
     reports: { title: 'Business Performance Reports', sub: 'Analyze revenue metrics, invoice tracking and proposals acceptance.' },
+    statement: { title: 'Bank Statement Ledger', sub: 'Automatically recorded chronological ledger of all income and expenses.' },
     settings: { title: 'Settings & Agency Configuration', sub: 'Manage details, invoice preferences, prefixes, and notifications.' }
   };
   
@@ -665,6 +671,9 @@ function refreshCurrentPane() {
       break;
     case 'reports':
       renderReports();
+      break;
+    case 'statement':
+      renderStatement();
       break;
     case 'settings':
       renderSettings();
@@ -734,7 +743,19 @@ function renderDashboard() {
   }
   const employeeCount = state.staff ? state.staff.length : 0;
 
+  // Calculate general expenses
+  let totalGeneralExpenses = 0;
+  if (state.expenses) {
+    state.expenses.forEach(e => {
+      totalGeneralExpenses += Number(e.amount);
+    });
+  }
+
+  // Calculate Bank Balance (Income minus Expenses)
+  const bankBalance = totalRevenue - (totalPayroll + totalGeneralExpenses);
+
   // Render metrics DOM
+  document.getElementById('dashboard-metric-bank-balance').textContent = formatCurr(bankBalance);
   document.getElementById('dashboard-metric-revenue').textContent = formatCurr(totalRevenue);
   document.getElementById('dashboard-metric-outstanding').textContent = formatCurr(totalOutstanding);
   document.getElementById('dashboard-metric-paid-count').textContent = paidCount;
@@ -2735,7 +2756,8 @@ function openWorkLogModal(workLogId = null, presetProgress = null) {
     document.getElementById('modal-work-paid').value = wl.amountPaid || 0;
     document.getElementById('modal-work-earned').value = wl.commissionEarned || 0;
     document.getElementById('modal-work-progress').value = presetProgress || wl.workProgress || 'Work Assigned';
-    toggleModalWorkPaidField();
+    document.getElementById('modal-work-assignment-type').value = wl.assignmentType || 'Paid';
+    toggleWorkAssignmentTypeFields();
 
     if (wl.workProof) {
       currentWorkProofUrls = Array.isArray(wl.workProof.urls) ? [...wl.workProof.urls] : [];
@@ -2752,7 +2774,8 @@ function openWorkLogModal(workLogId = null, presetProgress = null) {
     document.getElementById('modal-work-paid').value = '0.00';
     document.getElementById('modal-work-earned').value = '';
     document.getElementById('modal-work-progress').value = 'Work Assigned';
-    toggleModalWorkPaidField();
+    document.getElementById('modal-work-assignment-type').value = 'Paid';
+    toggleWorkAssignmentTypeFields();
 
     if (titleEl) titleEl.textContent = 'Log Completed Work';
     if (submitBtn) submitBtn.textContent = 'Save Log';
@@ -2768,6 +2791,29 @@ function toggleModalWorkPaidField() {
   const group = document.getElementById('modal-work-paid-group');
   if (group) {
     group.style.display = status === 'Partially Paid' ? 'flex' : 'none';
+  }
+}
+
+function toggleWorkAssignmentTypeFields() {
+  const assignmentType = document.getElementById('modal-work-assignment-type').value;
+  const earnedGroup = document.getElementById('modal-work-earned-group');
+  const statusGroup = document.getElementById('modal-work-status-group');
+  const paidGroup = document.getElementById('modal-work-paid-group');
+  const earnedInput = document.getElementById('modal-work-earned');
+  
+  if (!earnedGroup || !statusGroup || !earnedInput) return;
+  
+  if (assignmentType === 'Non-Paid') {
+    earnedGroup.style.display = 'none';
+    statusGroup.style.display = 'none';
+    paidGroup.style.display = 'none';
+    earnedInput.removeAttribute('required');
+    earnedInput.value = '0.00';
+  } else {
+    earnedGroup.style.display = 'flex';
+    statusGroup.style.display = 'flex';
+    earnedInput.setAttribute('required', '');
+    toggleModalWorkPaidField();
   }
 }
 
@@ -2895,7 +2941,9 @@ function handleWorkLogSubmit() {
   const taskDetails = document.getElementById('modal-work-details').value.trim();
   const completionDate = document.getElementById('modal-work-date').value;
   const paymentStatus = document.getElementById('modal-work-status').value;
-  const commissionEarned = parseFloat(document.getElementById('modal-work-earned').value) || 0;
+  const assignmentType = document.getElementById('modal-work-assignment-type').value || 'Paid';
+  const rawCommissionEarned = parseFloat(document.getElementById('modal-work-earned').value) || 0;
+  const commissionEarned = assignmentType === 'Non-Paid' ? 0 : rawCommissionEarned;
   const workProgress = document.getElementById('modal-work-progress').value || 'Work Assigned';
   const taskValue = 0;
   const commissionRate = 0;
@@ -2915,25 +2963,31 @@ function handleWorkLogSubmit() {
 
   let amountPaid = 0;
   let finalStatus = paymentStatus;
-  if (paymentStatus === 'Paid') {
-    amountPaid = commissionEarned;
-  } else if (paymentStatus === 'Partially Paid') {
-    amountPaid = parseFloat(document.getElementById('modal-work-paid').value) || 0;
-    if (amountPaid >= commissionEarned) {
-      amountPaid = commissionEarned;
-      finalStatus = 'Paid';
-    } else if (amountPaid <= 0) {
-      amountPaid = 0;
-      finalStatus = 'Unpaid';
-    }
-  } else {
+  if (assignmentType === 'Non-Paid') {
     amountPaid = 0;
+    finalStatus = 'Paid';
+  } else {
+    if (paymentStatus === 'Paid') {
+      amountPaid = commissionEarned;
+    } else if (paymentStatus === 'Partially Paid') {
+      amountPaid = parseFloat(document.getElementById('modal-work-paid').value) || 0;
+      if (amountPaid >= commissionEarned) {
+        amountPaid = commissionEarned;
+        finalStatus = 'Paid';
+      } else if (amountPaid <= 0) {
+        amountPaid = 0;
+        finalStatus = 'Unpaid';
+      }
+    } else {
+      amountPaid = 0;
+    }
   }
 
   const staffName = state.staff.find(s => s.id === staffId)?.name || 'Unknown Staff';
   const workProof = {
     urls: currentWorkProofUrls,
-    files: currentWorkProofFiles
+    files: currentWorkProofFiles,
+    assignmentType: assignmentType
   };
 
   if (id) {
@@ -2952,7 +3006,8 @@ function handleWorkLogSubmit() {
         amountPaid,
         paymentStatus: finalStatus,
         workProgress,
-        workProof
+        workProof,
+        assignmentType
       };
       logActivity('system', `Updated work log: ${taskDetails} for ${staffName}`);
       showToast('Work log updated successfully.');
@@ -2972,7 +3027,8 @@ function handleWorkLogSubmit() {
       amountPaid,
       paymentStatus: finalStatus,
       workProgress,
-      workProof
+      workProof,
+      assignmentType
     });
     logActivity('system', `Logged completed work: ${taskDetails} completed by ${staffName}`);
     showToast('Completed work logged successfully.');
@@ -3139,7 +3195,7 @@ function disburseAllCommissionsForStaff(staffId) {
   const s = state.staff.find(x => x.id === staffId);
   if (!s) return;
 
-  const unpaidLogs = state.workLogs.filter(wl => wl.staffId === staffId && wl.paymentStatus !== 'Paid');
+  const unpaidLogs = state.workLogs.filter(wl => wl.staffId === staffId && wl.paymentStatus !== 'Paid' && wl.assignmentType !== 'Non-Paid');
   if (unpaidLogs.length === 0) {
     showToast(`No outstanding commissions found for ${s.name}.`, 'info');
     return;
@@ -3320,13 +3376,26 @@ function renderCommissions() {
         const staffName = staffMember ? staffMember.name : 'Unknown Staff';
         const clientName = client ? (client.company || client.name) : 'Unknown Client';
         
+        const isNonPaid = wl.assignmentType === 'Non-Paid';
+        
+        let earnedDisplay = formatCurr(wl.commissionEarned || 0);
+        let paidDisplay = formatCurr(wl.amountPaid || 0);
+        let balanceDisplay = formatCurr(Math.max(0, (wl.commissionEarned || 0) - (wl.amountPaid || 0)));
         let statusBadge = '';
-        if (wl.paymentStatus === 'Paid') {
-          statusBadge = `<span class="badge badge-paid"><i class="fa-solid fa-circle-check"></i> Paid</span>`;
-        } else if (wl.paymentStatus === 'Partially Paid') {
-          statusBadge = `<span class="badge badge-partially-paid"><i class="fa-solid fa-circle-half-stroke"></i> Partial</span>`;
+        
+        if (isNonPaid) {
+          earnedDisplay = '<span style="color: var(--text-muted);">—</span>';
+          paidDisplay = '<span style="color: var(--text-muted);">—</span>';
+          balanceDisplay = '<span style="color: var(--text-muted);">—</span>';
+          statusBadge = `<span class="badge" style="background: rgba(255, 255, 255, 0.04); color: var(--text-muted); border: 1px solid var(--border-light);"><i class="fa-solid fa-ban"></i> Non-Paid</span>`;
         } else {
-          statusBadge = `<span class="badge badge-unpaid"><i class="fa-solid fa-clock"></i> Unpaid</span>`;
+          if (wl.paymentStatus === 'Paid') {
+            statusBadge = `<span class="badge badge-paid"><i class="fa-solid fa-circle-check"></i> Paid</span>`;
+          } else if (wl.paymentStatus === 'Partially Paid') {
+            statusBadge = `<span class="badge badge-partially-paid"><i class="fa-solid fa-circle-half-stroke"></i> Partial</span>`;
+          } else {
+            statusBadge = `<span class="badge badge-unpaid"><i class="fa-solid fa-clock"></i> Unpaid</span>`;
+          }
         }
 
         let progressBadge = '';
@@ -3339,14 +3408,12 @@ function renderCommissions() {
           progressBadge = `<span class="badge badge-assigned" onclick="toggleWorkLogProgress('${wl.id}')" style="cursor: pointer;" title="Click to cycle progress status"><i class="fa-solid fa-clipboard-list"></i> Assigned</span>`;
         }
 
-        const earned = wl.commissionEarned || 0;
-        const paid = wl.amountPaid || 0;
-        const balance = Math.max(0, earned - paid);
-
         const hasProof = wl.workProof && (
           (Array.isArray(wl.workProof.urls) && wl.workProof.urls.length > 0) ||
           (Array.isArray(wl.workProof.files) && wl.workProof.files.length > 0)
         );
+
+        const disablePay = wl.paymentStatus === 'Paid' || isNonPaid;
 
         const row = document.createElement('tr');
         row.innerHTML = `
@@ -3355,16 +3422,16 @@ function renderCommissions() {
           <td>${clientName}</td>
           <td>${wl.taskDetails}</td>
           <td>${progressBadge}</td>
-          <td style="font-weight: 600; color: var(--text-primary);">${formatCurr(earned)}</td>
-          <td style="color: var(--success); font-weight: 500;">${formatCurr(paid)}</td>
-          <td style="color: ${balance > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-weight: 500;">${formatCurr(balance)}</td>
+          <td style="font-weight: 600; color: var(--text-primary);">${earnedDisplay}</td>
+          <td style="color: var(--success); font-weight: 500;">${paidDisplay}</td>
+          <td style="color: ${!isNonPaid && (wl.commissionEarned - wl.amountPaid) > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-weight: 500;">${balanceDisplay}</td>
           <td>${statusBadge}</td>
           <td style="text-align: right;">
             <div style="display: flex; gap: 8px; justify-content: flex-end;">
               <button class="btn btn-secondary btn-sm" onclick="openWorkProofViewModal('${wl.id}')" title="View Work Proof" ${hasProof ? '' : 'disabled'} style="${hasProof ? 'color: var(--accent);' : ''}">
                 <i class="fa-solid fa-folder-open"></i>
               </button>
-              <button class="btn btn-secondary btn-sm" onclick="openPayCommissionModal('${wl.id}')" title="Pay Commission" ${wl.paymentStatus === 'Paid' ? 'disabled' : ''}>
+              <button class="btn btn-secondary btn-sm" onclick="openPayCommissionModal('${wl.id}')" title="Pay Commission" ${disablePay ? 'disabled' : ''}>
                 <i class="fa-solid fa-money-bill-transfer"></i> Pay
               </button>
               <button class="btn btn-secondary btn-sm" onclick="openWorkLogModal('${wl.id}')" title="Edit Log">
@@ -4144,6 +4211,32 @@ function getPlatformIcon(platform) {
   return icons[platform] || 'fa-solid fa-globe';
 }
 
+function formatUpcomingDate(dateStr, timeStr) {
+  if (!dateStr) return '';
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return `${dateStr} at <code>${timeStr}</code>`;
+  
+  const year = parts[0];
+  const monthIdx = parseInt(parts[1], 10) - 1;
+  const day = parseInt(parts[2], 10);
+  
+  const shortMonths = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const monthName = shortMonths[monthIdx] || 'DATE';
+  
+  return `
+    <div class="upcoming-date-badge-container">
+      <div class="upcoming-date-calendar-card">
+        <div class="upcoming-date-month">${monthName}</div>
+        <div class="upcoming-date-day">${day}</div>
+      </div>
+      <div class="upcoming-date-details">
+        <span class="upcoming-date-year">${year}</span>
+        <span class="upcoming-date-time"><i class="fa-regular fa-clock"></i> ${timeStr}</span>
+      </div>
+    </div>
+  `;
+}
+
 function renderClientCalendar(clientId) {
   if (!clientId) return;
   
@@ -4199,6 +4292,10 @@ function renderClientCalendar(clientId) {
     const dayPosts = state.calendarPosts
       .filter(p => p.clientId === clientId && p.date === dateStr)
       .sort((a, b) => a.time.localeCompare(b.time));
+      
+    if (dayPosts.length > 0) {
+      dayCell.classList.add('has-posts');
+    }
       
     const postsContainer = document.createElement('div');
     postsContainer.className = 'calendar-posts-container';
@@ -4262,9 +4359,9 @@ function renderUpcomingPosts(clientId) {
   upcoming.forEach(post => {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${post.date} at <code>${post.time}</code></td>
+      <td>${formatUpcomingDate(post.date, post.time)}</td>
       <td><span class="badge-platform ${post.platform.toLowerCase()}"><i class="${getPlatformIcon(post.platform)}"></i> ${post.platform}</span></td>
-      <td style="font-weight: 600;">${post.title}</td>
+      <td><span class="post-title-highlight" title="${post.title}">${post.title}</span></td>
       <td><span class="badge-post-status ${post.status.toLowerCase().replace(/ /g, '-')}">${post.status}</span></td>
       <td>
         <button class="btn btn-secondary btn-icon" onclick="openPostModal('${post.id}')" title="Edit Post">
@@ -4602,6 +4699,10 @@ function renderGlobalCalendar() {
       })
       .sort((a, b) => a.time.localeCompare(b.time));
       
+    if (dayPosts.length > 0) {
+      dayCell.classList.add('has-posts');
+    }
+      
     const postsContainer = document.createElement('div');
     postsContainer.className = 'calendar-posts-container';
     
@@ -4671,10 +4772,10 @@ function renderGlobalUpcomingPosts(filterClientId) {
     
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${post.date} at <code>${post.time}</code></td>
+      <td>${formatUpcomingDate(post.date, post.time)}</td>
       <td style="font-weight: 500;">${clientName}</td>
       <td><span class="badge-platform ${post.platform.toLowerCase()}"><i class="${getPlatformIcon(post.platform)}"></i> ${post.platform}</span></td>
-      <td style="font-weight: 600;">${post.title}</td>
+      <td><span class="post-title-highlight" title="${post.title}">${post.title}</span></td>
       <td><span class="badge-post-status ${post.status.toLowerCase().replace(/ /g, '-')}">${post.status}</span></td>
       <td>
         <button class="btn btn-secondary btn-icon" onclick="openPostModal('${post.id}')" title="Edit Post">
@@ -6245,21 +6346,36 @@ const mapCalendarPostFromDB = (row) => ({
   notes: row.notes || ''
 });
 
-const mapWorkLogToDB = (wl, userId) => ({
-  id: wl.id,
-  user_id: userId,
-  staff_id: wl.staffId,
-  client_id: wl.clientId,
-  task_details: wl.taskDetails || '',
-  completion_date: wl.completionDate || '',
-  task_value: Number(wl.taskValue) || 0,
-  commission_rate: Number(wl.commissionRate) || 0,
-  commission_earned: Number(wl.commissionEarned) || 0,
-  amount_paid: Number(wl.amountPaid) || 0,
-  payment_status: wl.paymentStatus || 'Unpaid',
-  work_progress: wl.workProgress || 'Work Assigned',
-  work_proof: wl.workProof ? (typeof wl.workProof === 'string' ? wl.workProof : JSON.stringify(wl.workProof)) : null
-});
+const mapWorkLogToDB = (wl, userId) => {
+  let workProofObj = { urls: [], files: [] };
+  if (wl.workProof) {
+    try {
+      workProofObj = typeof wl.workProof === 'string' ? JSON.parse(wl.workProof) : { ...wl.workProof };
+    } catch (e) {
+      console.error("Error parsing wl.workProof in mapWorkLogToDB:", e);
+      workProofObj = { raw: wl.workProof, urls: [], files: [] };
+    }
+  }
+  // Inject assignmentType for fallback persistence
+  workProofObj.assignmentType = wl.assignmentType || 'Paid';
+
+  return {
+    id: wl.id,
+    user_id: userId,
+    staff_id: wl.staffId,
+    client_id: wl.clientId,
+    task_details: wl.taskDetails || '',
+    completion_date: wl.completionDate || '',
+    task_value: Number(wl.taskValue) || 0,
+    commission_rate: Number(wl.commissionRate) || 0,
+    commission_earned: Number(wl.commissionEarned) || 0,
+    amount_paid: Number(wl.amountPaid) || 0,
+    payment_status: wl.paymentStatus || 'Unpaid',
+    work_progress: wl.workProgress || 'Work Assigned',
+    work_proof: JSON.stringify(workProofObj),
+    assignment_type: wl.assignmentType || 'Paid'
+  };
+};
 
 const mapWorkLogFromDB = (row) => {
   let workProofObj = { urls: [], files: [] };
@@ -6284,7 +6400,8 @@ const mapWorkLogFromDB = (row) => {
     amountPaid: Number(row.amount_paid) || 0,
     paymentStatus: row.payment_status || 'Unpaid',
     workProgress: row.work_progress || 'Work Assigned',
-    workProof: workProofObj
+    workProof: workProofObj,
+    assignmentType: row.assignment_type || workProofObj.assignmentType || 'Paid'
   };
 };
 
@@ -6418,17 +6535,37 @@ async function syncStateToSupabase() {
                 delete cleaned.proof_filename;
                 delete cleaned.proof_uploaded_at;
               } else if (tableName === 'work_logs') {
-                delete cleaned.work_proof;
+                delete cleaned.assignment_type;
               }
               return cleaned;
             });
-            await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
-              method: 'POST',
-              headers: {
-                'Prefer': 'resolution=merge-duplicates'
-              },
-              body: JSON.stringify(payload)
-            });
+            try {
+              await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
+                method: 'POST',
+                headers: {
+                  'Prefer': 'resolution=merge-duplicates'
+                },
+                body: JSON.stringify(payload)
+              });
+            } catch (retryErr) {
+              if (retryErr.message && retryErr.message.includes('PGRST204') && tableName === 'work_logs') {
+                console.warn(`PGRST204 error still detected for work_logs. Retrying sync after removing both assignment_type and work_proof...`);
+                payload = payload.map(item => {
+                  const cleaned = { ...item };
+                  delete cleaned.work_proof;
+                  return cleaned;
+                });
+                await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
+                  method: 'POST',
+                  headers: {
+                    'Prefer': 'resolution=merge-duplicates'
+                  },
+                  body: JSON.stringify(payload)
+                });
+              } else {
+                throw retryErr;
+              }
+            }
           } else {
             throw err;
           }
@@ -6660,6 +6797,269 @@ function initCredentialsSettings() {
       }
     });
   }
+}
+
+// ==========================================
+// BANK STATEMENT MODULE LOGIC
+// ==========================================
+
+function getStatementTransactions() {
+  const transactions = [];
+
+  // 1. Payments (income)
+  if (state.payments) {
+    state.payments.forEach(p => {
+      const inv = state.invoices.find(i => i.id === p.invoiceId);
+      let clientName = 'Unknown Client';
+      let invNum = 'N/A';
+      if (inv) {
+        invNum = inv.number;
+        const client = state.clients.find(c => c.id === inv.clientId);
+        if (client) clientName = client.name;
+      }
+      transactions.push({
+        id: p.id,
+        date: p.date, // YYYY-MM-DD
+        description: `Payment received for Invoice ${invNum} (${clientName}) - Ref: ${p.reference || 'N/A'}`,
+        type: 'Income',
+        amount: Number(p.amount)
+      });
+    });
+  }
+
+  // 2. Initial Invoice Payments (income)
+  if (state.invoices) {
+    state.invoices.forEach(inv => {
+      if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
+        const amtPaid = Number(inv.totals.amountPaid || 0);
+        if (amtPaid > 0) {
+          let clientName = 'Unknown Client';
+          const client = state.clients.find(c => c.id === inv.clientId);
+          if (client) clientName = client.name;
+          
+          transactions.push({
+            id: `inv-init-${inv.id}`,
+            date: inv.date, // YYYY-MM-DD
+            description: `Initial payment received for Invoice ${inv.number} (${clientName})`,
+            type: 'Income',
+            amount: amtPaid
+          });
+        }
+      }
+    });
+  }
+
+  // 3. General Expenses (expense)
+  if (state.expenses) {
+    state.expenses.forEach(e => {
+      transactions.push({
+        id: e.id,
+        date: e.datePaid, // YYYY-MM-DD
+        description: `Expense: ${e.name} (${e.paymentMethod || 'Bank Transfer'}${e.reference ? ` - Ref: ${e.reference}` : ''})`,
+        type: 'Expense',
+        amount: Number(e.amount)
+      });
+    });
+  }
+
+  // 4. Payroll / Commissions (expense)
+  if (state.payroll) {
+    state.payroll.forEach(p => {
+      let staffName = 'Unknown Staff';
+      if (state.staff) {
+        const s = state.staff.find(x => x.id === p.staffId);
+        if (s) staffName = s.name;
+      }
+      transactions.push({
+        id: p.id,
+        date: p.date, // YYYY-MM-DD
+        description: `Payroll/Commission disbursed to ${staffName} - Ref: ${p.reference || 'N/A'}`,
+        type: 'Expense',
+        amount: Number(p.amount)
+      });
+    });
+  }
+
+  // Sort chronologically ascending to calculate running balance
+  transactions.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  // Compute running balance chronologically
+  let running = 0;
+  transactions.forEach(t => {
+    if (t.type === 'Income') {
+      running += t.amount;
+    } else {
+      running -= t.amount;
+    }
+    t.runningBalance = running;
+  });
+
+  return transactions;
+}
+
+function renderStatement() {
+  const searchInput = document.getElementById('statement-search');
+  const search = searchInput ? searchInput.value.toLowerCase() : '';
+  
+  const filterTypeEl = document.getElementById('statement-filter-type');
+  const filterType = filterTypeEl ? filterTypeEl.value : 'all';
+  
+  // Get all transactions sorted chronologically with running balance computed
+  let transactions = getStatementTransactions();
+
+  // Apply filters
+  if (filterType === 'single') {
+    const singleDateEl = document.getElementById('statement-filter-date-single');
+    const singleDate = singleDateEl ? singleDateEl.value : '';
+    if (singleDate) {
+      transactions = transactions.filter(t => t.date === singleDate);
+    }
+  } else if (filterType === 'range') {
+    const startEl = document.getElementById('statement-filter-date-start');
+    const endEl = document.getElementById('statement-filter-date-end');
+    const startDate = startEl ? startEl.value : '';
+    const endDate = endEl ? endEl.value : '';
+    if (startDate) {
+      transactions = transactions.filter(t => t.date >= startDate);
+    }
+    if (endDate) {
+      transactions = transactions.filter(t => t.date <= endDate);
+    }
+  } else if (filterType === 'month') {
+    const monthEl = document.getElementById('statement-filter-month');
+    const yearEl = document.getElementById('statement-filter-month-year');
+    const selectedMonth = monthEl ? monthEl.value : 'all';
+    const selectedYear = yearEl ? yearEl.value : 'all';
+    
+    if (selectedMonth && selectedMonth !== 'all') {
+      transactions = transactions.filter(t => {
+        const tMonth = t.date.substring(5, 7); // YYYY-MM-DD -> MM
+        return tMonth === selectedMonth;
+      });
+    }
+    if (selectedYear && selectedYear !== 'all') {
+      transactions = transactions.filter(t => {
+        const tYear = t.date.substring(0, 4); // YYYY-MM-DD -> YYYY
+        return tYear === selectedYear;
+      });
+    }
+  } else if (filterType === 'year') {
+    const yearOnlyEl = document.getElementById('statement-filter-year');
+    const selectedYear = yearOnlyEl ? yearOnlyEl.value : 'all';
+    if (selectedYear && selectedYear !== 'all') {
+      transactions = transactions.filter(t => {
+        const tYear = t.date.substring(0, 4); // YYYY-MM-DD -> YYYY
+        return tYear === selectedYear;
+      });
+    }
+  }
+
+  // Apply search query
+  if (search) {
+    transactions = transactions.filter(t => t.description.toLowerCase().includes(search));
+  }
+
+  // Calculate metrics based on the filtered subset
+  let totalIncome = 0;
+  let totalExpenses = 0;
+  transactions.forEach(t => {
+    if (t.type === 'Income') {
+      totalIncome += t.amount;
+    } else {
+      totalExpenses += t.amount;
+    }
+  });
+  const netBalance = totalIncome - totalExpenses;
+
+  // Render KPI Metrics
+  const incomeEl = document.getElementById('statement-metric-income');
+  if (incomeEl) incomeEl.textContent = formatCurr(totalIncome);
+  
+  const expensesEl = document.getElementById('statement-metric-expenses');
+  if (expensesEl) expensesEl.textContent = formatCurr(totalExpenses);
+  
+  const netEl = document.getElementById('statement-metric-net');
+  if (netEl) netEl.textContent = formatCurr(netBalance);
+
+  // Render transactions table list
+  const tbody = document.getElementById('statement-ledger-body');
+  if (tbody) {
+    tbody.innerHTML = '';
+
+    if (transactions.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No transactions found matching the filters.</td></tr>`;
+    } else {
+      // Display newest first (descending)
+      const displayList = [...transactions].reverse();
+      displayList.forEach(t => {
+        // Format date to Day / Month / Year
+        const parts = t.date.split('-');
+        const formattedDate = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : t.date;
+        
+        const tr = document.createElement('tr');
+        
+        const typeBadge = t.type === 'Income' 
+          ? `<span class="badge badge-paid">Income</span>`
+          : `<span class="badge badge-overdue">Expense</span>`;
+        
+        const amountVal = t.type === 'Income'
+          ? `<span style="color: var(--success); font-weight: 600;">+${formatCurr(t.amount)}</span>`
+          : `<span style="color: var(--danger); font-weight: 600;">-${formatCurr(t.amount)}</span>`;
+
+        const balanceVal = `<span style="font-weight: 600;">${formatCurr(t.runningBalance)}</span>`;
+
+        tr.innerHTML = `
+          <td style="color: var(--text-secondary);">${formattedDate}</td>
+          <td style="color: var(--text-primary); font-weight: 500;">${t.description}</td>
+          <td>${typeBadge}</td>
+          <td>${amountVal}</td>
+          <td>${balanceVal}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+  }
+}
+
+function initStatementFilters() {
+  const searchInput = document.getElementById('statement-search');
+  if (searchInput) searchInput.addEventListener('input', renderStatement);
+
+  const filterType = document.getElementById('statement-filter-type');
+  if (filterType) {
+    filterType.addEventListener('change', (e) => {
+      const type = e.target.value;
+      const singleInput = document.getElementById('statement-filter-date-single');
+      const rangeWrapper = document.getElementById('statement-filter-date-range-wrapper');
+      const monthWrapper = document.getElementById('statement-filter-month-year-wrapper');
+      const yearWrapper = document.getElementById('statement-filter-year-only-wrapper');
+
+      if (singleInput) singleInput.style.display = (type === 'single') ? 'block' : 'none';
+      if (rangeWrapper) rangeWrapper.style.display = (type === 'range') ? 'flex' : 'none';
+      if (monthWrapper) monthWrapper.style.display = (type === 'month') ? 'flex' : 'none';
+      if (yearWrapper) yearWrapper.style.display = (type === 'year') ? 'block' : 'none';
+
+      renderStatement();
+    });
+  }
+
+  const singleDate = document.getElementById('statement-filter-date-single');
+  if (singleDate) singleDate.addEventListener('change', renderStatement);
+
+  const startDate = document.getElementById('statement-filter-date-start');
+  if (startDate) startDate.addEventListener('change', renderStatement);
+
+  const endDate = document.getElementById('statement-filter-date-end');
+  if (endDate) endDate.addEventListener('change', renderStatement);
+
+  const filterMonth = document.getElementById('statement-filter-month');
+  if (filterMonth) filterMonth.addEventListener('change', renderStatement);
+
+  const filterMonthYear = document.getElementById('statement-filter-month-year');
+  if (filterMonthYear) filterMonthYear.addEventListener('change', renderStatement);
+
+  const filterYearOnly = document.getElementById('statement-filter-year');
+  if (filterYearOnly) filterYearOnly.addEventListener('change', renderStatement);
 }
 
 

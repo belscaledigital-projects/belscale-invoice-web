@@ -144,6 +144,12 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" data-view="statement">
+            <i class="fa-solid fa-building-columns"></i>
+            <span>Bank Statement</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" data-view="calendar">
             <i class="fa-solid fa-calendar-days"></i>
             <span>Content Calendar</span>
@@ -211,6 +217,17 @@
         <section class="view-pane active" id="view-dashboard">
           <!-- METRIC CARDS -->
           <div class="dashboard-metrics-grid">
+            <div class="glass-card metric-card bank-balance" style="border-left: 4px solid var(--info);">
+              <div class="metric-card-header">
+                <span>Bank Balance</span>
+                <i class="fa-solid fa-building-columns metric-card-icon" style="color: var(--info);"></i>
+              </div>
+              <div class="metric-card-value" id="dashboard-metric-bank-balance">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span>Available balance</span>
+              </div>
+            </div>
+            
             <div class="glass-card metric-card revenue">
               <div class="metric-card-header">
                 <span>Total Revenue</span>
@@ -495,7 +512,7 @@
                     <div class="calendar-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
                       <div style="display: flex; align-items: center; gap: 12px;">
                         <button class="btn btn-secondary btn-icon" id="cal-prev-month-btn" style="width: 36px; height: 36px;"><i class="fa-solid fa-chevron-left"></i></button>
-                        <h3 id="cal-month-title" style="font-size: 16px; font-weight: 700; min-width: 140px; text-align: center; margin: 0; color: var(--text-primary);">June 2026</h3>
+                        <h3 id="cal-month-title" class="calendar-month-title">June 2026</h3>
                         <button class="btn btn-secondary btn-icon" id="cal-next-month-btn" style="width: 36px; height: 36px;"><i class="fa-solid fa-chevron-right"></i></button>
                       </div>
                       <div style="display: flex; gap: 8px;">
@@ -509,7 +526,7 @@
                     </div>
                     
                     <div class="calendar-wrapper">
-                      <div class="calendar-weekdays" style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 600; font-size: 12px; color: var(--accent); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">
+                      <div class="calendar-weekdays">
                         <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
                       </div>
                       <div id="client-calendar-grid" class="calendar-grid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;">
@@ -1236,7 +1253,7 @@
             
             <div style="display: flex; align-items: center; gap: 12px;">
               <button class="btn btn-secondary btn-icon" id="global-cal-prev-month-btn" style="width: 36px; height: 36px;"><i class="fa-solid fa-chevron-left"></i></button>
-              <h3 id="global-cal-month-title" style="font-size: 16px; font-weight: 700; min-width: 140px; text-align: center; margin: 0; color: var(--text-primary);">June 2026</h3>
+              <h3 id="global-cal-month-title" class="calendar-month-title">June 2026</h3>
               <button class="btn btn-secondary btn-icon" id="global-cal-next-month-btn" style="width: 36px; height: 36px;"><i class="fa-solid fa-chevron-right"></i></button>
             </div>
             
@@ -1252,7 +1269,7 @@
           
           <div class="glass-card">
             <div class="calendar-wrapper">
-              <div class="calendar-weekdays" style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 600; font-size: 12px; color: var(--accent); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">
+              <div class="calendar-weekdays">
                 <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
               </div>
               <div id="global-calendar-grid" class="calendar-grid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;">
@@ -1472,6 +1489,130 @@
           </div>
         </section>
         
+        <!-- BANK STATEMENT VIEW -->
+        <section class="view-pane" id="view-statement">
+          <div class="glass-card" style="margin-bottom: 24px;">
+            <div class="glass-card-header" style="flex-direction: row; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+              <h3 class="glass-card-title"><i class="fa-solid fa-list-check"></i> Statement Filters</h3>
+            </div>
+            <div class="glass-card-body" style="padding: 24px;">
+              <!-- Filters Bar -->
+              <div class="filter-bar" style="padding: 0; background: transparent; border: none; flex-wrap: wrap; gap: 12px;">
+                <div class="search-input-wrapper" style="max-width: 300px; flex-grow: 1;">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input type="text" class="form-input" id="statement-search" placeholder="Search transactions...">
+                </div>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+                  <select class="form-select" id="statement-filter-type" style="max-width: 150px;">
+                    <option value="all">All Transactions</option>
+                    <option value="single">Single Date</option>
+                    <option value="range">Date Range</option>
+                    <option value="month">Specific Month</option>
+                    <option value="year">Specific Year</option>
+                  </select>
+                  
+                  <input type="date" class="form-input" id="statement-filter-date-single" style="display: none; max-width: 150px;">
+                  
+                  <div id="statement-filter-date-range-wrapper" style="display: none; align-items: center; gap: 8px;">
+                    <input type="date" class="form-input" id="statement-filter-date-start" style="max-width: 140px;">
+                    <span style="font-size: 13px; color: var(--text-muted);">to</span>
+                    <input type="date" class="form-input" id="statement-filter-date-end" style="max-width: 140px;">
+                  </div>
+                  
+                  <div id="statement-filter-month-year-wrapper" style="display: none; align-items: center; gap: 8px;">
+                    <select class="form-select" id="statement-filter-month" style="max-width: 130px;">
+                      <option value="all">All Months</option>
+                      <option value="01">January</option>
+                      <option value="02">February</option>
+                      <option value="03">March</option>
+                      <option value="04">April</option>
+                      <option value="05">May</option>
+                      <option value="06">June</option>
+                      <option value="07">July</option>
+                      <option value="08">August</option>
+                      <option value="09">September</option>
+                      <option value="10">October</option>
+                      <option value="11">November</option>
+                      <option value="12">December</option>
+                    </select>
+                    <select class="form-select" id="statement-filter-month-year" style="max-width: 110px;">
+                      <option value="all">All Years</option>
+                      <option value="2024">2024</option>
+                      <option value="2025">2025</option>
+                      <option value="2026" selected>2026</option>
+                      <option value="2027">2027</option>
+                      <option value="2028">2028</option>
+                    </select>
+                  </div>
+                  
+                  <div id="statement-filter-year-only-wrapper" style="display: none;">
+                    <select class="form-select" id="statement-filter-year" style="max-width: 110px;">
+                      <option value="all">All Years</option>
+                      <option value="2024">2024</option>
+                      <option value="2025">2025</option>
+                      <option value="2026" selected>2026</option>
+                      <option value="2027">2027</option>
+                      <option value="2028">2028</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI METRICS GRID -->
+          <div class="dashboard-metrics-grid" style="margin-bottom: 24px;">
+            <div class="glass-card metric-card paid" style="border-left: 4px solid var(--success);">
+              <div class="metric-card-header">
+                <span>Total Period Income</span>
+                <i class="fa-solid fa-circle-arrow-down metric-card-icon" style="color: var(--success);"></i>
+              </div>
+              <div class="metric-card-value" id="statement-metric-income">AED 0.00</div>
+            </div>
+            
+            <div class="glass-card metric-card overdue" style="border-left: 4px solid var(--danger);">
+              <div class="metric-card-header">
+                <span>Total Period Expenses</span>
+                <i class="fa-solid fa-circle-arrow-up metric-card-icon" style="color: var(--danger);"></i>
+              </div>
+              <div class="metric-card-value" id="statement-metric-expenses">AED 0.00</div>
+            </div>
+            
+            <div class="glass-card metric-card bank-balance" style="border-left: 4px solid var(--info);">
+              <div class="metric-card-header">
+                <span>Net Period Balance</span>
+                <i class="fa-solid fa-scale-balanced metric-card-icon" style="color: var(--info);"></i>
+              </div>
+              <div class="metric-card-value" id="statement-metric-net">AED 0.00</div>
+            </div>
+          </div>
+
+          <!-- Statement Ledger Table Card -->
+          <div class="glass-card">
+            <div class="glass-card-header">
+              <h3 class="glass-card-title"><i class="fa-solid fa-building-columns"></i> Transaction History</h3>
+            </div>
+            <div class="glass-card-body">
+              <div class="table-responsive">
+                <table class="custom-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Description</th>
+                      <th>Transaction Type</th>
+                      <th>Amount</th>
+                      <th>Running Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody id="statement-ledger-body">
+                    <!-- Dynamic statement transactions -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- SETTINGS VIEW -->
         <section class="view-pane" id="view-settings">
           <div class="settings-container">
@@ -2325,7 +2466,7 @@
               <label class="form-label" for="modal-work-date">Completion Date</label>
               <input type="date" class="form-input" id="modal-work-date" required>
             </div>
-            <div class="form-group">
+            <div class="form-group" id="modal-work-status-group">
               <label class="form-label" for="modal-work-status">Payment Status</label>
               <select class="form-select" id="modal-work-status" required onchange="toggleModalWorkPaidField()">
                 <option value="Unpaid">Unpaid</option>
@@ -2348,6 +2489,13 @@
               </select>
             </div>
             <div class="form-group">
+              <label class="form-label" for="modal-work-assignment-type">Work Assignment</label>
+              <select class="form-select" id="modal-work-assignment-type" required onchange="toggleWorkAssignmentTypeFields()">
+                <option value="Paid">Paid Work</option>
+                <option value="Non-Paid">Non-Paid Work</option>
+              </select>
+            </div>
+            <div class="form-group" id="modal-work-earned-group">
               <label class="form-label" for="modal-work-earned">Commission Earned (AED)</label>
               <input type="number" class="form-input" id="modal-work-earned" min="0" step="0.01" required placeholder="0.00">
             </div>
