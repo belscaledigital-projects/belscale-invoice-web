@@ -9008,6 +9008,22 @@ function generateMissingTransactions() {
     });
   }
 
+  // 4.5. Repair legacy commission payments without payroll records
+  if (state.workLogs) {
+    state.workLogs.forEach(wl => {
+      const targetAmount = Number(wl.amountPaid) || 0;
+      if (targetAmount > 0) {
+        if (!state.payroll) state.payroll = [];
+        const existingPayrolls = state.payroll.filter(p => p.workLogId === wl.id);
+        const totalPayrollAmount = existingPayrolls.reduce((sum, p) => sum + Number(p.amount), 0);
+        if (Math.abs(totalPayrollAmount - targetAmount) > 0.01) {
+          syncWorkLogPayroll(wl);
+          updated = true;
+        }
+      }
+    });
+  }
+
   // 5. Backfill and sync from payroll
   if (state.payroll) {
     state.payroll.forEach(p => {
