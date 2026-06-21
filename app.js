@@ -2933,6 +2933,19 @@ function handlePayrollSubmit() {
   
   state.payroll.push(payData);
   salaryProofBase64 = null;
+  
+  logTransaction({
+    date: date,
+    description: `Salary Payment – ${emp.name}`,
+    type: 'Expense',
+    amount: amount,
+    category: 'Salary Payment',
+    paymentMethod: method,
+    reference: ref,
+    relatedId: payId,
+    status: 'Completed'
+  });
+
   saveState();
   closeModal('modal-salary');
   
@@ -3554,6 +3567,19 @@ function handlePayCommissionSubmit() {
   state.payroll.push(payData);
   payCommProofBase64 = null;
 
+  const empNameForTx = state.staff.find(s => s.id === wl.staffId)?.name || 'Employee';
+  logTransaction({
+    date: date,
+    description: `Commission Payment – ${empNameForTx}`,
+    type: 'Expense',
+    amount: amount,
+    category: 'Commission Payment',
+    paymentMethod: method,
+    reference: ref || `Comm. Pay: ${wl.taskDetails.substring(0, 30)}`,
+    relatedId: payId,
+    status: 'Completed'
+  });
+
   // Update work log amounts, status, and payment method
   wl.amountPaid = (wl.amountPaid || 0) + amount;
   wl.paymentMethod = method;
@@ -3638,15 +3664,29 @@ function disburseAllCommissionsForStaff(staffId) {
       if (outstanding > 0) {
         // Record payroll transaction
         const payId = makeId('payl');
+        const payDate = new Date().toISOString().substring(0, 10);
+        const refStr = `Bulk Disb. Task: ${wl.taskDetails.substring(0, 30)}`;
         state.payroll.push({
           id: payId,
           staffId: staffId,
           amount: outstanding,
-          date: new Date().toISOString().substring(0, 10),
+          date: payDate,
           method: 'Bank Transfer',
-          reference: `Bulk Disb. Task: ${wl.taskDetails.substring(0, 30)}`,
+          reference: refStr,
           proofImage: '', // Bulk disbursement placeholder
           workLogId: wl.id
+        });
+
+        logTransaction({
+          date: payDate,
+          description: `Commission Payment – ${s.name}`,
+          type: 'Expense',
+          amount: outstanding,
+          category: 'Commission Payment',
+          paymentMethod: 'Bank Transfer',
+          reference: refStr,
+          relatedId: payId,
+          status: 'Completed'
         });
         
         wl.amountPaid = earned;
@@ -8922,8 +8962,14 @@ function generateMissingTransactions() {
         const s = state.staff.find(x => x.id === p.staffId);
         if (s) staffName = s.name;
       }
-      const desc = `Payroll/Commission disbursed to ${staffName} (${p.method || 'Bank Transfer'})${p.reference ? ` - Ref: ${p.reference}` : ''}`;
-      const cat = p.workLogId ? 'Commission' : 'Salary';
+      let desc, cat;
+      if (p.workLogId) {
+        desc = `Commission Payment – ${staffName}`;
+        cat = 'Commission Payment';
+      } else {
+        desc = `Salary Payment – ${staffName}`;
+        cat = 'Salary Payment';
+      }
 
       let tx = state.transactions.find(t => t.relatedId === p.id);
       if (!tx) {
