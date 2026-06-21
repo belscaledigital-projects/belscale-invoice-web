@@ -8464,18 +8464,18 @@ async function syncStateToSupabase() {
     // List of array-based tables to sync
     const tables = [
       ['clients', 'clients', mapClientToDB],
+      ['staff', 'staff', mapStaffToDB],
+      ['workLogs', 'work_logs', mapWorkLogToDB],
       ['items', 'items', mapItemToDB],
       ['invoices', 'invoices', mapInvoiceToDB],
       ['proposals', 'proposals', mapProposalToDB],
       ['expenses', 'expenses', mapExpenseToDB],
       ['pendingExpenses', 'pending_expenses', mapPendingExpenseToDB],
       ['payments', 'payments', mapPaymentToDB],
-      ['staff', 'staff', mapStaffToDB],
       ['payroll', 'payroll', mapPayrollToDB],
-      ['calendarPosts', 'calendar_posts', mapCalendarPostToDB],
-      ['workLogs', 'work_logs', mapWorkLogToDB],
-      ['clientSocialAccounts', 'client_social_accounts', mapSocialAccountToDB],
       ['transactions', 'transactions', mapTransactionToDB],
+      ['calendarPosts', 'calendar_posts', mapCalendarPostToDB],
+      ['clientSocialAccounts', 'client_social_accounts', mapSocialAccountToDB],
       ['activities', 'activities', mapActivityToDB]
     ];
 
@@ -8487,9 +8487,13 @@ async function syncStateToSupabase() {
       if (tableName === 'payments') {
         localArray = localArray.filter(p => state.invoices.some(inv => inv.id === p.invoiceId));
       }
-      // Filter out payroll referencing non-existent staff to prevent foreign key constraint violations
+      // Filter out payroll referencing non-existent staff or workLogs to prevent foreign key constraint violations
       if (tableName === 'payroll') {
-        localArray = localArray.filter(p => state.staff.some(s => s.id === p.staffId));
+        localArray = localArray.filter(p => {
+          const hasStaff = state.staff.some(s => s.id === p.staffId);
+          const hasValidWorkLog = !p.workLogId || state.workLogs.some(wl => wl.id === p.workLogId);
+          return hasStaff && hasValidWorkLog;
+        });
       }
 
       // A. Fetch remote IDs first to find deleted ones
