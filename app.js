@@ -2912,8 +2912,8 @@ function handlePayrollSubmit() {
     showToast('Disbursed salary must be positive.', 'error');
     return;
   }
-  if (!salaryProofBase64) {
-    showToast('Please upload a proof of payment receipt image', 'error');
+  if (method !== 'Cash' && !salaryProofBase64) {
+    showToast('Please upload a proof of payment receipt image for digital payments', 'error');
     return;
   }
   
@@ -3049,8 +3049,8 @@ function handleStaffExpenseSubmit() {
     showToast('Expense amount must be positive.', 'error');
     return;
   }
-  if (!staffExpenseProofBase64) {
-    showToast('Please upload a proof of payment receipt image', 'error');
+  if (method !== 'Cash' && !staffExpenseProofBase64) {
+    showToast('Please upload a proof of payment receipt image for digital payments', 'error');
     return;
   }
   
@@ -3597,8 +3597,8 @@ function handlePayCommissionSubmit() {
     return;
   }
 
-  if (!payCommProofBase64) {
-    showToast('Please upload a proof of payment receipt image', 'error');
+  if (method !== 'Cash' && !payCommProofBase64) {
+    showToast('Please upload a proof of payment receipt image for digital payments', 'error');
     return;
   }
 
