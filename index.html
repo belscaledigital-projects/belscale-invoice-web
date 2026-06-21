@@ -428,7 +428,7 @@
                   <div class="glass-card-header">
                     <h4 style="font-size: 14px; text-transform: uppercase; color: var(--text-secondary);">Client Stats</h4>
                   </div>
-                  <div class="form-row" style="gap: 16px;">
+                  <div class="client-stats-grid">
                     <div>
                       <span style="font-size: 11px; color: var(--text-muted); display: block; text-transform: uppercase;">Total Billed</span>
                       <h4 style="font-size: 20px; font-weight: 700; color: var(--text-primary);" id="profile-client-total-billed">$0.00</h4>
@@ -449,16 +449,16 @@
                 </div>
               </div>
               
-              <div style="display: flex; flex-direction: column; gap: 24px;">
+              <div style="display: flex; flex-direction: column; gap: 24px; min-width: 0;">
                 <!-- Profile Tabs Header -->
-                <div class="profile-tabs" style="display: flex; gap: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 12px; margin-bottom: 8px;">
-                  <button class="btn btn-secondary active-tab" id="tab-client-billing" style="flex: 1;" onclick="switchClientProfileTab('billing')">
+                <div class="profile-tabs">
+                  <button class="btn btn-secondary active-tab" id="tab-client-billing" onclick="switchClientProfileTab('billing')">
                     <i class="fa-solid fa-file-invoice-dollar"></i> Billing & Invoices
                   </button>
-                  <button class="btn btn-secondary" id="tab-client-calendar" style="flex: 1;" onclick="switchClientProfileTab('calendar')">
+                  <button class="btn btn-secondary" id="tab-client-calendar" onclick="switchClientProfileTab('calendar')">
                     <i class="fa-solid fa-calendar-days"></i> Content Calendar
                   </button>
-                  <button class="btn btn-secondary" id="tab-client-reports" style="flex: 1;" onclick="switchClientProfileTab('reports')">
+                  <button class="btn btn-secondary" id="tab-client-reports" onclick="switchClientProfileTab('reports')">
                     <i class="fa-solid fa-chart-line"></i> Automated Reports
                   </button>
                 </div>

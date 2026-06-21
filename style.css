@@ -796,6 +796,37 @@ input[type="file"].form-input::file-selector-button:hover {
   gap: 24px;
 }
 
+/* Client Stats Grid in Profile Summary */
+.client-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+/* Scrollable tabs row on mobile viewports */
+.profile-tabs {
+  display: flex;
+  gap: 12px;
+  border-bottom: 1px solid var(--border-light);
+  padding-bottom: 12px;
+  margin-bottom: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  scrollbar-width: none; /* Hide scrollbar for clean visual appearance */
+}
+
+.profile-tabs::-webkit-scrollbar {
+  display: none; /* Hide scrollbar for Chrome/Safari */
+}
+
+.profile-tabs .btn {
+  flex: 1;
+  min-width: 155px;
+  white-space: nowrap;
+}
+
 /* --- TABLES --- */
 .table-responsive {
   width: 100%;
@@ -1598,7 +1629,9 @@ input[type="file"].form-input::file-selector-button:hover {
 
   /* Main content layout adjustment */
   .main-content {
-    width: 100vw;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
   }
 
   /* Inner view container spacing */
@@ -1733,6 +1766,15 @@ input[type="file"].form-input::file-selector-button:hover {
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
+  }
+  .filter-bar .table-action-group {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+  .filter-bar .table-action-group .btn {
+    width: 100% !important;
   }
   .filter-bar div[style*="display: flex"] {
     flex-direction: column !important;
