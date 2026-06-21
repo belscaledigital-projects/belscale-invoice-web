@@ -9170,6 +9170,7 @@ function logTransaction({ id, date, description, type, amount, category, payment
   }
 
   const oldAmount = tx ? tx.amount : 0;
+  const isNewTx = !tx;
 
   if (tx) {
     tx.date = date;
@@ -9210,7 +9211,7 @@ function logTransaction({ id, date, description, type, amount, category, payment
         if (pay.workLogId) {
           const wl = state.workLogs.find(x => x.id === pay.workLogId);
           if (wl) {
-            if (tx && oldAmount !== pay.amount) {
+            if (!isNewTx && oldAmount !== pay.amount) {
               wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - oldAmount + pay.amount);
             }
             if (wl.amountPaid >= wl.commissionEarned - 0.01) {
