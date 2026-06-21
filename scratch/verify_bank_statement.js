@@ -33,7 +33,15 @@ const mockElement = (id) => ({
     if (id === 'statement-ledger-body') {
       const val = child.innerHTML;
       const tds = val.match(/<td[^>]*>([\s\S]*?)<\/td>/g) || [];
-      if (tds.length === 5) {
+      if (tds.length === 8) {
+        renderedRows.push({
+          date: tds[0].replace(/<[^>]*>/g, '').trim(),
+          description: tds[1].replace(/<[^>]*>/g, '').trim(),
+          type: tds[3].replace(/<[^>]*>/g, '').trim(),
+          amount: tds[4].replace(/<[^>]*>/g, '').trim(),
+          runningBalance: tds[6].replace(/<[^>]*>/g, '').trim()
+        });
+      } else if (tds.length === 5) {
         renderedRows.push({
           date: tds[0].replace(/<[^>]*>/g, '').trim(),
           description: tds[1].replace(/<[^>]*>/g, '').trim(),

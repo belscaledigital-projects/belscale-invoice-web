@@ -60,6 +60,7 @@ CREATE TABLE public.clients (
     address TEXT DEFAULT '',
     tax_id TEXT DEFAULT '',
     notes TEXT DEFAULT '',
+    package_tier TEXT DEFAULT 'None' CHECK (package_tier IN ('None', 'Basic', 'Growth', 'Premium')),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -178,6 +179,7 @@ CREATE TABLE public.work_logs (
     payment_status TEXT DEFAULT 'Unpaid' NOT NULL,
     work_progress TEXT DEFAULT 'Work Assigned' NOT NULL,
     work_proof TEXT DEFAULT NULL,
+    payment_method TEXT DEFAULT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -276,4 +278,51 @@ ALTER TABLE public.work_logs ADD COLUMN IF NOT EXISTS work_proof TEXT DEFAULT NU
 
 -- Migration: Add assignment_type to work_logs
 ALTER TABLE public.work_logs ADD COLUMN IF NOT EXISTS assignment_type TEXT DEFAULT 'Paid' NOT NULL;
+
+-- Migration: Add Client Social Media Accounts table
+CREATE TABLE IF NOT EXISTS public.client_social_accounts (
+    id TEXT PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+    client_id TEXT REFERENCES public.clients(id) ON DELETE CASCADE NOT NULL,
+    platform TEXT NOT NULL,
+    handle TEXT DEFAULT '' NOT NULL,
+    account_name TEXT DEFAULT '' NOT NULL,
+    status TEXT DEFAULT 'Connected' NOT NULL,
+    metrics_cache JSONB DEFAULT '{}'::jsonb NOT NULL,
+    last_synced_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.client_social_accounts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow individual read/write client_social_accounts" ON public.client_social_accounts FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- Migration: Add payment_method to work_logs
+ALTER TABLE public.work_logs ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT NULL;
+
+-- Migration: Add Centralized Transactions Table
+CREATE TABLE IF NOT EXISTS public.transactions (
+    id TEXT PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+    date TEXT NOT NULL,
+    description TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('Income', 'Expense')),
+    amount NUMERIC NOT NULL,
+    category TEXT NOT NULL,
+    payment_method TEXT,
+    reference TEXT,
+    related_id TEXT,
+    status TEXT DEFAULT 'Completed' NOT NULL CHECK (status IN ('Completed', 'Reversed', 'Cancelled')),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow individual read/write transactions" ON public.transactions FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON public.transactions(user_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_related_id ON public.transactions(related_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_date ON public.transactions(date);
+
+
 

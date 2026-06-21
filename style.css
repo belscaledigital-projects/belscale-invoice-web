@@ -1194,6 +1194,8 @@ input[type="file"].form-input::file-selector-button:hover {
   padding-top: 20px;
   font-size: 12px;
   color: #7a7a7a;
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
 }
 
 .doc-notes h5 {
@@ -1777,7 +1779,7 @@ input[type="file"].form-input::file-selector-button:hover {
   position: relative;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .calendar-day-cell:hover {
@@ -1854,7 +1856,7 @@ input[type="file"].form-input::file-selector-button:hover {
   flex-direction: column;
   gap: 5px;
   flex: 1;
-  overflow-y: auto;
+  overflow-y: visible;
   padding-right: 2px;
 }
 
@@ -1873,12 +1875,13 @@ input[type="file"].form-input::file-selector-button:hover {
   padding: 5px 8px;
   border-radius: 6px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   color: #ffffff !important;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
+  text-overflow: clip;
+  white-space: normal;
+  word-break: break-word;
+  overflow: visible;
   text-shadow: 0 1px 2px rgba(0,0,0,0.25);
   transition: all 0.2s ease;
   border-left: 3px solid rgba(255, 255, 255, 0.45);
@@ -1981,6 +1984,15 @@ input[type="file"].form-input::file-selector-button:hover {
   box-shadow: 0 4px 10px rgba(217, 119, 6, 0.25);
 }
 
+.calendar-post-badge.google-business {
+  background: #4285f4;
+  border-left-color: #90caf9;
+}
+.badge-platform.google-business {
+  background: #4285f4;
+  box-shadow: 0 4px 10px rgba(66, 133, 244, 0.25);
+}
+
 /* List View Highlighting Utilities */
 .upcoming-date-badge-container {
   display: flex;
@@ -2055,10 +2067,11 @@ input[type="file"].form-input::file-selector-button:hover {
   background: none !important;
   -webkit-text-fill-color: initial !important;
   display: block;
-  max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal !important;
+  word-break: break-word;
   letter-spacing: 0.2px;
   transition: all 0.2s ease;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -2439,6 +2452,147 @@ tr:hover .post-title-highlight {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* =========================================================================
+   PDF EXPORT PAGINATION HELPERS
+   ========================================================================= */
+/* Prevent page splits inside cards, metrics, table rows and calendar components */
+.glass-card,
+.metric-card,
+.platform-connection-card,
+.calendar-day-cell,
+.upcoming-date-badge-container,
+tr,
+tbody tr,
+td {
+  page-break-inside: avoid !important;
+  break-inside: avoid-column !important;
+  break-inside: avoid-page !important;
+  break-inside: avoid !important;
+}
+
+/* Ensure proper margins and prevent text clipping or bleeding inside PDF pages */
+.calendar-wrapper,
+.table-responsive {
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
+}
+
+/* PDF Printing Overrides */
+.pdf-printing .calendar-day-cell {
+  min-height: 68px !important;
+  padding: 4px 6px !important;
+}
+
+.pdf-printing .calendar-posts-container {
+  gap: 3px !important;
+  margin-top: 4px !important;
+}
+
+.pdf-printing .calendar-post-badge {
+  padding: 2px 4px !important;
+  font-size: 9px !important;
+  margin-bottom: 2px !important;
+  line-height: 1.2 !important;
+}
+
+.pdf-printing .calendar-post-badge i {
+  font-size: 9px !important;
+}
+
+.pdf-printing .calendar-weekdays {
+  margin-bottom: 8px !important;
+}
+
+.pdf-printing .calendar-weekdays div {
+  padding: 4px 0 !important;
+  font-size: 11px !important;
+}
+
+.pdf-printing .calendar-header {
+  margin-bottom: 12px !important;
+}
+
+.pdf-printing .glass-card {
+  padding: 16px !important;
+  margin-bottom: 16px !important;
+}
+
+.pdf-printing .filter-bar {
+  margin-bottom: 12px !important;
+  padding: 10px 16px !important;
+}
+
+.pdf-printing .calendar-wrapper {
+  page-break-inside: auto !important;
+  break-inside: auto !important;
+}
+
+/* Force page break before the upcoming content feed card and allow it to split across subsequent pages */
+.pdf-printing .calendar-upcoming-card {
+  page-break-before: always !important;
+  break-before: page !important;
+  break-before: always !important;
+  page-break-inside: auto !important;
+  break-inside: auto !important;
+}
+
+/* --- MOBILE RESPONSIVENESS & OVERFLOW FIXES --- */
+
+/* 1. Global word wrapping & overflow prevention rules on text containers */
+p, span, label, th, td, div, a, li, blockquote, q, cite, h1, h2, h3, h4, h5, h6 {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+pre, code {
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-wrap: break-word;
+}
+
+/* 2. Responsive Table overrides - Allow text wrapping on mobile */
+@media (max-width: 768px) {
+  .custom-table td {
+    white-space: normal !important;
+  }
+}
+
+/* 3. Document Preview Sheet Mobile Responsive Overrides */
+@media (max-width: 768px) {
+  .document-preview-container {
+    padding: 20px !important;
+  }
+  .doc-header {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 16px !important;
+    margin-bottom: 24px !important;
+  }
+  .doc-info {
+    text-align: left !important;
+  }
+  .doc-details-row {
+    grid-template-columns: 1fr !important;
+    gap: 20px !important;
+    margin-bottom: 24px !important;
+  }
+  .doc-totals {
+    justify-content: stretch !important;
+    margin-bottom: 24px !important;
+  }
+  .doc-totals-table {
+    width: 100% !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .document-preview-container {
+    padding: 12px !important;
+  }
 }
 
 

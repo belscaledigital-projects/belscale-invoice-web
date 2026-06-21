@@ -140,6 +140,8 @@ let state = {
   expenses: [],
   pendingExpenses: [],
   workLogs: [],
+  clientSocialAccounts: [],
+  transactions: [],
   settings: {
     companyName: 'Novarae Nexus Agency',
     companyEmail: 'billing@novaraenexus.com',
@@ -154,7 +156,16 @@ let state = {
     defaultCurrency: 'AED',
     emailTemplateInvoice: 'Dear {clientName},\n\nPlease find attached invoice {invoiceNumber} for {invoiceAmount}.\nDue Date: {dueDate}\n\nBest regards,\n{companyName}',
     emailTemplateProposal: 'Dear {clientName},\n\nWe have prepared a new proposal {proposalNumber} for your review.\nProposed Total: {proposalAmount}\nExpiry Date: {expiryDate}\n\nWarm regards,\n{companyName}',
-    emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}'
+    emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}',
+    smtp: {
+      host: '',
+      port: '',
+      secure: 'false',
+      senderName: 'Novarae Nexus',
+      user: '',
+      pass: '',
+      from: ''
+    }
   }
 };
 
@@ -279,6 +290,7 @@ function loadState() {
       if (!state.expenses) state.expenses = [];
       if (!state.pendingExpenses) state.pendingExpenses = [];
       if (!state.workLogs) state.workLogs = [];
+      if (!state.transactions) state.transactions = [];
       const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
       
@@ -291,9 +303,11 @@ function loadState() {
   } else {
     seedDummyData();
   }
+  generateMissingTransactions();
 }
 
 function saveState() {
+  generateMissingTransactions();
   localStorage.setItem('nexus_billing_state', JSON.stringify(state));
   localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
   let changeCount = parseInt(localStorage.getItem('nexus_change_count') || '0', 10);
@@ -325,6 +339,7 @@ function seedDummyData() {
     { id: 'exp-h-3', name: 'Freelancer - Graphic Design', amount: 800.00, frequency: 'One-off', paymentMethod: 'Other', datePaid: '2026-05-25' }
   ];
   state.workLogs = [];
+  state.transactions = [];
   // settings are loaded from default state
   saveState();
 }
@@ -347,6 +362,40 @@ function makeId(prefix) {
   return prefix + '-' + Math.random().toString(36).substr(2, 9);
 }
 
+function parseClientPackage(notes) {
+  if (!notes) return 'None';
+  const match = notes.match(/<!--PACKAGE:(None|Basic|Growth|Premium)-->/);
+  return match ? match[1] : 'None';
+}
+
+function cleanClientNotes(notes) {
+  if (!notes) return '';
+  return notes.replace(/<!--PACKAGE:(None|Basic|Growth|Premium)-->/, '').trim();
+}
+
+function cleanInvoiceNotes(notes) {
+  if (!notes) return '';
+  let cleaned = notes.replace(/Converted from Proposal [A-Za-z0-9-]+\.?\s*\n*/gi, '');
+  cleaned = cleaned.replace(/^\s*terms:\s*/gim, '');
+  return cleaned.trim();
+}
+
+function injectClientPackage(notes, pkg) {
+  const cleaned = cleanClientNotes(notes);
+  return `${cleaned}\n\n<!--PACKAGE:${pkg}-->`.trim();
+}
+
+function getPackageBadgeStyle(pkg) {
+  if (pkg === 'Premium') {
+    return 'font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; background: rgba(156, 39, 176, 0.15); color: #E040FB; border: 1px solid rgba(156, 39, 176, 0.3); box-shadow: 0 0 10px rgba(224, 64, 251, 0.2);';
+  } else if (pkg === 'Growth') {
+    return 'font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; background: rgba(76, 175, 80, 0.15); color: #4CAF50; border: 1px solid rgba(76, 175, 80, 0.3);';
+  } else if (pkg === 'Basic') {
+    return 'font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; background: rgba(33, 150, 243, 0.15); color: #2196F3; border: 1px solid rgba(33, 150, 243, 0.3);';
+  } else {
+    return 'font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); color: var(--text-muted); border: 1px solid rgba(255, 255, 255, 0.15);';
+  }
+}
 // Format currency
 function formatCurr(amount, currency = null) {
   if (amount === undefined || amount === null) return '';
@@ -446,6 +495,94 @@ function showToastWithProposalEmailAction(message, proposalId) {
   }, 6500);
 }
 
+function generatePdfDataUri(element, filename) {
+  const opt = {
+    margin:       10,
+    filename:     filename,
+    image:        { type: 'jpeg', quality: 0.98 },
+    html2canvas:  { scale: 2 },
+    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    pagebreak:    { mode: ['css', 'legacy'], avoid: ['.glass-card', 'tr', 'tbody tr', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'] }
+  };
+  
+  // Temporary style changes for nice rendering on PDF
+  const originalBoxShadow = element.style.boxShadow;
+  element.style.boxShadow = 'none';
+
+  return html2pdf()
+    .set(opt)
+    .from(element)
+    .output('datauristring')
+    .then(dataUri => {
+      element.style.boxShadow = originalBoxShadow;
+      return dataUri;
+    });
+}
+
+function openEmailPreviewModal(toEmail, subject, initialBody, attachments = [], onSendCallback) {
+  const modal = document.getElementById('modal-email-preview');
+  if (!modal) return;
+
+  document.getElementById('email-preview-to').value = toEmail;
+  document.getElementById('email-preview-subject').value = subject;
+  document.getElementById('email-preview-body').value = initialBody;
+
+  const listContainer = document.getElementById('email-preview-attachments');
+  listContainer.innerHTML = '';
+
+  const sendBtn = document.getElementById('email-preview-send-btn');
+  sendBtn.disabled = false;
+  sendBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Send Email Directly';
+
+  // Render attachments
+  attachments.forEach(att => {
+    const attDiv = document.createElement('div');
+    attDiv.className = 'attachment-item';
+    attDiv.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-light); border-radius: 6px; font-size: 13px; margin-bottom: 8px;';
+    
+    const sizeStr = att.size ? `(${(att.size / (1024 * 1024)).toFixed(2)} MB)` : '';
+    
+    // Style status badge
+    let badgeStyle = 'padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; background-color: var(--info-bg); color: var(--info);';
+    
+    attDiv.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <i class="fa-solid fa-paperclip" style="color: var(--accent);"></i>
+        <span style="font-weight: 500; color: var(--text-primary);">${att.name}</span>
+        <span style="color: var(--text-muted); font-size: 11px;">${sizeStr}</span>
+      </div>
+      <span style="${badgeStyle}">Ready</span>
+    `;
+    listContainer.appendChild(attDiv);
+  });
+
+  // Set up Send button listener
+  // Remove old listeners by cloning
+  const newSendBtn = sendBtn.cloneNode(true);
+  sendBtn.parentNode.replaceChild(newSendBtn, sendBtn);
+  
+  newSendBtn.addEventListener('click', async () => {
+    const finalTo = document.getElementById('email-preview-to').value;
+    const finalSubject = document.getElementById('email-preview-subject').value;
+    const finalBody = document.getElementById('email-preview-body').value;
+    
+    newSendBtn.disabled = true;
+    newSendBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sending Email...';
+    
+    try {
+      await onSendCallback(finalTo, finalSubject, finalBody);
+      closeModal('modal-email-preview');
+    } catch (err) {
+      console.error(err);
+      showToast(`Failed to send email: ${err.message}`, 'error');
+      newSendBtn.disabled = false;
+      newSendBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Send Email Directly';
+    }
+  });
+
+  openModal('modal-email-preview');
+}
+
 function sendProposalEmail(proposalId) {
   const prop = state.proposals.find(p => p.id === proposalId);
   if (!prop) return;
@@ -453,13 +590,19 @@ function sendProposalEmail(proposalId) {
   if (!client) return;
   const s = state.settings;
 
+  // Check SMTP settings first
+  const smtp = s.smtp;
+  if (!smtp || !smtp.host || !smtp.user || !smtp.pass) {
+    showToast('Please configure your SMTP settings in Settings first before sending emails.', 'warning');
+    switchView('settings');
+    switchSettingsTab('smtp');
+    return;
+  }
+
   // Render the proposal into the DOM first (WITHOUT opening the modal!)
   previewProposal(proposalId, false);
 
-  // Trigger PDF download automatically!
-  handlePdfDownload();
-
-  const toEmail = client.email;
+  const toEmail = client.email || '';
   const subject = `Proposal ${prop.number} from ${s.companyName}`;
   
   // Replace template parameters
@@ -471,20 +614,73 @@ function sendProposalEmail(proposalId) {
     .replace(/{expiryDate}/g, prop.expiryDate)
     .replace(/{companyName}/g, s.companyName);
 
-  // Append instructions for drag & drop attachment
-  emailBody += `\n\n[Note: Please drag and drop the downloaded Proposal_${prop.number}.pdf file into this Gmail window to attach it before sending.]`;
-
   if (!toEmail) {
     showToast('Client email not found.', 'error');
     return;
   }
 
-  // Compose Gmail Web URL
-  const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}`;
-  
-  // Open Gmail web compose in a new tab
-  window.open(gmailComposeUrl, '_blank');
-  showToast('Gmail compose tab opened & PDF download initiated!');
+  const clientCompanyName = (client && client.company ? client.company : client.name).trim();
+  const pdfFilename = `${prop.number} - ${clientCompanyName}.pdf`;
+
+  const attachments = [
+    {
+      id: 'pdf-generated',
+      name: pdfFilename,
+    }
+  ];
+
+  const uploadedDoc = prop.totals.uploadedDocument;
+  if (uploadedDoc) {
+    attachments.push({
+      id: 'doc-uploaded',
+      name: uploadedDoc.name,
+      size: uploadedDoc.size
+    });
+  }
+
+  openEmailPreviewModal(toEmail, subject, emailBody, attachments, async (finalTo, finalSubject, finalBody) => {
+    // 1. Generate PDF Data URI
+    const element = document.getElementById('printable-document-content');
+    const pdfDataUri = await generatePdfDataUri(element, pdfFilename);
+
+    // 2. Dispatch email via /api/send-email
+    const mailAttachments = [
+      {
+        filename: pdfFilename,
+        content: pdfDataUri,
+        contentType: 'application/pdf'
+      }
+    ];
+
+    if (uploadedDoc) {
+      mailAttachments.push({
+        filename: uploadedDoc.name,
+        content: uploadedDoc.data,
+        contentType: uploadedDoc.type
+      });
+    }
+
+    const res = await fetch('/api/send-email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        smtp: smtp,
+        to: finalTo,
+        subject: finalSubject,
+        body: finalBody,
+        attachments: mailAttachments
+      })
+    });
+
+    const resData = await res.json();
+    if (!res.ok) {
+      throw new Error(resData.error || res.statusText);
+    }
+
+    showToast(`Proposal ${prop.number} sent successfully via SMTP!`);
+  });
 }
 
 // ==========================================
@@ -751,8 +947,8 @@ function renderDashboard() {
     });
   }
 
-  // Calculate Bank Balance (Income minus Expenses)
-  const bankBalance = totalRevenue - (totalPayroll + totalGeneralExpenses);
+  // Calculate Bank Balance using the centralized transaction engine
+  const bankBalance = recalculateBankBalance();
 
   // Render metrics DOM
   document.getElementById('dashboard-metric-bank-balance').textContent = formatCurr(bankBalance);
@@ -1018,7 +1214,10 @@ function renderClients() {
     
     card.innerHTML = `
       <h3 class="client-card-name">${c.name}</h3>
-      <div class="client-card-company">${c.company}</div>
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px;">
+        <div class="client-card-company" style="margin-bottom: 0;">${c.company}</div>
+        <span style="${getPackageBadgeStyle(parseClientPackage(c.notes))}">${parseClientPackage(c.notes) === 'None' ? 'No Package' : parseClientPackage(c.notes) + ' Package'}</span>
+      </div>
       <div class="client-card-info">
         <div class="client-card-info-item"><i class="fa-solid fa-envelope"></i> <span>${c.email}</span></div>
         <div class="client-card-info-item"><i class="fa-solid fa-phone"></i> <span>${c.phone || 'N/A'}</span></div>
@@ -1054,11 +1253,19 @@ function openClientProfile(clientId) {
   // Populate profile fields
   document.getElementById('profile-client-name').textContent = client.name;
   document.getElementById('profile-client-company').textContent = client.company;
+  
+  const pkg = parseClientPackage(client.notes || '');
+  const badge = document.getElementById('profile-client-package-badge');
+  if (badge) {
+    badge.textContent = pkg === 'None' ? 'No Package Selected' : pkg + ' Package';
+    badge.style.cssText = getPackageBadgeStyle(pkg);
+  }
+  
   document.getElementById('profile-client-email').textContent = client.email;
   document.getElementById('profile-client-phone').textContent = client.phone || 'N/A';
   document.getElementById('profile-client-address').textContent = client.address || 'N/A';
   document.getElementById('profile-client-tax').textContent = client.taxId || 'N/A';
-  document.getElementById('profile-client-notes').textContent = client.notes || 'No client notes listed.';
+  document.getElementById('profile-client-notes').textContent = cleanClientNotes(client.notes || '') || 'No client notes listed.';
   
   // Run financials for specific client
   const invoices = state.invoices.filter(i => i.clientId === clientId);
@@ -1272,15 +1479,38 @@ function calculateBuilderTotals(tbodyId) {
     totalDiscount += discAmount;
     totalTax += taxAmount;
   });
+
+  const discountTypeEl = document.getElementById(isInvoice ? 'builder-invoice-discount-type' : 'proposal-builder-discount-type');
+  const discountValEl = document.getElementById(isInvoice ? 'builder-invoice-discount-value' : 'proposal-builder-discount-value');
   
-  const grandTotal = subtotal - totalDiscount + totalTax;
+  const totalDiscountType = discountTypeEl ? discountTypeEl.value : 'Fixed';
+  const totalDiscountValue = discountValEl ? parseFloat(discountValEl.value) || 0 : 0;
+  
+  let totalDiscountCalculated = 0;
+  if (totalDiscountType === 'Percent') {
+    totalDiscountCalculated = (subtotal - totalDiscount) * (totalDiscountValue / 100);
+  } else {
+    totalDiscountCalculated = totalDiscountValue;
+  }
+  
+  const preDiscountTotal = subtotal - totalDiscount + totalTax;
+  if (totalDiscountCalculated > preDiscountTotal) {
+    totalDiscountCalculated = preDiscountTotal;
+  }
+  
+  const grandTotal = preDiscountTotal - totalDiscountCalculated;
   
   const prefix = isInvoice ? 'builder-calc-' : 'proposal-builder-calc-';
   document.getElementById(prefix + 'subtotal').textContent = formatCurr(subtotal, currency);
   document.getElementById(prefix + 'discount').textContent = `- ${formatCurr(totalDiscount, currency)}`;
   document.getElementById(prefix + 'tax').textContent = `+ ${formatCurr(totalTax, currency)}`;
+  
+  const totalDiscountEl = document.getElementById(prefix + 'total-discount');
+  if (totalDiscountEl) {
+    totalDiscountEl.textContent = `- ${formatCurr(totalDiscountCalculated, currency)}`;
+  }
+  
   document.getElementById(prefix + 'total').textContent = formatCurr(grandTotal, currency);
-
 }
 
 // ==========================================
@@ -1375,6 +1605,10 @@ function openInvoiceBuilder(invoiceId = null) {
     inv.items.forEach(item => {
       createBuilderRow('builder-items-tbody', item);
     });
+
+    const totals = inv.totals || {};
+    document.getElementById('builder-invoice-discount-type').value = totals.totalDiscountType || 'Fixed';
+    document.getElementById('builder-invoice-discount-value').value = totals.totalDiscountValue || 0;
   } else {
     // New Mode
     document.getElementById('invoice-builder-title').textContent = 'Create Invoice';
@@ -1394,9 +1628,13 @@ function openInvoiceBuilder(invoiceId = null) {
     
     document.getElementById('builder-invoice-notes').value = '';
     
+    document.getElementById('builder-invoice-discount-type').value = 'Fixed';
+    document.getElementById('builder-invoice-discount-value').value = 0;
+    
     // Create initial row
     createBuilderRow('builder-items-tbody');
   }
+  calculateBuilderTotals('builder-items-tbody');
 }
 
 function handleInvoiceSubmit(isDraft = false) {
@@ -1457,7 +1695,23 @@ function handleInvoiceSubmit(isDraft = false) {
     });
   }
   
-  const total = subtotal - discountAmount + taxAmount;
+  // Overall Total Discount calculation
+  const totalDiscountType = document.getElementById('builder-invoice-discount-type').value || 'Fixed';
+  const totalDiscountValue = parseFloat(document.getElementById('builder-invoice-discount-value').value) || 0;
+  
+  let totalDiscountCalculated = 0;
+  if (totalDiscountType === 'Percent') {
+    totalDiscountCalculated = (subtotal - discountAmount) * (totalDiscountValue / 100);
+  } else {
+    totalDiscountCalculated = totalDiscountValue;
+  }
+  
+  const preDiscountTotal = subtotal - discountAmount + taxAmount;
+  if (totalDiscountCalculated > preDiscountTotal) {
+    totalDiscountCalculated = preDiscountTotal;
+  }
+  
+  const total = preDiscountTotal - totalDiscountCalculated;
   
   const amountPaid = invId ? (state.invoices.find(i => i.id === invId)?.totals?.amountPaid || 0) : 0;
 
@@ -1487,7 +1741,16 @@ function handleInvoiceSubmit(isDraft = false) {
     status: status,
     notes: notes,
     items: items,
-    totals: { subtotal, discountAmount, taxAmount, total, amountPaid }
+    totals: { 
+      subtotal, 
+      discountAmount, 
+      taxAmount, 
+      totalDiscountType, 
+      totalDiscountValue, 
+      totalDiscountCalculated, 
+      total, 
+      amountPaid 
+    }
   };
   
   if (invId) {
@@ -1583,6 +1846,29 @@ function triggerLogPaymentForInv(invoiceId) {
   // Set default amount
   updateLogPaymentBalanceHint();
   document.getElementById('modal-payment-date').value = new Date().toISOString().substring(0, 10);
+
+  // Default payment method and toggle requirement
+  const methodSelect = document.getElementById('modal-payment-method');
+  if (methodSelect) {
+    methodSelect.value = 'UPI';
+  }
+  toggleLogPaymentProofRequirement();
+}
+
+function toggleLogPaymentProofRequirement() {
+  const method = document.getElementById('modal-payment-method').value;
+  const receiptInput = document.getElementById('modal-payment-receipt');
+  const receiptLabel = document.getElementById('modal-payment-receipt-label');
+  
+  if (!receiptInput || !receiptLabel) return;
+  
+  if (method === 'Cash') {
+    receiptInput.removeAttribute('required');
+    receiptLabel.textContent = 'Receipt Image Proof (Optional)';
+  } else {
+    receiptInput.setAttribute('required', '');
+    receiptLabel.textContent = 'Receipt Image Proof (Required)';
+  }
 }
 
 // ==========================================
@@ -1590,6 +1876,7 @@ function triggerLogPaymentForInv(invoiceId) {
 // ==========================================
 
 let activeProposalFilter = 'all';
+let currentProposalDocument = null;
 
 function renderProposals() {
   const search = document.getElementById('proposal-search').value.toLowerCase();
@@ -1645,6 +1932,65 @@ function renderProposals() {
   });
 }
 
+function renderProposalDocumentList() {
+  const container = document.getElementById('builder-proposal-document-list');
+  if (!container) return;
+  container.innerHTML = '';
+  
+  if (currentProposalDocument) {
+    const sizeMB = (currentProposalDocument.size / (1024 * 1024)).toFixed(2);
+    const div = document.createElement('div');
+    div.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-light); border-radius: 6px;';
+    div.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <i class="fa-solid fa-file-invoice" style="color: var(--accent); font-size: 16px;"></i>
+        <span style="font-size: 13px; font-weight: 500; color: var(--text-primary); word-break: break-all;">${currentProposalDocument.name}</span>
+        <span style="font-size: 11px; color: var(--text-muted);">(${sizeMB} MB)</span>
+      </div>
+      <button type="button" class="btn btn-danger btn-icon" onclick="removeProposalDocument()" style="padding: 4px 8px; font-size: 12px;" title="Remove file">
+        <i class="fa-solid fa-trash"></i>
+      </button>
+    `;
+    container.appendChild(div);
+  }
+}
+
+function removeProposalDocument() {
+  currentProposalDocument = null;
+  const input = document.getElementById('builder-proposal-document');
+  if (input) input.value = '';
+  renderProposalDocumentList();
+}
+
+function handleProposalDocumentFile(file) {
+  const allowedExtensions = /(\.pdf|\.docx|\.xlsx)$/i;
+  if (!allowedExtensions.exec(file.name)) {
+    showToast('Unsupported file type. Please upload a PDF, DOCX, or XLSX document.', 'error');
+    return;
+  }
+  const maxSize = 5 * 1024 * 1024;
+  if (file.size > maxSize) {
+    showToast('File exceeds the 5MB size limit.', 'error');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    currentProposalDocument = {
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      data: e.target.result
+    };
+    renderProposalDocumentList();
+    showToast('Document uploaded successfully.');
+  };
+  reader.onerror = () => {
+    showToast('Error reading file.', 'error');
+  };
+  reader.readAsDataURL(file);
+}
+
 function openProposalBuilder(proposalId = null) {
   document.getElementById('proposals-list-panel').style.display = 'none';
   document.getElementById('proposal-builder-panel').style.display = 'block';
@@ -1658,6 +2004,9 @@ function openProposalBuilder(proposalId = null) {
   const tbody = document.getElementById('proposal-builder-items-tbody');
   tbody.innerHTML = '';
   
+  const docInput = document.getElementById('builder-proposal-document');
+  if (docInput) docInput.value = '';
+
   if (proposalId) {
     const prop = state.proposals.find(p => p.id === proposalId);
     if (!prop) return;
@@ -1674,6 +2023,12 @@ function openProposalBuilder(proposalId = null) {
     prop.items.forEach(item => {
       createBuilderRow('proposal-builder-items-tbody', item);
     });
+
+    const totals = prop.totals || {};
+    document.getElementById('proposal-builder-discount-type').value = totals.totalDiscountType || 'Fixed';
+    document.getElementById('proposal-builder-discount-value').value = totals.totalDiscountValue || 0;
+    
+    currentProposalDocument = totals.uploadedDocument || null;
   } else {
     document.getElementById('proposal-builder-title').textContent = 'Create Proposal';
     document.getElementById('builder-proposal-id').value = '';
@@ -1692,8 +2047,15 @@ function openProposalBuilder(proposalId = null) {
     
     document.getElementById('builder-proposal-terms').value = DEFAULT_PROPOSAL_TERMS;
     
+    document.getElementById('proposal-builder-discount-type').value = 'Fixed';
+    document.getElementById('proposal-builder-discount-value').value = 0;
+
     createBuilderRow('proposal-builder-items-tbody');
+    
+    currentProposalDocument = null;
   }
+  renderProposalDocumentList();
+  calculateBuilderTotals('proposal-builder-items-tbody');
 }
 
 function handleProposalSubmit(isDraft = false) {
@@ -1754,7 +2116,23 @@ function handleProposalSubmit(isDraft = false) {
     });
   }
   
-  const total = subtotal - discountAmount + taxAmount;
+  // Overall Total Discount calculation
+  const totalDiscountType = document.getElementById('proposal-builder-discount-type').value || 'Fixed';
+  const totalDiscountValue = parseFloat(document.getElementById('proposal-builder-discount-value').value) || 0;
+  
+  let totalDiscountCalculated = 0;
+  if (totalDiscountType === 'Percent') {
+    totalDiscountCalculated = (subtotal - discountAmount) * (totalDiscountValue / 100);
+  } else {
+    totalDiscountCalculated = totalDiscountValue;
+  }
+  
+  const preDiscountTotal = subtotal - discountAmount + taxAmount;
+  if (totalDiscountCalculated > preDiscountTotal) {
+    totalDiscountCalculated = preDiscountTotal;
+  }
+  
+  const total = preDiscountTotal - totalDiscountCalculated;
   
   let status = isDraft ? 'Draft' : 'Sent';
   if (propId) {
@@ -1780,7 +2158,16 @@ function handleProposalSubmit(isDraft = false) {
     status: status,
     terms: terms,
     items: items,
-    totals: { subtotal, discountAmount, taxAmount, total }
+    totals: { 
+      subtotal, 
+      discountAmount, 
+      taxAmount, 
+      totalDiscountType, 
+      totalDiscountValue, 
+      totalDiscountCalculated, 
+      total,
+      uploadedDocument: currentProposalDocument
+    }
   };
   
   if (propId) {
@@ -1828,7 +2215,7 @@ function convertProposalToInvoice(proposalId) {
     dueDate: new Date(Date.now() + 30*24*60*60*1000).toISOString().substring(0, 10),
     currency: prop.currency,
     status: 'Unpaid',
-    notes: `Converted from Proposal ${prop.number}.\n\nTerms: ${prop.terms || ''}`,
+    notes: prop.terms || '',
     items: JSON.parse(JSON.stringify(prop.items)),
     totals: JSON.parse(JSON.stringify(prop.totals))
   };
@@ -2087,7 +2474,10 @@ function handlePaymentSubmit() {
   }
   
   const inv = state.invoices.find(i => i.id === invoiceId);
-  if (!inv) return;
+  if (!inv) {
+    showToast('The selected invoice does not exist or has been deleted.', 'error');
+    return;
+  }
   
   const initialPaid = Number(inv.totals.amountPaid) || 0;
   const paidOnInv = state.payments.filter(p => p.invoiceId === invoiceId).reduce((sum, p) => sum + Number(p.amount), 0);
@@ -2098,7 +2488,7 @@ function handlePaymentSubmit() {
     return;
   }
   
-  if (!paymentProofBase64) {
+  if (method !== 'Cash' && !paymentProofBase64) {
     showToast('Please upload a proof of payment receipt image.', 'error');
     return;
   }
@@ -2142,6 +2532,7 @@ function deletePayment(paymentId) {
   
   if (confirm('Are you sure you want to delete this payment receipt? This will revert the paid status on the invoice.')) {
     state.payments = state.payments.filter(p => p.id !== paymentId);
+    deleteLinkedTransaction(paymentId);
     
     // Recalculate invoice status
     const inv = state.invoices.find(i => i.id === pay.invoiceId);
@@ -2579,6 +2970,7 @@ function deletePayroll(payrollId) {
     }
     
     state.payroll = state.payroll.filter(p => p.id !== payrollId);
+    deleteLinkedTransaction(payrollId);
     saveState();
     
     showToast('Payment record deleted.');
@@ -2685,6 +3077,7 @@ function deleteStaffExpense(expenseId) {
     const item = state.expenses.find(i => i.id === expenseId);
     const staffId = item ? item.staffId : null;
     state.expenses = state.expenses.filter(i => i.id !== expenseId);
+    deleteLinkedTransaction(expenseId);
     logActivity('expense', `Deleted staff expense record: ${item ? item.name : 'Unknown'}`);
     showToast('Personal expense record deleted.');
     saveState();
@@ -2755,6 +3148,7 @@ function openWorkLogModal(workLogId = null, presetProgress = null) {
     document.getElementById('modal-work-status').value = wl.paymentStatus || 'Unpaid';
     document.getElementById('modal-work-paid').value = wl.amountPaid || 0;
     document.getElementById('modal-work-earned').value = wl.commissionEarned || 0;
+    document.getElementById('modal-work-payment-method').value = wl.paymentMethod || '';
     document.getElementById('modal-work-progress').value = presetProgress || wl.workProgress || 'Work Assigned';
     document.getElementById('modal-work-assignment-type').value = wl.assignmentType || 'Paid';
     toggleWorkAssignmentTypeFields();
@@ -2772,6 +3166,7 @@ function openWorkLogModal(workLogId = null, presetProgress = null) {
     document.getElementById('modal-work-date').value = new Date().toISOString().substring(0, 10);
     document.getElementById('modal-work-status').value = 'Unpaid';
     document.getElementById('modal-work-paid').value = '0.00';
+    document.getElementById('modal-work-payment-method').value = '';
     document.getElementById('modal-work-earned').value = '';
     document.getElementById('modal-work-progress').value = 'Work Assigned';
     document.getElementById('modal-work-assignment-type').value = 'Paid';
@@ -2792,6 +3187,10 @@ function toggleModalWorkPaidField() {
   if (group) {
     group.style.display = status === 'Partially Paid' ? 'flex' : 'none';
   }
+  const methodGroup = document.getElementById('modal-work-payment-method-group');
+  if (methodGroup) {
+    methodGroup.style.display = (status === 'Partially Paid' || status === 'Paid') ? 'flex' : 'none';
+  }
 }
 
 function toggleWorkAssignmentTypeFields() {
@@ -2799,6 +3198,7 @@ function toggleWorkAssignmentTypeFields() {
   const earnedGroup = document.getElementById('modal-work-earned-group');
   const statusGroup = document.getElementById('modal-work-status-group');
   const paidGroup = document.getElementById('modal-work-paid-group');
+  const methodGroup = document.getElementById('modal-work-payment-method-group');
   const earnedInput = document.getElementById('modal-work-earned');
   
   if (!earnedGroup || !statusGroup || !earnedInput) return;
@@ -2807,6 +3207,7 @@ function toggleWorkAssignmentTypeFields() {
     earnedGroup.style.display = 'none';
     statusGroup.style.display = 'none';
     paidGroup.style.display = 'none';
+    if (methodGroup) methodGroup.style.display = 'none';
     earnedInput.removeAttribute('required');
     earnedInput.value = '0.00';
   } else {
@@ -2953,6 +3354,16 @@ function handleWorkLogSubmit() {
     return;
   }
 
+  // Retrieve and validate payment method
+  const paymentMethod = (paymentStatus === 'Paid' || paymentStatus === 'Partially Paid') && assignmentType !== 'Non-Paid'
+    ? document.getElementById('modal-work-payment-method').value
+    : '';
+
+  if ((paymentStatus === 'Paid' || paymentStatus === 'Partially Paid') && assignmentType !== 'Non-Paid' && !paymentMethod) {
+    showToast('Please select a Payment Method.', 'error');
+    return;
+  }
+
   // Work Proof validation when marked as "Work Done"
   if (workProgress === 'Work Done') {
     if (currentWorkProofUrls.length === 0 && currentWorkProofFiles.length === 0) {
@@ -3007,7 +3418,8 @@ function handleWorkLogSubmit() {
         paymentStatus: finalStatus,
         workProgress,
         workProof,
-        assignmentType
+        assignmentType,
+        paymentMethod
       };
       logActivity('system', `Updated work log: ${taskDetails} for ${staffName}`);
       showToast('Work log updated successfully.');
@@ -3028,7 +3440,8 @@ function handleWorkLogSubmit() {
       paymentStatus: finalStatus,
       workProgress,
       workProof,
-      assignmentType
+      assignmentType,
+      paymentMethod
     });
     logActivity('system', `Logged completed work: ${taskDetails} completed by ${staffName}`);
     showToast('Completed work logged successfully.');
@@ -3141,8 +3554,9 @@ function handlePayCommissionSubmit() {
   state.payroll.push(payData);
   payCommProofBase64 = null;
 
-  // Update work log amounts and status
+  // Update work log amounts, status, and payment method
   wl.amountPaid = (wl.amountPaid || 0) + amount;
+  wl.paymentMethod = method;
   if (wl.amountPaid >= wl.commissionEarned - 0.01) {
     wl.amountPaid = wl.commissionEarned;
     wl.paymentStatus = 'Paid';
@@ -3237,6 +3651,7 @@ function disburseAllCommissionsForStaff(staffId) {
         
         wl.amountPaid = earned;
         wl.paymentStatus = 'Paid';
+        wl.paymentMethod = 'Bank Transfer';
         transactionCount++;
       }
     });
@@ -3391,8 +3806,14 @@ function renderCommissions() {
         } else {
           if (wl.paymentStatus === 'Paid') {
             statusBadge = `<span class="badge badge-paid"><i class="fa-solid fa-circle-check"></i> Paid</span>`;
+            if (wl.paymentMethod) {
+              statusBadge += `<div style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 4px;"><i class="fa-solid fa-wallet"></i> ${wl.paymentMethod}</div>`;
+            }
           } else if (wl.paymentStatus === 'Partially Paid') {
             statusBadge = `<span class="badge badge-partially-paid"><i class="fa-solid fa-circle-half-stroke"></i> Partial</span>`;
+            if (wl.paymentMethod) {
+              statusBadge += `<div style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 4px;"><i class="fa-solid fa-wallet"></i> ${wl.paymentMethod}</div>`;
+            }
           } else {
             statusBadge = `<span class="badge badge-unpaid"><i class="fa-solid fa-clock"></i> Unpaid</span>`;
           }
@@ -3711,6 +4132,16 @@ function renderSettings() {
   document.getElementById('settings-email-template-proposal').value = s.emailTemplateProposal;
   document.getElementById('settings-email-template-reminder').value = s.emailTemplateReminder;
 
+  // SMTP Form
+  const smtp = s.smtp || { host: '', port: '', secure: 'false', senderName: '', user: '', pass: '', from: '' };
+  document.getElementById('settings-smtp-host').value = smtp.host || '';
+  document.getElementById('settings-smtp-port').value = smtp.port || '';
+  document.getElementById('settings-smtp-secure').value = String(smtp.secure || 'false');
+  document.getElementById('settings-smtp-sender-name').value = smtp.senderName || '';
+  document.getElementById('settings-smtp-user').value = smtp.user || '';
+  document.getElementById('settings-smtp-password').value = smtp.pass || '';
+  document.getElementById('settings-smtp-from').value = smtp.from || '';
+
   // Admin Credentials and Sync Form
   const adminEmailInput = document.getElementById('settings-admin-email');
   if (adminEmailInput) {
@@ -3793,10 +4224,10 @@ function previewInvoice(invoiceId, showModal = true) {
           <div style="font-weight: 600;">${item.name}</div>
         </td>
         <td class="right">${item.qty}</td>
-        <td class="right">${formatCurr(item.rate, inv.currency)}</td>
-        <td class="right">${item.discount > 0 ? `${item.discount}%` : '-'}</td>
-        <td class="right">${item.tax > 0 ? `${item.tax}%` : '-'}</td>
-        <td class="right" style="font-weight: 600;">${formatCurr(rowTotal, inv.currency)}</td>
+        <td class="right"><span dir="ltr">${formatCurr(item.rate, inv.currency)}</span></td>
+        <td class="right"><span dir="ltr">${item.discount > 0 ? `${item.discount}%` : '-'}</span></td>
+        <td class="right"><span dir="ltr">${item.tax > 0 ? `${item.tax}%` : '-'}</span></td>
+        <td class="right" style="font-weight: 600;"><span dir="ltr">${formatCurr(rowTotal, inv.currency)}</span></td>
       </tr>
     `;
   });
@@ -3817,7 +4248,7 @@ function previewInvoice(invoiceId, showModal = true) {
   } else if (inv.status === 'Partially Paid') {
     statusBannerHtml = `
       <div style="background: rgba(183, 121, 31, 0.1); border: 1px solid #b7791f; color: #b7791f; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; text-align: center; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
-        <i class="fa-solid fa-circle-notch fa-spin"></i> Partially Paid (${payPercentage}% Paid) - Balance Due: ${formatCurr(remainingBal, inv.currency)}
+        <i class="fa-solid fa-circle-notch fa-spin"></i> Partially Paid <span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${payPercentage}% Paid)</span> - Balance Due: ${formatCurr(remainingBal, inv.currency)}
       </div>
     `;
   } else if (inv.status === 'Overdue') {
@@ -3839,7 +4270,7 @@ function previewInvoice(invoiceId, showModal = true) {
     ${statusBannerHtml}
     <div class="doc-header">
       <div class="doc-logo-container">
-        <img src="novarae%20nexus%20logo.jpg" alt="Novarae Nexus Logo" style="max-height: 60px; max-width: 200px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <img src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Novarae Nexus Logo" style="max-height: 60px; max-width: 200px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <div class="doc-logo-placeholder" style="display: none;">${logoText}</div>
       </div>
       <div class="doc-info">
@@ -3870,59 +4301,67 @@ function previewInvoice(invoiceId, showModal = true) {
       </div>
     </div>
     
-    <table class="doc-items-table">
-      <thead>
-        <tr>
-          <th style="width: 5%;">#</th>
-          <th style="width: 45%;">Service Line Details</th>
-          <th style="width: 8%;" class="right">Qty</th>
-          <th style="width: 12%;" class="right">Rate</th>
-          <th style="width: 10%;" class="right">Discount</th>
-          <th style="width: 10%;" class="right">Tax</th>
-          <th style="width: 15%;" class="right">Amount</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rowsHtml}
-      </tbody>
-    </table>
+    <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 30px;">
+      <table class="doc-items-table" style="margin-bottom: 0; min-width: 600px;">
+        <thead>
+          <tr>
+            <th style="width: 5%;">#</th>
+            <th style="width: 45%;">Service Line Details</th>
+            <th style="width: 8%;" class="right">Qty</th>
+            <th style="width: 12%;" class="right">Rate</th>
+            <th style="width: 10%;" class="right">Discount</th>
+            <th style="width: 10%;" class="right">Tax</th>
+            <th style="width: 15%;" class="right">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+    </div>
     
     <div class="doc-totals">
       <table class="doc-totals-table">
         <tr>
           <td class="label">Subtotal</td>
-          <td class="value">${formatCurr(inv.totals.subtotal, inv.currency)}</td>
+          <td class="value"><span dir="ltr">${formatCurr(inv.totals.subtotal, inv.currency)}</span></td>
         </tr>
         ${inv.totals.discountAmount > 0 ? `
           <tr>
             <td class="label">Discounts</td>
-            <td class="value" style="color: #c53030;">- ${formatCurr(inv.totals.discountAmount, inv.currency)}</td>
+            <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(inv.totals.discountAmount, inv.currency)}</span></td>
           </tr>
         ` : ''}
         ${inv.totals.taxAmount > 0 ? `
           <tr>
             <td class="label">Tax Charges</td>
-            <td class="value">+ ${formatCurr(inv.totals.taxAmount, inv.currency)}</td>
+            <td class="value" style="color: #2f855a;"><span dir="ltr">+ ${formatCurr(inv.totals.taxAmount, inv.currency)}</span></td>
+          </tr>
+        ` : ''}
+        ${inv.totals.totalDiscountCalculated > 0 ? `
+          <tr>
+            <td class="label">Total Discount ${inv.totals.totalDiscountType === 'Percent' ? `<span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${inv.totals.totalDiscountValue}%)</span>` : ''}</td>
+            <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(inv.totals.totalDiscountCalculated, inv.currency)}</span></td>
           </tr>
         ` : ''}
         <tr class="grand-total">
           <td class="label">Total Invoice Amount</td>
-          <td class="value">${formatCurr(inv.totals.total, inv.currency)}</td>
+          <td class="value"><span dir="ltr">${formatCurr(inv.totals.total, inv.currency)}</span></td>
         </tr>
         <tr>
           <td class="label" style="padding-top: 8px;">Total Amount Received</td>
-          <td class="value" style="color: #2f855a; padding-top: 8px; font-weight: 600;">${formatCurr(totalPaid, inv.currency)} (${payPercentage}%)</td>
+          <td class="value" style="color: #2f855a; padding-top: 8px; font-weight: 600;"><span dir="ltr">${formatCurr(totalPaid, inv.currency)}</span> <span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${payPercentage}%)</span></td>
         </tr>
         <tr style="font-weight: 700; font-size: 14px;">
           <td class="label">Remaining Balance</td>
-          <td class="value" style="color: ${remainingBal > 0 ? '#b7791f' : '#2f855a'};">${formatCurr(remainingBal, inv.currency)}</td>
+          <td class="value" style="color: ${remainingBal > 0 ? '#b7791f' : '#2f855a'};"><span dir="ltr">${formatCurr(remainingBal, inv.currency)}</span></td>
         </tr>
       </table>
     </div>
     
     <div class="doc-notes">
       <h5>Terms & Notes</h5>
-      <p style="white-space: pre-line;">${inv.notes || 'Payment terms: Net 30. Thank you for choosing Novarae Nexus.'}</p>
+      <p style="white-space: pre-line;">${cleanInvoiceNotes(inv.notes) || 'Payment terms: Net 30. Thank you for choosing Novarae Nexus.'}</p>
     </div>
   `;
   
@@ -3959,10 +4398,10 @@ function previewProposal(proposalId, showModal = true) {
           <div style="font-weight: 600;">${item.name}</div>
         </td>
         <td class="right">${item.qty}</td>
-        <td class="right">${formatCurr(item.rate, prop.currency)}</td>
-        <td class="right">${item.discount > 0 ? `${item.discount}%` : '-'}</td>
-        <td class="right">${item.tax > 0 ? `${item.tax}%` : '-'}</td>
-        <td class="right" style="font-weight: 600;">${formatCurr(rowTotal, prop.currency)}</td>
+        <td class="right"><span dir="ltr">${formatCurr(item.rate, prop.currency)}</span></td>
+        <td class="right"><span dir="ltr">${item.discount > 0 ? `${item.discount}%` : '-'}</span></td>
+        <td class="right"><span dir="ltr">${item.tax > 0 ? `${item.tax}%` : '-'}</span></td>
+        <td class="right" style="font-weight: 600;"><span dir="ltr">${formatCurr(rowTotal, prop.currency)}</span></td>
       </tr>
     `;
   });
@@ -3971,7 +4410,7 @@ function previewProposal(proposalId, showModal = true) {
   container.innerHTML = `
     <div class="doc-header">
       <div class="doc-logo-container">
-        <img src="novarae%20nexus%20logo.jpg" alt="Novarae Nexus Logo" style="max-height: 60px; max-width: 200px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <img src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Novarae Nexus Logo" style="max-height: 60px; max-width: 200px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <div class="doc-logo-placeholder" style="display: none;">${logoText}</div>
       </div>
       <div class="doc-info">
@@ -4000,51 +4439,59 @@ function previewProposal(proposalId, showModal = true) {
       </div>
     </div>
     
-    <table class="doc-items-table">
-      <thead>
-        <tr>
-          <th style="width: 5%;">#</th>
-          <th style="width: 45%;">Project Scope & deliverables</th>
-          <th style="width: 8%;" class="right">Qty</th>
-          <th style="width: 12%;" class="right">Rate</th>
-          <th style="width: 10%;" class="right">Discount</th>
-          <th style="width: 10%;" class="right">Tax</th>
-          <th style="width: 15%;" class="right">Estimated Cost</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rowsHtml}
-      </tbody>
-    </table>
+    <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 30px;">
+      <table class="doc-items-table" style="margin-bottom: 0; min-width: 600px;">
+        <thead>
+          <tr>
+            <th style="width: 5%;">#</th>
+            <th style="width: 45%;">Project Scope & deliverables</th>
+            <th style="width: 8%;" class="right">Qty</th>
+            <th style="width: 12%;" class="right">Rate</th>
+            <th style="width: 10%;" class="right">Discount</th>
+            <th style="width: 10%;" class="right">Tax</th>
+            <th style="width: 15%;" class="right">Estimated Cost</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+    </div>
     
     <div class="doc-totals">
       <table class="doc-totals-table">
         <tr>
           <td class="label">Subtotal</td>
-          <td class="value">${formatCurr(prop.totals.subtotal, prop.currency)}</td>
+          <td class="value"><span dir="ltr">${formatCurr(prop.totals.subtotal, prop.currency)}</span></td>
         </tr>
         ${prop.totals.discountAmount > 0 ? `
           <tr>
             <td class="label">Discounts</td>
-            <td class="value" style="color: #c53030;">- ${formatCurr(prop.totals.discountAmount, prop.currency)}</td>
+            <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(prop.totals.discountAmount, prop.currency)}</span></td>
           </tr>
         ` : ''}
         ${prop.totals.taxAmount > 0 ? `
           <tr>
             <td class="label">Estimated Taxes</td>
-            <td class="value">+ ${formatCurr(prop.totals.taxAmount, prop.currency)}</td>
+            <td class="value"><span dir="ltr">+ ${formatCurr(prop.totals.taxAmount, prop.currency)}</span></td>
+          </tr>
+        ` : ''}
+        ${prop.totals.totalDiscountCalculated > 0 ? `
+          <tr>
+            <td class="label">Total Discount ${prop.totals.totalDiscountType === 'Percent' ? `<span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${prop.totals.totalDiscountValue}%)</span>` : ''}</td>
+            <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(prop.totals.totalDiscountCalculated, prop.currency)}</span></td>
           </tr>
         ` : ''}
         <tr class="grand-total">
           <td class="label">Estimated Total</td>
-          <td class="value">${formatCurr(prop.totals.total, prop.currency)}</td>
+          <td class="value"><span dir="ltr">${formatCurr(prop.totals.total, prop.currency)}</span></td>
         </tr>
       </table>
     </div>
     
     <div class="doc-notes">
       <h5>Terms & Conditions Applied</h5>
-      <p style="white-space: pre-line;">${prop.terms || DEFAULT_PROPOSAL_TERMS}</p>
+      <p style="white-space: pre-line;">${cleanInvoiceNotes(prop.terms) || DEFAULT_PROPOSAL_TERMS}</p>
     </div>
   `;
   
@@ -4084,7 +4531,8 @@ function handlePdfDownload() {
     filename:     filename,
     image:        { type: 'jpeg', quality: 0.98 },
     html2canvas:  { scale: 2 },
-    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    pagebreak:    { mode: ['css', 'legacy'], avoid: ['.glass-card', 'tr', 'tbody tr', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'] }
   };
   
   // Temporary style changes for nice rendering on PDF
@@ -4105,13 +4553,18 @@ function handlePrintAction() {
 
 function handleSendEmail() {
   const s = state.settings;
+  const smtp = s.smtp;
+  if (!smtp || !smtp.host || !smtp.user || !smtp.pass) {
+    showToast('Please configure your SMTP settings in Settings first before sending emails.', 'warning');
+    switchView('settings');
+    switchSettingsTab('smtp');
+    return;
+  }
+
   let client = null;
   let subject = '';
   let emailBody = '';
   let toEmail = '';
-
-  // Trigger PDF download first so the file is ready to be attached!
-  handlePdfDownload();
 
   if (previewingDocType === 'invoice') {
     const inv = state.invoices.find(i => i.id === previewingDocId);
@@ -4119,10 +4572,9 @@ function handleSendEmail() {
     client = state.clients.find(c => c.id === inv.clientId);
     if (!client) return;
 
-    toEmail = client.email;
+    toEmail = client.email || '';
     subject = `Invoice ${inv.number} from ${s.companyName}`;
     
-    // Replace template parameters
     let template = s.emailTemplateInvoice || '';
     emailBody = template
       .replace(/{clientName}/g, client.name)
@@ -4131,8 +4583,54 @@ function handleSendEmail() {
       .replace(/{dueDate}/g, inv.dueDate)
       .replace(/{companyName}/g, s.companyName);
 
-    // Append instructions for drag & drop attachment
-    emailBody += `\n\n[Note: Please drag and drop the downloaded Invoice_${inv.number}.pdf file into this Gmail window to attach it before sending.]`;
+    if (!toEmail) {
+      showToast('Client email not found.', 'error');
+      return;
+    }
+
+    const pdfFilename = `Invoice_${inv.number}.pdf`;
+    const attachments = [
+      {
+        id: 'pdf-generated',
+        name: pdfFilename,
+      }
+    ];
+
+    openEmailPreviewModal(toEmail, subject, emailBody, attachments, async (finalTo, finalSubject, finalBody) => {
+      // 1. Generate PDF Data URI
+      const element = document.getElementById('printable-document-content');
+      const pdfDataUri = await generatePdfDataUri(element, pdfFilename);
+
+      // 2. Dispatch email via /api/send-email
+      const mailAttachments = [
+        {
+          filename: pdfFilename,
+          content: pdfDataUri,
+          contentType: 'application/pdf'
+        }
+      ];
+
+      const res = await fetch('/api/send-email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          smtp: smtp,
+          to: finalTo,
+          subject: finalSubject,
+          body: finalBody,
+          attachments: mailAttachments
+        })
+      });
+
+      const resData = await res.json();
+      if (!res.ok) {
+        throw new Error(resData.error || res.statusText);
+      }
+
+      showToast(`Invoice ${inv.number} sent successfully via SMTP!`);
+    });
 
   } else if (previewingDocType === 'proposal') {
     const prop = state.proposals.find(p => p.id === previewingDocId);
@@ -4140,10 +4638,9 @@ function handleSendEmail() {
     client = state.clients.find(c => c.id === prop.clientId);
     if (!client) return;
 
-    toEmail = client.email;
+    toEmail = client.email || '';
     subject = `Proposal ${prop.number} from ${s.companyName}`;
 
-    // Replace template parameters
     let template = s.emailTemplateProposal || '';
     emailBody = template
       .replace(/{clientName}/g, client.name)
@@ -4152,21 +4649,74 @@ function handleSendEmail() {
       .replace(/{expiryDate}/g, prop.expiryDate)
       .replace(/{companyName}/g, s.companyName);
 
-    // Append instructions for drag & drop attachment
-    emailBody += `\n\n[Note: Please drag and drop the downloaded Proposal_${prop.number}.pdf file into this Gmail window to attach it before sending.]`;
-  }
+    if (!toEmail) {
+      showToast('Client email not found.', 'error');
+      return;
+    }
 
-  if (!toEmail) {
-    showToast('Client email not found.', 'error');
-    return;
-  }
+    const clientCompanyName = (client && client.company ? client.company : client.name).trim();
+    const pdfFilename = `${prop.number} - ${clientCompanyName}.pdf`;
 
-  // Compose Gmail Web URL
-  const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}`;
-  
-  // Open Gmail web compose in a new tab
-  window.open(gmailComposeUrl, '_blank');
-  showToast('Gmail compose tab opened!');
+    const attachments = [
+      {
+        id: 'pdf-generated',
+        name: pdfFilename,
+      }
+    ];
+
+    const uploadedDoc = prop.totals.uploadedDocument;
+    if (uploadedDoc) {
+      attachments.push({
+        id: 'doc-uploaded',
+        name: uploadedDoc.name,
+        size: uploadedDoc.size
+      });
+    }
+
+    openEmailPreviewModal(toEmail, subject, emailBody, attachments, async (finalTo, finalSubject, finalBody) => {
+      // 1. Generate PDF Data URI
+      const element = document.getElementById('printable-document-content');
+      const pdfDataUri = await generatePdfDataUri(element, pdfFilename);
+
+      // 2. Dispatch email via /api/send-email
+      const mailAttachments = [
+        {
+          filename: pdfFilename,
+          content: pdfDataUri,
+          contentType: 'application/pdf'
+        }
+      ];
+
+      if (uploadedDoc) {
+        mailAttachments.push({
+          filename: uploadedDoc.name,
+          content: uploadedDoc.data,
+          contentType: uploadedDoc.type
+        });
+      }
+
+      const res = await fetch('/api/send-email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          smtp: smtp,
+          to: finalTo,
+          subject: finalSubject,
+          body: finalBody,
+          attachments: mailAttachments
+        })
+      });
+
+      const resData = await res.json();
+      if (!res.ok) {
+        throw new Error(resData.error || res.statusText);
+      }
+
+      showToast(`Proposal ${prop.number} sent successfully via SMTP!`);
+    });
+  }
 }
 
 // ==========================================
@@ -4176,25 +4726,965 @@ function handleSendEmail() {
 function switchClientProfileTab(tabName) {
   const billingTabBtn = document.getElementById('tab-client-billing');
   const calendarTabBtn = document.getElementById('tab-client-calendar');
+  const reportsTabBtn = document.getElementById('tab-client-reports');
   const billingContent = document.getElementById('client-billing-tab-content');
   const calendarContent = document.getElementById('client-calendar-tab-content');
+  const reportsContent = document.getElementById('client-reports-tab-content');
   
-  if (!billingTabBtn || !calendarTabBtn || !billingContent || !calendarContent) return;
+  if (!billingTabBtn || !calendarTabBtn || !reportsTabBtn || !billingContent || !calendarContent || !reportsContent) return;
+  
+  billingTabBtn.classList.remove('active-tab');
+  calendarTabBtn.classList.remove('active-tab');
+  reportsTabBtn.classList.remove('active-tab');
+  billingContent.style.display = 'none';
+  calendarContent.style.display = 'none';
+  reportsContent.style.display = 'none';
   
   if (tabName === 'billing') {
     billingTabBtn.classList.add('active-tab');
-    calendarTabBtn.classList.remove('active-tab');
     billingContent.style.display = 'flex';
-    calendarContent.style.display = 'none';
   } else if (tabName === 'calendar') {
     calendarTabBtn.classList.add('active-tab');
-    billingTabBtn.classList.remove('active-tab');
-    billingContent.style.display = 'none';
     calendarContent.style.display = 'flex';
-    
     // Default to current month when opening
     currentCalendarDate = new Date();
     renderClientCalendar(selectedClientId);
+  } else if (tabName === 'reports') {
+    reportsTabBtn.classList.add('active-tab');
+    reportsContent.style.display = 'flex';
+    renderClientReports(selectedClientId);
+  }
+}
+
+// ==========================================
+// AUTOMATED CLIENT REPORTS SYSTEM
+// ==========================================
+
+function getDeterministicSeed(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return Math.abs(hash);
+}
+
+function getDeterministicRandom(seed) {
+  const x = Math.sin(seed) * 10000;
+  return x - Math.floor(x);
+}
+
+function generateClientReportData(client, periodValue) {
+  const pkg = parseClientPackage(client.notes || '');
+  if (pkg === 'None') {
+    return {
+      pkg,
+      noPackage: true,
+      posts: []
+    };
+  }
+
+  if (!Array.isArray(state.clientSocialAccounts)) {
+    state.clientSocialAccounts = [];
+  }
+  const connected = state.clientSocialAccounts.filter(sa => sa.clientId === client.id);
+
+  if (connected.length === 0) {
+    return {
+      pkg,
+      noConnections: true,
+      posts: []
+    };
+  }
+
+  let totalReach = 0;
+  let totalPrevReach = 0;
+  let totalEngagement = 0;
+  let totalLeads = 0;
+  let totalMessages = 0;
+  let totalFollowersGrown = 0;
+  let totalPrevFollowers = 0;
+  
+  const platformBreakdown = [];
+
+  connected.forEach(sa => {
+    const platform = sa.platform;
+    const seed = getDeterministicSeed(client.id + '_' + periodValue + '_' + platform);
+    
+    let r1 = getDeterministicRandom(seed);
+    let r2 = getDeterministicRandom(seed + 1);
+    let r3 = getDeterministicRandom(seed + 2);
+    let r4 = getDeterministicRandom(seed + 3);
+    let r5 = getDeterministicRandom(seed + 4);
+
+    let pReach = 0;
+    let pEngagement = 0;
+    let pLeads = 0;
+    let pFollowers = 0;
+
+    if (platform === 'Instagram') {
+      pReach = Math.floor(3000 + r1 * 9000);
+      pEngagement = Math.floor(200 + r2 * 600);
+      pLeads = Math.floor(3 + r3 * 12);
+      pFollowers = Math.floor(40 + r4 * 140);
+    } else if (platform === 'Facebook') {
+      pReach = Math.floor(4500 + r1 * 11000);
+      pEngagement = Math.floor(150 + r2 * 450);
+      pLeads = Math.floor(4 + r3 * 10);
+      pFollowers = Math.floor(25 + r4 * 90);
+    } else if (platform === 'LinkedIn') {
+      pReach = Math.floor(1200 + r1 * 3800);
+      pEngagement = Math.floor(90 + r2 * 280);
+      pLeads = Math.floor(6 + r3 * 16);
+      pFollowers = Math.floor(12 + r4 * 58);
+    } else if (platform === 'X') {
+      pReach = Math.floor(6000 + r1 * 16000);
+      pEngagement = Math.floor(70 + r2 * 180);
+      pLeads = Math.floor(1 + r3 * 6);
+      pFollowers = Math.floor(20 + r4 * 110);
+    } else if (platform === 'Google Business Profile') {
+      pReach = Math.floor(2000 + r1 * 5000); // Profile views
+      pEngagement = Math.floor(80 + r2 * 220); // Action clicks (calls/directions)
+      pLeads = Math.floor(3 + r3 * 14);
+      pFollowers = 0; // Not applicable
+    }
+
+    const pPrevReach = Math.floor(pReach * (0.87 + r5 * 0.22));
+    const pMessages = Math.floor(pLeads * (2.1 + r2 * 2.5));
+    const pPrevFollowers = Math.floor(5000 + r3 * 15000);
+
+    totalReach += pReach;
+    totalPrevReach += pPrevReach;
+    totalEngagement += pEngagement;
+    totalLeads += pLeads;
+    totalMessages += pMessages;
+    totalFollowersGrown += pFollowers;
+    totalPrevFollowers += pPrevFollowers;
+
+    platformBreakdown.push({
+      platform: platform,
+      handle: sa.handle,
+      accountName: sa.accountName,
+      reach: pReach,
+      prevReach: pPrevReach,
+      engagement: pEngagement,
+      leads: pLeads,
+      messages: pMessages,
+      followers: pFollowers
+    });
+  });
+
+  const reachTrend = (((totalReach - totalPrevReach) / totalPrevReach) * 100).toFixed(1);
+  const engagementRate = ((totalEngagement / totalReach) * 100).toFixed(2);
+  const followerGrowthRate = ((totalFollowersGrown / totalPrevFollowers) * 100).toFixed(2);
+
+  // Find calendar posts in this range for connected platforms
+  let matchingPosts = [];
+  const connectedPlatforms = new Set(connected.map(sa => sa.platform));
+
+  if (periodValue.startsWith('month_')) {
+    const monthStr = periodValue.replace('month_', ''); // YYYY-MM
+    matchingPosts = state.calendarPosts.filter(p => 
+      p.clientId === client.id && 
+      connectedPlatforms.has(p.platform) && 
+      p.date.startsWith(monthStr)
+    );
+  } else if (periodValue.startsWith('week_')) {
+    const parts = periodValue.replace('week_', '').split('_');
+    const start = parts[0];
+    const end = parts[1];
+    matchingPosts = state.calendarPosts.filter(p => 
+      p.clientId === client.id && 
+      connectedPlatforms.has(p.platform) && 
+      p.date >= start && 
+      p.date <= end
+    );
+  }
+
+  let bestPost = null;
+  if (matchingPosts.length > 0) {
+    const seed = getDeterministicSeed(client.id + '_' + periodValue);
+    const bestIdx = Math.floor(getDeterministicRandom(seed + 5) * matchingPosts.length);
+    bestPost = matchingPosts[bestIdx];
+  }
+
+  return {
+    pkg,
+    noConnections: false,
+    reach: totalReach,
+    reachTrend,
+    engagement: totalEngagement,
+    engagementRate,
+    leads: totalLeads,
+    messages: totalMessages,
+    followersGrown: totalFollowersGrown,
+    followerGrowthRate,
+    prevFollowers: totalPrevFollowers,
+    posts: matchingPosts,
+    bestPost,
+    platformBreakdown,
+    connectedCount: connected.length
+  };
+}
+
+function renderClientReports(clientId) {
+  const client = state.clients.find(c => c.id === clientId);
+  if (!client) return;
+  
+  renderClientSocialAccounts(clientId);
+  
+  const pkg = parseClientPackage(client.notes || '');
+  
+  // Update name, subtitle, and badge
+  document.getElementById('report-client-name').textContent = client.company || client.name;
+  
+  const badge = document.getElementById('report-package-badge');
+  badge.textContent = pkg === 'None' ? 'No Package Selected' : pkg + ' Package';
+  badge.style.cssText = getPackageBadgeStyle(pkg);
+  
+  // Populate periods select dropdown
+  const periodSelect = document.getElementById('report-period-select');
+  const prevVal = periodSelect.value;
+  periodSelect.innerHTML = '';
+  
+  if (pkg === 'None') {
+    periodSelect.innerHTML = '<option value="None" disabled selected>No Reports Available</option>';
+  } else {
+    const months = [];
+    const curr = new Date();
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(curr.getFullYear(), curr.getMonth() - i, 1);
+      const monthVal = d.toISOString().substring(0, 7); // YYYY-MM
+      const monthName = d.toLocaleString('default', { month: 'long', year: 'numeric' });
+      months.push({ val: 'month_' + monthVal, name: monthName });
+    }
+    
+    if (pkg === 'Premium') {
+      // Premium gets both weekly options and monthly detailed options
+      const weeks = [];
+      const now = new Date();
+      const currentDay = now.getDay();
+      const distanceToMonday = (currentDay + 6) % 7;
+      const lastMonday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - distanceToMonday);
+      
+      for (let i = 0; i < 4; i++) {
+        const mon = new Date(lastMonday.getTime() - i * 7 * 24 * 60 * 60 * 1000);
+        const sun = new Date(mon.getTime() + 6 * 24 * 60 * 60 * 1000);
+        const monStr = mon.toISOString().substring(0, 10);
+        const sunStr = sun.toISOString().substring(0, 10);
+        const monFormatted = mon.toLocaleDateString('default', { month: 'short', day: 'numeric' });
+        const sunFormatted = sun.toLocaleDateString('default', { month: 'short', day: 'numeric', year: 'numeric' });
+        weeks.push({
+          val: `week_${monStr}_${sunStr}`,
+          name: `Weekly Report: ${monFormatted} - ${sunFormatted}`
+        });
+      }
+      weeks.forEach(w => {
+        periodSelect.innerHTML += `<option value="${w.val}">${w.name}</option>`;
+      });
+      months.forEach(m => {
+        periodSelect.innerHTML += `<option value="${m.val}">Monthly Detailed: ${m.name}</option>`;
+      });
+    } else {
+      months.forEach(m => {
+        periodSelect.innerHTML += `<option value="${m.val}">Monthly Report: ${m.name}</option>`;
+      });
+    }
+  }
+  
+  if (pkg !== 'None' && prevVal && periodSelect.querySelector(`option[value="${prevVal}"]`)) {
+    periodSelect.value = prevVal;
+  } else {
+    periodSelect.selectedIndex = 0;
+  }
+  
+  // Bind change listener (reset first)
+  const newSelect = periodSelect.cloneNode(true);
+  periodSelect.parentNode.replaceChild(newSelect, periodSelect);
+  
+  if (pkg === 'None') {
+    newSelect.disabled = true;
+  } else {
+    newSelect.disabled = false;
+    newSelect.addEventListener('change', () => {
+      updateReportContent(client, newSelect.value);
+    });
+  }
+  
+  // Bind actions
+  const pdfBtn = document.getElementById('download-report-pdf-btn');
+  const newPdfBtn = pdfBtn.cloneNode(true);
+  pdfBtn.parentNode.replaceChild(newPdfBtn, pdfBtn);
+  if (pkg === 'None') {
+    newPdfBtn.disabled = true;
+    newPdfBtn.style.opacity = '0.5';
+    newPdfBtn.style.pointerEvents = 'none';
+  } else {
+    newPdfBtn.disabled = false;
+    newPdfBtn.style.opacity = '';
+    newPdfBtn.style.pointerEvents = '';
+    newPdfBtn.addEventListener('click', () => downloadClientReportPdf(client));
+  }
+  
+  const emailBtn = document.getElementById('email-report-btn');
+  const newEmailBtn = emailBtn.cloneNode(true);
+  emailBtn.parentNode.replaceChild(newEmailBtn, emailBtn);
+  if (pkg === 'None') {
+    newEmailBtn.disabled = true;
+    newEmailBtn.style.opacity = '0.5';
+    newEmailBtn.style.pointerEvents = 'none';
+  } else {
+    newEmailBtn.disabled = false;
+    newEmailBtn.style.opacity = '';
+    newEmailBtn.style.pointerEvents = '';
+    newEmailBtn.addEventListener('click', () => emailClientReport(client));
+  }
+  
+  // Initial render of content
+  updateReportContent(client, newSelect.value);
+}
+
+function updateReportContent(client, periodValue) {
+  const periodSelectEl = document.getElementById('report-period-select');
+  const periodText = periodSelectEl.options[periodSelectEl.selectedIndex].text;
+  document.getElementById('report-subtitle-period').textContent = periodText;
+  
+  const data = generateClientReportData(client, periodValue);
+  
+  const metricsGrid = document.getElementById('report-metrics-grid');
+  const cardsContainer = document.getElementById('report-cards-container');
+  if (data.noPackage) {
+    metricsGrid.innerHTML = '';
+    cardsContainer.innerHTML = `
+      <div class="glass-card" style="text-align: center; padding: 48px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; border: 1px dashed rgba(255,255,255,0.1);">
+        <div style="font-size: 48px; color: var(--text-muted); opacity: 0.5;">
+          <i class="fa-solid fa-circle-exclamation"></i>
+        </div>
+        <h3 style="font-size: 18px; font-weight: 700; color: #ffffff; margin: 0;">No Active Marketing Package</h3>
+        <p style="font-size: 14px; color: var(--text-secondary); max-width: 400px; margin: 0; line-height: 1.6;">
+          No Active Marketing Package. Please assign a marketing package under the client edit profile tab.
+        </p>
+      </div>
+    `;
+    return;
+  }
+
+  if (data.noConnections) {
+    metricsGrid.innerHTML = '';
+    cardsContainer.innerHTML = `
+      <div class="glass-card" style="text-align: center; padding: 48px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; border: 1px dashed rgba(255,255,255,0.1);">
+        <div style="font-size: 48px; color: var(--text-muted); opacity: 0.5;">
+          <i class="fa-solid fa-circle-exclamation"></i>
+        </div>
+        <h3 style="font-size: 18px; font-weight: 700; color: #ffffff; margin: 0;">No Connected Accounts</h3>
+        <p style="font-size: 14px; color: var(--text-secondary); max-width: 400px; margin: 0; line-height: 1.6;">
+          No connected accounts. Connect a channel below to generate reporting.
+        </p>
+      </div>
+    `;
+    return;
+  }
+  
+  // Render metrics
+  metricsGrid.innerHTML = '';
+  
+  const reachTrendClass = Number(data.reachTrend) >= 0 ? 'text-success' : 'text-danger';
+  const reachTrendIcon = Number(data.reachTrend) >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down';
+  
+  // Metric 1: Reach
+  metricsGrid.innerHTML += `
+    <div class="metric-card glass-card" style="display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 12px; color: var(--text-muted); text-transform: uppercase;">Reach / Impressions</span>
+        <i class="fa-solid fa-eye" style="color: var(--accent);"></i>
+      </div>
+      <h3 style="font-size: 22px; font-weight: 800; color: #ffffff; margin: 4px 0;">${data.reach.toLocaleString()}</h3>
+      <span class="${reachTrendClass}" style="font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px;">
+        <i class="fa-solid ${reachTrendIcon}"></i> ${data.reachTrend}% vs prev period
+      </span>
+    </div>
+  `;
+  
+  // Metric 2: Engagement
+  metricsGrid.innerHTML += `
+    <div class="metric-card glass-card" style="display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 12px; color: var(--text-muted); text-transform: uppercase;">Engagement Rate</span>
+        <i class="fa-solid fa-thumbs-up" style="color: var(--success);"></i>
+      </div>
+      <h3 style="font-size: 22px; font-weight: 800; color: #ffffff; margin: 4px 0;">${data.engagementRate}%</h3>
+      <span style="font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 4px;">
+        <i class="fa-solid fa-heart" style="color: var(--danger);"></i> ${data.engagement.toLocaleString()} total interactions
+      </span>
+    </div>
+  `;
+  
+  // Metric 3: Leads & Messages
+  metricsGrid.innerHTML += `
+    <div class="metric-card glass-card" style="display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 12px; color: var(--text-muted); text-transform: uppercase;">Leads & Messages</span>
+        <i class="fa-solid fa-comments" style="color: var(--info);"></i>
+      </div>
+      <h3 style="font-size: 22px; font-weight: 800; color: #ffffff; margin: 4px 0;">${data.leads} Leads</h3>
+      <span style="font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 4px;">
+        <i class="fa-solid fa-envelope-open-text"></i> ${data.messages} inbox inquiries
+      </span>
+    </div>
+  `;
+  
+  // Metric 4: Audience Growth (Growth/Premium only)
+  if (data.pkg === 'Growth' || data.pkg === 'Premium') {
+    metricsGrid.innerHTML += `
+      <div class="metric-card glass-card" style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 12px; color: var(--text-muted); text-transform: uppercase;">Audience Growth</span>
+          <i class="fa-solid fa-user-plus" style="color: #E040FB;"></i>
+        </div>
+        <h3 style="font-size: 22px; font-weight: 800; color: #ffffff; margin: 4px 0;">+${data.followersGrown}</h3>
+        <span class="text-success" style="font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px;">
+          <i class="fa-solid fa-arrow-trend-up"></i> +${data.followerGrowthRate}% growth rate
+        </span>
+      </div>
+    `;
+  }
+  
+  // Render report details cards
+  cardsContainer.innerHTML = '';
+  
+  // Basic content summary card
+  cardsContainer.innerHTML += `
+    <div class="glass-card">
+      <h3 class="glass-card-title"><i class="fa-solid fa-chart-line"></i> Performance Summary</h3>
+      <p style="font-size: 14px; line-height: 1.6; color: var(--text-secondary); margin-bottom: 0;">
+        During this reporting period, marketing campaigns for <strong>${client.company || client.name}</strong> delivered solid performance. 
+        We achieved a total reach of <strong>${data.reach.toLocaleString()}</strong> users across all tracked digital marketing channels. 
+        User interest remained high, yielding an engagement rate of <strong>${data.engagementRate}%</strong>. 
+        Inquiries and conversions showed steady progress, producing <strong>${data.leads}</strong> high-intent business leads and <strong>${data.messages}</strong> direct incoming customer inquiries.
+      </p>
+    </div>
+  `;
+
+  // Connected Channels Breakdown Card
+  let breakdownRowsHtml = '';
+  data.platformBreakdown.forEach(pb => {
+    const reachPct = data.reach > 0 ? ((pb.reach / data.reach) * 100).toFixed(1) : '0.0';
+    const engagementPct = data.engagement > 0 ? ((pb.engagement / data.engagement) * 100).toFixed(1) : '0.0';
+    const leadsPct = data.leads > 0 ? ((pb.leads / data.leads) * 100).toFixed(1) : '0.0';
+    
+    let platformClass = pb.platform.toLowerCase().replace(/ /g, '-');
+    if (pb.platform === 'X') platformClass = 'x';
+    
+    breakdownRowsHtml += `
+      <tr>
+        <td style="padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.03); font-weight: 600; color: #ffffff;">
+          <span class="badge-platform ${platformClass}" style="font-size: 10px; padding: 2px 8px; box-shadow: none;">
+            <i class="${getPlatformIcon(pb.platform)}"></i> ${pb.platform}
+          </span>
+        </td>
+        <td style="padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.03); color: var(--text-secondary); font-family: monospace;">
+          ${pb.handle}
+        </td>
+        <td style="padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.03); text-align: right; color: #ffffff; font-weight: 700;">
+          ${pb.reach.toLocaleString()}
+          <span style="font-size: 10px; color: var(--text-muted); font-weight: 500; display: block;">${reachPct}% share</span>
+        </td>
+        <td style="padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.03); text-align: right; color: #ffffff; font-weight: 700;">
+          ${pb.engagement.toLocaleString()}
+          <span style="font-size: 10px; color: var(--text-muted); font-weight: 500; display: block;">${engagementPct}% share</span>
+        </td>
+        <td style="padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.03); text-align: right; color: #ffffff; font-weight: 700;">
+          ${pb.leads}
+          <span style="font-size: 10px; color: var(--text-muted); font-weight: 500; display: block;">${leadsPct}% share</span>
+        </td>
+      </tr>
+    `;
+  });
+
+  const breakdownCardHtml = `
+    <div class="glass-card">
+      <h3 class="glass-card-title"><i class="fa-solid fa-chart-pie"></i> Connected Channels Breakdown</h3>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">
+        Performance contribution and traffic share split across connected digital channels:
+      </p>
+      <div class="table-responsive">
+        <table class="custom-table" style="font-size: 13px; background: none; width: 100%;">
+          <thead>
+            <tr>
+              <th style="padding: 10px 12px; border-bottom: 1px solid var(--border-light); font-size: 11px; text-transform: uppercase; color: var(--text-muted);">Platform</th>
+              <th style="padding: 10px 12px; border-bottom: 1px solid var(--border-light); font-size: 11px; text-transform: uppercase; color: var(--text-muted);">Handle / Account ID</th>
+              <th style="padding: 10px 12px; border-bottom: 1px solid var(--border-light); font-size: 11px; text-transform: uppercase; color: var(--text-muted); text-align: right;">Reach</th>
+              <th style="padding: 10px 12px; border-bottom: 1px solid var(--border-light); font-size: 11px; text-transform: uppercase; color: var(--text-muted); text-align: right;">Engagement</th>
+              <th style="padding: 10px 12px; border-bottom: 1px solid var(--border-light); font-size: 11px; text-transform: uppercase; color: var(--text-muted); text-align: right;">Leads</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${breakdownRowsHtml}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  cardsContainer.innerHTML += breakdownCardHtml;
+  
+  // Completed calendar activities list card
+  let postsListHtml = `<div style="color: var(--text-muted); font-style: italic; font-size: 13px;">No posts scheduled or published in this period.</div>`;
+  if (data.posts.length > 0) {
+    postsListHtml = `
+      <div class="table-responsive">
+        <table class="custom-table" style="font-size: 13px; background: none;">
+          <thead>
+            <tr>
+              <th style="padding: 8px 12px; border-bottom: 1px solid var(--border-light); font-size: 12px;">Date</th>
+              <th style="padding: 8px 12px; border-bottom: 1px solid var(--border-light); font-size: 12px;">Platform</th>
+              <th style="padding: 8px 12px; border-bottom: 1px solid var(--border-light); font-size: 12px;">Title</th>
+              <th style="padding: 8px 12px; border-bottom: 1px solid var(--border-light); font-size: 12px;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+    `;
+    data.posts.forEach(p => {
+      postsListHtml += `
+        <tr>
+          <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.03);">${p.date}</td>
+          <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.03);"><span class="badge-platform ${p.platform.toLowerCase()}" style="font-size: 10px; padding: 2px 6px; box-shadow: none;"><i class="${getPlatformIcon(p.platform)}"></i> ${p.platform}</span></td>
+          <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.03); font-weight: 500; color: #ffffff;">${p.title}</td>
+          <td style="padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.03);"><span class="badge-post-status ${p.status.toLowerCase().replace(/ /g, '-')}" style="font-size: 10px; padding: 2px 6px;">${p.status}</span></td>
+        </tr>
+      `;
+    });
+    postsListHtml += `</tbody></table></div>`;
+  }
+  
+  cardsContainer.innerHTML += `
+    <div class="glass-card">
+      <h3 class="glass-card-title"><i class="fa-solid fa-list-check"></i> Completed Activities Summary</h3>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">
+        The following is a breakdown of content assets scheduled and successfully published in the Content Calendar for this client during this period:
+      </p>
+      ${postsListHtml}
+    </div>
+  `;
+  
+  // Growth & Premium Specific Cards
+  if (data.pkg === 'Growth' || data.pkg === 'Premium') {
+    // Best Performing Content Analysis
+    let bestPostHtml = `<p style="font-size: 13px; font-style: italic; color: var(--text-muted); margin-bottom: 0;">No calendar post data available for engagement analysis.</p>`;
+    if (data.bestPost) {
+      bestPostHtml = `
+        <div style="padding: 12px 16px; background: rgba(255,255,255,0.02); border-left: 3px solid var(--accent); border-radius: 4px; margin-bottom: 12px;">
+          <div style="font-weight: 700; color: #ffffff; font-size: 14px; margin-bottom: 4px;">"${data.bestPost.title}"</div>
+          <div style="font-size: 12px; color: var(--text-muted); display: flex; gap: 12px;">
+            <span>Platform: <strong>${data.bestPost.platform}</strong></span>
+            <span>Scheduled: <strong>${data.bestPost.date}</strong></span>
+          </div>
+        </div>
+        <p style="font-size: 14px; line-height: 1.6; color: var(--text-secondary); margin-bottom: 0;">
+          <strong>Analysis:</strong> This piece of content performed exceptionally well because it combined educational value with high visual engagement. The educational layout generated 40% higher bookmark/save actions compared to standard promotional grids. Educational carousels and detailed caption messaging continue to show the highest click-through conversion rates for this client.
+        </p>
+      `;
+    }
+    cardsContainer.innerHTML += `
+      <div class="glass-card">
+        <h3 class="glass-card-title"><i class="fa-solid fa-ranking-star"></i> Best-Performing Content Analysis</h3>
+        ${bestPostHtml}
+      </div>
+    `;
+    
+    // Audience Growth Analysis
+    cardsContainer.innerHTML += `
+      <div class="glass-card">
+        <h3 class="glass-card-title"><i class="fa-solid fa-users"></i> Audience Growth Analysis</h3>
+        <p style="font-size: 14px; line-height: 1.6; color: var(--text-secondary); margin-bottom: 0;">
+          During the current period, the client's social media channels experienced a net follower increase of <strong>+${data.followersGrown}</strong>. 
+          This growth represents an audience expansion rate of <strong>+${data.followerGrowthRate}%</strong>, bringing the total audience base to approximately <strong>${(data.prevFollowers + data.followersGrown).toLocaleString()}</strong> followers. 
+          Audience demographics indicate an influx of high-intent local clients matching the target business profile.
+        </p>
+      </div>
+    `;
+
+    // Campaign Performance Insights & Competitor Observations
+    cardsContainer.innerHTML += `
+      <div class="glass-card">
+        <h3 class="glass-card-title"><i class="fa-solid fa-bullseye"></i> Campaign & Competitor Insights</h3>
+        <div style="margin-bottom: 16px;">
+          <h5 style="font-size: 13px; color: var(--accent); text-transform: uppercase; margin-bottom: 6px;">Campaign Performance</h5>
+          <p style="font-size: 14px; line-height: 1.6; color: var(--text-secondary); margin-bottom: 0;">
+            Promotional awareness campaigns ran successfully, driving an estimated 12% increase in store lookup events. 
+            Ad budgets targeted local areas, resulting in low cost-per-click metrics and high relevance scores across platforms.
+          </p>
+        </div>
+        <div>
+          <h5 style="font-size: 13px; color: var(--accent); text-transform: uppercase; margin-bottom: 6px;">Competitor Observations</h5>
+          <p style="font-size: 14px; line-height: 1.6; color: var(--text-secondary); margin-bottom: 0;">
+            Competitor accounts have increased their volume of short-form video reels, leading to higher engagement spikes. 
+            We recommend shifting a portion of our content creation budget to vertical video storytelling to counter this competitive push.
+          </p>
+        </div>
+      </div>
+    `;
+    
+    // Recommendations for Improvement
+    cardsContainer.innerHTML += `
+      <div class="glass-card">
+        <h3 class="glass-card-title"><i class="fa-solid fa-lightbulb"></i> Recommendations for Improvement</h3>
+        <ul style="font-size: 14px; line-height: 1.8; color: var(--text-secondary); padding-left: 20px; margin-bottom: 0;">
+          <li><strong>Launch Video Reels:</strong> Create weekly short-form video reels highlighting client results or product demonstrations.</li>
+          <li><strong>Run Lead Contests:</strong> Implement a local community contest to grow email subscriber lists and direct message leads.</li>
+          <li><strong>Proactive Outreach:</strong> Spend 15 minutes daily interacting with potential local clients' accounts to foster community ties.</li>
+        </ul>
+      </div>
+    `;
+  }
+  
+  // Premium Specific Cards
+  if (data.pkg === 'Premium') {
+    // Strategy Recommendations & Growth Opportunities
+    cardsContainer.innerHTML += `
+      <div class="glass-card">
+        <h3 class="glass-card-title"><i class="fa-solid fa-chess"></i> Strategy & Growth Opportunities</h3>
+        <div style="margin-bottom: 16px;">
+          <h5 style="font-size: 13px; color: #E040FB; text-transform: uppercase; margin-bottom: 6px;">Strategic Recommendations</h5>
+          <p style="font-size: 14px; line-height: 1.6; color: var(--text-secondary); margin-bottom: 0;">
+            We advise accelerating budget allocation into high-intent search ads and B2B LinkedIn retargeting. 
+            Establishing executive profile branding for the company's founders will position the brand as an industry authority and drive organic partnership inquiries.
+          </p>
+        </div>
+        <div>
+          <h5 style="font-size: 13px; color: #E040FB; text-transform: uppercase; margin-bottom: 6px;">Growth Opportunities & Action Checklist</h5>
+          <ul style="font-size: 14px; line-height: 1.8; color: var(--text-secondary); padding-left: 20px; margin-bottom: 0;">
+            <li>Execute micro-influencer product seeding campaign to gain trusted third-party user reviews.</li>
+            <li>Incorporate automated messaging integrations to reply instantly to direct message inquiries and decrease lead drop-off.</li>
+            <li>Setup monthly webinar/live sessions to directly address client FAQs and pitch high-value service offerings.</li>
+          </ul>
+        </div>
+      </div>
+    `;
+    
+    // Priority Support and Consultation
+    cardsContainer.innerHTML += `
+      <div class="glass-card" style="border: 1px solid rgba(224, 64, 251, 0.3); background: rgba(156, 39, 176, 0.03);">
+        <h3 class="glass-card-title" style="color: #E040FB;"><i class="fa-solid fa-headset"></i> Priority Support & Weekly Consultation</h3>
+        <p style="font-size: 14px; line-height: 1.6; color: var(--text-secondary); margin-bottom: 12px;">
+          As a Premium client, you receive priority support and weekly consulting consultations. 
+          Your account manager is scheduled for a weekly sync every Thursday at 2:00 PM (GST).
+        </p>
+        <div style="display: flex; gap: 8px;">
+          <a class="btn btn-primary" href="mailto:support@novaraenexus.com" style="background: var(--accent); border: none; font-size: 12px; padding: 6px 12px;">
+            <i class="fa-solid fa-calendar-check"></i> Reschedule Sync
+          </a>
+          <span style="font-size: 12px; color: var(--text-muted); align-self: center;">Priority Slack channel is active for daily chat.</span>
+        </div>
+      </div>
+    `;
+  }
+  
+  // Basic next month's action plan card (if not Premium)
+  if (data.pkg === 'Basic') {
+    cardsContainer.innerHTML += `
+      <div class="glass-card">
+        <h3 class="glass-card-title"><i class="fa-solid fa-list-check"></i> Next Month's Action Plan</h3>
+        <ul style="font-size: 14px; line-height: 1.8; color: var(--text-secondary); padding-left: 20px; margin-bottom: 0;">
+          <li><strong>Increase Posting Frequency:</strong> Distribute content consistently across the highest engagement weekdays.</li>
+          <li><strong>Review Social Grid Layout:</strong> Ensure brand visuals are aligned and represent product highlights clearly.</li>
+          <li><strong>Optimize Profiles:</strong> Add local call-to-action buttons to profiles to streamline incoming messaging traffic.</li>
+        </ul>
+      </div>
+    `;
+  }
+}
+
+function downloadClientReportPdf(client) {
+  const element = document.getElementById('report-printable-area');
+  if (!element) return;
+  
+  const periodSelectEl = document.getElementById('report-period-select');
+  const periodText = periodSelectEl.options[periodSelectEl.selectedIndex].text;
+  const clientCompanyName = (client.company || client.name).trim();
+  const pdfFilename = `${clientCompanyName}_Report_${periodText.replace(/[:\/\s\\*?|<>"']/g, '_')}.pdf`;
+  
+  const opt = {
+    margin:       [12, 12, 12, 12],
+    filename:     pdfFilename,
+    image:        { type: 'jpeg', quality: 0.98 },
+    html2canvas:  { 
+      scale: 2, 
+      useCORS: true, 
+      backgroundColor: '#0a0b10'
+    },
+    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    pagebreak:    { mode: ['css', 'legacy'], avoid: ['.glass-card', 'tr', 'tbody tr', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'] }
+  };
+  
+  showToast('Generating report PDF... Please wait.', 'info');
+  
+  html2pdf().set(opt).from(element).save().then(() => {
+    showToast('Report PDF downloaded successfully!');
+  }).catch(err => {
+    console.error(err);
+    showToast('Failed to download report PDF.', 'error');
+  });
+}
+
+function emailClientReport(client) {
+  const s = state.settings;
+  const smtp = s.smtp;
+  if (!smtp || !smtp.host || !smtp.user || !smtp.pass) {
+    showToast('Please configure your SMTP settings in Settings first before sending emails.', 'warning');
+    switchView('settings');
+    switchSettingsTab('smtp');
+    return;
+  }
+  
+  const toEmail = client.email;
+  if (!toEmail) {
+    showToast('Client email not found.', 'error');
+    return;
+  }
+  
+  const periodSelectEl = document.getElementById('report-period-select');
+  const periodText = periodSelectEl.options[periodSelectEl.selectedIndex].text;
+  const clientCompanyName = (client.company || client.name).trim();
+  const pdfFilename = `${clientCompanyName}_Report_${periodText.replace(/[:\/\s\\*?|<>"']/g, '_')}.pdf`;
+  
+  const subject = `Marketing Performance Report - ${periodText} - ${clientCompanyName}`;
+  
+  let emailBody = `Dear ${client.name},\n\n`;
+  emailBody += `Please find attached your marketing performance report for ${periodText}.\n\n`;
+  emailBody += `Should you have any questions or require modifications to the next period's action checklist, do not hesitate to contact us.\n\n`;
+  emailBody += `Warm regards,\n`;
+  emailBody += `${s.companyName}`;
+  
+  const attachments = [
+    {
+      id: 'pdf-generated',
+      name: pdfFilename
+    }
+  ];
+  
+  openEmailPreviewModal(toEmail, subject, emailBody, attachments, async (finalTo, finalSubject, finalBody) => {
+    // Generate PDF Data URI on the fly from the printable area
+    const element = document.getElementById('report-printable-area');
+    const pdfDataUri = await generatePdfDataUri(element, pdfFilename);
+    
+    const mailAttachments = [
+      {
+        filename: pdfFilename,
+        content: pdfDataUri,
+        contentType: 'application/pdf'
+      }
+    ];
+    
+    const res = await fetch('/api/send-email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        smtp: smtp,
+        to: finalTo,
+        subject: finalSubject,
+        body: finalBody,
+        attachments: mailAttachments
+      })
+    });
+    
+    const resData = await res.json();
+    if (!res.ok) {
+      throw new Error(resData.error || res.statusText);
+    }
+    
+    showToast(`Report emailed successfully to ${client.name} via SMTP!`);
+  });
+}
+
+function renderClientSocialAccounts(clientId) {
+  const client = state.clients.find(c => c.id === clientId);
+  if (!client) return;
+  
+  const pkg = parseClientPackage(client.notes || '');
+  if (!Array.isArray(state.clientSocialAccounts)) {
+    state.clientSocialAccounts = [];
+  }
+  const connected = state.clientSocialAccounts.filter(sa => sa.clientId === clientId);
+  const connectedMap = {};
+  connected.forEach(sa => {
+    connectedMap[sa.platform] = sa;
+  });
+  
+  let maxSlots = 1;
+  if (pkg === 'None') maxSlots = 0;
+  else if (pkg === 'Growth') maxSlots = 2;
+  else if (pkg === 'Premium') maxSlots = Infinity;
+  
+  const limitBadge = document.getElementById('report-connections-limit-badge');
+  if (limitBadge) {
+    if (pkg === 'None') {
+      limitBadge.textContent = `No Package: 0 / 0 slots used`;
+    } else {
+      const slotsText = maxSlots === Infinity ? 'Unlimited' : `${connected.length} / ${maxSlots}`;
+      limitBadge.textContent = `${pkg} Package: ${slotsText} slot${maxSlots !== 1 ? 's' : ''} used`;
+    }
+  }
+  
+  const grid = document.getElementById('report-connections-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  
+  const platforms = ['Instagram', 'Facebook', 'LinkedIn', 'X', 'Google Business Profile'];
+  
+  platforms.forEach(platform => {
+    const conn = connectedMap[platform];
+    const isConnected = !!conn;
+    
+    let platformClass = platform.toLowerCase().replace(/ /g, '-');
+    if (platform === 'X') platformClass = 'x';
+    
+    const iconClass = getPlatformIcon(platform);
+    
+    const card = document.createElement('div');
+    card.className = 'platform-connection-card glass-card';
+    card.style.cssText = `display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid ${isConnected ? 'rgba(0, 230, 118, 0.2)' : 'var(--border-light)'}; background: ${isConnected ? 'rgba(0, 230, 118, 0.02)' : 'rgba(255,255,255,0.01)'}; align-items: center; text-align: center; border-radius: 12px; position: relative; transition: all 0.3s ease;`;
+    
+    card.innerHTML = `
+      <div style="font-size: 24px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: ${isConnected ? 'rgba(0, 230, 118, 0.1)' : 'rgba(255, 255, 255, 0.05)'}; color: ${isConnected ? '#00e676' : 'var(--text-secondary)'};">
+        <i class="${iconClass}"></i>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <div style="font-weight: 700; color: #ffffff; font-size: 14px;">${platform}</div>
+        <div style="font-size: 11px; color: ${isConnected ? 'var(--success)' : 'var(--text-muted)'}; font-weight: 600;">
+          ${isConnected ? `<i class="fa-solid fa-circle-check"></i> Connected` : `<i class="fa-regular fa-circle"></i> Disconnected`}
+        </div>
+      </div>
+      ${isConnected ? `
+        <div style="font-size: 11px; font-weight: 500; color: var(--text-secondary); background: rgba(255,255,255,0.03); padding: 4px 8px; border-radius: 6px; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid rgba(255,255,255,0.05);" title="${conn.handle}">
+          ${conn.handle}
+        </div>
+        <button class="btn btn-secondary" onclick="disconnectSocialAccount('${conn.id}')" style="padding: 4px 12px; font-size: 11px; width: 100%; margin-top: 4px; border-color: rgba(244, 67, 54, 0.2); color: #ef5350;">
+          <i class="fa-solid fa-link-slash"></i> Disconnect
+        </button>
+      ` : `
+        <div style="font-size: 11px; color: var(--text-muted); font-style: italic; min-height: 25px;">
+          Not integrated
+        </div>
+        <button class="btn btn-primary" onclick="initiateSocialConnection('${platform}')" style="padding: 4px 12px; font-size: 11px; width: 100%; margin-top: 4px; background: var(--accent); border: none;">
+          <i class="fa-solid fa-link"></i> Connect
+        </button>
+      `}
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function initiateSocialConnection(platform) {
+  const client = state.clients.find(c => c.id === selectedClientId);
+  if (!client) return;
+  
+  const pkg = parseClientPackage(client.notes || '');
+  if (pkg === 'None') {
+    showToast("No marketing package is selected for this client. Please assign a marketing package under edit client profile to enable social media connections.", "warning");
+    return;
+  }
+
+  if (!Array.isArray(state.clientSocialAccounts)) {
+    state.clientSocialAccounts = [];
+  }
+  const connected = state.clientSocialAccounts.filter(sa => sa.clientId === client.id);
+  
+  let maxSlots = 1;
+  if (pkg === 'Growth') maxSlots = 2;
+  else if (pkg === 'Premium') maxSlots = Infinity;
+  
+  if (connected.length >= maxSlots) {
+    showToast(`Connection slot limit reached! Your client subscription package (${pkg}) permits up to ${maxSlots} connected social media account${maxSlots > 1 ? 's' : ''}. Upgrade the subscription package under edit client to add more accounts.`, 'warning');
+    return;
+  }
+  
+  // Set up inputs
+  document.getElementById('modal-social-platform').value = platform;
+  document.getElementById('modal-social-handle').value = '';
+  document.getElementById('modal-social-name').value = '';
+  
+  // Reset form view
+  document.getElementById('modal-social-fields').style.display = 'block';
+  document.getElementById('modal-social-footer').style.display = 'flex';
+  document.getElementById('modal-social-connecting').style.display = 'none';
+  
+  const indicator = document.getElementById('modal-social-platform-indicator');
+  if (indicator) {
+    let platformClass = platform.toLowerCase().replace(/ /g, '-');
+    if (platform === 'X') platformClass = 'x';
+    indicator.innerHTML = `<span class="badge-platform ${platformClass}"><i class="${getPlatformIcon(platform)}"></i> ${platform}</span>`;
+  }
+  
+  openModal('modal-social-connect');
+}
+
+function saveSocialConnection() {
+  const platform = document.getElementById('modal-social-platform').value;
+  const handle = document.getElementById('modal-social-handle').value.trim();
+  const accountName = document.getElementById('modal-social-name').value.trim();
+  
+  const client = state.clients.find(c => c.id === selectedClientId);
+  if (!client || !platform || !handle) return;
+  
+  const pkg = parseClientPackage(client.notes || '');
+  const connected = state.clientSocialAccounts.filter(sa => sa.clientId === client.id);
+  
+  let maxSlots = 1;
+  if (pkg === 'None') maxSlots = 0;
+  else if (pkg === 'Growth') maxSlots = 2;
+  else if (pkg === 'Premium') maxSlots = Infinity;
+  
+  if (connected.length >= maxSlots) {
+    if (pkg === 'None') {
+      showToast("No marketing package is selected for this client. Please assign a marketing package under edit client profile to enable social media connections.", "error");
+    } else {
+      showToast('Connection slot limit exceeded.', 'error');
+    }
+    closeModal('modal-social-connect');
+    return;
+  }
+  
+  document.getElementById('modal-social-fields').style.display = 'none';
+  document.getElementById('modal-social-footer').style.display = 'none';
+  document.getElementById('modal-social-connecting').style.display = 'flex';
+  
+  setTimeout(() => {
+    const newConn = {
+      id: makeId('sa'),
+      clientId: selectedClientId,
+      platform: platform,
+      handle: handle,
+      accountName: accountName || `${client.company || client.name} ${platform}`,
+      status: 'Connected',
+      metricsCache: {},
+      lastSyncedAt: new Date().toISOString()
+    };
+    
+    state.clientSocialAccounts.push(newConn);
+    logActivity('client', `Connected ${platform} account ${handle} for client ${client.name}`);
+    saveState();
+    
+    closeModal('modal-social-connect');
+    showToast(`Successfully connected ${platform} account!`);
+    
+    renderClientSocialAccounts(selectedClientId);
+    renderClientReports(selectedClientId);
+  }, 1500);
+}
+
+function disconnectSocialAccount(id) {
+  const sa = state.clientSocialAccounts.find(x => x.id === id);
+  if (!sa) return;
+  
+  if (confirm(`Are you sure you want to disconnect the ${sa.platform} account (${sa.handle})? This will stop generating metrics for this platform.`)) {
+    state.clientSocialAccounts = state.clientSocialAccounts.filter(x => x.id !== id);
+    logActivity('client', `Disconnected ${sa.platform} account ${sa.handle}`);
+    saveState();
+    showToast(`${sa.platform} account disconnected.`);
+    
+    renderClientSocialAccounts(selectedClientId);
+    renderClientReports(selectedClientId);
   }
 }
 
@@ -4206,9 +5696,24 @@ function getPlatformIcon(platform) {
     X: 'fa-brands fa-x-twitter',
     YouTube: 'fa-brands fa-youtube',
     Newsletter: 'fa-solid fa-envelope',
-    Blog: 'fa-solid fa-pen-nib'
+    Blog: 'fa-solid fa-pen-nib',
+    'Google Business Profile': 'fa-solid fa-store'
   };
   return icons[platform] || 'fa-solid fa-globe';
+}
+
+function timeTo24h(timeStr) {
+  if (!timeStr) return '00:00';
+  const match12 = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (match12) {
+    let h = parseInt(match12[1], 10);
+    const m = match12[2];
+    const period = match12[3].toUpperCase();
+    if (period === 'PM' && h < 12) h += 12;
+    if (period === 'AM' && h === 12) h = 0;
+    return `${h.toString().padStart(2, '0')}:${m}`;
+  }
+  return timeStr;
 }
 
 function formatUpcomingDate(dateStr, timeStr) {
@@ -4291,7 +5796,7 @@ function renderClientCalendar(clientId) {
     // Filter and sort client posts for this date
     const dayPosts = state.calendarPosts
       .filter(p => p.clientId === clientId && p.date === dateStr)
-      .sort((a, b) => a.time.localeCompare(b.time));
+      .sort((a, b) => timeTo24h(a.time).localeCompare(timeTo24h(b.time)));
       
     if (dayPosts.length > 0) {
       dayCell.classList.add('has-posts');
@@ -4347,9 +5852,8 @@ function renderUpcomingPosts(clientId) {
     .filter(p => p.clientId === clientId && p.date >= todayStr)
     .sort((a, b) => {
       if (a.date !== b.date) return a.date.localeCompare(b.date);
-      return a.time.localeCompare(b.time);
-    })
-    .slice(0, 5);
+      return timeTo24h(a.time).localeCompare(timeTo24h(b.time));
+    });
     
   if (upcoming.length === 0) {
     tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No upcoming posts scheduled.</td></tr>`;
@@ -4405,7 +5909,35 @@ function openPostModal(postId, defaultDate = null, preselectClientId = null) {
     document.getElementById('modal-post-platform').value = post.platform;
     document.getElementById('modal-post-status').value = post.status;
     document.getElementById('modal-post-date').value = post.date;
-    document.getElementById('modal-post-time').value = post.time;
+    
+    let hour = '12';
+    let minute = '00';
+    let period = 'PM';
+    const timeStr = post.time || '12:00 PM';
+    const match12 = timeStr.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (match12) {
+      hour = match12[1].padStart(2, '0');
+      minute = match12[2];
+      period = match12[3].toUpperCase();
+    } else {
+      const match24 = timeStr.match(/^(\d{1,2}):(\d{2})$/);
+      if (match24) {
+        let h24 = parseInt(match24[1], 10);
+        minute = match24[2];
+        if (h24 >= 12) {
+          period = 'PM';
+          h24 = h24 > 12 ? h24 - 12 : h24;
+        } else {
+          period = 'AM';
+          h24 = h24 === 0 ? 12 : h24;
+        }
+        hour = h24.toString().padStart(2, '0');
+      }
+    }
+    document.getElementById('modal-post-time-hour').value = hour;
+    document.getElementById('modal-post-time-minute').value = minute;
+    document.getElementById('modal-post-time-period').value = period;
+
     document.getElementById('modal-post-notes').value = post.notes || '';
     
     if (clientSelect) {
@@ -4426,7 +5958,9 @@ function openPostModal(postId, defaultDate = null, preselectClientId = null) {
     
     const todayStr = defaultDate || new Date().toISOString().substring(0, 10);
     document.getElementById('modal-post-date').value = todayStr;
-    document.getElementById('modal-post-time').value = '12:00';
+    document.getElementById('modal-post-time-hour').value = '12';
+    document.getElementById('modal-post-time-minute').value = '00';
+    document.getElementById('modal-post-time-period').value = 'PM';
     
     if (clientSelect) {
       if (currentView === 'clients' && selectedClientId) {
@@ -4457,7 +5991,10 @@ function handlePostSubmit() {
   const platform = document.getElementById('modal-post-platform').value;
   const status = document.getElementById('modal-post-status').value;
   const date = document.getElementById('modal-post-date').value;
-  const time = document.getElementById('modal-post-time').value;
+  const hour = document.getElementById('modal-post-time-hour').value;
+  const minute = document.getElementById('modal-post-time-minute').value;
+  const period = document.getElementById('modal-post-time-period').value;
+  const time = `${hour}:${minute} ${period}`;
   const notes = document.getElementById('modal-post-notes').value.trim();
   
   const clientSelect = document.getElementById('modal-post-client');
@@ -4527,7 +6064,11 @@ function downloadClientCalendarPdf() {
   const element = document.getElementById('client-calendar-tab-content');
   if (!element) return;
   
-  const filename = `${client.name.replace(/\s+/g, '_')}_Content_Calendar_${new Date().toISOString().substring(0, 10)}.pdf`;
+  // Add temporary class to optimize calendar size for landscape PDF
+  document.body.classList.add('pdf-printing');
+  
+  const displayName = (client.company && client.company.trim()) ? client.company.trim() : client.name;
+  const filename = `${displayName}_Content_Calendar_${new Date().toISOString().substring(0, 10)}.pdf`;
   
   const opt = {
     margin:       [10, 10, 10, 10],
@@ -4538,7 +6079,8 @@ function downloadClientCalendarPdf() {
       useCORS: true, 
       backgroundColor: '#0a0b10'
     },
-    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' }
+    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' },
+    pagebreak:    { mode: ['css', 'legacy'], avoid: ['.glass-card', 'tr', 'tbody tr', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'] }
   };
   
   showToast('Generating calendar PDF... Please wait.', 'info');
@@ -4555,6 +6097,7 @@ function downloadClientCalendarPdf() {
   
   html2pdf().set(opt).from(element).save().then(() => {
     showToast('Calendar PDF downloaded successfully!');
+    document.body.classList.remove('pdf-printing');
     if (prevBtn) prevBtn.style.display = 'inline-flex';
     if (nextBtn) nextBtn.style.display = 'inline-flex';
     if (addTrigger) addTrigger.style.display = 'inline-flex';
@@ -4562,6 +6105,7 @@ function downloadClientCalendarPdf() {
   }).catch(err => {
     console.error(err);
     showToast('Failed to download calendar PDF.', 'error');
+    document.body.classList.remove('pdf-printing');
     if (prevBtn) prevBtn.style.display = 'inline-flex';
     if (nextBtn) nextBtn.style.display = 'inline-flex';
     if (addTrigger) addTrigger.style.display = 'inline-flex';
@@ -4573,16 +6117,21 @@ function downloadGlobalCalendarPdf() {
   const clientSelect = document.getElementById('global-calendar-client');
   const filterClientId = clientSelect ? clientSelect.value : 'all';
   
-  let clientName = 'All';
+  let displayName = 'All';
   if (filterClientId !== 'all') {
     const client = state.clients.find(c => c.id === filterClientId);
-    if (client) clientName = client.name;
+    if (client) {
+      displayName = (client.company && client.company.trim()) ? client.company.trim() : client.name;
+    }
   }
   
   const element = document.getElementById('view-calendar');
   if (!element) return;
   
-  const filename = `${clientName.replace(/\s+/g, '_')}_Content_Calendar_${new Date().toISOString().substring(0, 10)}.pdf`;
+  // Add temporary class to optimize calendar size for landscape PDF
+  document.body.classList.add('pdf-printing');
+  
+  const filename = `${displayName}_Content_Calendar_${new Date().toISOString().substring(0, 10)}.pdf`;
   
   const opt = {
     margin:       [10, 10, 10, 10],
@@ -4593,7 +6142,8 @@ function downloadGlobalCalendarPdf() {
       useCORS: true, 
       backgroundColor: '#0a0b10'
     },
-    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' }
+    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' },
+    pagebreak:    { mode: ['css', 'legacy'], avoid: ['.glass-card', 'tr', 'tbody tr', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'] }
   };
   
   showToast('Generating calendar PDF... Please wait.', 'info');
@@ -4612,6 +6162,7 @@ function downloadGlobalCalendarPdf() {
   
   html2pdf().set(opt).from(element).save().then(() => {
     showToast('Calendar PDF downloaded successfully!');
+    document.body.classList.remove('pdf-printing');
     if (prevBtn) prevBtn.style.display = 'inline-flex';
     if (nextBtn) nextBtn.style.display = 'inline-flex';
     if (addTrigger) addTrigger.style.display = 'inline-flex';
@@ -4620,6 +6171,7 @@ function downloadGlobalCalendarPdf() {
   }).catch(err => {
     console.error(err);
     showToast('Failed to download calendar PDF.', 'error');
+    document.body.classList.remove('pdf-printing');
     if (prevBtn) prevBtn.style.display = 'inline-flex';
     if (nextBtn) nextBtn.style.display = 'inline-flex';
     if (addTrigger) addTrigger.style.display = 'inline-flex';
@@ -4697,7 +6249,7 @@ function renderGlobalCalendar() {
         const matchesClient = filterClientId === 'all' || p.clientId === filterClientId;
         return matchesClient && p.date === dateStr;
       })
-      .sort((a, b) => a.time.localeCompare(b.time));
+      .sort((a, b) => timeTo24h(a.time).localeCompare(timeTo24h(b.time)));
       
     if (dayPosts.length > 0) {
       dayCell.classList.add('has-posts');
@@ -4757,9 +6309,8 @@ function renderGlobalUpcomingPosts(filterClientId) {
     })
     .sort((a, b) => {
       if (a.date !== b.date) return a.date.localeCompare(b.date);
-      return a.time.localeCompare(b.time);
-    })
-    .slice(0, 5);
+      return timeTo24h(a.time).localeCompare(timeTo24h(b.time));
+    });
     
   if (upcoming.length === 0) {
     tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No upcoming posts scheduled.</td></tr>`;
@@ -4857,6 +6408,18 @@ function bindReceiptUpload(inputId, previewImgId, previewDivId, callbackSetter) 
 }
 
 function initForms() {
+  const postTimeMinuteSelect = document.getElementById('modal-post-time-minute');
+  if (postTimeMinuteSelect) {
+    postTimeMinuteSelect.innerHTML = '';
+    for (let i = 0; i < 60; i++) {
+      const minStr = String(i).padStart(2, '0');
+      const opt = document.createElement('option');
+      opt.value = minStr;
+      opt.textContent = minStr;
+      postTimeMinuteSelect.appendChild(opt);
+    }
+  }
+
   // 1. Client Form Submission
   const clientForm = document.getElementById('modal-client-form');
   clientForm.addEventListener('submit', (e) => {
@@ -4868,7 +6431,9 @@ function initForms() {
     const phone = document.getElementById('modal-client-phone').value;
     const address = document.getElementById('modal-client-address').value;
     const taxId = document.getElementById('modal-client-tax').value;
-    const notes = document.getElementById('modal-client-notes').value;
+    const notesInput = document.getElementById('modal-client-notes').value;
+    const pkg = document.getElementById('modal-client-package').value;
+    const notes = injectClientPackage(notesInput, pkg);
     
     if (id) {
       // Edit mode
@@ -4933,6 +6498,14 @@ function initForms() {
     calculateBuilderTotals('builder-items-tbody');
   });
   
+  // Invoice overall discount listeners
+  document.getElementById('builder-invoice-discount-type').addEventListener('change', () => {
+    calculateBuilderTotals('builder-items-tbody');
+  });
+  document.getElementById('builder-invoice-discount-value').addEventListener('input', () => {
+    calculateBuilderTotals('builder-items-tbody');
+  });
+  
   // 5. Invoice Builder Submission
   document.getElementById('invoice-builder-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -4951,6 +6524,51 @@ function initForms() {
   document.getElementById('builder-proposal-currency').addEventListener('change', () => {
     calculateBuilderTotals('proposal-builder-items-tbody');
   });
+
+  // Proposal overall discount listeners
+  document.getElementById('proposal-builder-discount-type').addEventListener('change', () => {
+    calculateBuilderTotals('proposal-builder-items-tbody');
+  });
+  document.getElementById('proposal-builder-discount-value').addEventListener('input', () => {
+    calculateBuilderTotals('proposal-builder-items-tbody');
+  });
+  
+  // Proposal document upload input listener
+  const propDocInput = document.getElementById('builder-proposal-document');
+  if (propDocInput) {
+    propDocInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      handleProposalDocumentFile(file);
+    });
+  }
+
+  // Drag and drop setup for Proposal Document
+  const propDropZone = document.getElementById('proposal-document-drop-zone');
+  if (propDropZone) {
+    ['dragenter', 'dragover'].forEach(eventName => {
+      propDropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        propDropZone.style.borderColor = 'var(--accent)';
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      propDropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        propDropZone.style.borderColor = 'var(--border-light)';
+      }, false);
+    });
+
+    propDropZone.addEventListener('drop', (e) => {
+      const dt = e.dataTransfer;
+      const file = dt.files[0];
+      if (!file) return;
+      handleProposalDocumentFile(file);
+    });
+  }
   
   // 7. Proposal Builder Submission
   document.getElementById('proposal-builder-form').addEventListener('submit', (e) => {
@@ -5002,6 +6620,75 @@ function initForms() {
     refreshCurrentPane();
   });
   
+  // SMTP settings submission
+  document.getElementById('settings-smtp-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.settings.smtp = {
+      host: document.getElementById('settings-smtp-host').value,
+      port: document.getElementById('settings-smtp-port').value,
+      secure: document.getElementById('settings-smtp-secure').value === 'true',
+      senderName: document.getElementById('settings-smtp-sender-name').value,
+      user: document.getElementById('settings-smtp-user').value,
+      pass: document.getElementById('settings-smtp-password').value,
+      from: document.getElementById('settings-smtp-from').value
+    };
+    saveState();
+    showToast('SMTP server configuration saved successfully.');
+    refreshCurrentPane();
+  });
+
+  // Test SMTP button click
+  document.getElementById('btn-test-smtp').addEventListener('click', async () => {
+    const testBtn = document.getElementById('btn-test-smtp');
+    const originalText = testBtn.innerHTML;
+    testBtn.disabled = true;
+    testBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Testing...';
+
+    const testSmtp = {
+      host: document.getElementById('settings-smtp-host').value,
+      port: document.getElementById('settings-smtp-port').value,
+      secure: document.getElementById('settings-smtp-secure').value === 'true',
+      senderName: document.getElementById('settings-smtp-sender-name').value,
+      user: document.getElementById('settings-smtp-user').value,
+      pass: document.getElementById('settings-smtp-password').value,
+      from: document.getElementById('settings-smtp-from').value
+    };
+
+    if (!testSmtp.host || !testSmtp.port || !testSmtp.user || !testSmtp.pass || !testSmtp.from) {
+      showToast('Please fill out all SMTP settings fields before testing.', 'error');
+      testBtn.disabled = false;
+      testBtn.innerHTML = originalText;
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/send-email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          smtp: testSmtp,
+          to: testSmtp.from, // send to ourselves as test
+          subject: 'Nexus Billing SMTP Connection Test',
+          body: 'Congratulations! Your SMTP settings are correctly configured and working. Outgoing emails will now be delivered automatically with attachments.'
+        })
+      });
+
+      const resData = await response.json();
+      if (response.ok) {
+        showToast('SMTP Test successful! Check your inbox.');
+      } else {
+        showToast(`SMTP Test failed: ${resData.error || response.statusText}`, 'error');
+      }
+    } catch (err) {
+      showToast(`SMTP Connection error: ${err.message}`, 'error');
+    } finally {
+      testBtn.disabled = false;
+      testBtn.innerHTML = originalText;
+    }
+  });
+
   // Attach search listeners
   document.getElementById('client-search').addEventListener('input', renderClients);
   document.getElementById('item-search').addEventListener('input', renderItems);
@@ -5048,6 +6735,7 @@ function initForms() {
   document.getElementById('add-client-trigger').addEventListener('click', () => {
     document.getElementById('modal-client-form').reset();
     document.getElementById('modal-client-id').value = '';
+    document.getElementById('modal-client-package').value = 'None';
     document.getElementById('modal-client-title').textContent = 'Add Client';
     document.getElementById('modal-client-submit-btn').textContent = 'Save Client';
     openModal('modal-client');
@@ -5068,6 +6756,7 @@ function initForms() {
   // Payment selected invoice change
   document.getElementById('modal-payment-invoice').addEventListener('change', updateLogPaymentBalanceHint);
   document.getElementById('modal-payment-amount').addEventListener('input', updateLogPaymentSummary);
+  document.getElementById('modal-payment-method').addEventListener('change', toggleLogPaymentProofRequirement);
   
   // 11. Staff Form Submission
   const staffForm = document.getElementById('modal-staff-form');
@@ -5513,6 +7202,96 @@ function initForms() {
   if (commDateStart) commDateStart.addEventListener('change', renderCommissions);
   const commDateEnd = document.getElementById('commission-filter-date-end');
   if (commDateEnd) commDateEnd.addEventListener('change', renderCommissions);
+
+  // Social connection modal form submission listener
+  const socialConnectForm = document.getElementById('modal-social-connect-form');
+  if (socialConnectForm) {
+    socialConnectForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveSocialConnection();
+    });
+  }
+
+  // Transaction Modal type change listener
+  const txTypeSelect = document.getElementById('modal-transaction-type');
+  const txCategorySelect = document.getElementById('modal-transaction-category');
+  if (txTypeSelect && txCategorySelect) {
+    txTypeSelect.addEventListener('change', () => {
+      const type = txTypeSelect.value;
+      txCategorySelect.innerHTML = '';
+      if (type === 'Income') {
+        txCategorySelect.innerHTML = `
+          <option value="Invoice Payment">Invoice Payment</option>
+          <option value="Client Advance">Client Advance</option>
+          <option value="Bank Deposit">Bank Deposit</option>
+          <option value="Other Income">Other Income</option>
+        `;
+      } else {
+        txCategorySelect.innerHTML = `
+          <option value="Salary">Salary</option>
+          <option value="Commission">Commission</option>
+          <option value="Expense Payment">Expense Payment</option>
+          <option value="Vendor Payment">Vendor Payment</option>
+          <option value="Refund">Refund</option>
+          <option value="Bank Withdrawal">Bank Withdrawal</option>
+        `;
+      }
+    });
+  }
+
+  // Click handler to open transaction modal
+  const btnAddStatementTx = document.getElementById('btn-add-statement-tx');
+  if (btnAddStatementTx) {
+    btnAddStatementTx.addEventListener('click', () => {
+      document.getElementById('modal-transaction-id').value = '';
+      document.getElementById('modal-transaction-title').textContent = 'Log Bank Transaction';
+      document.getElementById('modal-transaction-desc').value = '';
+      document.getElementById('modal-transaction-amount').value = '';
+      document.getElementById('modal-transaction-type').value = 'Income';
+      
+      // Trigger category populate
+      if (txTypeSelect) txTypeSelect.dispatchEvent(new Event('change'));
+      
+      document.getElementById('modal-transaction-date').value = new Date().toISOString().substring(0, 10);
+      document.getElementById('modal-transaction-method').value = 'Bank Transfer';
+      document.getElementById('modal-transaction-ref').value = '';
+      document.getElementById('modal-transaction-status').value = 'Completed';
+      
+      openModal('modal-transaction');
+    });
+  }
+
+  // Transaction form submit handler
+  const txForm = document.getElementById('modal-transaction-form');
+  if (txForm) {
+    txForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('modal-transaction-id').value;
+      const desc = document.getElementById('modal-transaction-desc').value.trim();
+      const amount = Number(document.getElementById('modal-transaction-amount').value) || 0;
+      const type = document.getElementById('modal-transaction-type').value;
+      const category = document.getElementById('modal-transaction-category').value;
+      const date = document.getElementById('modal-transaction-date').value;
+      const method = document.getElementById('modal-transaction-method').value;
+      const ref = document.getElementById('modal-transaction-ref').value.trim();
+      const status = document.getElementById('modal-transaction-status').value;
+      
+      logTransaction({
+        id: id || null,
+        date,
+        description: desc,
+        type,
+        amount,
+        category,
+        paymentMethod: method,
+        reference: ref || null,
+        status
+      });
+      
+      closeModal('modal-transaction');
+      showToast(id ? 'Transaction updated successfully.' : 'Transaction logged successfully.');
+    });
+  }
 }
 
 function initHeaderActions() {
@@ -5550,7 +7329,8 @@ function initHeaderActions() {
     document.getElementById('modal-client-phone').value = c.phone || '';
     document.getElementById('modal-client-address').value = c.address || '';
     document.getElementById('modal-client-tax').value = c.taxId || '';
-    document.getElementById('modal-client-notes').value = c.notes || '';
+    document.getElementById('modal-client-notes').value = cleanClientNotes(c.notes || '');
+    document.getElementById('modal-client-package').value = parseClientPackage(c.notes || '');
     
     document.getElementById('modal-client-title').textContent = 'Edit Client';
     document.getElementById('modal-client-submit-btn').textContent = 'Save Changes';
@@ -5835,6 +7615,7 @@ function deleteExpenseHistory(id) {
   if (confirm('Are you sure you want to delete this payment record from your history?')) {
     const item = state.expenses.find(i => i.id === id);
     state.expenses = state.expenses.filter(i => i.id !== id);
+    deleteLinkedTransaction(id);
     logActivity('expense', `Deleted paid expense record: ${item ? item.name : 'Unknown'}`);
     showToast('Paid history record deleted.');
     saveState();
@@ -5978,6 +7759,8 @@ function initAuth() {
               calendarPosts: [],
               expenses: [],
               pendingExpenses: [],
+              workLogs: [],
+              clientSocialAccounts: [],
               settings: {
                 companyName: `${name}'s Agency`,
                 companyEmail: email,
@@ -6111,7 +7894,8 @@ const mapClientToDB = (c, userId) => ({
   phone: c.phone || '',
   address: c.address || '',
   tax_id: c.taxId || '',
-  notes: c.notes || ''
+  notes: c.notes || '',
+  package_tier: parseClientPackage(c.notes || '')
 });
 
 const mapClientFromDB = (row) => ({
@@ -6122,7 +7906,31 @@ const mapClientFromDB = (row) => ({
   phone: row.phone || '',
   address: row.address || '',
   taxId: row.tax_id || '',
-  notes: row.notes || ''
+  notes: row.notes || '',
+  packageTier: row.package_tier || parseClientPackage(row.notes || '')
+});
+
+const mapSocialAccountToDB = (sa, userId) => ({
+  id: sa.id,
+  user_id: userId,
+  client_id: sa.clientId,
+  platform: sa.platform,
+  handle: sa.handle || '',
+  account_name: sa.accountName || '',
+  status: sa.status || 'Connected',
+  metrics_cache: sa.metricsCache || {},
+  last_synced_at: sa.lastSyncedAt || new Date().toISOString()
+});
+
+const mapSocialAccountFromDB = (row) => ({
+  id: row.id,
+  clientId: row.client_id,
+  platform: row.platform,
+  handle: row.handle || '',
+  accountName: row.account_name || '',
+  status: row.status || 'Connected',
+  metricsCache: row.metrics_cache || {},
+  lastSyncedAt: row.last_synced_at || row.created_at
 });
 
 const mapItemToDB = (item, userId) => ({
@@ -6267,6 +8075,33 @@ const mapPaymentFromDB = (row) => ({
   proofImage: row.proof_image || ''
 });
 
+const mapTransactionToDB = (t, userId) => ({
+  id: t.id,
+  user_id: userId,
+  date: t.date,
+  description: t.description || '',
+  type: t.type,
+  amount: Number(t.amount) || 0,
+  category: t.category || '',
+  payment_method: t.paymentMethod || null,
+  reference: t.reference || null,
+  related_id: t.relatedId || null,
+  status: t.status || 'Completed'
+});
+
+const mapTransactionFromDB = (row) => ({
+  id: row.id,
+  date: row.date,
+  description: row.description || '',
+  type: row.type,
+  amount: Number(row.amount) || 0,
+  category: row.category || '',
+  paymentMethod: row.payment_method || null,
+  reference: row.reference || null,
+  relatedId: row.related_id || null,
+  status: row.status || 'Completed'
+});
+
 const mapStaffToDB = (s, userId) => {
   let salaryNum = 0;
   if (s.salary !== 'Profit / Share' && s.salary !== 'Commision based' && s.salary !== 'Commission based') {
@@ -6373,7 +8208,8 @@ const mapWorkLogToDB = (wl, userId) => {
     payment_status: wl.paymentStatus || 'Unpaid',
     work_progress: wl.workProgress || 'Work Assigned',
     work_proof: JSON.stringify(workProofObj),
-    assignment_type: wl.assignmentType || 'Paid'
+    assignment_type: wl.assignmentType || 'Paid',
+    payment_method: wl.paymentMethod || null
   };
 };
 
@@ -6401,7 +8237,8 @@ const mapWorkLogFromDB = (row) => {
     paymentStatus: row.payment_status || 'Unpaid',
     workProgress: row.work_progress || 'Work Assigned',
     workProof: workProofObj,
-    assignmentType: row.assignment_type || workProofObj.assignmentType || 'Paid'
+    assignmentType: row.assignment_type || workProofObj.assignmentType || 'Paid',
+    paymentMethod: row.payment_method || ''
   };
 };
 
@@ -6420,6 +8257,51 @@ const mapActivityFromDB = (row) => ({
   time: row.time || ''
 });
 
+function parseSmtpSettings(templateStr) {
+  let cleanTemplate = templateStr || '';
+  let smtpSettings = {
+    host: '',
+    port: '',
+    secure: 'false',
+    senderName: '',
+    user: '',
+    pass: '',
+    from: ''
+  };
+
+  const match = cleanTemplate.match(/<!--SMTP:([A-Za-z0-9+/=]+)-->/);
+  if (match) {
+    try {
+      const decoded = atob(match[1]);
+      const parsed = JSON.parse(decoded);
+      if (parsed) {
+        smtpSettings = { ...smtpSettings, ...parsed };
+      }
+      // Strip out the comment
+      cleanTemplate = cleanTemplate.replace(/[\r\n]*<!--SMTP:[A-Za-z0-9+/=]+-->/, '');
+    } catch (e) {
+      console.error('Error decoding SMTP settings:', e);
+    }
+  }
+
+  return { cleanTemplate, smtpSettings };
+}
+
+function injectSmtpSettings(templateStr, smtpObj) {
+  // First strip existing comment if any
+  let cleanTemplate = (templateStr || '').replace(/[\r\n]*<!--SMTP:[A-Za-z0-9+/=]+-->/, '');
+  
+  if (smtpObj && smtpObj.host) {
+    try {
+      const encoded = btoa(JSON.stringify(smtpObj));
+      cleanTemplate += `\n<!--SMTP:${encoded}-->`;
+    } catch (e) {
+      console.error('Error encoding SMTP settings:', e);
+    }
+  }
+  return cleanTemplate;
+}
+
 const mapSettingsToDB = (s, userId) => ({
   user_id: userId,
   company_name: s.companyName || '',
@@ -6435,25 +8317,29 @@ const mapSettingsToDB = (s, userId) => ({
   default_currency: s.defaultCurrency || 'AED',
   email_template_invoice: s.emailTemplateInvoice || '',
   email_template_proposal: s.emailTemplateProposal || '',
-  email_template_reminder: s.emailTemplateReminder || ''
+  email_template_reminder: injectSmtpSettings(s.emailTemplateReminder, s.smtp)
 });
 
-const mapSettingsFromDB = (row) => ({
-  companyName: row.company_name || '',
-  companyEmail: row.company_email || '',
-  companyPhone: row.company_phone || '',
-  companyAddress: row.company_address || '',
-  companyTaxId: row.company_tax_id || '',
-  invoicePrefix: row.invoice_prefix || 'INV-',
-  nextInvoiceNumber: Number(row.next_invoice_number) || 1001,
-  proposalPrefix: row.proposal_prefix || 'PROP-',
-  nextProposalNumber: Number(row.next_proposal_number) || 501,
-  defaultTaxRate: Number(row.default_tax_rate) || 10.0,
-  defaultCurrency: row.default_currency || 'AED',
-  emailTemplateInvoice: row.email_template_invoice || '',
-  emailTemplateProposal: row.email_template_proposal || '',
-  emailTemplateReminder: row.email_template_reminder || ''
-});
+const mapSettingsFromDB = (row) => {
+  const parsed = parseSmtpSettings(row.email_template_reminder);
+  return {
+    companyName: row.company_name || '',
+    companyEmail: row.company_email || '',
+    companyPhone: row.company_phone || '',
+    companyAddress: row.company_address || '',
+    companyTaxId: row.company_tax_id || '',
+    invoicePrefix: row.invoice_prefix || 'INV-',
+    nextInvoiceNumber: Number(row.next_invoice_number) || 1001,
+    proposalPrefix: row.proposal_prefix || 'PROP-',
+    nextProposalNumber: Number(row.next_proposal_number) || 501,
+    defaultTaxRate: Number(row.default_tax_rate) || 10.0,
+    defaultCurrency: row.default_currency || 'AED',
+    emailTemplateInvoice: row.email_template_invoice || '',
+    emailTemplateProposal: row.email_template_proposal || '',
+    emailTemplateReminder: parsed.cleanTemplate,
+    smtp: parsed.smtpSettings
+  };
+};
 
 // ==========================================
 // SUPABASE SYNC AND PULL IMPLEMENTATIONS
@@ -6495,17 +8381,41 @@ async function syncStateToSupabase() {
       ['payroll', 'payroll', mapPayrollToDB],
       ['calendarPosts', 'calendar_posts', mapCalendarPostToDB],
       ['workLogs', 'work_logs', mapWorkLogToDB],
+      ['clientSocialAccounts', 'client_social_accounts', mapSocialAccountToDB],
+      ['transactions', 'transactions', mapTransactionToDB],
       ['activities', 'activities', mapActivityToDB]
     ];
 
     for (const [arrayKey, tableName, mapper] of tables) {
-      const localArray = arrayKey === 'activities' ? activities : state[arrayKey];
+      let localArray = arrayKey === 'activities' ? activities : state[arrayKey];
       if (!Array.isArray(localArray)) continue;
 
+      // Filter out payments referencing non-existent invoices to prevent foreign key constraint violations
+      if (tableName === 'payments') {
+        localArray = localArray.filter(p => state.invoices.some(inv => inv.id === p.invoiceId));
+      }
+      // Filter out payroll referencing non-existent staff to prevent foreign key constraint violations
+      if (tableName === 'payroll') {
+        localArray = localArray.filter(p => state.staff.some(s => s.id === p.staffId));
+      }
+
       // A. Fetch remote IDs first to find deleted ones
-      const remoteRes = await supabaseFetch(`/rest/v1/${tableName}?select=id&user_id=eq.${userId}`);
-      const remoteItems = await remoteRes.json();
-      const remoteIds = remoteItems.map(item => item.id);
+      let remoteIds = [];
+      try {
+        const remoteRes = await supabaseFetch(`/rest/v1/${tableName}?select=id&user_id=eq.${userId}`);
+        const remoteItems = await remoteRes.json();
+        remoteIds = remoteItems.map(item => item.id);
+      } catch (err) {
+        if (tableName === 'client_social_accounts') {
+          console.warn(`Failed to fetch client_social_accounts: ${err.message}. Skipping sync for this table.`);
+          continue;
+        }
+        if (tableName === 'transactions') {
+          console.warn(`Failed to fetch transactions: ${err.message}. If the table does not exist, please run the SQL migration. Skipping sync for this table.`);
+          continue;
+        }
+        throw err;
+      }
       const localIds = new Set(localArray.map(item => item.id));
 
       const idsToDelete = remoteIds.filter(id => !localIds.has(id));
@@ -6527,6 +8437,14 @@ async function syncStateToSupabase() {
             body: JSON.stringify(payload)
           });
         } catch (err) {
+          if (tableName === 'client_social_accounts') {
+            console.warn(`Failed to sync client_social_accounts: ${err.message}. If the table does not exist, please run the SQL migration.`);
+            continue;
+          }
+          if (tableName === 'transactions') {
+            console.warn(`Failed to sync transactions: ${err.message}. If the table does not exist, please run the SQL migration.`);
+            continue;
+          }
           if (err.message && err.message.includes('PGRST204')) {
             console.warn(`PGRST204 error detected for ${tableName}. Retrying sync after removing missing columns from payload...`);
             payload = payload.map(item => {
@@ -6629,14 +8547,37 @@ async function pullStateFromSupabase() {
       ['staff', 'staff', mapStaffFromDB],
       ['payroll', 'payroll', mapPayrollFromDB],
       ['calendarPosts', 'calendar_posts', mapCalendarPostFromDB],
-      ['workLogs', 'work_logs', mapWorkLogFromDB]
+      ['workLogs', 'work_logs', mapWorkLogFromDB],
+      ['clientSocialAccounts', 'client_social_accounts', mapSocialAccountFromDB],
+      ['transactions', 'transactions', mapTransactionFromDB]
     ];
 
     for (const [stateKey, tableName, mapper] of tables) {
-      const res = await supabaseFetch(`/rest/v1/${tableName}?user_id=eq.${userId}&select=*`);
-      const rows = await res.json();
-      state[stateKey] = rows.map(mapper);
+      try {
+        const res = await supabaseFetch(`/rest/v1/${tableName}?user_id=eq.${userId}&select=*`);
+        const rows = await res.json();
+        state[stateKey] = rows.map(mapper);
+      } catch (err) {
+        if (tableName === 'client_social_accounts') {
+          console.warn(`Failed to pull client_social_accounts: ${err.message}. Defaulting to empty.`);
+          if (!Array.isArray(state.clientSocialAccounts)) {
+            state.clientSocialAccounts = [];
+          }
+          continue;
+        }
+        if (tableName === 'transactions') {
+          console.warn(`Failed to pull transactions: ${err.message}. Defaulting to empty.`);
+          if (!Array.isArray(state.transactions)) {
+            state.transactions = [];
+          }
+          continue;
+        }
+        throw err;
+      }
     }
+
+    // Backfill any missing transactions and recalculate balance
+    generateMissingTransactions();
 
     // Pull Activities
     const actRes = await supabaseFetch(`/rest/v1/activities?user_id=eq.${userId}&select=*&order=time.desc&limit=20`);
@@ -6803,10 +8744,52 @@ function initCredentialsSettings() {
 // BANK STATEMENT MODULE LOGIC
 // ==========================================
 
-function getStatementTransactions() {
-  const transactions = [];
+// ==========================================
+// CENTRALIZED FINANCIAL ENGINE
+// ==========================================
 
-  // 1. Payments (income)
+function generateMissingTransactions() {
+  if (!state.transactions) state.transactions = [];
+  let updated = false;
+
+  // 1. Prune orphaned/deleted transactions
+  const activePaymentIds = new Set(state.payments ? state.payments.map(p => p.id) : []);
+  const activeExpenseIds = new Set(state.expenses ? state.expenses.map(e => e.id) : []);
+  const activePayrollIds = new Set(state.payroll ? state.payroll.map(p => p.id) : []);
+  const activeInvoiceInitKeys = new Set();
+  
+  if (state.invoices) {
+    state.invoices.forEach(inv => {
+      if (inv.status !== 'Cancelled' && inv.status !== 'Draft' && Number(inv.totals.amountPaid || 0) > 0) {
+        activeInvoiceInitKeys.add(`inv-init-${inv.id}`);
+      }
+    });
+  }
+
+  const originalLen = state.transactions.length;
+  state.transactions = state.transactions.filter(t => {
+    if (!t.relatedId) return true; // Keep manual transactions
+
+    if (t.relatedId.startsWith('payl-')) {
+      return activePayrollIds.has(t.relatedId);
+    }
+    if (t.relatedId.startsWith('pay-')) {
+      return activePaymentIds.has(t.relatedId);
+    }
+    if (t.relatedId.startsWith('exp-h-') || t.relatedId.startsWith('exps-')) {
+      return activeExpenseIds.has(t.relatedId);
+    }
+    if (t.relatedId.startsWith('inv-init-')) {
+      return activeInvoiceInitKeys.has(t.relatedId);
+    }
+    return true; // Keep other types
+  });
+
+  if (state.transactions.length !== originalLen) {
+    updated = true;
+  }
+
+  // 2. Backfill and sync from payments
   if (state.payments) {
     state.payments.forEach(p => {
       const inv = state.invoices.find(i => i.id === p.invoiceId);
@@ -6817,52 +8800,121 @@ function getStatementTransactions() {
         const client = state.clients.find(c => c.id === inv.clientId);
         if (client) clientName = client.name;
       }
-      transactions.push({
-        id: p.id,
-        date: p.date, // YYYY-MM-DD
-        description: `Payment received for Invoice ${invNum} (${clientName}) - Ref: ${p.reference || 'N/A'}`,
-        type: 'Income',
-        amount: Number(p.amount)
-      });
-    });
-  }
-
-  // 2. Initial Invoice Payments (income)
-  if (state.invoices) {
-    state.invoices.forEach(inv => {
-      if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
-        const amtPaid = Number(inv.totals.amountPaid || 0);
-        if (amtPaid > 0) {
-          let clientName = 'Unknown Client';
-          const client = state.clients.find(c => c.id === inv.clientId);
-          if (client) clientName = client.name;
-          
-          transactions.push({
-            id: `inv-init-${inv.id}`,
-            date: inv.date, // YYYY-MM-DD
-            description: `Initial payment received for Invoice ${inv.number} (${clientName})`,
-            type: 'Income',
-            amount: amtPaid
-          });
+      const desc = `Payment received for Invoice ${invNum} (${clientName}) via ${p.method || 'Bank Transfer'}${p.reference ? ` - Ref: ${p.reference}` : ''}`;
+      
+      let tx = state.transactions.find(t => t.relatedId === p.id);
+      if (!tx) {
+        state.transactions.push({
+          id: makeId('tx'),
+          date: p.date,
+          description: desc,
+          type: 'Income',
+          amount: Number(p.amount) || 0,
+          category: 'Invoice Payment',
+          paymentMethod: p.method || 'Bank Transfer',
+          reference: p.reference || null,
+          relatedId: p.id,
+          status: 'Completed'
+        });
+        updated = true;
+      } else {
+        if (tx.amount !== (Number(p.amount) || 0) ||
+            tx.date !== p.date ||
+            tx.description !== desc ||
+            tx.paymentMethod !== (p.method || 'Bank Transfer') ||
+            tx.reference !== (p.reference || null)) {
+          tx.amount = Number(p.amount) || 0;
+          tx.date = p.date;
+          tx.description = desc;
+          tx.paymentMethod = p.method || 'Bank Transfer';
+          tx.reference = p.reference || null;
+          updated = true;
         }
       }
     });
   }
 
-  // 3. General Expenses (expense)
-  if (state.expenses) {
-    state.expenses.forEach(e => {
-      transactions.push({
-        id: e.id,
-        date: e.datePaid, // YYYY-MM-DD
-        description: `Expense: ${e.name} (${e.paymentMethod || 'Bank Transfer'}${e.reference ? ` - Ref: ${e.reference}` : ''})`,
-        type: 'Expense',
-        amount: Number(e.amount)
-      });
+  // 3. Backfill and sync initial payments
+  if (state.invoices) {
+    state.invoices.forEach(inv => {
+      if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
+        const amtPaid = Number(inv.totals.amountPaid || 0);
+        if (amtPaid > 0) {
+          const initKey = `inv-init-${inv.id}`;
+          let tx = state.transactions.find(t => t.relatedId === initKey);
+          let clientName = 'Unknown Client';
+          const client = state.clients.find(c => c.id === inv.clientId);
+          if (client) clientName = client.name;
+          const desc = `Initial payment received for Invoice ${inv.number} (${clientName})`;
+
+          if (!tx) {
+            state.transactions.push({
+              id: makeId('tx'),
+              date: inv.date,
+              description: desc,
+              type: 'Income',
+              amount: amtPaid,
+              category: 'Invoice Payment',
+              paymentMethod: 'Bank Transfer',
+              reference: null,
+              relatedId: initKey,
+              status: 'Completed'
+            });
+            updated = true;
+          } else {
+            if (tx.amount !== amtPaid || tx.date !== inv.date || tx.description !== desc) {
+              tx.amount = amtPaid;
+              tx.date = inv.date;
+              tx.description = desc;
+              updated = true;
+            }
+          }
+        }
+      }
     });
   }
 
-  // 4. Payroll / Commissions (expense)
+  // 4. Backfill and sync from expenses
+  if (state.expenses) {
+    state.expenses.forEach(e => {
+      const desc = `Expense: ${e.name} (${e.paymentMethod || 'Bank Transfer'}${e.reference ? ` - Ref: ${e.reference}` : ''})`;
+      const cat = e.staffId ? 'Salary' : 'Expense Payment';
+      
+      let tx = state.transactions.find(t => t.relatedId === e.id);
+      if (!tx) {
+        state.transactions.push({
+          id: makeId('tx'),
+          date: e.datePaid,
+          description: desc,
+          type: 'Expense',
+          amount: Number(e.amount) || 0,
+          category: cat,
+          paymentMethod: e.paymentMethod || 'Bank Transfer',
+          reference: e.reference || null,
+          relatedId: e.id,
+          status: 'Completed'
+        });
+        updated = true;
+      } else {
+        if (tx.amount !== (Number(e.amount) || 0) ||
+            tx.date !== e.datePaid ||
+            tx.description !== desc ||
+            tx.category !== cat ||
+            tx.paymentMethod !== (e.paymentMethod || 'Bank Transfer') ||
+            tx.reference !== (e.reference || null)) {
+          tx.amount = Number(e.amount) || 0;
+          tx.date = e.datePaid;
+          tx.description = desc;
+          tx.category = cat;
+          tx.paymentMethod = e.paymentMethod || 'Bank Transfer';
+          tx.reference = e.reference || null;
+          updated = true;
+        }
+      }
+    });
+  }
+
+  // 5. Backfill and sync from payroll
   if (state.payroll) {
     state.payroll.forEach(p => {
       let staffName = 'Unknown Staff';
@@ -6870,26 +8922,332 @@ function getStatementTransactions() {
         const s = state.staff.find(x => x.id === p.staffId);
         if (s) staffName = s.name;
       }
-      transactions.push({
-        id: p.id,
-        date: p.date, // YYYY-MM-DD
-        description: `Payroll/Commission disbursed to ${staffName} - Ref: ${p.reference || 'N/A'}`,
-        type: 'Expense',
-        amount: Number(p.amount)
-      });
+      const desc = `Payroll/Commission disbursed to ${staffName} (${p.method || 'Bank Transfer'})${p.reference ? ` - Ref: ${p.reference}` : ''}`;
+      const cat = p.workLogId ? 'Commission' : 'Salary';
+
+      let tx = state.transactions.find(t => t.relatedId === p.id);
+      if (!tx) {
+        state.transactions.push({
+          id: makeId('tx'),
+          date: p.date,
+          description: desc,
+          type: 'Expense',
+          amount: Number(p.amount) || 0,
+          category: cat,
+          paymentMethod: p.method || 'Bank Transfer',
+          reference: p.reference || null,
+          relatedId: p.id,
+          status: 'Completed'
+        });
+        updated = true;
+      } else {
+        if (tx.amount !== (Number(p.amount) || 0) ||
+            tx.date !== p.date ||
+            tx.description !== desc ||
+            tx.category !== cat ||
+            tx.paymentMethod !== (p.method || 'Bank Transfer') ||
+            tx.reference !== (p.reference || null)) {
+          tx.amount = Number(p.amount) || 0;
+          tx.date = p.date;
+          tx.description = desc;
+          tx.category = cat;
+          tx.paymentMethod = p.method || 'Bank Transfer';
+          tx.reference = p.reference || null;
+          updated = true;
+        }
+      }
     });
   }
+}
 
-  // Sort chronologically ascending to calculate running balance
+function recalculateBankBalance() {
+  generateMissingTransactions();
+  if (!state.transactions) return 0;
+  let balance = 0;
+  state.transactions.forEach(t => {
+    if (t.status === 'Completed') {
+      if (t.type === 'Income') {
+        balance += Number(t.amount) || 0;
+      } else if (t.type === 'Expense') {
+        balance -= Number(t.amount) || 0;
+      }
+    }
+  });
+  return balance;
+}
+
+function updateFinancials() {
+  saveState();
+  const bankBalance = recalculateBankBalance();
+  const bankBalanceEl = document.getElementById('dashboard-metric-bank-balance');
+  if (bankBalanceEl) {
+    bankBalanceEl.textContent = formatCurr(bankBalance);
+  }
+  refreshCurrentPane();
+}
+
+function logTransaction({ id, date, description, type, amount, category, paymentMethod, reference, relatedId, status = 'Completed' }) {
+  if (!state.transactions) state.transactions = [];
+  
+  let tx = null;
+  if (relatedId) {
+    tx = state.transactions.find(t => t.relatedId === relatedId);
+  } else if (id) {
+    tx = state.transactions.find(t => t.id === id);
+  }
+
+  const oldAmount = tx ? tx.amount : 0;
+
+  if (tx) {
+    tx.date = date;
+    tx.description = description;
+    tx.type = type;
+    tx.amount = Number(amount) || 0;
+    tx.category = category;
+    tx.paymentMethod = paymentMethod;
+    tx.reference = reference || null;
+    tx.status = status;
+    relatedId = tx.relatedId;
+  } else {
+    tx = {
+      id: id || makeId('tx'),
+      date,
+      description,
+      type,
+      amount: Number(amount) || 0,
+      category,
+      paymentMethod,
+      reference: reference || null,
+      relatedId: relatedId || null,
+      status
+    };
+    state.transactions.push(tx);
+  }
+  
+  // Propagate updates back to source if it's a system transaction
+  if (relatedId) {
+    if (relatedId.startsWith('payl-')) {
+      const pay = state.payroll.find(p => p.id === relatedId);
+      if (pay) {
+        pay.amount = Number(amount) || 0;
+        pay.date = date;
+        pay.method = paymentMethod;
+        pay.reference = reference || '';
+        
+        if (pay.workLogId) {
+          const wl = state.workLogs.find(x => x.id === pay.workLogId);
+          if (wl) {
+            wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - oldAmount + pay.amount);
+            if (wl.amountPaid >= wl.commissionEarned - 0.01) {
+              wl.paymentStatus = 'Paid';
+            } else if (wl.amountPaid > 0) {
+              wl.paymentStatus = 'Partially Paid';
+            } else {
+              wl.paymentStatus = 'Unpaid';
+            }
+          }
+        }
+      }
+    } else if (relatedId.startsWith('pay-')) {
+      const pay = state.payments.find(p => p.id === relatedId);
+      if (pay) {
+        pay.amount = Number(amount) || 0;
+        pay.date = date;
+        pay.method = paymentMethod;
+        pay.reference = reference || '';
+        
+        const inv = state.invoices.find(i => i.id === pay.invoiceId);
+        if (inv) {
+          const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+          const totalPaid = (inv.totals.amountPaid || 0) + paidOnInv;
+          if (totalPaid >= (inv.totals.total - 0.01)) {
+            inv.status = 'Paid';
+          } else if (totalPaid > 0) {
+            inv.status = 'Partially Paid';
+          } else {
+            const due = new Date(inv.dueDate);
+            const today = new Date();
+            inv.status = (due < today) ? 'Overdue' : 'Unpaid';
+          }
+        }
+      }
+    } else if (relatedId.startsWith('exp-h-') || relatedId.startsWith('exps-')) {
+      const exp = state.expenses.find(e => e.id === relatedId);
+      if (exp) {
+        exp.amount = Number(amount) || 0;
+        exp.datePaid = date;
+        exp.paymentMethod = paymentMethod;
+        exp.reference = reference || '';
+      }
+    } else if (relatedId.startsWith('inv-init-')) {
+      const invId = relatedId.replace('inv-init-', '');
+      const inv = state.invoices.find(i => i.id === invId);
+      if (inv) {
+        inv.totals.amountPaid = Number(amount) || 0;
+        inv.date = date;
+        const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+        const totalPaid = inv.totals.amountPaid + paidOnInv;
+        if (totalPaid >= (inv.totals.total - 0.01)) {
+          inv.status = 'Paid';
+        } else if (totalPaid > 0) {
+          inv.status = 'Partially Paid';
+        } else {
+          const due = new Date(inv.dueDate);
+          const today = new Date();
+          inv.status = (due < today) ? 'Overdue' : 'Unpaid';
+        }
+      }
+    }
+  }
+  
+  updateFinancials();
+  return tx;
+}
+
+function deleteLinkedTransaction(relatedId) {
+  if (!state.transactions) return;
+  const initialLen = state.transactions.length;
+  state.transactions = state.transactions.filter(t => t.relatedId !== relatedId);
+  if (state.transactions.length !== initialLen) {
+    updateFinancials();
+  }
+}
+
+function deleteTransaction(id) {
+  if (!confirm('Are you sure you want to delete this transaction record?')) return;
+  
+  const tx = state.transactions.find(t => t.id === id);
+  if (!tx) return;
+  
+  const relatedId = tx.relatedId;
+  state.transactions = state.transactions.filter(t => t.id !== id);
+  
+  if (relatedId) {
+    if (relatedId.startsWith('payl-')) {
+      const pay = state.payroll.find(p => p.id === relatedId);
+      if (pay) {
+        if (pay.workLogId) {
+          const wl = state.workLogs.find(x => x.id === pay.workLogId);
+          if (wl) {
+            wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - pay.amount);
+            if (wl.amountPaid >= wl.commissionEarned - 0.01) {
+              wl.paymentStatus = 'Paid';
+            } else if (wl.amountPaid > 0) {
+              wl.paymentStatus = 'Partially Paid';
+            } else {
+              wl.paymentStatus = 'Unpaid';
+            }
+          }
+        }
+        state.payroll = state.payroll.filter(p => p.id !== relatedId);
+      }
+    } else if (relatedId.startsWith('pay-')) {
+      const pay = state.payments.find(p => p.id === relatedId);
+      if (pay) {
+        state.payments = state.payments.filter(p => p.id !== relatedId);
+        const inv = state.invoices.find(i => i.id === pay.invoiceId);
+        if (inv) {
+          const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+          const totalPaid = (inv.totals.amountPaid || 0) + paidOnInv;
+          if (totalPaid >= (inv.totals.total - 0.01)) {
+            inv.status = 'Paid';
+          } else if (totalPaid > 0) {
+            inv.status = 'Partially Paid';
+          } else {
+            const due = new Date(inv.dueDate);
+            const today = new Date();
+            inv.status = (due < today) ? 'Overdue' : 'Unpaid';
+          }
+        }
+      }
+    } else if (relatedId.startsWith('exp-h-') || relatedId.startsWith('exps-')) {
+      state.expenses = state.expenses.filter(e => e.id !== relatedId);
+    } else if (relatedId.startsWith('inv-init-')) {
+      const invId = relatedId.replace('inv-init-', '');
+      const inv = state.invoices.find(i => i.id === invId);
+      if (inv) {
+        inv.totals.amountPaid = 0;
+        const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+        if (paidOnInv >= (inv.totals.total - 0.01)) {
+          inv.status = 'Paid';
+        } else if (paidOnInv > 0) {
+          inv.status = 'Partially Paid';
+        } else {
+          const due = new Date(inv.dueDate);
+          const today = new Date();
+          inv.status = (due < today) ? 'Overdue' : 'Unpaid';
+        }
+      }
+    }
+  }
+  
+  showToast('Transaction deleted successfully.');
+  updateFinancials();
+}
+
+function editTransaction(id) {
+  const tx = state.transactions.find(t => t.id === id);
+  if (!tx) return;
+  
+  document.getElementById('modal-transaction-id').value = tx.id;
+  document.getElementById('modal-transaction-title').textContent = tx.relatedId ? 'Edit Linked Transaction' : 'Edit Transaction';
+  document.getElementById('modal-transaction-desc').value = tx.description;
+  document.getElementById('modal-transaction-amount').value = tx.amount;
+  document.getElementById('modal-transaction-type').value = tx.type;
+  
+  const typeSelect = document.getElementById('modal-transaction-type');
+  typeSelect.dispatchEvent(new Event('change'));
+  
+  document.getElementById('modal-transaction-category').value = tx.category;
+  document.getElementById('modal-transaction-date').value = tx.date;
+  document.getElementById('modal-transaction-method').value = tx.paymentMethod || 'Bank Transfer';
+  document.getElementById('modal-transaction-ref').value = tx.reference || '';
+  document.getElementById('modal-transaction-status').value = tx.status || 'Completed';
+  
+  openModal('modal-transaction');
+}
+
+function reverseTransaction(id) {
+  const tx = state.transactions.find(t => t.id === id);
+  if (!tx) return;
+  tx.status = 'Reversed';
+  showToast('Transaction marked as Reversed.');
+  updateFinancials();
+}
+
+function restoreTransaction(id) {
+  const tx = state.transactions.find(t => t.id === id);
+  if (!tx) return;
+  tx.status = 'Completed';
+  showToast('Transaction restored to Completed.');
+  updateFinancials();
+}
+
+// Expose handlers to window scope so that inline html onclicks can find them
+window.reverseTransaction = reverseTransaction;
+window.restoreTransaction = restoreTransaction;
+window.editTransaction = editTransaction;
+window.deleteTransaction = deleteTransaction;
+
+// ==========================================
+// BANK STATEMENT MODULE LOGIC
+// ==========================================
+
+function getStatementTransactions() {
+  generateMissingTransactions();
+  if (!state.transactions) state.transactions = [];
+  
+  const transactions = JSON.parse(JSON.stringify(state.transactions));
   transactions.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-  // Compute running balance chronologically
   let running = 0;
   transactions.forEach(t => {
-    if (t.type === 'Income') {
-      running += t.amount;
-    } else {
-      running -= t.amount;
+    if (t.status === 'Completed') {
+      if (t.type === 'Income') {
+        running += Number(t.amount) || 0;
+      } else {
+        running -= Number(t.amount) || 0;
+      }
     }
     t.runningBalance = running;
   });
@@ -6904,7 +9262,6 @@ function renderStatement() {
   const filterTypeEl = document.getElementById('statement-filter-type');
   const filterType = filterTypeEl ? filterTypeEl.value : 'all';
   
-  // Get all transactions sorted chronologically with running balance computed
   let transactions = getStatementTransactions();
 
   // Apply filters
@@ -6933,13 +9290,13 @@ function renderStatement() {
     
     if (selectedMonth && selectedMonth !== 'all') {
       transactions = transactions.filter(t => {
-        const tMonth = t.date.substring(5, 7); // YYYY-MM-DD -> MM
+        const tMonth = t.date.substring(5, 7);
         return tMonth === selectedMonth;
       });
     }
     if (selectedYear && selectedYear !== 'all') {
       transactions = transactions.filter(t => {
-        const tYear = t.date.substring(0, 4); // YYYY-MM-DD -> YYYY
+        const tYear = t.date.substring(0, 4);
         return tYear === selectedYear;
       });
     }
@@ -6948,30 +9305,29 @@ function renderStatement() {
     const selectedYear = yearOnlyEl ? yearOnlyEl.value : 'all';
     if (selectedYear && selectedYear !== 'all') {
       transactions = transactions.filter(t => {
-        const tYear = t.date.substring(0, 4); // YYYY-MM-DD -> YYYY
+        const tYear = t.date.substring(0, 4);
         return tYear === selectedYear;
       });
     }
   }
 
-  // Apply search query
   if (search) {
     transactions = transactions.filter(t => t.description.toLowerCase().includes(search));
   }
 
-  // Calculate metrics based on the filtered subset
   let totalIncome = 0;
   let totalExpenses = 0;
   transactions.forEach(t => {
-    if (t.type === 'Income') {
-      totalIncome += t.amount;
-    } else {
-      totalExpenses += t.amount;
+    if (t.status === 'Completed') {
+      if (t.type === 'Income') {
+        totalIncome += t.amount;
+      } else {
+        totalExpenses += t.amount;
+      }
     }
   });
   const netBalance = totalIncome - totalExpenses;
 
-  // Render KPI Metrics
   const incomeEl = document.getElementById('statement-metric-income');
   if (incomeEl) incomeEl.textContent = formatCurr(totalIncome);
   
@@ -6981,18 +9337,15 @@ function renderStatement() {
   const netEl = document.getElementById('statement-metric-net');
   if (netEl) netEl.textContent = formatCurr(netBalance);
 
-  // Render transactions table list
   const tbody = document.getElementById('statement-ledger-body');
   if (tbody) {
     tbody.innerHTML = '';
 
     if (transactions.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No transactions found matching the filters.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No transactions found matching the filters.</td></tr>`;
     } else {
-      // Display newest first (descending)
       const displayList = [...transactions].reverse();
       displayList.forEach(t => {
-        // Format date to Day / Month / Year
         const parts = t.date.split('-');
         const formattedDate = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : t.date;
         
@@ -7008,12 +9361,36 @@ function renderStatement() {
 
         const balanceVal = `<span style="font-weight: 600;">${formatCurr(t.runningBalance)}</span>`;
 
+        const statusClass = t.status === 'Completed' ? 'badge-paid' : (t.status === 'Reversed' ? 'badge-draft' : 'badge-overdue');
+        const statusBadge = `<span class="badge ${statusClass}">${t.status}</span>`;
+
+        const isReversible = t.status === 'Completed';
+        const actionButton = isReversible
+          ? `<button class="btn btn-secondary btn-sm" onclick="reverseTransaction('${t.id}')" title="Reverse Transaction" style="padding: 4px 8px; font-size: 11px;"><i class="fa-solid fa-rotate-left"></i> Reverse</button>`
+          : `<button class="btn btn-secondary btn-sm" onclick="restoreTransaction('${t.id}')" title="Restore Transaction" style="padding: 4px 8px; font-size: 11px;"><i class="fa-solid fa-check"></i> Restore</button>`;
+        
+        const editButton = `<button class="btn btn-secondary btn-sm" onclick="editTransaction('${t.id}')" title="Edit" style="padding: 4px 8px; font-size: 11px;"><i class="fa-solid fa-pen-to-square"></i></button>`;
+        const deleteButton = `<button class="btn btn-danger btn-sm" onclick="deleteTransaction('${t.id}')" title="Delete" style="padding: 4px 8px; font-size: 11px;"><i class="fa-solid fa-trash"></i></button>`;
+
+        const actionsHtml = `
+          <div style="display: flex; gap: 6px; justify-content: flex-end;">
+            ${editButton}
+            ${actionButton}
+            ${deleteButton}
+          </div>
+        `;
+        
+        const textStyle = t.status !== 'Completed' ? 'text-decoration: line-through; opacity: 0.6;' : '';
+
         tr.innerHTML = `
-          <td style="color: var(--text-secondary);">${formattedDate}</td>
-          <td style="color: var(--text-primary); font-weight: 500;">${t.description}</td>
+          <td style="color: var(--text-secondary); ${textStyle}">${formattedDate}</td>
+          <td style="color: var(--text-primary); font-weight: 500; ${textStyle}">${t.description}</td>
+          <td style="color: var(--text-secondary); ${textStyle}">${t.category || '—'}</td>
           <td>${typeBadge}</td>
-          <td>${amountVal}</td>
-          <td>${balanceVal}</td>
+          <td style="${textStyle}">${amountVal}</td>
+          <td>${statusBadge}</td>
+          <td style="${textStyle}">${balanceVal}</td>
+          <td style="text-align: right;">${actionsHtml}</td>
         `;
         tbody.appendChild(tr);
       });

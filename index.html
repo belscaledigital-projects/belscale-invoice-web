@@ -393,7 +393,10 @@
                 <!-- Info Summary Card -->
                 <div class="glass-card">
                   <h3 style="font-size: 20px; font-weight: 700; margin-bottom: 4px;" id="profile-client-name">John Doe</h3>
-                  <p style="font-size: 13px; color: var(--accent); font-weight: 500; margin-bottom: 20px;" id="profile-client-company">Acme Corp</p>
+                  <p style="font-size: 13px; color: var(--accent); font-weight: 500; margin-bottom: 12px;" id="profile-client-company">Acme Corp</p>
+                  <div style="margin-bottom: 20px;">
+                    <span id="profile-client-package-badge" style="display: inline-block;">Basic Package</span>
+                  </div>
                   
                   <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; border-bottom: 1px solid var(--border-light); padding-bottom: 20px; margin-bottom: 20px;">
                     <div style="display: flex; align-items: center; gap: 10px;">
@@ -454,6 +457,9 @@
                   </button>
                   <button class="btn btn-secondary" id="tab-client-calendar" style="flex: 1;" onclick="switchClientProfileTab('calendar')">
                     <i class="fa-solid fa-calendar-days"></i> Content Calendar
+                  </button>
+                  <button class="btn btn-secondary" id="tab-client-reports" style="flex: 1;" onclick="switchClientProfileTab('reports')">
+                    <i class="fa-solid fa-chart-line"></i> Automated Reports
                   </button>
                 </div>
 
@@ -536,7 +542,7 @@
                   </div>
 
                   <!-- Upcoming Scheduled Content Feed -->
-                  <div class="glass-card">
+                  <div class="glass-card calendar-upcoming-card">
                     <div class="glass-card-header">
                       <h3 class="glass-card-title"><i class="fa-solid fa-bullhorn"></i> Upcoming Content Feed</h3>
                     </div>
@@ -555,6 +561,69 @@
                           <!-- Loaded dynamically -->
                         </tbody>
                       </table>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Automated Reports Tab Content -->
+                <div id="client-reports-tab-content" style="display: none; flex-direction: column; gap: 24px;">
+                  <!-- Reports Selector & Actions Card -->
+                  <div class="glass-card">
+                    <div class="calendar-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                      <div style="display: flex; align-items: center; gap: 12px;">
+                        <span class="form-label" style="margin-bottom: 0; font-weight: 700; white-space: nowrap;"><i class="fa-solid fa-clock"></i> Select Report Period:</span>
+                        <select class="form-select" id="report-period-select" style="min-width: 220px; padding: 6px 12px;">
+                          <!-- Populated via JS -->
+                        </select>
+                      </div>
+                      <div style="display: flex; gap: 8px;">
+                        <button class="btn btn-secondary" id="download-report-pdf-btn">
+                          <i class="fa-solid fa-file-pdf"></i> Download PDF Report
+                        </button>
+                        <button class="btn btn-success" id="email-report-btn">
+                          <i class="fa-solid fa-paper-plane"></i> Email Report to Client
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Connected Social Accounts Card -->
+                  <div class="glass-card" style="margin-bottom: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                      <h3 class="glass-card-title" style="margin-bottom: 0;"><i class="fa-solid fa-share-nodes" style="color: var(--accent);"></i> Connected Social Media Accounts</h3>
+                      <span class="badge" id="report-connections-limit-badge" style="font-size: 11px; padding: 4px 10px; border-radius: 12px; background: rgba(124, 77, 255, 0.2); border: 1px solid rgba(124, 77, 255, 0.4); color: #ffffff;">Basic Package: 0 / 1 slot used</span>
+                    </div>
+                    <div class="connections-grid" id="report-connections-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px;">
+                      <!-- Rendered dynamically via JS -->
+                    </div>
+                  </div>
+
+                  <!-- Printable Report Content Container -->
+                  <div id="report-printable-area" style="display: flex; flex-direction: column; gap: 24px; padding: 12px;">
+                    <!-- Report Header details -->
+                    <div class="glass-card" style="position: relative; overflow: hidden; background: linear-gradient(135deg, rgba(20,22,33,0.8), rgba(10,12,18,0.9));">
+                      <div style="position: absolute; top: -50px; right: -50px; width: 200px; height: 200px; background: radial-gradient(circle, rgba(124,77,255,0.1) 0%, rgba(0,0,0,0) 70%); pointer-events: none;"></div>
+                      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+                        <div>
+                          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent); font-weight: 700; display: block; margin-bottom: 6px;">Automated Client Report</span>
+                          <h2 style="font-size: 26px; font-weight: 900; margin-bottom: 4px; color: #ffffff;" id="report-client-name">Client Name</h2>
+                          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 0;" id="report-subtitle-period">June 2026</p>
+                        </div>
+                        <div style="text-align: right;">
+                          <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; display: block; margin-bottom: 6px;">Service Tier</span>
+                          <span id="report-package-badge" style="display: inline-block;">Premium Package</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Metrics Grid -->
+                    <div class="dashboard-metrics-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;" id="report-metrics-grid">
+                      <!-- Rendered dynamically -->
+                    </div>
+
+                    <!-- Report Cards -->
+                    <div style="display: flex; flex-direction: column; gap: 20px;" id="report-cards-container">
+                      <!-- Rendered dynamically -->
                     </div>
                   </div>
                 </div>
@@ -734,12 +803,26 @@
                         <span id="builder-calc-subtotal" style="font-weight: 600;">$0.00</span>
                       </div>
                       <div style="display: flex; justify-content: space-between;">
-                        <span style="color: var(--text-secondary);">Discount Amount:</span>
+                        <span style="color: var(--text-secondary);">Item Discounts:</span>
                         <span id="builder-calc-discount" style="color: var(--danger);">- $0.00</span>
                       </div>
                       <div style="display: flex; justify-content: space-between;">
                         <span style="color: var(--text-secondary);">Tax Amount:</span>
                         <span id="builder-calc-tax" style="color: var(--info);">+ $0.00</span>
+                      </div>
+                      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-light); padding-top: 8px;">
+                        <span style="color: var(--text-secondary); font-size: 13px;">Total Discount:</span>
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                          <select id="builder-invoice-discount-type" class="form-select" style="padding: 2px 6px; font-size: 12px; width: 85px; height: 26px; background-color: rgba(255,255,255,0.05); border: 1px solid var(--border-light); color: var(--text-primary);">
+                            <option value="Fixed" style="background-color: var(--bg-dropdown);">Flat</option>
+                            <option value="Percent" style="background-color: var(--bg-dropdown);">Percent</option>
+                          </select>
+                          <input type="number" id="builder-invoice-discount-value" class="form-input" value="0" min="0" step="any" style="padding: 2px 6px; font-size: 12px; width: 65px; height: 26px; background-color: rgba(255,255,255,0.05); border: 1px solid var(--border-light); text-align: right; color: var(--text-primary);">
+                        </div>
+                      </div>
+                      <div style="display: flex; justify-content: space-between;">
+                        <span style="color: var(--text-secondary);">Overall Discount Amount:</span>
+                        <span id="builder-calc-total-discount" style="color: var(--danger);">- $0.00</span>
                       </div>
                       <div style="display: flex; justify-content: space-between; border-top: 1px solid var(--border-light); padding-top: 12px; font-size: 18px; font-weight: 700;">
                         <span>Grand Total:</span>
@@ -881,8 +964,22 @@
                 
                 <div class="form-row" style="align-items: flex-start;">
                   <div class="form-group">
-                    <label class="form-label" for="builder-proposal-terms">Terms & Conditions Applied</label>
-                    <textarea class="form-textarea" id="builder-proposal-terms" placeholder="Describe scope of work, client responsibilities, terms of business..."></textarea>
+                    <div style="margin-bottom: 16px;">
+                      <label class="form-label" for="builder-proposal-terms">Terms & Conditions Applied</label>
+                      <textarea class="form-textarea" id="builder-proposal-terms" placeholder="Describe scope of work, client responsibilities, terms of business..."></textarea>
+                    </div>
+                    <div>
+                      <label class="form-label">Proposal Document Upload (Optional)</label>
+                      <div class="file-upload-wrapper" style="position: relative;" id="proposal-document-drop-zone">
+                        <input type="file" id="builder-proposal-document" accept=".pdf,.docx,.xlsx" style="position: absolute; opacity: 0; width: 100%; height: 100%; top: 0; left: 0; cursor: pointer; z-index: 2;">
+                        <div style="border: 1px dashed var(--border-light); border-radius: 8px; padding: 16px; text-align: center; background: hsla(225, 20%, 10%, 0.2); transition: border-color var(--transition-fast);">
+                          <i class="fa-solid fa-cloud-arrow-up" style="font-size: 20px; color: var(--accent); margin-bottom: 6px;"></i>
+                          <p style="margin: 0; font-size: 13px; color: var(--text-secondary);">Click or drag & drop a file here to upload</p>
+                          <p style="margin: 4px 0 0 0; font-size: 11px; color: var(--text-muted);">Supported: PDF, DOCX, XLSX (Max 5MB)</p>
+                        </div>
+                      </div>
+                      <div id="builder-proposal-document-list" style="display: flex; flex-direction: column; gap: 6px; margin-top: 10px;"></div>
+                    </div>
                   </div>
                   
                   <div class="glass-card" style="background-color: hsla(225, 20%, 14%, 0.8); border: 1px solid var(--border-light); margin-left: auto; max-width: 380px; width: 100%;">
@@ -892,12 +989,26 @@
                         <span id="proposal-builder-calc-subtotal" style="font-weight: 600;">$0.00</span>
                       </div>
                       <div style="display: flex; justify-content: space-between;">
-                        <span style="color: var(--text-secondary);">Discount Amount:</span>
+                        <span style="color: var(--text-secondary);">Item Discounts:</span>
                         <span id="proposal-builder-calc-discount" style="color: var(--danger);">- $0.00</span>
                       </div>
                       <div style="display: flex; justify-content: space-between;">
                         <span style="color: var(--text-secondary);">Tax Amount:</span>
                         <span id="proposal-builder-calc-tax" style="color: var(--info);">+ $0.00</span>
+                      </div>
+                      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-light); padding-top: 8px;">
+                        <span style="color: var(--text-secondary); font-size: 13px;">Total Discount:</span>
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                          <select id="proposal-builder-discount-type" class="form-select" style="padding: 2px 6px; font-size: 12px; width: 85px; height: 26px; background-color: rgba(255,255,255,0.05); border: 1px solid var(--border-light); color: var(--text-primary);">
+                            <option value="Fixed" style="background-color: var(--bg-dropdown);">Flat</option>
+                            <option value="Percent" style="background-color: var(--bg-dropdown);">Percent</option>
+                          </select>
+                          <input type="number" id="proposal-builder-discount-value" class="form-input" value="0" min="0" step="any" style="padding: 2px 6px; font-size: 12px; width: 65px; height: 26px; background-color: rgba(255,255,255,0.05); border: 1px solid var(--border-light); text-align: right; color: var(--text-primary);">
+                        </div>
+                      </div>
+                      <div style="display: flex; justify-content: space-between;">
+                        <span style="color: var(--text-secondary);">Overall Discount Amount:</span>
+                        <span id="proposal-builder-calc-total-discount" style="color: var(--danger);">- $0.00</span>
                       </div>
                       <div style="display: flex; justify-content: space-between; border-top: 1px solid var(--border-light); padding-top: 12px; font-size: 18px; font-weight: 700;">
                         <span>Proposed Total:</span>
@@ -1279,7 +1390,7 @@
           </div>
           
           <!-- Upcoming Feed for Selected Client(s) -->
-          <div class="glass-card" style="margin-top: 24px;">
+          <div class="glass-card calendar-upcoming-card" style="margin-top: 24px;">
             <div class="glass-card-header">
               <h3 class="glass-card-title"><i class="fa-solid fa-bullhorn"></i> Upcoming Content Feed</h3>
             </div>
@@ -1494,6 +1605,9 @@
           <div class="glass-card" style="margin-bottom: 24px;">
             <div class="glass-card-header" style="flex-direction: row; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
               <h3 class="glass-card-title"><i class="fa-solid fa-list-check"></i> Statement Filters</h3>
+              <button class="btn btn-primary" id="btn-add-statement-tx" style="background: var(--accent-gradient); border: none; display: flex; align-items: center; gap: 8px;">
+                <i class="fa-solid fa-circle-plus"></i> Log Bank Transaction
+              </button>
             </div>
             <div class="glass-card-body" style="padding: 24px;">
               <!-- Filters Bar -->
@@ -1599,9 +1713,12 @@
                     <tr>
                       <th>Date</th>
                       <th>Description</th>
+                      <th>Category</th>
                       <th>Transaction Type</th>
                       <th>Amount</th>
+                      <th>Status</th>
                       <th>Running Balance</th>
+                      <th style="text-align: right;">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="statement-ledger-body">
@@ -1626,6 +1743,9 @@
               </button>
               <button class="settings-tab-btn" data-tab="emails">
                 <i class="fa-solid fa-envelope-open-text"></i> <span>Email Templates</span>
+              </button>
+              <button class="settings-tab-btn" data-tab="smtp">
+                <i class="fa-solid fa-envelope"></i> <span>SMTP Settings</span>
               </button>
               <button class="settings-tab-btn" data-tab="system">
                 <i class="fa-solid fa-triangle-exclamation"></i> <span>System & Security</span>
@@ -1734,6 +1854,79 @@
                     </div>
                     <button type="submit" class="btn btn-primary" style="margin-top: 10px;">Save Notifications Templates</button>
                   </form>
+                </div>
+              </div>
+
+              <!-- SMTP settings -->
+              <div class="settings-pane" id="settings-pane-smtp">
+                <div class="glass-card">
+                  <div class="glass-card-header">
+                    <h3 class="glass-card-title"><i class="fa-solid fa-envelope"></i> Outgoing SMTP Configuration</h3>
+                  </div>
+                  <form id="settings-smtp-form">
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="settings-smtp-host">SMTP Host</label>
+                        <input type="text" class="form-input" id="settings-smtp-host" placeholder="smtp.gmail.com" required>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="settings-smtp-port">SMTP Port</label>
+                        <input type="number" class="form-input" id="settings-smtp-port" placeholder="587" required>
+                      </div>
+                    </div>
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="settings-smtp-secure">Encryption / Secure Connection</label>
+                        <select class="form-select" id="settings-smtp-secure">
+                          <option value="false">None / STARTTLS (Port 587 / 25)</option>
+                          <option value="true">SSL / TLS (Port 465)</option>
+                        </select>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="settings-smtp-sender-name">Sender Name</label>
+                        <input type="text" class="form-input" id="settings-smtp-sender-name" placeholder="Billing Team" required>
+                      </div>
+                    </div>
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="settings-smtp-user">SMTP Username / Email</label>
+                        <input type="text" class="form-input" id="settings-smtp-user" placeholder="username@gmail.com" required>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="settings-smtp-password">SMTP Password / App Password</label>
+                        <input type="password" class="form-input" id="settings-smtp-password" placeholder="••••••••••••••••" required>
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="settings-smtp-from">From Email Address</label>
+                      <input type="email" class="form-input" id="settings-smtp-from" placeholder="noreply@company.com" required>
+                    </div>
+                    <div style="display: flex; gap: 12px; margin-top: 16px;">
+                      <button type="submit" class="btn btn-primary">Save SMTP Settings</button>
+                      <button type="button" class="btn btn-secondary" id="btn-test-smtp">
+                        <i class="fa-solid fa-vial"></i> Test Connection
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                <div class="glass-card" style="margin-top: 24px;">
+                  <div class="glass-card-header">
+                    <h4 class="glass-card-title" style="margin: 0; font-size: 14px; font-weight: 600; color: var(--text-primary);"><i class="fa-solid fa-circle-info" style="color: var(--accent); margin-right: 8px;"></i> Profile Avatar & Gmail Branding Guide</h4>
+                  </div>
+                  <div style="font-size: 13px; line-height: 1.6; color: var(--text-secondary); padding: 20px;">
+                    <p style="margin-top: 0; margin-bottom: 12px;">The Gmail account profile image has been updated to the latest branding asset (<code>Novarae Nexus with tagline wt bck.png</code>). To ensure this profile image reflects correctly and consistently across all outgoing emails and inboxes, follow these verification and cache-clearing guidelines:</p>
+                    <ul style="padding-left: 20px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;">
+                      <li><strong>Verify Gmail & Workspace:</strong> Log into <a href="https://myaccount.google.com/" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 500;">Google Account Settings</a> using your sending Gmail account. Under "Personal info", confirm that the profile picture displays the new <strong>Novarae Nexus</strong> logo.</li>
+                      <li><strong>General Email Clients (Outlook, Apple Mail, etc.):</strong> Register or update your sending email address on <a href="https://en.gravatar.com/" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 500;">Gravatar</a>. Upload the same logo file (<code>Novarae Nexus with tagline wt bck.png</code>) to ensure consistent branding on non-Google platforms.</li>
+                      <li><strong>Clear Gmail Image Cache:</strong> Gmail caches sender profile pictures on Google's servers. If you still see the old image, it may be cached in your browser or by Google. You can force a refresh by signing out and back into Gmail, clearing your browser cache (images and files), or checking from a different device/incognito window.</li>
+                      <li><strong>Clear Gravatar Cache:</strong> If non-Gmail clients display the old avatar, log in to Gravatar and click "Force refresh" or wait up to 24 hours for their CDN cache to expire.</li>
+                    </ul>
+                    <div style="background: rgba(124, 77, 255, 0.05); border: 1px dashed var(--border-light); padding: 12px; border-radius: 8px; font-size: 12px; display: flex; align-items: center; gap: 8px; margin-top: 12px;">
+                      <i class="fa-solid fa-circle-check" style="color: var(--success); font-size: 14px;"></i>
+                      <span>All outgoing SMTP emails automatically embed the official logo and specify the sender identity as <strong>Novarae Nexus</strong>.</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1852,6 +2045,15 @@
             <div class="form-group">
               <label class="form-label" for="modal-client-tax">Tax Identification Code (Optional)</label>
               <input type="text" class="form-input" id="modal-client-tax" placeholder="e.g. EU123456789">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-client-package">Assigned Marketing Package</label>
+              <select class="form-select" id="modal-client-package" required>
+                <option value="None" selected>No Package Selected</option>
+                <option value="Basic">Basic Package</option>
+                <option value="Growth">Growth Package</option>
+                <option value="Premium">Premium Package</option>
+              </select>
             </div>
           </div>
           <div class="form-group">
@@ -1990,7 +2192,7 @@
             </div>
           </div>
           <div class="form-group" style="margin-top: 12px;">
-            <label class="form-label" for="modal-payment-receipt">Receipt Image Proof (Required)</label>
+            <label class="form-label" for="modal-payment-receipt" id="modal-payment-receipt-label">Receipt Image Proof (Required)</label>
             <input type="file" class="form-input" id="modal-payment-receipt" accept="image/*" required>
             <div id="modal-payment-receipt-preview" style="display: none; margin-top: 8px;">
               <img src="" id="modal-payment-receipt-img" style="max-width: 120px; max-height: 120px; border-radius: 8px; border: 1px solid var(--border-light); object-fit: contain;">
@@ -2027,7 +2229,43 @@
           <i class="fa-solid fa-file-pdf"></i> Download PDF
         </button>
         <button type="button" class="btn btn-success" id="modal-document-email-btn">
-          <i class="fa-solid fa-envelope"></i> Send via Gmail
+          <i class="fa-solid fa-paper-plane"></i> Send Email
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- EMAIL PREVIEW MODAL -->
+  <div class="modal-overlay" id="modal-email-preview">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title">Email Preview & Send</h3>
+        <button class="modal-close" onclick="closeModal('modal-email-preview')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" style="margin-bottom: 16px;">
+          <label class="form-label" for="email-preview-to">To:</label>
+          <input type="email" class="form-input" id="email-preview-to" required placeholder="recipient@example.com">
+        </div>
+        <div class="form-group" style="margin-bottom: 16px;">
+          <label class="form-label" for="email-preview-subject">Subject:</label>
+          <input type="text" class="form-input" id="email-preview-subject" required placeholder="Email Subject">
+        </div>
+        <div class="form-group" style="margin-bottom: 16px;">
+          <label class="form-label" for="email-preview-body">Message Body:</label>
+          <textarea class="form-textarea" id="email-preview-body" style="height: 220px; font-family: monospace;" required placeholder="Write your message here..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Attached Documents:</label>
+          <div id="email-preview-attachments" style="display: flex; flex-direction: column; gap: 8px;">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-email-preview')">Cancel</button>
+        <button type="button" class="btn btn-success" id="email-preview-send-btn">
+          <i class="fa-solid fa-paper-plane"></i> Send Email Directly
         </button>
       </div>
     </div>
@@ -2269,7 +2507,29 @@
             </div>
             <div class="form-group">
               <label class="form-label" for="modal-post-time">Publish Time</label>
-              <input type="time" class="form-input" id="modal-post-time" required>
+              <div style="display: flex; gap: 6px;">
+                <select class="form-select" id="modal-post-time-hour" style="padding: 12px 24px 12px 12px; background-position: right 6px center; font-size: 14px; flex: 1;" required>
+                  <option value="01">01</option>
+                  <option value="02">02</option>
+                  <option value="03">03</option>
+                  <option value="04">04</option>
+                  <option value="05">05</option>
+                  <option value="06">06</option>
+                  <option value="07">07</option>
+                  <option value="08">08</option>
+                  <option value="09">09</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                  <option value="12">12</option>
+                </select>
+                <select class="form-select" id="modal-post-time-minute" style="padding: 12px 24px 12px 12px; background-position: right 6px center; font-size: 14px; flex: 1;" required>
+                  <!-- Programmatically populated -->
+                </select>
+                <select class="form-select" id="modal-post-time-period" style="padding: 12px 24px 12px 12px; background-position: right 6px center; font-size: 14px; flex: 1;" required>
+                  <option value="AM">AM</option>
+                  <option value="PM">PM</option>
+                </select>
+              </div>
             </div>
           </div>
           <div class="form-group">
@@ -2478,6 +2738,18 @@
               <label class="form-label" for="modal-work-paid">Amount Paid (AED)</label>
               <input type="number" class="form-input" id="modal-work-paid" min="0" step="0.01" value="0.00">
             </div>
+            <div class="form-group" id="modal-work-payment-method-group" style="display: none;">
+              <label class="form-label" for="modal-work-payment-method">Payment Method</label>
+              <select class="form-select" id="modal-work-payment-method">
+                <option value="" selected disabled>Select Payment Method</option>
+                <option value="UPI">UPI</option>
+                <option value="Cash">Cash</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="PayPal">PayPal</option>
+                <option value="Stripe">Stripe</option>
+                <option value="Card">Card</option>
+              </select>
+            </div>
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -2615,10 +2887,13 @@
             <div class="form-group">
               <label class="form-label" for="modal-pay-comm-method">Payment Method</label>
               <select class="form-select" id="modal-pay-comm-method" required>
-                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="" disabled selected>Select Payment Method</option>
+                <option value="UPI">UPI</option>
                 <option value="Cash">Cash</option>
-                <option value="Cheque">Cheque</option>
-                <option value="Online Payment">Online Payment</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="PayPal">PayPal</option>
+                <option value="Stripe">Stripe</option>
+                <option value="Card">Card</option>
               </select>
             </div>
             <div class="form-group">
@@ -2642,6 +2917,124 @@
     </div>
   </div>
   
+  <!-- CONNECT SOCIAL ACCOUNT MODAL -->
+  <div class="modal-overlay" id="modal-social-connect">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-social-connect-title">Connect Platform Account</h3>
+        <button class="modal-close" onclick="closeModal('modal-social-connect')">&times;</button>
+      </div>
+      <form id="modal-social-connect-form">
+        <div class="modal-body">
+          <input type="hidden" id="modal-social-platform">
+          <div style="margin-bottom: 16px; text-align: center;" id="modal-social-platform-indicator">
+            <!-- Platform-specific badge will appear here -->
+          </div>
+          <div id="modal-social-fields">
+            <div class="form-group">
+              <label class="form-label" for="modal-social-handle">Account Handle / Profile ID</label>
+              <input type="text" class="form-input" id="modal-social-handle" required placeholder="e.g. @username or page_id">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-social-name">Display Name (Optional)</label>
+              <input type="text" class="form-input" id="modal-social-name" placeholder="e.g. Stylo Opticals Instagram">
+            </div>
+          </div>
+          <!-- Simulated status/loader during connection -->
+          <div id="modal-social-connecting" style="display: none; align-items: center; justify-content: center; flex-direction: column; padding: 24px; text-align: center;">
+            <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 36px; color: var(--accent); margin-bottom: 16px;"></i>
+            <span style="font-size: 14px; color: var(--text-secondary); font-weight: 500;">Connecting securely via OAuth 2.0...</span>
+            <span style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Verifying page credentials and establishing webhook integrations.</span>
+          </div>
+        </div>
+        <div class="modal-footer" id="modal-social-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-social-connect')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="modal-social-submit-btn">Simulate Connection</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- LOG BANK TRANSACTION MODAL -->
+  <div class="modal-overlay" id="modal-transaction">
+    <div class="modal-wrapper">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-transaction-title">Log Bank Transaction</h3>
+        <button class="modal-close" onclick="closeModal('modal-transaction')">&times;</button>
+      </div>
+      <form id="modal-transaction-form">
+        <input type="hidden" id="modal-transaction-id">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="modal-transaction-desc">Description</label>
+            <input type="text" class="form-input" id="modal-transaction-desc" required placeholder="e.g. Client Advance Payment - Project X">
+          </div>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-transaction-amount">Amount (AED)</label>
+              <input type="number" class="form-input" id="modal-transaction-amount" step="0.01" min="0.01" required placeholder="0.00">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-transaction-type">Transaction Type</label>
+              <select class="form-select" id="modal-transaction-type" required>
+                <option value="Income">Income (+)</option>
+                <option value="Expense">Expense (-)</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-transaction-category">Category</label>
+              <select class="form-select" id="modal-transaction-category" required>
+                <option value="Invoice Payment">Invoice Payment</option>
+                <option value="Client Advance">Client Advance</option>
+                <option value="Bank Deposit">Bank Deposit</option>
+                <option value="Other Income">Other Income</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-transaction-date">Transaction Date</label>
+              <input type="date" class="form-input" id="modal-transaction-date" required>
+            </div>
+          </div>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-transaction-method">Payment Method</label>
+              <select class="form-select" id="modal-transaction-method" required>
+                <option value="Bank Transfer">Bank Transfer / Wire</option>
+                <option value="UPI">UPI</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Debit Card">Debit Card</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Cash">Cash</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-transaction-ref">Reference / ID</label>
+              <input type="text" class="form-input" id="modal-transaction-ref" placeholder="Optional reference e.g. TXN12345">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="modal-transaction-status">Status</label>
+            <select class="form-select" id="modal-transaction-status" required>
+              <option value="Completed">Completed</option>
+              <option value="Reversed">Reversed</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-transaction')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="modal-transaction-submit-btn">Save Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Hidden File Input for Action Uploads -->
   <input type="file" id="action-payroll-proof-input" style="display: none;" accept="image/*">
 
