@@ -3434,13 +3434,14 @@ function handleWorkLogSubmit() {
         assignmentType,
         paymentMethod
       };
+      syncWorkLogPayroll(state.workLogs[idx]);
       logActivity('system', `Updated work log: ${taskDetails} for ${staffName}`);
       showToast('Work log updated successfully.');
     }
   } else {
     // Add mode
     const newId = makeId('wl');
-    state.workLogs.push({
+    const newWl = {
       id: newId,
       staffId,
       clientId,
@@ -3455,7 +3456,9 @@ function handleWorkLogSubmit() {
       workProof,
       assignmentType,
       paymentMethod
-    });
+    };
+    state.workLogs.push(newWl);
+    syncWorkLogPayroll(newWl);
     logActivity('system', `Logged completed work: ${taskDetails} completed by ${staffName}`);
     showToast('Completed work logged successfully.');
   }
@@ -3463,6 +3466,52 @@ function handleWorkLogSubmit() {
   saveState();
   closeModal('modal-work-log');
   refreshCurrentPane();
+}
+
+function syncWorkLogPayroll(wl) {
+  if (!state.payroll) state.payroll = [];
+  
+  const existingPayrolls = state.payroll.filter(p => p.workLogId === wl.id);
+  const totalPayrollAmount = existingPayrolls.reduce((sum, p) => sum + Number(p.amount), 0);
+  const targetAmount = Number(wl.amountPaid) || 0;
+
+  if (Math.abs(totalPayrollAmount - targetAmount) < 0.01) {
+    return;
+  }
+
+  // Clear existing payrolls for this worklog to rebuild cleanly
+  state.payroll = state.payroll.filter(p => p.workLogId !== wl.id);
+  
+  if (targetAmount > 0) {
+    const payId = makeId('payl');
+    const staffName = state.staff.find(s => s.id === wl.staffId)?.name || 'Employee';
+    const pDate = wl.completionDate || new Date().toISOString().substring(0, 10);
+    const pMethod = wl.paymentMethod || 'Bank Transfer';
+    const pRef = `Comm. Pay: ${wl.taskDetails.substring(0, 30)}`;
+
+    state.payroll.push({
+      id: payId,
+      staffId: wl.staffId,
+      amount: targetAmount,
+      date: pDate,
+      method: pMethod,
+      reference: pRef,
+      proofImage: null,
+      workLogId: wl.id
+    });
+
+    logTransaction({
+      date: pDate,
+      description: `Commission Payment – ${staffName}`,
+      type: 'Expense',
+      amount: targetAmount,
+      category: 'Commission Payment',
+      paymentMethod: pMethod,
+      reference: pRef,
+      relatedId: payId,
+      status: 'Completed'
+    });
+  }
 }
 
 function toggleWorkLogStatus(workLogId) {
@@ -3478,6 +3527,8 @@ function toggleWorkLogStatus(workLogId) {
     wl.amountPaid = wl.commissionEarned;
   }
   const staffName = state.staff.find(s => s.id === wl.staffId)?.name || 'Staff member';
+
+  syncWorkLogPayroll(wl);
 
   logActivity('system', `Changed commission status for ${staffName} to ${wl.paymentStatus}`);
   showToast(`Status updated to ${wl.paymentStatus}`);
@@ -3709,6 +3760,9 @@ function deleteWorkLog(workLogId) {
 
   if (confirm(`Are you sure you want to delete this work log?`)) {
     state.workLogs = state.workLogs.filter(x => x.id !== workLogId);
+    if (state.payroll) {
+      state.payroll = state.payroll.filter(p => p.workLogId !== workLogId);
+    }
     logActivity('system', `Deleted work log: ${wl.taskDetails}`);
     showToast(`Work log deleted.`);
     saveState();
