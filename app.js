@@ -3519,6 +3519,37 @@ function syncWorkLogPayroll(wl) {
   }
 }
 
+function resetCommissionData() {
+  if (!confirm('Are you sure you want to completely reset all commission payment data? This will set all commission logs to Unpaid, clear all payment history, and remove all related Bank Statement entries. Work log definitions will be kept.')) return;
+
+  let resetCount = 0;
+  if (state.workLogs) {
+    state.workLogs.forEach(wl => {
+      if (Number(wl.amountPaid) > 0 || wl.paymentStatus !== 'Unpaid') {
+        resetCount++;
+      }
+      wl.amountPaid = 0;
+      wl.paymentStatus = 'Unpaid';
+      wl.paymentMethod = null;
+    });
+  }
+
+  if (state.payroll) {
+    state.payroll = state.payroll.filter(p => !p.workLogId);
+  }
+
+  updateFinancials();
+  
+  if (currentView === 'commissions') {
+    renderCommissionLedger();
+    renderStaffCommissionSummary();
+    updateCommissionMetrics();
+  }
+  
+  logActivity('system', `Reset ${resetCount} commission payment records`);
+  showToast('Commission payment data has been successfully reset.');
+}
+
 function toggleWorkLogStatus(workLogId) {
   const wl = state.workLogs.find(x => x.id === workLogId);
   if (!wl) return;

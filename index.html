@@ -1417,7 +1417,10 @@
         <!-- COMMISSIONS VIEW -->
         <section class="view-pane" id="view-commissions">
           <!-- Action Bar -->
-          <div style="display: flex; justify-content: flex-end; margin-bottom: 24px;">
+          <div style="display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 24px;">
+            <button class="btn btn-danger" onclick="resetCommissionData()">
+              <i class="fa-solid fa-rotate-left"></i> Reset Commissions
+            </button>
             <button class="btn btn-primary" onclick="openWorkLogModal()">
               <i class="fa-solid fa-plus"></i> Log Completed Work
             </button>
