@@ -3367,6 +3367,11 @@ function handleWorkLogSubmit() {
     return;
   }
 
+  if (assignmentType !== 'Non-Paid' && rawCommissionEarned <= 0) {
+    showToast('Please enter a valid commission amount.', 'error');
+    return;
+  }
+
   // Retrieve and validate payment method
   const paymentMethod = (paymentStatus === 'Paid' || paymentStatus === 'Partially Paid') && assignmentType !== 'Non-Paid'
     ? document.getElementById('modal-work-payment-method').value
@@ -7250,14 +7255,8 @@ function initForms() {
     });
   }
 
-  // Work Log Form Submission
+  // Work Log Form Submission (handled via onclick on button)
   const workLogForm = document.getElementById('modal-work-log-form');
-  if (workLogForm) {
-    workLogForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      handleWorkLogSubmit();
-    });
-  }
 
 
 

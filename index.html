@@ -2704,14 +2704,14 @@
           <div class="form-row">
             <div class="form-group">
               <label class="form-label" for="modal-work-staff">Assign Staff Member</label>
-              <select class="form-select" id="modal-work-staff" required>
+              <select class="form-select" id="modal-work-staff">
                 <option value="" disabled selected>Select Employee</option>
                 <!-- Populated dynamically -->
               </select>
             </div>
             <div class="form-group">
               <label class="form-label" for="modal-work-client">Select Client</label>
-              <select class="form-select" id="modal-work-client" required>
+              <select class="form-select" id="modal-work-client">
                 <option value="" disabled selected>Select Client</option>
                 <!-- Populated dynamically -->
               </select>
@@ -2719,16 +2719,16 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="modal-work-details">Task / Service Details</label>
-            <input type="text" class="form-input" id="modal-work-details" required placeholder="e.g. SEO Audit & Optimization Campaign">
+            <input type="text" class="form-input" id="modal-work-details" placeholder="e.g. SEO Audit & Optimization Campaign">
           </div>
           <div class="form-row">
             <div class="form-group">
               <label class="form-label" for="modal-work-date">Completion Date</label>
-              <input type="date" class="form-input" id="modal-work-date" required>
+              <input type="date" class="form-input" id="modal-work-date">
             </div>
             <div class="form-group" id="modal-work-status-group">
               <label class="form-label" for="modal-work-status">Payment Status</label>
-              <select class="form-select" id="modal-work-status" required onchange="toggleModalWorkPaidField()">
+              <select class="form-select" id="modal-work-status" onchange="toggleModalWorkPaidField()">
                 <option value="Unpaid">Unpaid</option>
                 <option value="Partially Paid">Partially Paid</option>
                 <option value="Paid">Paid</option>
@@ -2754,7 +2754,7 @@
           <div class="form-row">
             <div class="form-group">
               <label class="form-label" for="modal-work-progress">Work Progress</label>
-              <select class="form-select" id="modal-work-progress" required>
+              <select class="form-select" id="modal-work-progress">
                 <option value="Work Assigned">Work Assigned</option>
                 <option value="Work In Progress">Work In Progress</option>
                 <option value="Work Done">Work Done</option>
@@ -2762,14 +2762,14 @@
             </div>
             <div class="form-group">
               <label class="form-label" for="modal-work-assignment-type">Work Assignment</label>
-              <select class="form-select" id="modal-work-assignment-type" required onchange="toggleWorkAssignmentTypeFields()">
+              <select class="form-select" id="modal-work-assignment-type" onchange="toggleWorkAssignmentTypeFields()">
                 <option value="Paid">Paid Work</option>
                 <option value="Non-Paid">Non-Paid Work</option>
               </select>
             </div>
             <div class="form-group" id="modal-work-earned-group">
               <label class="form-label" for="modal-work-earned">Commission Earned (AED)</label>
-              <input type="number" class="form-input" id="modal-work-earned" min="0" step="0.01" required placeholder="0.00">
+              <input type="number" class="form-input" id="modal-work-earned" min="0" step="0.01" placeholder="0.00">
             </div>
           </div>
           <!-- WORK PROOF SECTION -->
@@ -2800,7 +2800,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="closeModal('modal-work-log')">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="modal-work-submit-btn">Save Log</button>
+          <button type="button" class="btn btn-primary" id="modal-work-submit-btn" onclick="handleWorkLogSubmit()">Save Log</button>
         </div>
       </form>
     </div>
