@@ -8297,7 +8297,7 @@ const mapWorkLogToDB = (wl, userId) => {
     task_value: Number(wl.taskValue) || 0,
     commission_rate: Number(wl.commissionRate) || 0,
     commission_earned: Number(wl.commissionEarned) || 0,
-    amount_paid: Number(wl.amountPaid) || 0,
+    amount_paid: (typeof wl.amountPaid !== 'undefined' && !isNaN(parseFloat(wl.amountPaid))) ? parseFloat(wl.amountPaid) : 0,
     payment_status: wl.paymentStatus || 'Unpaid',
     work_progress: wl.workProgress || 'Work Assigned',
     work_proof: JSON.stringify(workProofObj),
@@ -8525,6 +8525,9 @@ async function syncStateToSupabase() {
       // B. Upsert local items
       if (localArray.length > 0) {
         let payload = localArray.map(item => mapper(item, userId));
+        if (tableName === 'work_logs') {
+          console.log("Initial work_logs payload:", JSON.stringify(payload));
+        }
         try {
           await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
             method: 'POST',
@@ -8555,6 +8558,9 @@ async function syncStateToSupabase() {
               return cleaned;
             });
             try {
+              if (tableName === 'work_logs') {
+                console.log("Sending work_logs payload:", JSON.stringify(payload));
+              }
               await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
                 method: 'POST',
                 headers: {
