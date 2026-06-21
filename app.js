@@ -8851,9 +8851,15 @@ function initCredentialsSettings() {
 // CENTRALIZED FINANCIAL ENGINE
 // ==========================================
 
+let isGeneratingTransactions = false;
+
 function generateMissingTransactions() {
-  if (!state.transactions) state.transactions = [];
-  let updated = false;
+  if (isGeneratingTransactions) return;
+  isGeneratingTransactions = true;
+
+  try {
+    if (!state.transactions) state.transactions = [];
+    let updated = false;
 
   // 1. Prune orphaned/deleted transactions
   const activePaymentIds = new Set(state.payments ? state.payments.map(p => p.id) : []);
@@ -9082,6 +9088,9 @@ function generateMissingTransactions() {
         }
       }
     });
+  }
+  } finally {
+    isGeneratingTransactions = false;
   }
 }
 
