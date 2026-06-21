@@ -2973,6 +2973,7 @@ function deletePayroll(payrollId) {
         wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - pay.amount);
         // Recalculate status
         if (wl.amountPaid >= wl.commissionEarned - 0.01) {
+          wl.amountPaid = wl.commissionEarned;
           wl.paymentStatus = 'Paid';
         } else if (wl.amountPaid > 0) {
           wl.paymentStatus = 'Partially Paid';
@@ -9057,6 +9058,13 @@ function generateMissingTransactions() {
   // 4.5. Repair legacy commission payments without payroll records
   if (state.workLogs) {
     state.workLogs.forEach(wl => {
+      // Auto-correct any bloated amountPaid records from previous bug
+      if (wl.amountPaid > wl.commissionEarned) {
+        wl.amountPaid = wl.commissionEarned;
+        wl.paymentStatus = 'Paid';
+        updated = true;
+      }
+      
       const targetAmount = Number(wl.amountPaid) || 0;
       if (targetAmount > 0) {
         if (!state.payroll) state.payroll = [];
@@ -9202,8 +9210,11 @@ function logTransaction({ id, date, description, type, amount, category, payment
         if (pay.workLogId) {
           const wl = state.workLogs.find(x => x.id === pay.workLogId);
           if (wl) {
-            wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - oldAmount + pay.amount);
+            if (tx && oldAmount !== pay.amount) {
+              wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - oldAmount + pay.amount);
+            }
             if (wl.amountPaid >= wl.commissionEarned - 0.01) {
+              wl.amountPaid = wl.commissionEarned;
               wl.paymentStatus = 'Paid';
             } else if (wl.amountPaid > 0) {
               wl.paymentStatus = 'Partially Paid';
@@ -9296,6 +9307,7 @@ function deleteTransaction(id) {
           if (wl) {
             wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - pay.amount);
             if (wl.amountPaid >= wl.commissionEarned - 0.01) {
+              wl.amountPaid = wl.commissionEarned;
               wl.paymentStatus = 'Paid';
             } else if (wl.amountPaid > 0) {
               wl.paymentStatus = 'Partially Paid';
