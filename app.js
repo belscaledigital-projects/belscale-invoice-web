@@ -165,9 +165,15 @@ let state = {
       user: '',
       pass: '',
       from: ''
-    }
+    },
+    requireProofForDigital: true
   }
 };
+
+function isProofRequiredForMethod(method) {
+  if (!method || method === 'Cash') return false;
+  return state.settings.requireProofForDigital !== false;
+}
 
 // ==========================================
 // SAMPLE DATA SEEDING
@@ -1862,12 +1868,92 @@ function toggleLogPaymentProofRequirement() {
   
   if (!receiptInput || !receiptLabel) return;
   
-  if (method === 'Cash') {
-    receiptInput.removeAttribute('required');
-    receiptLabel.textContent = 'Receipt Image Proof (Optional)';
-  } else {
+  if (isProofRequiredForMethod(method)) {
     receiptInput.setAttribute('required', '');
     receiptLabel.textContent = 'Receipt Image Proof (Required)';
+  } else {
+    receiptInput.removeAttribute('required');
+    receiptLabel.textContent = 'Receipt Image Proof (Optional)';
+  }
+}
+
+function toggleSalaryProofRequirement() {
+  const methodSelect = document.getElementById('modal-salary-method');
+  const receiptInput = document.getElementById('modal-salary-receipt');
+  const receiptLabel = receiptInput ? receiptInput.previousElementSibling : null;
+  if (!methodSelect || !receiptInput) return;
+  const method = methodSelect.value;
+  if (isProofRequiredForMethod(method)) {
+    receiptInput.setAttribute('required', '');
+    if (receiptLabel) receiptLabel.textContent = 'Receipt Image Proof (Required)';
+  } else {
+    receiptInput.removeAttribute('required');
+    if (receiptLabel) receiptLabel.textContent = 'Receipt Image Proof (Optional)';
+  }
+}
+
+function togglePayCommProofRequirement() {
+  const methodSelect = document.getElementById('modal-pay-comm-method');
+  const receiptInput = document.getElementById('modal-pay-comm-receipt');
+  const receiptLabel = receiptInput ? receiptInput.previousElementSibling : null;
+  if (!methodSelect || !receiptInput) return;
+  const method = methodSelect.value;
+  if (isProofRequiredForMethod(method)) {
+    receiptInput.setAttribute('required', '');
+    if (receiptLabel) receiptLabel.textContent = 'Receipt Image Proof (Required)';
+  } else {
+    receiptInput.removeAttribute('required');
+    if (receiptLabel) receiptLabel.textContent = 'Receipt Image Proof (Optional)';
+  }
+}
+
+function toggleStaffExpenseProofRequirement() {
+  const methodSelect = document.getElementById('modal-staff-expense-method');
+  const receiptInput = document.getElementById('modal-staff-expense-receipt');
+  const receiptLabel = receiptInput ? receiptInput.previousElementSibling : null;
+  if (!methodSelect || !receiptInput) return;
+  const method = methodSelect.value;
+  if (isProofRequiredForMethod(method)) {
+    receiptInput.setAttribute('required', '');
+    if (receiptLabel) receiptLabel.textContent = 'Receipt Image Proof (Required)';
+  } else {
+    receiptInput.removeAttribute('required');
+    if (receiptLabel) receiptLabel.textContent = 'Receipt Image Proof (Optional)';
+  }
+}
+
+function toggleExpenseProofRequirement() {
+  const logPaidCheckbox = document.getElementById('modal-expense-log-paid');
+  const methodSelect = document.getElementById('modal-expense-method');
+  const receiptInput = document.getElementById('modal-expense-receipt');
+  const receiptLabel = receiptInput ? receiptInput.previousElementSibling : null;
+  if (!receiptInput) return;
+
+  const logPaid = logPaidCheckbox ? logPaidCheckbox.checked : false;
+  const method = methodSelect ? methodSelect.value : '';
+  const isRequired = logPaid && isProofRequiredForMethod(method);
+
+  if (isRequired) {
+    receiptInput.setAttribute('required', '');
+    if (receiptLabel) receiptLabel.textContent = 'Receipt Image Proof (Required)';
+  } else {
+    receiptInput.removeAttribute('required');
+    if (receiptLabel) receiptLabel.textContent = 'Receipt Image Proof (Optional)';
+  }
+}
+
+function togglePayExpenseProofRequirement() {
+  const methodSelect = document.getElementById('modal-pay-method');
+  const receiptInput = document.getElementById('modal-pay-receipt');
+  const receiptLabel = receiptInput ? receiptInput.previousElementSibling : null;
+  if (!methodSelect || !receiptInput) return;
+  const method = methodSelect.value;
+  if (isProofRequiredForMethod(method)) {
+    receiptInput.setAttribute('required', '');
+    if (receiptLabel) receiptLabel.textContent = 'Receipt Image Proof (Required)';
+  } else {
+    receiptInput.removeAttribute('required');
+    if (receiptLabel) receiptLabel.textContent = 'Receipt Image Proof (Optional)';
   }
 }
 
@@ -2488,7 +2574,7 @@ function handlePaymentSubmit() {
     return;
   }
   
-  if (method !== 'Cash' && !paymentProofBase64) {
+  if (isProofRequiredForMethod(method) && !paymentProofBase64) {
     showToast('Please upload a proof of payment receipt image.', 'error');
     return;
   }
@@ -2827,6 +2913,7 @@ function triggerLogSalaryForStaff(staffId) {
   updateSalaryModalHint();
   document.getElementById('modal-salary-date').value = new Date().toISOString().substring(0, 10);
   document.getElementById('modal-salary-ref').value = '';
+  toggleSalaryProofRequirement();
 }
 
 function updateSalaryModalHint() {
@@ -2912,7 +2999,7 @@ function handlePayrollSubmit() {
     showToast('Disbursed salary must be positive.', 'error');
     return;
   }
-  if (method !== 'Cash' && !salaryProofBase64) {
+  if (isProofRequiredForMethod(method) && !salaryProofBase64) {
     showToast('Please upload a proof of payment receipt image for digital payments', 'error');
     return;
   }
@@ -3028,6 +3115,7 @@ function triggerLogExpenseForStaff(staffId) {
   document.getElementById('modal-staff-expense-amount').value = '';
   document.getElementById('modal-staff-expense-date').value = new Date().toISOString().substring(0, 10);
   document.getElementById('modal-staff-expense-ref').value = '';
+  toggleStaffExpenseProofRequirement();
 }
 
 function handleStaffExpenseSubmit() {
@@ -3050,7 +3138,7 @@ function handleStaffExpenseSubmit() {
     showToast('Expense amount must be positive.', 'error');
     return;
   }
-  if (method !== 'Cash' && !staffExpenseProofBase64) {
+  if (isProofRequiredForMethod(method) && !staffExpenseProofBase64) {
     showToast('Please upload a proof of payment receipt image for digital payments', 'error');
     return;
   }
@@ -3384,7 +3472,7 @@ function handleWorkLogSubmit() {
   }
 
   // Work Proof validation when marked as "Work Done"
-  if (workProgress === 'Work Done') {
+  if (workProgress === 'Work Done' && paymentMethod !== 'Cash') {
     if (currentWorkProofUrls.length === 0 && currentWorkProofFiles.length === 0) {
       showToast('Work Proof is required when work progress is Work Done. Please upload files or add links.', 'error');
       return;
@@ -3607,6 +3695,7 @@ function openPayCommissionModal(workLogId) {
   const previewImg = document.getElementById('modal-pay-comm-receipt-img');
   if (previewImg) previewImg.src = '';
 
+  togglePayCommProofRequirement();
   openModal('modal-pay-commission');
 }
 
@@ -3634,7 +3723,7 @@ function handlePayCommissionSubmit() {
     return;
   }
 
-  if (method !== 'Cash' && !payCommProofBase64) {
+  if (isProofRequiredForMethod(method) && !payCommProofBase64) {
     showToast('Please upload a proof of payment receipt image for digital payments', 'error');
     return;
   }
@@ -3698,7 +3787,7 @@ function toggleWorkLogProgress(workLogId) {
   const nextIndex = (currentIndex + 1) % statuses.length;
   const nextStatus = statuses[nextIndex];
 
-  if (nextStatus === 'Work Done') {
+  if (nextStatus === 'Work Done' && wl.paymentMethod !== 'Cash') {
     const hasProof = wl.workProof && (
       (Array.isArray(wl.workProof.urls) && wl.workProof.urls.length > 0) || 
       (Array.isArray(wl.workProof.files) && wl.workProof.files.length > 0)
@@ -4258,6 +4347,11 @@ function renderSettings() {
   document.getElementById('settings-proposal-number').value = s.nextProposalNumber || 501;
   document.getElementById('settings-default-tax').value = s.defaultTaxRate || 0;
   document.getElementById('settings-default-currency').value = s.defaultCurrency || 'USD';
+  
+  const requireProofDigitalEl = document.getElementById('settings-require-proof-digital');
+  if (requireProofDigitalEl) {
+    requireProofDigitalEl.checked = s.requireProofForDigital !== false;
+  }
   
   document.getElementById('settings-email-template-invoice').value = s.emailTemplateInvoice;
   document.getElementById('settings-email-template-proposal').value = s.emailTemplateProposal;
@@ -6734,6 +6828,11 @@ function initForms() {
     state.settings.defaultTaxRate = parseFloat(document.getElementById('settings-default-tax').value) || 0;
     state.settings.defaultCurrency = document.getElementById('settings-default-currency').value;
     
+    const requireProofDigitalEl = document.getElementById('settings-require-proof-digital');
+    if (requireProofDigitalEl) {
+      state.settings.requireProofForDigital = requireProofDigitalEl.checked;
+    }
+    
     saveState();
     showToast('Invoicing structure and number formatting updated.');
     refreshCurrentPane();
@@ -6888,6 +6987,28 @@ function initForms() {
   document.getElementById('modal-payment-invoice').addEventListener('change', updateLogPaymentBalanceHint);
   document.getElementById('modal-payment-amount').addEventListener('input', updateLogPaymentSummary);
   document.getElementById('modal-payment-method').addEventListener('change', toggleLogPaymentProofRequirement);
+  
+  // Attach payment proof togglers for all forms
+  const modalSalaryMethod = document.getElementById('modal-salary-method');
+  if (modalSalaryMethod) modalSalaryMethod.addEventListener('change', toggleSalaryProofRequirement);
+  
+  const modalPayCommMethod = document.getElementById('modal-pay-comm-method');
+  if (modalPayCommMethod) modalPayCommMethod.addEventListener('change', togglePayCommProofRequirement);
+  
+  const modalStaffExpenseMethod = document.getElementById('modal-staff-expense-method');
+  if (modalStaffExpenseMethod) modalStaffExpenseMethod.addEventListener('change', toggleStaffExpenseProofRequirement);
+  
+  const modalExpenseMethod = document.getElementById('modal-expense-method');
+  if (modalExpenseMethod) modalExpenseMethod.addEventListener('change', toggleExpenseProofRequirement);
+  
+  const modalExpenseLogPaid = document.getElementById('modal-expense-log-paid');
+  if (modalExpenseLogPaid) modalExpenseLogPaid.addEventListener('change', toggleExpenseProofRequirement);
+  
+  const modalPayMethod = document.getElementById('modal-pay-method');
+  if (modalPayMethod) modalPayMethod.addEventListener('change', togglePayExpenseProofRequirement);
+  
+  const modalWorkPaymentMethod = document.getElementById('modal-work-payment-method');
+  if (modalWorkPaymentMethod) modalWorkPaymentMethod.addEventListener('change', updateWorkProofRequiredStar);
   
   // 11. Staff Form Submission
   const staffForm = document.getElementById('modal-staff-form');
@@ -7192,11 +7313,11 @@ function initForms() {
       } else {
         // Adding new expense
         if (logPaid) {
-          if (!expenseReceiptBase64) {
+          const method = document.getElementById('modal-expense-method').value;
+          if (isProofRequiredForMethod(method) && !expenseReceiptBase64) {
             showToast('Receipt proof image is required to log as paid.', 'error');
             return;
           }
-          const method = document.getElementById('modal-expense-method').value;
           const datePaid = document.getElementById('modal-expense-date-paid').value || new Date().toISOString().substring(0, 10);
           
           // Log historical payment
@@ -7252,6 +7373,11 @@ function initForms() {
       const pendingId = document.getElementById('modal-pay-expense-id').value;
       const method = document.getElementById('modal-pay-method').value;
       const datePaid = document.getElementById('modal-pay-date').value;
+      
+      if (isProofRequiredForMethod(method) && !payReceiptBase64) {
+        showToast('Please upload a proof of payment receipt image.', 'error');
+        return;
+      }
       
       const item = state.pendingExpenses.find(i => i.id === pendingId);
       if (item) {
@@ -7697,6 +7823,7 @@ function openAddExpenseModal() {
   document.getElementById('modal-expense-due-date').value = today;
   document.getElementById('modal-expense-date-paid').value = today;
   
+  toggleExpenseProofRequirement();
   openModal('modal-expense');
 }
 
@@ -7722,6 +7849,7 @@ function openEditExpenseModal(id) {
   const previewDiv = document.getElementById('modal-expense-receipt-preview');
   if (previewDiv) previewDiv.style.display = 'none';
   
+  toggleExpenseProofRequirement();
   openModal('modal-expense');
 }
 
@@ -7764,6 +7892,7 @@ function openPayExpenseModal(id) {
   const previewDiv = document.getElementById('modal-pay-receipt-preview');
   if (previewDiv) previewDiv.style.display = 'none';
   
+  togglePayExpenseProofRequirement();
   openModal('modal-pay-expense');
 }
 
