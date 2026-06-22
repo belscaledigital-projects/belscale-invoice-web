@@ -723,38 +723,38 @@ input[type="file"].form-input::file-selector-button:hover {
 @media (min-width: 769px) {
   .builder-items-table th:nth-child(1),
   .builder-items-table td:nth-child(1) {
-    width: 38%; /* Item/Service Dropdown */
+    /* Item/Service is flexible, let it take remaining space */
   }
 
   .builder-items-table th:nth-child(2),
   .builder-items-table td:nth-child(2) {
-    width: 10%; /* Quantity */
+    width: 100px !important; /* Quantity */
   }
 
   .builder-items-table th:nth-child(3),
   .builder-items-table td:nth-child(3) {
-    width: 12%; /* Rate */
+    width: 140px !important; /* Rate */
   }
 
   .builder-items-table th:nth-child(4),
   .builder-items-table td:nth-child(4) {
-    width: 10%; /* Tax */
+    width: 120px !important; /* Tax */
   }
 
   .builder-items-table th:nth-child(5),
   .builder-items-table td:nth-child(5) {
-    width: 10%; /* Discount */
+    width: 120px !important; /* Discount */
   }
 
   .builder-items-table th:nth-child(6),
   .builder-items-table td:nth-child(6) {
-    width: 15%; /* Total */
+    width: 140px !important; /* Total */
     text-align: right !important;
   }
 
   .builder-items-table th:nth-child(7),
   .builder-items-table td:nth-child(7) {
-    width: 50px; /* Actions/Delete */
+    width: 80px !important; /* Actions/Delete */
     text-align: center !important;
   }
 }
@@ -2816,10 +2816,10 @@ pre, code {
   }
 }
 
-/* Prevent table from shrinking below 750px on tablets to trigger horizontal scroll when needed */
-@media (min-width: 769px) and (max-width: 1024px) {
+/* Prevent table from shrinking below 900px on tablets to trigger horizontal scroll when needed */
+@media (min-width: 769px) and (max-width: 1150px) {
   .builder-items-table {
-    min-width: 750px !important;
+    min-width: 900px !important;
   }
 }
 
