@@ -1392,36 +1392,35 @@ function createBuilderRow(tbodyId, rowData = null) {
   tr.id = rowId;
   
   // Options options options for items selection
-  let itemOptions = `<option value="custom" ${!rowData || !rowData.itemId ? 'selected' : ''}>-- Custom Item Rate --</option>`;
+  let itemOptions = `<option value="" ${!rowData || !rowData.itemId ? 'selected' : ''}>-- Select Service --</option>`;
   state.items.forEach(it => {
     const isSelected = rowData && rowData.itemId === it.id ? 'selected' : '';
     itemOptions += `<option value="${it.id}" ${isSelected}>${it.name}</option>`;
   });
   
   tr.innerHTML = `
-    <td>
-      <select class="form-select builder-item-select" style="margin-bottom: 6px;">
+    <td data-label="Item/Service">
+      <select class="form-select builder-item-select">
         ${itemOptions}
       </select>
-      <input type="text" class="form-input builder-item-name" placeholder="Item or Service Name" required value="${rowData ? rowData.name : ''}">
     </td>
-    <td>
+    <td data-label="Quantity">
       <input type="number" class="form-input builder-item-qty" min="1" step="1" required value="${rowData ? rowData.qty : '1'}">
     </td>
-    <td>
+    <td data-label="Rate">
       <input type="number" class="form-input builder-item-rate" min="0" step="0.01" required placeholder="0.00" value="${rowData ? rowData.rate : '0.00'}">
     </td>
-    <td>
+    <td data-label="Tax (%)">
       <input type="number" class="form-input builder-item-tax" min="0" max="100" step="0.01" value="${rowData ? rowData.tax : state.settings.defaultTaxRate}">
     </td>
-    <td>
+    <td data-label="Discount (%)">
       <input type="number" class="form-input builder-item-discount" min="0" max="100" step="0.1" value="${rowData ? rowData.discount : '0'}">
     </td>
-    <td style="text-align: right; font-weight: 600; padding-top: 18px;" class="builder-item-row-total">
+    <td data-label="Total" style="text-align: right; font-weight: 600; padding-top: 14px;" class="builder-item-row-total">
       $0.00
     </td>
-    <td style="text-align: center;">
-      <button type="button" class="btn btn-danger btn-icon" onclick="document.getElementById('${rowId}').remove(); calculateBuilderTotals('${tbodyId}');" style="margin-top: 4px;">
+    <td data-label="Actions" style="text-align: center;">
+      <button type="button" class="btn btn-danger btn-icon" onclick="document.getElementById('${rowId}').remove(); calculateBuilderTotals('${tbodyId}');">
         <i class="fa-solid fa-xmark"></i>
       </button>
     </td>
@@ -1431,17 +1430,15 @@ function createBuilderRow(tbodyId, rowData = null) {
   
   // Attach change listeners to update calculations dynamically
   const select = tr.querySelector('.builder-item-select');
-  const nameInput = tr.querySelector('.builder-item-name');
   const qtyInput = tr.querySelector('.builder-item-qty');
   const rateInput = tr.querySelector('.builder-item-rate');
   const taxInput = tr.querySelector('.builder-item-tax');
   const discInput = tr.querySelector('.builder-item-discount');
   
   select.addEventListener('change', () => {
-    if (select.value !== 'custom') {
+    if (select.value) {
       const it = state.items.find(i => i.id === select.value);
       if (it) {
-        nameInput.value = it.name;
         rateInput.value = it.price.toFixed(2);
         taxInput.value = it.taxRate.toFixed(2);
       }
@@ -1449,7 +1446,7 @@ function createBuilderRow(tbodyId, rowData = null) {
     calculateBuilderTotals(tbodyId);
   });
   
-  [qtyInput, rateInput, taxInput, discInput, nameInput].forEach(inp => {
+  [qtyInput, rateInput, taxInput, discInput].forEach(inp => {
     inp.addEventListener('input', () => calculateBuilderTotals(tbodyId));
   });
   
@@ -1672,14 +1669,15 @@ function handleInvoiceSubmit(isDraft = false) {
   for (let i = 0; i < rows.length; i++) {
     const tr = rows[i];
     const select = tr.querySelector('.builder-item-select');
-    const name = tr.querySelector('.builder-item-name').value;
+    const selectedItem = state.items.find(it => it.id === select.value);
+    const name = selectedItem ? selectedItem.name : '';
     const qty = Number(tr.querySelector('.builder-item-qty').value) || 0;
     const rate = Number(tr.querySelector('.builder-item-rate').value) || 0;
     const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
     const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
     
     if (!name) {
-      showToast('Please enter an item name for all rows.', 'error');
+      showToast('Please select a service for all rows.', 'error');
       return;
     }
     
@@ -1692,7 +1690,7 @@ function handleInvoiceSubmit(isDraft = false) {
     taxAmount += rowTax;
     
     items.push({
-      itemId: select.value === 'custom' ? null : select.value,
+      itemId: select.value ? select.value : null,
       name: name,
       qty: qty,
       rate: rate,
@@ -2173,14 +2171,15 @@ function handleProposalSubmit(isDraft = false) {
   for (let i = 0; i < rows.length; i++) {
     const tr = rows[i];
     const select = tr.querySelector('.builder-item-select');
-    const name = tr.querySelector('.builder-item-name').value;
+    const selectedItem = state.items.find(it => it.id === select.value);
+    const name = selectedItem ? selectedItem.name : '';
     const qty = Number(tr.querySelector('.builder-item-qty').value) || 0;
     const rate = Number(tr.querySelector('.builder-item-rate').value) || 0;
     const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
     const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
     
     if (!name) {
-      showToast('Please enter an item name.', 'error');
+      showToast('Please select a service for all rows.', 'error');
       return;
     }
     
@@ -2193,7 +2192,7 @@ function handleProposalSubmit(isDraft = false) {
     taxAmount += rowTax;
     
     items.push({
-      itemId: select.value === 'custom' ? null : select.value,
+      itemId: select.value ? select.value : null,
       name: name,
       qty: qty,
       rate: rate,
