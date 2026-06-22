@@ -1469,6 +1469,11 @@ function createBuilderRow(tbodyId, rowData = null) {
     inp.addEventListener('input', () => calculateBuilderTotals(tbodyId));
   });
   
+  const customNameInput = tr.querySelector('.builder-item-custom-name');
+  if (customNameInput) {
+    customNameInput.addEventListener('input', () => calculateBuilderTotals(tbodyId));
+  }
+  
   calculateBuilderTotals(tbodyId);
 }
 
@@ -1533,6 +1538,60 @@ function calculateBuilderTotals(tbodyId) {
   }
   
   document.getElementById(prefix + 'total').textContent = formatCurr(grandTotal, currency);
+  
+  // Auto-apply photography/videography terms
+  const photoVideoCategories = [
+    'Photography',
+    'Videography',
+    'Photography & Videography',
+    'Event Photography',
+    'Event Videography',
+    'Corporate Event Coverage',
+    'Media Production',
+    'Event Coverage'
+  ];
+  
+  const photoVideoTerms = `1. No. of Revisions shall be 1 for each work.
+2. 50% of the payment should be made before commencement of work.
+3. The quoted pricing is based on a 2.5-hour work schedule. Any additional hours requested beyond the agreed duration shall be charged separately.
+4. Any additional services, requirements, changes, or deliverables outside the agreed scope of work shall be considered additional work and billed accordingly.
+5. Final output shall be delivered within 3 working days from the date of photography/videography, subject to receipt of the required payment.`;
+
+  let hasPhotoVideo = false;
+  rows.forEach(tr => {
+    const select = tr.querySelector('.builder-item-select');
+    if (select) {
+      if (select.value === 'custom') {
+        const customNameEl = tr.querySelector('.builder-item-custom-name');
+        if (customNameEl) {
+          const customName = customNameEl.value.toLowerCase();
+          if (customName.includes('photo') || customName.includes('video') || customName.includes('media') || customName.includes('coverage')) {
+            hasPhotoVideo = true;
+          }
+        }
+      } else if (select.value) {
+        const item = state.items.find(it => it.id === select.value);
+        if (item && photoVideoCategories.includes(item.category)) {
+          hasPhotoVideo = true;
+        }
+      }
+    }
+  });
+
+  const termsTextarea = document.getElementById(isInvoice ? 'builder-invoice-notes' : 'builder-proposal-terms');
+  if (termsTextarea) {
+    const currentVal = termsTextarea.value.trim();
+    if (hasPhotoVideo) {
+      if (!currentVal.includes('No. of Revisions shall be 1')) {
+        termsTextarea.value = currentVal ? (currentVal + '\n\n' + photoVideoTerms) : photoVideoTerms;
+      }
+    } else {
+      if (currentVal.includes(photoVideoTerms)) {
+        let newVal = currentVal.replace(photoVideoTerms, '').trim();
+        termsTextarea.value = newVal;
+      }
+    }
+  }
 }
 
 // ==========================================
