@@ -706,7 +706,7 @@ input[type="file"].form-input::file-selector-button:hover {
   .builder-items-table {
     display: block;
     width: 100%;
-    min-width: 1010px; /* Force minimum table width to trigger horizontal scroll when needed */
+    min-width: 800px; /* Force minimum table width to trigger horizontal scroll if viewport is too narrow */
   }
 
   .builder-items-table thead,
@@ -718,9 +718,8 @@ input[type="file"].form-input::file-selector-button:hover {
   .builder-items-table thead tr,
   .builder-items-table tbody tr {
     display: grid;
-    /* grid-template-columns: grid-template-columns: 2fr 2fr 1fr 1fr 1fr 1fr auto; */
     /* grid-template-columns: 2fr 2fr 1fr 1fr 1fr 1fr auto; */
-    grid-template-columns: 2fr 2fr 1fr 1fr 1fr 1fr 1fr auto;
+    grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr auto;
     align-items: center;
     width: 100%;
   }
@@ -753,41 +752,36 @@ input[type="file"].form-input::file-selector-button:hover {
 /* Set explicit min-widths to prevent squeezing/overlapping of input controls */
 .builder-items-table th:nth-child(1),
 .builder-items-table td:nth-child(1) {
-  min-width: 220px; /* Item/Service Dropdown */
+  min-width: 220px; /* Item/Service Dropdown & Name Stack */
 }
 
 .builder-items-table th:nth-child(2),
 .builder-items-table td:nth-child(2) {
-  min-width: 220px; /* Service Name Input */
+  min-width: 80px; /* Quantity */
 }
 
 .builder-items-table th:nth-child(3),
 .builder-items-table td:nth-child(3) {
-  min-width: 80px; /* Quantity */
+  min-width: 120px; /* Rate */
 }
 
 .builder-items-table th:nth-child(4),
 .builder-items-table td:nth-child(4) {
-  min-width: 120px; /* Rate */
+  min-width: 100px; /* Tax */
 }
 
 .builder-items-table th:nth-child(5),
 .builder-items-table td:nth-child(5) {
-  min-width: 100px; /* Tax */
+  min-width: 100px; /* Discount */
 }
 
 .builder-items-table th:nth-child(6),
 .builder-items-table td:nth-child(6) {
-  min-width: 100px; /* Discount */
+  min-width: 120px; /* Total */
 }
 
 .builder-items-table th:nth-child(7),
 .builder-items-table td:nth-child(7) {
-  min-width: 120px; /* Total */
-}
-
-.builder-items-table th:nth-child(8),
-.builder-items-table td:nth-child(8) {
   min-width: 50px; /* Delete */
   text-align: center !important;
 }
@@ -2826,6 +2820,14 @@ pre, code {
     text-align: right !important;
   }
 
+  /* First cell contains both dropdown select and name input. Stack them vertically. */
+  .builder-items-table tbody td:first-child {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    min-height: 100px !important;
+  }
+
   .builder-items-table tbody td:last-child {
     border-bottom: none !important; /* Remove border from the action cell */
     justify-content: center !important; /* Center the delete button */
@@ -2843,6 +2845,11 @@ pre, code {
     color: var(--text-secondary);
     white-space: nowrap;
     text-align: left;
+  }
+
+  /* Align label to top-left for the first (stacked) cell */
+  .builder-items-table tbody td:first-child::before {
+    top: 14px;
   }
 
   /* Hide pseudo-label for the actions cell */

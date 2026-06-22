@@ -1400,30 +1400,28 @@ function createBuilderRow(tbodyId, rowData = null) {
   
   tr.innerHTML = `
     <td data-label="Item/Service">
-      <select class="form-select builder-item-select">
-        \${itemOptions}
+      <select class="form-select builder-item-select" style="margin-bottom: 6px;">
+        ${itemOptions}
       </select>
-    </td>
-    <td data-label="Service Name">
-      <input type="text" class="form-input builder-item-name" placeholder="Item or Service Name" required value="\${rowData ? rowData.name : ''}">
+      <input type="text" class="form-input builder-item-name" placeholder="Item or Service Name" required value="${rowData ? rowData.name : ''}">
     </td>
     <td data-label="Quantity">
-      <input type="number" class="form-input builder-item-qty" min="1" step="1" required value="\${rowData ? rowData.qty : '1'}">
+      <input type="number" class="form-input builder-item-qty" min="1" step="1" required value="${rowData ? rowData.qty : '1'}">
     </td>
     <td data-label="Rate">
-      <input type="number" class="form-input builder-item-rate" min="0" step="0.01" required placeholder="0.00" value="\${rowData ? rowData.rate : '0.00'}">
+      <input type="number" class="form-input builder-item-rate" min="0" step="0.01" required placeholder="0.00" value="${rowData ? rowData.rate : '0.00'}">
     </td>
     <td data-label="Tax (%)">
-      <input type="number" class="form-input builder-item-tax" min="0" max="100" step="0.01" value="\${rowData ? rowData.tax : state.settings.defaultTaxRate}">
+      <input type="number" class="form-input builder-item-tax" min="0" max="100" step="0.01" value="${rowData ? rowData.tax : state.settings.defaultTaxRate}">
     </td>
     <td data-label="Discount (%)">
-      <input type="number" class="form-input builder-item-discount" min="0" max="100" step="0.1" value="\${rowData ? rowData.discount : '0'}">
+      <input type="number" class="form-input builder-item-discount" min="0" max="100" step="0.1" value="${rowData ? rowData.discount : '0'}">
     </td>
-    <td data-label="Total" style="text-align: right; font-weight: 600; padding-top: 14px;" class="builder-item-row-total">
+    <td data-label="Total" style="text-align: right; font-weight: 600; padding-top: 18px;" class="builder-item-row-total">
       $0.00
     </td>
     <td data-label="Actions" style="text-align: center;">
-      <button type="button" class="btn btn-danger btn-icon" onclick="document.getElementById('\${rowId}').remove(); calculateBuilderTotals('\${tbodyId}');">
+      <button type="button" class="btn btn-danger btn-icon" onclick="document.getElementById('${rowId}').remove(); calculateBuilderTotals('${tbodyId}');" style="margin-top: 4px;">
         <i class="fa-solid fa-xmark"></i>
       </button>
     </td>
@@ -1439,6 +1437,10 @@ function createBuilderRow(tbodyId, rowData = null) {
   const taxInput = tr.querySelector('.builder-item-tax');
   const discInput = tr.querySelector('.builder-item-discount');
   
+  if (rowData && rowData.itemId) {
+    nameInput.readOnly = true;
+  }
+
   select.addEventListener('change', () => {
     if (select.value !== 'custom') {
       const it = state.items.find(i => i.id === select.value);
@@ -1446,7 +1448,11 @@ function createBuilderRow(tbodyId, rowData = null) {
         nameInput.value = it.name;
         rateInput.value = it.price.toFixed(2);
         taxInput.value = it.taxRate.toFixed(2);
+        nameInput.readOnly = true;
       }
+    } else {
+      nameInput.value = '';
+      nameInput.readOnly = false;
     }
     calculateBuilderTotals(tbodyId);
   });
