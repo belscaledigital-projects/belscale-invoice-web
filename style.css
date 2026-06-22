@@ -723,7 +723,8 @@ input[type="file"].form-input::file-selector-button:hover {
 @media (min-width: 769px) {
   .builder-items-table th:nth-child(1),
   .builder-items-table td:nth-child(1) {
-    /* Item/Service is flexible, let it take remaining space */
+    /* Item/Service is flexible, but has a minimum width to prevent shrinking */
+    min-width: 350px !important;
   }
 
   .builder-items-table th:nth-child(2),
@@ -2816,10 +2817,10 @@ pre, code {
   }
 }
 
-/* Prevent table from shrinking below 900px on tablets to trigger horizontal scroll when needed */
-@media (min-width: 769px) and (max-width: 1150px) {
+/* Prevent table from shrinking below 1050px on tablets and small laptops to trigger horizontal scroll when needed */
+@media (min-width: 769px) and (max-width: 1280px) {
   .builder-items-table {
-    min-width: 900px !important;
+    min-width: 1050px !important;
   }
 }
 
