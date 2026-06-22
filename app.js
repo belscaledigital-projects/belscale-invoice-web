@@ -1391,18 +1391,31 @@ function createBuilderRow(tbodyId, rowData = null) {
   const tr = document.createElement('tr');
   tr.id = rowId;
   
+  const isCustomItem = rowData && (rowData.itemId === 'custom' || rowData.isCustom || !rowData.itemId);
+  
   // Options options options for items selection
-  let itemOptions = `<option value="" ${!rowData || !rowData.itemId ? 'selected' : ''}>-- Select Service --</option>`;
+  let itemOptions = `<option value="" ${!rowData || (!rowData.itemId && !isCustomItem) ? 'selected' : ''}>-- Select Service --</option>`;
   state.items.forEach(it => {
     const isSelected = rowData && rowData.itemId === it.id ? 'selected' : '';
     itemOptions += `<option value="${it.id}" ${isSelected}>${it.name}</option>`;
   });
+  itemOptions += `<option value="custom" ${isCustomItem ? 'selected' : ''}>-- Custom Item --</option>`;
+  
+  const customName = isCustomItem ? (rowData.name || '') : '';
+  const customDesc = isCustomItem ? (rowData.desc || rowData.description || '') : '';
   
   tr.innerHTML = `
-    <td data-label="Item/Service">
+    <td data-label="Item/Service" style="vertical-align: top;">
       <select class="form-select builder-item-select">
         ${itemOptions}
       </select>
+      <div class="custom-item-details-container" style="display: ${isCustomItem ? 'flex' : 'none'}; margin-top: 10px; flex-direction: column; gap: 8px;">
+        <input type="text" class="form-input builder-item-custom-name" placeholder="Item / Service Name" value="${customName}">
+        <input type="text" class="form-input builder-item-custom-desc" placeholder="Description (optional)" value="${customDesc}">
+        <label class="form-label" style="display: flex; align-items: center; gap: 8px; font-weight: normal; margin-top: 4px; font-size: 12px; cursor: pointer; user-select: none;">
+          <input type="checkbox" class="builder-item-custom-save" style="width: auto !important; margin: 0;"> Save this item to Services & Items
+        </label>
+      </div>
     </td>
     <td data-label="Quantity">
       <input type="number" class="form-input builder-item-qty" min="1" step="1" required value="${rowData ? rowData.qty : '1'}">
@@ -1434,13 +1447,19 @@ function createBuilderRow(tbodyId, rowData = null) {
   const rateInput = tr.querySelector('.builder-item-rate');
   const taxInput = tr.querySelector('.builder-item-tax');
   const discInput = tr.querySelector('.builder-item-discount');
+  const customContainer = tr.querySelector('.custom-item-details-container');
   
   select.addEventListener('change', () => {
-    if (select.value) {
-      const it = state.items.find(i => i.id === select.value);
-      if (it) {
-        rateInput.value = it.price.toFixed(2);
-        taxInput.value = it.taxRate.toFixed(2);
+    if (select.value === 'custom') {
+      customContainer.style.display = 'flex';
+    } else {
+      customContainer.style.display = 'none';
+      if (select.value) {
+        const it = state.items.find(i => i.id === select.value);
+        if (it) {
+          rateInput.value = it.price.toFixed(2);
+          taxInput.value = it.taxRate.toFixed(2);
+        }
       }
     }
     calculateBuilderTotals(tbodyId);
@@ -1669,16 +1688,55 @@ function handleInvoiceSubmit(isDraft = false) {
   for (let i = 0; i < rows.length; i++) {
     const tr = rows[i];
     const select = tr.querySelector('.builder-item-select');
-    const selectedItem = state.items.find(it => it.id === select.value);
-    const name = selectedItem ? selectedItem.name : '';
+    
+    let itemId = select.value || null;
+    let name = '';
+    let desc = '';
+    let isCustom = false;
+    
     const qty = Number(tr.querySelector('.builder-item-qty').value) || 0;
     const rate = Number(tr.querySelector('.builder-item-rate').value) || 0;
     const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
     const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
     
-    if (!name) {
-      showToast('Please select a service for all rows.', 'error');
-      return;
+    if (itemId === 'custom') {
+      const nameInput = tr.querySelector('.builder-item-custom-name');
+      const descInput = tr.querySelector('.builder-item-custom-desc');
+      const saveCheckbox = tr.querySelector('.builder-item-custom-save');
+      
+      name = nameInput ? nameInput.value.trim() : '';
+      desc = descInput ? descInput.value.trim() : '';
+      isCustom = true;
+      
+      if (!name) {
+        showToast('Please enter a name for the custom item.', 'error');
+        return;
+      }
+      
+      if (saveCheckbox && saveCheckbox.checked) {
+        const newId = makeId('i');
+        const newItem = {
+          id: newId,
+          name: name,
+          sku: '',
+          category: 'Custom',
+          price: rate,
+          taxRate: tax,
+          desc: desc
+        };
+        state.items.push(newItem);
+        itemId = newId;
+        isCustom = false;
+      }
+    } else {
+      const selectedItem = state.items.find(it => it.id === itemId);
+      name = selectedItem ? selectedItem.name : '';
+      desc = selectedItem ? selectedItem.desc : '';
+      
+      if (!name) {
+        showToast('Please select a service for all rows.', 'error');
+        return;
+      }
     }
     
     const rowBase = qty * rate;
@@ -1690,8 +1748,10 @@ function handleInvoiceSubmit(isDraft = false) {
     taxAmount += rowTax;
     
     items.push({
-      itemId: select.value ? select.value : null,
+      itemId: itemId,
       name: name,
+      desc: desc,
+      isCustom: isCustom,
       qty: qty,
       rate: rate,
       tax: tax,
@@ -2171,16 +2231,55 @@ function handleProposalSubmit(isDraft = false) {
   for (let i = 0; i < rows.length; i++) {
     const tr = rows[i];
     const select = tr.querySelector('.builder-item-select');
-    const selectedItem = state.items.find(it => it.id === select.value);
-    const name = selectedItem ? selectedItem.name : '';
+    
+    let itemId = select.value || null;
+    let name = '';
+    let desc = '';
+    let isCustom = false;
+    
     const qty = Number(tr.querySelector('.builder-item-qty').value) || 0;
     const rate = Number(tr.querySelector('.builder-item-rate').value) || 0;
     const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
     const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
     
-    if (!name) {
-      showToast('Please select a service for all rows.', 'error');
-      return;
+    if (itemId === 'custom') {
+      const nameInput = tr.querySelector('.builder-item-custom-name');
+      const descInput = tr.querySelector('.builder-item-custom-desc');
+      const saveCheckbox = tr.querySelector('.builder-item-custom-save');
+      
+      name = nameInput ? nameInput.value.trim() : '';
+      desc = descInput ? descInput.value.trim() : '';
+      isCustom = true;
+      
+      if (!name) {
+        showToast('Please enter a name for the custom item.', 'error');
+        return;
+      }
+      
+      if (saveCheckbox && saveCheckbox.checked) {
+        const newId = makeId('i');
+        const newItem = {
+          id: newId,
+          name: name,
+          sku: '',
+          category: 'Custom',
+          price: rate,
+          taxRate: tax,
+          desc: desc
+        };
+        state.items.push(newItem);
+        itemId = newId;
+        isCustom = false;
+      }
+    } else {
+      const selectedItem = state.items.find(it => it.id === itemId);
+      name = selectedItem ? selectedItem.name : '';
+      desc = selectedItem ? selectedItem.desc : '';
+      
+      if (!name) {
+        showToast('Please select a service for all rows.', 'error');
+        return;
+      }
     }
     
     const rowBase = qty * rate;
@@ -2192,8 +2291,10 @@ function handleProposalSubmit(isDraft = false) {
     taxAmount += rowTax;
     
     items.push({
-      itemId: select.value ? select.value : null,
+      itemId: itemId,
       name: name,
+      desc: desc,
+      isCustom: isCustom,
       qty: qty,
       rate: rate,
       tax: tax,
@@ -4446,6 +4547,7 @@ function previewInvoice(invoiceId, showModal = true) {
         <td>${index + 1}</td>
         <td>
           <div style="font-weight: 600;">${item.name}</div>
+          ${item.desc || item.description ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">${item.desc || item.description}</div>` : ''}
         </td>
         <td class="right">${item.qty}</td>
         <td class="right"><span dir="ltr">${formatCurr(item.rate, inv.currency)}</span></td>
@@ -4620,6 +4722,7 @@ function previewProposal(proposalId, showModal = true) {
         <td>${index + 1}</td>
         <td>
           <div style="font-weight: 600;">${item.name}</div>
+          ${item.desc || item.description ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">${item.desc || item.description}</div>` : ''}
         </td>
         <td class="right">${item.qty}</td>
         <td class="right"><span dir="ltr">${formatCurr(item.rate, prop.currency)}</span></td>
