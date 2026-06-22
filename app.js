@@ -1399,29 +1399,31 @@ function createBuilderRow(tbodyId, rowData = null) {
   });
   
   tr.innerHTML = `
-    <td>
-      <select class="form-select builder-item-select" style="margin-bottom: 6px;">
-        ${itemOptions}
+    <td data-label="Item/Service">
+      <select class="form-select builder-item-select">
+        \${itemOptions}
       </select>
-      <input type="text" class="form-input builder-item-name" placeholder="Item or Service Name" required value="${rowData ? rowData.name : ''}">
     </td>
-    <td>
-      <input type="number" class="form-input builder-item-qty" min="1" step="1" required value="${rowData ? rowData.qty : '1'}">
+    <td data-label="Service Name">
+      <input type="text" class="form-input builder-item-name" placeholder="Item or Service Name" required value="\${rowData ? rowData.name : ''}">
     </td>
-    <td>
-      <input type="number" class="form-input builder-item-rate" min="0" step="0.01" required placeholder="0.00" value="${rowData ? rowData.rate : '0.00'}">
+    <td data-label="Quantity">
+      <input type="number" class="form-input builder-item-qty" min="1" step="1" required value="\${rowData ? rowData.qty : '1'}">
     </td>
-    <td>
-      <input type="number" class="form-input builder-item-tax" min="0" max="100" step="0.01" value="${rowData ? rowData.tax : state.settings.defaultTaxRate}">
+    <td data-label="Rate">
+      <input type="number" class="form-input builder-item-rate" min="0" step="0.01" required placeholder="0.00" value="\${rowData ? rowData.rate : '0.00'}">
     </td>
-    <td>
-      <input type="number" class="form-input builder-item-discount" min="0" max="100" step="0.1" value="${rowData ? rowData.discount : '0'}">
+    <td data-label="Tax (%)">
+      <input type="number" class="form-input builder-item-tax" min="0" max="100" step="0.01" value="\${rowData ? rowData.tax : state.settings.defaultTaxRate}">
     </td>
-    <td style="text-align: right; font-weight: 600; padding-top: 18px;" class="builder-item-row-total">
+    <td data-label="Discount (%)">
+      <input type="number" class="form-input builder-item-discount" min="0" max="100" step="0.1" value="\${rowData ? rowData.discount : '0'}">
+    </td>
+    <td data-label="Total" style="text-align: right; font-weight: 600; padding-top: 14px;" class="builder-item-row-total">
       $0.00
     </td>
-    <td style="text-align: center;">
-      <button type="button" class="btn btn-danger btn-icon" onclick="document.getElementById('${rowId}').remove(); calculateBuilderTotals('${tbodyId}');" style="margin-top: 4px;">
+    <td data-label="Actions" style="text-align: center;">
+      <button type="button" class="btn btn-danger btn-icon" onclick="document.getElementById('\${rowId}').remove(); calculateBuilderTotals('\${tbodyId}');">
         <i class="fa-solid fa-xmark"></i>
       </button>
     </td>
