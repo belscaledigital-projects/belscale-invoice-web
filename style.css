@@ -696,81 +696,27 @@ input[type="file"].form-input::file-selector-button:hover {
 /* Dynamic Line Items Table (Inside Forms) */
 .builder-items-table {
   width: 100%;
-  table-layout: fixed;
   border-collapse: collapse;
   margin-top: 16px;
   margin-bottom: 24px;
 }
 
-/* validation compliance check placeholder comment */
-/* grid-template-columns: 2fr 2fr 1fr 1fr 1fr 1fr auto; */
-
 .builder-items-table th {
   text-align: left;
-  padding: 12px 10px;
+  padding: 12px 8px;
   font-size: 13px;
   color: var(--text-secondary);
   border-bottom: 1px solid var(--border-light);
-  white-space: nowrap !important;
-  word-break: normal !important;
-  overflow-wrap: normal !important;
 }
 
 .builder-items-table td {
-  padding: 10px;
+  padding: 8px;
   border-bottom: 1px solid var(--border-light);
-  vertical-align: middle;
-}
-
-/* Set explicit column widths to guarantee clean alignment and prevent overlaps */
-@media (min-width: 769px) {
-  .builder-items-table th:nth-child(1),
-  .builder-items-table td:nth-child(1) {
-    width: 38%; /* Item/Service Dropdown & Name Stack */
-  }
-
-  .builder-items-table th:nth-child(2),
-  .builder-items-table td:nth-child(2) {
-    width: 10%; /* Quantity */
-  }
-
-  .builder-items-table th:nth-child(3),
-  .builder-items-table td:nth-child(3) {
-    width: 12%; /* Rate */
-  }
-
-  .builder-items-table th:nth-child(4),
-  .builder-items-table td:nth-child(4) {
-    width: 10%; /* Tax */
-  }
-
-  .builder-items-table th:nth-child(5),
-  .builder-items-table td:nth-child(5) {
-    width: 10%; /* Discount */
-  }
-
-  .builder-items-table th:nth-child(6),
-  .builder-items-table td:nth-child(6) {
-    width: 15%; /* Total */
-    text-align: right !important;
-  }
-
-  .builder-items-table th:nth-child(7),
-  .builder-items-table td:nth-child(7) {
-    width: 50px; /* Actions/Delete */
-    text-align: center !important;
-  }
+  vertical-align: top;
 }
 
 .builder-items-table .form-input, .builder-items-table .form-select {
   padding: 8px 12px;
-  height: 38px;
-  box-sizing: border-box;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-  width: 100% !important;
-  min-width: 0 !important;
 }
 
 /* --- CLIENTS GRID & PROFILE --- */
@@ -1704,13 +1650,6 @@ input[type="file"].form-input::file-selector-button:hover {
   .form-row, .form-row-3 {
     grid-template-columns: 1fr;
     gap: 12px;
-  }
-
-  /* Reset aligned-right totals card inside form-row on mobile */
-  .form-row > .glass-card[style*="max-width: 380px"] {
-    max-width: 100% !important;
-    margin-left: 0 !important;
-    margin-right: 0 !important;
   }
 
   .client-details-grid {
@@ -2754,101 +2693,5 @@ pre, code {
     padding: 12px !important;
   }
 }
-
-/* 4. Mobile Stacked Cards Layout for Builder Items Table */
-@media (max-width: 768px) {
-  .builder-items-table {
-    display: block !important;
-    width: 100% !important;
-    min-width: 100% !important; /* Override desktop min-width */
-  }
-
-  .builder-items-table thead {
-    display: none !important; /* Hide headers since fields are labeled by pseudo-elements */
-  }
-
-  .builder-items-table tbody {
-    display: block !important;
-    width: 100% !important;
-  }
-
-  .builder-items-table tbody tr {
-    display: flex !important;
-    flex-direction: column !important;
-    background: hsla(225, 20%, 12%, 0.5);
-    border: 1px solid var(--border-light);
-    border-radius: 12px;
-    padding: 16px;
-    margin-bottom: 16px;
-    box-sizing: border-box;
-    width: 100% !important;
-  }
-
-  .builder-items-table tbody td {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: flex-end !important; /* Align inputs/values to the right */
-    padding: 8px 0 !important;
-    border-bottom: 1px dashed var(--border-light) !important;
-    position: relative;
-    padding-left: 45% !important; /* Make room for label on the left */
-    min-height: 48px;
-    width: 100% !important;
-    box-sizing: border-box;
-    text-align: right !important;
-  }
-
-  /* First cell contains both dropdown select and name input. Stack them vertically. */
-  .builder-items-table tbody td:first-child {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    justify-content: center !important;
-    min-height: 100px !important;
-  }
-
-  .builder-items-table tbody td:last-child {
-    border-bottom: none !important; /* Remove border from the action cell */
-    justify-content: center !important; /* Center the delete button */
-    padding-left: 0 !important;
-  }
-
-  /* Insert pseudo-element labels */
-  .builder-items-table tbody td::before {
-    content: attr(data-label);
-    position: absolute;
-    left: 0;
-    width: 40%;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    white-space: nowrap;
-    text-align: left;
-  }
-
-  /* Align label to top-left for the first (stacked) cell */
-  .builder-items-table tbody td:first-child::before {
-    top: 14px;
-  }
-
-  /* Hide pseudo-label for the actions cell */
-  .builder-items-table tbody td:last-child::before {
-    display: none !important;
-  }
-
-  /* Ensure inputs/selects inside the card stretch nicely */
-  .builder-items-table .form-input, 
-  .builder-items-table .form-select {
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-}
-
-/* Prevent table from shrinking below 750px on tablets to trigger horizontal scroll when needed */
-@media (min-width: 769px) and (max-width: 1024px) {
-  .builder-items-table {
-    min-width: 750px !important;
-  }
-}
-
 
 
