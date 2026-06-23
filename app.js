@@ -1412,14 +1412,7 @@ function createBuilderRow(tbodyId, rowData = null) {
   }
   
   tr.innerHTML = `
-    <div class="builder-item-header">
-      <span class="builder-item-index">Line Item</span>
-      <button type="button" class="btn btn-danger btn-icon btn-sm remove-item-btn" onclick="document.getElementById('${rowId}').remove(); calculateBuilderTotals('${tbodyId}');" title="Remove Item">
-        <i class="fa-solid fa-trash"></i> Remove
-      </button>
-    </div>
-    
-    <div class="builder-item-details-section">
+    <div class="builder-item-row-1">
       <div class="form-group">
         <label class="form-label-sm">Select Service</label>
         <select class="form-select builder-item-select">
@@ -1436,13 +1429,7 @@ function createBuilderRow(tbodyId, rowData = null) {
       </div>
     </div>
     
-    <div class="builder-item-toggle-section" style="display: ${isCustomItem ? 'flex' : 'none'};">
-      <label class="form-label-sm" style="display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-weight: normal; margin: 0;">
-        <input type="checkbox" class="builder-item-custom-save" style="width: auto !important; margin: 0;"> Save this item to Services & Items catalog
-      </label>
-    </div>
-
-    <div class="builder-item-pricing-row">
+    <div class="builder-item-row-2">
       <div class="form-group">
         <label class="form-label-sm">Quantity</label>
         <input type="number" class="form-input builder-item-qty" min="1" step="1" required value="${rowData ? rowData.qty : '1'}">
@@ -1459,10 +1446,21 @@ function createBuilderRow(tbodyId, rowData = null) {
         <label class="form-label-sm">Discount (%)</label>
         <input type="number" class="form-input builder-item-discount" min="0" max="100" step="0.1" value="${rowData ? rowData.discount : '0'}">
       </div>
-      <div class="form-group row-total-group">
+      <div class="form-group">
         <label class="form-label-sm">Total</label>
         <div class="builder-item-row-total">$0.00</div>
       </div>
+      <div class="form-group remove-btn-group">
+        <button type="button" class="btn btn-danger btn-icon remove-item-btn" onclick="document.getElementById('${rowId}').remove(); calculateBuilderTotals('${tbodyId}');" title="Remove Item">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="builder-item-toggle-section" style="display: ${isCustomItem ? 'flex' : 'none'}; margin-top: -4px; padding: 0 4px;">
+      <label class="form-label-sm" style="display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-weight: normal; margin: 0;">
+        <input type="checkbox" class="builder-item-custom-save" style="width: auto !important; margin: 0;"> Save this item to Services & Items catalog
+      </label>
     </div>
   `;
   
