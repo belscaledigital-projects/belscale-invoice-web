@@ -1388,7 +1388,10 @@ function deleteItem(itemId) {
 function createBuilderRow(tbodyId, rowData = null) {
   const tbody = document.getElementById(tbodyId);
   const rowId = 'row-' + Date.now() + Math.random().toString(36).substr(2, 4);
-  const tr = document.createElement('tr');
+  
+  // Option A uses div cards instead of tr rows
+  const tr = document.createElement('div');
+  tr.className = 'builder-item-block';
   tr.id = rowId;
   
   const isCustomItem = rowData && (rowData.itemId === 'custom' || rowData.isCustom || !rowData.itemId);
@@ -1401,42 +1404,66 @@ function createBuilderRow(tbodyId, rowData = null) {
   });
   itemOptions += `<option value="custom" ${isCustomItem ? 'selected' : ''}>-- Custom Item --</option>`;
   
-  const customName = isCustomItem ? (rowData.name || '') : '';
-  const customDesc = isCustomItem ? (rowData.desc || rowData.description || '') : '';
+  let serviceName = '';
+  let serviceDesc = '';
+  if (rowData) {
+    serviceName = rowData.name || '';
+    serviceDesc = rowData.desc || rowData.description || '';
+  }
   
   tr.innerHTML = `
-    <td data-label="Item/Service" style="vertical-align: top;">
-      <select class="form-select builder-item-select">
-        ${itemOptions}
-      </select>
-      <div class="custom-item-details-container" style="display: ${isCustomItem ? 'flex' : 'none'}; margin-top: 10px; flex-direction: column; gap: 8px;">
-        <input type="text" class="form-input builder-item-custom-name" placeholder="Item / Service Name" value="${customName}">
-        <input type="text" class="form-input builder-item-custom-desc" placeholder="Description (optional)" value="${customDesc}">
-        <label class="form-label" style="display: flex; align-items: center; gap: 8px; font-weight: normal; margin-top: 4px; font-size: 12px; cursor: pointer; user-select: none;">
-          <input type="checkbox" class="builder-item-custom-save" style="width: auto !important; margin: 0;"> Save this item to Services & Items
-        </label>
-      </div>
-    </td>
-    <td data-label="Quantity">
-      <input type="number" class="form-input builder-item-qty" min="1" step="1" required value="${rowData ? rowData.qty : '1'}">
-    </td>
-    <td data-label="Rate">
-      <input type="number" class="form-input builder-item-rate" min="0" step="0.01" required placeholder="0.00" value="${rowData ? rowData.rate : '0.00'}">
-    </td>
-    <td data-label="Tax (%)">
-      <input type="number" class="form-input builder-item-tax" min="0" max="100" step="0.01" value="${rowData ? rowData.tax : state.settings.defaultTaxRate}">
-    </td>
-    <td data-label="Discount (%)">
-      <input type="number" class="form-input builder-item-discount" min="0" max="100" step="0.1" value="${rowData ? rowData.discount : '0'}">
-    </td>
-    <td data-label="Total" style="text-align: right; font-weight: 600; padding-top: 14px;" class="builder-item-row-total">
-      $0.00
-    </td>
-    <td data-label="Actions" style="text-align: center;">
-      <button type="button" class="btn btn-danger btn-icon" onclick="document.getElementById('${rowId}').remove(); calculateBuilderTotals('${tbodyId}');">
-        <i class="fa-solid fa-xmark"></i>
+    <div class="builder-item-header">
+      <span class="builder-item-index">Line Item</span>
+      <button type="button" class="btn btn-danger btn-icon btn-sm remove-item-btn" onclick="document.getElementById('${rowId}').remove(); calculateBuilderTotals('${tbodyId}');" title="Remove Item">
+        <i class="fa-solid fa-trash"></i> Remove
       </button>
-    </td>
+    </div>
+    
+    <div class="builder-item-details-section">
+      <div class="form-group">
+        <label class="form-label-sm">Select Service</label>
+        <select class="form-select builder-item-select">
+          ${itemOptions}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label-sm">Service Name</label>
+        <input type="text" class="form-input builder-item-custom-name" placeholder="Service Name" value="${serviceName}">
+      </div>
+      <div class="form-group">
+        <label class="form-label-sm">Description (optional)</label>
+        <input type="text" class="form-input builder-item-custom-desc" placeholder="Description" value="${serviceDesc}">
+      </div>
+    </div>
+    
+    <div class="builder-item-toggle-section" style="display: ${isCustomItem ? 'flex' : 'none'};">
+      <label class="form-label-sm" style="display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-weight: normal; margin: 0;">
+        <input type="checkbox" class="builder-item-custom-save" style="width: auto !important; margin: 0;"> Save this item to Services & Items catalog
+      </label>
+    </div>
+
+    <div class="builder-item-pricing-row">
+      <div class="form-group">
+        <label class="form-label-sm">Quantity</label>
+        <input type="number" class="form-input builder-item-qty" min="1" step="1" required value="${rowData ? rowData.qty : '1'}">
+      </div>
+      <div class="form-group">
+        <label class="form-label-sm">Rate</label>
+        <input type="number" class="form-input builder-item-rate" min="0" step="0.01" required placeholder="0.00" value="${rowData ? rowData.rate : '0.00'}">
+      </div>
+      <div class="form-group">
+        <label class="form-label-sm">Tax (%)</label>
+        <input type="number" class="form-input builder-item-tax" min="0" max="100" step="0.01" value="${rowData ? rowData.tax : state.settings.defaultTaxRate}">
+      </div>
+      <div class="form-group">
+        <label class="form-label-sm">Discount (%)</label>
+        <input type="number" class="form-input builder-item-discount" min="0" max="100" step="0.1" value="${rowData ? rowData.discount : '0'}">
+      </div>
+      <div class="form-group row-total-group">
+        <label class="form-label-sm">Total</label>
+        <div class="builder-item-row-total">$0.00</div>
+      </div>
+    </div>
   `;
   
   tbody.appendChild(tr);
@@ -1447,19 +1474,31 @@ function createBuilderRow(tbodyId, rowData = null) {
   const rateInput = tr.querySelector('.builder-item-rate');
   const taxInput = tr.querySelector('.builder-item-tax');
   const discInput = tr.querySelector('.builder-item-discount');
-  const customContainer = tr.querySelector('.custom-item-details-container');
+  const toggleSection = tr.querySelector('.builder-item-toggle-section');
+  const nameInput = tr.querySelector('.builder-item-custom-name');
+  const descInput = tr.querySelector('.builder-item-custom-desc');
   
   select.addEventListener('change', () => {
-    if (select.value === 'custom') {
-      customContainer.style.display = 'flex';
+    const isCustom = select.value === 'custom';
+    if (toggleSection) {
+      toggleSection.style.display = isCustom ? 'flex' : 'none';
+    }
+    
+    if (isCustom) {
+      nameInput.value = '';
+      descInput.value = '';
     } else {
-      customContainer.style.display = 'none';
       if (select.value) {
         const it = state.items.find(i => i.id === select.value);
         if (it) {
+          nameInput.value = it.name;
+          descInput.value = it.desc || '';
           rateInput.value = it.price.toFixed(2);
           taxInput.value = it.taxRate.toFixed(2);
         }
+      } else {
+        nameInput.value = '';
+        descInput.value = '';
       }
     }
     calculateBuilderTotals(tbodyId);
@@ -1469,9 +1508,8 @@ function createBuilderRow(tbodyId, rowData = null) {
     inp.addEventListener('input', () => calculateBuilderTotals(tbodyId));
   });
   
-  const customNameInput = tr.querySelector('.builder-item-custom-name');
-  if (customNameInput) {
-    customNameInput.addEventListener('input', () => calculateBuilderTotals(tbodyId));
+  if (nameInput) {
+    nameInput.addEventListener('input', () => calculateBuilderTotals(tbodyId));
   }
   
   calculateBuilderTotals(tbodyId);
@@ -1479,7 +1517,7 @@ function createBuilderRow(tbodyId, rowData = null) {
 
 function calculateBuilderTotals(tbodyId) {
   const tbody = document.getElementById(tbodyId);
-  const rows = tbody.querySelectorAll('tr');
+  const rows = tbody.querySelectorAll('.builder-item-block');
   
   let subtotal = 0;
   let totalDiscount = 0;
@@ -1560,20 +1598,17 @@ function calculateBuilderTotals(tbodyId) {
   let hasPhotoVideo = false;
   rows.forEach(tr => {
     const select = tr.querySelector('.builder-item-select');
-    if (select) {
-      if (select.value === 'custom') {
-        const customNameEl = tr.querySelector('.builder-item-custom-name');
-        if (customNameEl) {
-          const customName = customNameEl.value.toLowerCase();
-          if (customName.includes('photo') || customName.includes('video') || customName.includes('media') || customName.includes('coverage')) {
-            hasPhotoVideo = true;
-          }
-        }
-      } else if (select.value) {
-        const item = state.items.find(it => it.id === select.value);
-        if (item && photoVideoCategories.includes(item.category)) {
-          hasPhotoVideo = true;
-        }
+    const customNameEl = tr.querySelector('.builder-item-custom-name');
+    if (customNameEl) {
+      const nameText = customNameEl.value.toLowerCase();
+      if (nameText.includes('photo') || nameText.includes('video') || nameText.includes('media') || nameText.includes('coverage')) {
+        hasPhotoVideo = true;
+      }
+    }
+    if (select && select.value && select.value !== 'custom') {
+      const item = state.items.find(it => it.id === select.value);
+      if (item && photoVideoCategories.includes(item.category)) {
+        hasPhotoVideo = true;
       }
     }
   });
@@ -1733,7 +1768,7 @@ function handleInvoiceSubmit(isDraft = false) {
   }
   
   const tbody = document.getElementById('builder-items-tbody');
-  const rows = tbody.querySelectorAll('tr');
+  const rows = tbody.querySelectorAll('.builder-item-block');
   if (rows.length === 0) {
     showToast('Please add at least one line item to the invoice.', 'error');
     return;
@@ -1758,20 +1793,20 @@ function handleInvoiceSubmit(isDraft = false) {
     const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
     const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
     
-    if (itemId === 'custom') {
-      const nameInput = tr.querySelector('.builder-item-custom-name');
-      const descInput = tr.querySelector('.builder-item-custom-desc');
-      const saveCheckbox = tr.querySelector('.builder-item-custom-save');
-      
-      name = nameInput ? nameInput.value.trim() : '';
-      desc = descInput ? descInput.value.trim() : '';
+    const nameInput = tr.querySelector('.builder-item-custom-name');
+    const descInput = tr.querySelector('.builder-item-custom-desc');
+    name = nameInput ? nameInput.value.trim() : '';
+    desc = descInput ? descInput.value.trim() : '';
+
+    if (!itemId || itemId === 'custom') {
+      itemId = 'custom';
       isCustom = true;
-      
       if (!name) {
         showToast('Please enter a name for the custom item.', 'error');
         return;
       }
       
+      const saveCheckbox = tr.querySelector('.builder-item-custom-save');
       if (saveCheckbox && saveCheckbox.checked) {
         const newId = makeId('i');
         const newItem = {
@@ -1788,12 +1823,8 @@ function handleInvoiceSubmit(isDraft = false) {
         isCustom = false;
       }
     } else {
-      const selectedItem = state.items.find(it => it.id === itemId);
-      name = selectedItem ? selectedItem.name : '';
-      desc = selectedItem ? selectedItem.desc : '';
-      
       if (!name) {
-        showToast('Please select a service for all rows.', 'error');
+        showToast('Please select a service or enter a name for all items.', 'error');
         return;
       }
     }
@@ -2276,7 +2307,7 @@ function handleProposalSubmit(isDraft = false) {
   }
   
   const tbody = document.getElementById('proposal-builder-items-tbody');
-  const rows = tbody.querySelectorAll('tr');
+  const rows = tbody.querySelectorAll('.builder-item-block');
   if (rows.length === 0) {
     showToast('Please add at least one line item.', 'error');
     return;
@@ -2301,20 +2332,20 @@ function handleProposalSubmit(isDraft = false) {
     const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
     const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
     
-    if (itemId === 'custom') {
-      const nameInput = tr.querySelector('.builder-item-custom-name');
-      const descInput = tr.querySelector('.builder-item-custom-desc');
-      const saveCheckbox = tr.querySelector('.builder-item-custom-save');
-      
-      name = nameInput ? nameInput.value.trim() : '';
-      desc = descInput ? descInput.value.trim() : '';
+    const nameInput = tr.querySelector('.builder-item-custom-name');
+    const descInput = tr.querySelector('.builder-item-custom-desc');
+    name = nameInput ? nameInput.value.trim() : '';
+    desc = descInput ? descInput.value.trim() : '';
+
+    if (!itemId || itemId === 'custom') {
+      itemId = 'custom';
       isCustom = true;
-      
       if (!name) {
         showToast('Please enter a name for the custom item.', 'error');
         return;
       }
       
+      const saveCheckbox = tr.querySelector('.builder-item-custom-save');
       if (saveCheckbox && saveCheckbox.checked) {
         const newId = makeId('i');
         const newItem = {
@@ -2331,12 +2362,8 @@ function handleProposalSubmit(isDraft = false) {
         isCustom = false;
       }
     } else {
-      const selectedItem = state.items.find(it => it.id === itemId);
-      name = selectedItem ? selectedItem.name : '';
-      desc = selectedItem ? selectedItem.desc : '';
-      
       if (!name) {
-        showToast('Please select a service for all rows.', 'error');
+        showToast('Please select a service or enter a name for all items.', 'error');
         return;
       }
     }
