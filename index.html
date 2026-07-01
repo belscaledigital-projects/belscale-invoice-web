@@ -140,6 +140,12 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" data-view="enquiries">
+            <i class="fa-solid fa-globe"></i>
+            <span>Website Enquiries</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" data-view="items">
             <i class="fa-solid fa-boxes-stacked"></i>
             <span>Services & Items</span>
@@ -300,9 +306,22 @@
                 <span>Paid Invoices</span>
                 <i class="fa-solid fa-circle-check metric-card-icon" style="color: var(--success);"></i>
               </div>
-              <div class="metric-card-value" id="dashboard-metric-paid-count">0</div>
+              <div class="metric-card-value" id="dashboard-metric-paid">0</div>
               <div class="metric-card-footer">
-                <span>Completed transactions</span>
+                <span>Fully settled</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card clients">
+              <div class="metric-card-header">
+                <span>Website Enquiries</span>
+                <i class="fa-solid fa-globe metric-card-icon" style="color: var(--primary);"></i>
+              </div>
+              <div class="metric-card-value" id="dashboard-metric-total-enquiries">0</div>
+              <div class="metric-card-footer">
+                <span id="dashboard-metric-new-enquiries" style="color: var(--success); font-weight: 500;">0 New</span> | 
+                <span id="dashboard-metric-contacted-enquiries">0 Contacted</span> | 
+                <span id="dashboard-metric-converted-enquiries">0 Converted</span>
               </div>
             </div>
             
@@ -709,6 +728,60 @@
                   </tr>
                 </thead>
                 <tbody id="leads-list-body">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- WEBSITE ENQUIRIES VIEW -->
+        <section class="view-pane" id="view-enquiries">
+          <div class="filter-bar" style="flex-wrap: wrap; gap: 15px;">
+            <div class="search-input-wrapper">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" class="form-input" id="enquiry-search" placeholder="Search by name, email, phone, company...">
+            </div>
+            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+              <select class="form-select" id="enquiry-filter-status" style="width: auto;">
+                <option value="all">All Statuses</option>
+                <option value="New">New</option>
+                <option value="Contacted">Contacted</option>
+                <option value="Qualified">Qualified</option>
+                <option value="Converted">Converted</option>
+              </select>
+              <select class="form-select" id="enquiry-filter-service" style="width: auto;">
+                <option value="all">All Services</option>
+                <option value="Web Development">Web Development</option>
+                <option value="App Development">App Development</option>
+                <option value="Digital Marketing">Digital Marketing</option>
+                <option value="SEO">SEO</option>
+                <option value="Other">Other</option>
+              </select>
+              <input type="date" class="form-input" id="enquiry-filter-date" style="width: auto;">
+              <div class="export-actions" style="display: flex; gap: 8px;">
+                <button class="btn btn-outline" id="btn-export-enquiries-csv" title="Export CSV"><i class="fa-solid fa-file-csv"></i> CSV</button>
+                <button class="btn btn-outline" id="btn-export-enquiries-excel" title="Export Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
+              </div>
+            </div>
+          </div>
+          
+          <div class="glass-card">
+            <div class="table-responsive">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Enquiry #</th>
+                    <th>Date & Time</th>
+                    <th>Full Name</th>
+                    <th>Company</th>
+                    <th>Contact Info</th>
+                    <th>Service & Budget</th>
+                    <th>Status</th>
+                    <th style="width: 150px; text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="enquiries-list-body">
                   <!-- Loaded dynamically -->
                 </tbody>
               </table>
@@ -3366,6 +3439,7 @@
   </div>
 
   <!-- Main JavaScript File -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="app.js?v=1.2.1"></script>
 </body>
 </html>
