@@ -1,32 +1,4 @@
-const expectedSecret = process.env.NEXUS_API_SECRET || 'nexus_enquiry_sec_key_2026_xyz';
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://oygjuqdudgruljzprvji.supabase.co';
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-async function supabaseFetch(path, options = {}) {
-  if (!SUPABASE_SERVICE_ROLE_KEY) {
-    throw new Error('SUPABASE_SERVICE_ROLE_KEY is missing. This API requires the service role key to bypass RLS.');
-  }
-
-  const url = `${SUPABASE_URL}${path}`;
-  const headers = {
-    'apikey': SUPABASE_SERVICE_ROLE_KEY,
-    'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-    'Content-Type': 'application/json',
-    'Prefer': 'return=representation',
-    ...options.headers
-  };
-  const response = await fetch(url, {
-    ...options,
-    headers
-  });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Supabase REST API returned ${response.status} ${response.statusText}: ${text}`);
-  }
-  if (response.status === 204) return null;
-  const text = await response.text();
-  return text ? JSON.parse(text) : null;
-}
+const { supabaseFetch, authenticateRequest } = require('./auth');
 
 module.exports = async (req, res) => {
   // Set CORS headers
@@ -48,47 +20,11 @@ module.exports = async (req, res) => {
   }
 
   try {
-    // 1. Authenticate Request
-    const authHeader = req.headers.authorization;
-    const apiKeyHeader = req.headers['x-api-key'];
-    
-    let token = null;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      token = authHeader.substring(7);
-    } else if (apiKeyHeader) {
-      token = apiKeyHeader;
-    }
-
-    if (!token) {
-      return res.status(401).json({ success: false, message: 'Unauthorized: Missing API secret key.' });
-    }
-
-    let resolvedUserId = null;
-    
-    try {
-      // Check dynamic api_keys table first
-      const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=id,user_id,api_key&limit=1`);
-      
-      if (apiKeysCheck && apiKeysCheck.length > 0) {
-        const matchedKey = apiKeysCheck[0];
-        resolvedUserId = matchedKey.user_id;
-        
-        // Fire-and-forget update last_used_at
-        supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ last_used_at: new Date().toISOString() })
-        }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
-        
-      } else if (token !== expectedSecret) {
-        console.error('Unauthorized API request received (invalid key).');
-        return res.status(401).json({ success: false, message: 'Unauthorized: Invalid API secret key.' });
-      }
-    } catch (e) {
-      console.warn('Dynamic api_keys table check failed (table may not exist). Falling back to master secret key check.');
-      if (token !== expectedSecret) {
-        console.error('Unauthorized API request received (invalid master secret key).');
-        return res.status(401).json({ success: false, message: 'Unauthorized: Invalid API secret key.' });
-      }
+    // 1. Authenticate Request using shared middleware
+    const resolvedUserId = await authenticateRequest(req, res);
+    if (!resolvedUserId) {
+      // The middleware already sent the 401 response, so we just abort here.
+      return;
     }
 
     // 2. Parse and Validate Input Fields

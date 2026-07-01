@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const nodemailer = require('nodemailer');
+const { authenticateRequest } = require('./auth');
 
 module.exports = async (req, res) => {
   // Enable CORS
@@ -9,7 +10,7 @@ module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
+    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, X-Api-Key'
   );
 
   if (req.method === 'OPTIONS') {
@@ -21,18 +22,25 @@ module.exports = async (req, res) => {
     return res.status(405).json({ error: 'Method Not Allowed. Use POST.' });
   }
 
-  const { smtp, to, subject, body, attachments } = req.body;
-
-  if (!smtp || !smtp.host || !smtp.port || !smtp.user || !smtp.pass) {
-    return res.status(400).json({ error: 'Missing SMTP configuration settings.' });
-  }
-
-  if (!to || !subject || !body) {
-    return res.status(400).json({ error: 'Missing required email fields (to, subject, body).' });
-  }
-
   try {
-    // 1. Configure SMTP Transporter
+    // 1. Authenticate Request using shared middleware
+    const resolvedUserId = await authenticateRequest(req, res);
+    if (!resolvedUserId) {
+      // The middleware already sent the 401 response, so we just abort here.
+      return;
+    }
+
+    const { smtp, to, subject, body, attachments } = req.body;
+
+    if (!smtp || !smtp.host || !smtp.port || !smtp.user || !smtp.pass) {
+      return res.status(400).json({ error: 'Missing SMTP configuration settings.' });
+    }
+
+    if (!to || !subject || !body) {
+      return res.status(400).json({ error: 'Missing required email fields (to, subject, body).' });
+    }
+
+    // 2. Configure SMTP Transporter
     const secure = smtp.secure === true || smtp.secure === 'true' || smtp.port === 465 || smtp.port === '465';
     const transporter = nodemailer.createTransport({
       host: smtp.host,
@@ -48,7 +56,7 @@ module.exports = async (req, res) => {
       }
     });
 
-    // 2. Map Attachments if present
+    // 3. Map Attachments if present
     const mailAttachments = [];
     if (Array.isArray(attachments)) {
       attachments.forEach(att => {
@@ -67,7 +75,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    // 3. Setup Mail Options
+    // 4. Setup Mail Options
     const senderName = 'Novarae Nexus';
     const fromAddress = smtp.from || smtp.user;
 
@@ -170,7 +178,7 @@ module.exports = async (req, res) => {
     `;
 
     const mailOptions = {
-      from: `"${senderName}" <${fromAddress}>`,
+      from: \`"\${senderName}" <\${fromAddress}>\`,
       to: to,
       subject: subject,
       text: body,
@@ -178,12 +186,12 @@ module.exports = async (req, res) => {
       attachments: mailAttachments
     };
 
-    // 4. Send Email
+    // 5. Send Email
     await transporter.sendMail(mailOptions);
 
     return res.status(200).json({ status: 'success', message: 'Email sent successfully!' });
   } catch (error) {
     console.error('Nodemailer error:', error);
-    return res.status(500).json({ error: `SMTP Dispatch Error: ${error.message}` });
+    return res.status(500).json({ error: \`SMTP Dispatch Error: \${error.message}\` });
   }
 };

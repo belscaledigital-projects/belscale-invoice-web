@@ -1,0 +1,88 @@
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://oygjuqdudgruljzprvji.supabase.co';
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+/**
+ * Shared Supabase fetch wrapper using Service Role key to bypass RLS.
+ */
+async function supabaseFetch(path, options = {}) {
+  if (!SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY is missing. This API requires the service role key to bypass RLS.');
+  }
+
+  const url = `${SUPABASE_URL}${path}`;
+  const headers = {
+    'apikey': SUPABASE_SERVICE_ROLE_KEY,
+    'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+    'Content-Type': 'application/json',
+    'Prefer': 'return=representation',
+    ...options.headers
+  };
+  
+  const response = await fetch(url, {
+    ...options,
+    headers
+  });
+  
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Supabase REST API returned ${response.status} ${response.statusText}: ${text}`);
+  }
+  
+  if (response.status === 204) return null;
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}
+
+/**
+ * Shared Authentication Middleware for API Endpoints.
+ * Validates the Developer API Key against the `api_keys` table in Supabase.
+ * Returns the resolved `user_id` if successful, or null if it sends an error response.
+ */
+async function authenticateRequest(req, res) {
+  const authHeader = req.headers.authorization;
+  const apiKeyHeader = req.headers['x-api-key'];
+  
+  let token = null;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.substring(7);
+  } else if (apiKeyHeader) {
+    token = apiKeyHeader;
+  }
+
+  if (!token) {
+    res.status(401).json({ success: false, message: 'Unauthorized: Missing Developer API key.' });
+    return null;
+  }
+
+  try {
+    // Check dynamic api_keys table
+    const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=id,user_id,api_key&limit=1`);
+    
+    if (apiKeysCheck && apiKeysCheck.length > 0) {
+      const matchedKey = apiKeysCheck[0];
+      
+      // Fire-and-forget update last_used_at
+      supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ last_used_at: new Date().toISOString() })
+      }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
+      
+      return matchedKey.user_id;
+    }
+    
+    // Strict authentication: no fallbacks. If it's not in the db, it's unauthorized.
+    console.error('Unauthorized API request received (invalid Developer API key).');
+    res.status(401).json({ success: false, message: 'Unauthorized: Invalid Developer API key.' });
+    return null;
+    
+  } catch (e) {
+    console.error('Error during API key validation:', e.message);
+    res.status(500).json({ success: false, message: 'Internal Server Error during authentication.' });
+    return null;
+  }
+}
+
+module.exports = {
+  supabaseFetch,
+  authenticateRequest
+};
