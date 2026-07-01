@@ -39,46 +39,45 @@ async function supabaseFetch(path, options = {}) {
  * Returns the resolved `user_id` if successful, or null if it sends an error response.
  */
 async function authenticateRequest(req, res) {
-  const authHeader = req.headers.authorization;
-  const apiKeyHeader = req.headers['x-api-key'];
-  
-  let token = null;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.substring(7);
-  } else if (apiKeyHeader) {
-    token = apiKeyHeader;
-  }
-
-  if (!token) {
-    res.status(401).json({ success: false, message: 'Unauthorized: Missing Developer API key.' });
-    return null;
-  }
-
   try {
-    // Check dynamic api_keys table
-    const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=id,user_id,api_key&limit=1`);
+    const authHeader = req.headers.authorization;
+    const apiKeyHeader = req.headers['x-api-key'];
     
-    if (apiKeysCheck && apiKeysCheck.length > 0) {
-      const matchedKey = apiKeysCheck[0];
-      
-      // Fire-and-forget update last_used_at
-      supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ last_used_at: new Date().toISOString() })
-      }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
-      
-      return matchedKey.user_id;
+    let token = null;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    } else if (apiKeyHeader) {
+      token = apiKeyHeader;
     }
-    
-    // Strict authentication: no fallbacks. If it's not in the db, it's unauthorized.
-    console.error('Unauthorized API request received (invalid Developer API key).');
-    res.status(401).json({ success: false, message: 'Unauthorized: Invalid Developer API key.' });
-    return null;
+
+    const configuredKey = process.env.CRM_API_KEY;
+
+    if (!token) {
+      console.log('Authentication failed: Authorization header or API key is missing.');
+      res.status(401).json({ success: false, message: 'Unauthorized: Missing API key.' });
+      return false;
+    }
+
+    if (!configuredKey) {
+      console.error('Authentication failed: CRM_API_KEY environment variable is undefined.');
+      res.status(500).json({ success: false, message: 'Internal Server Error: CRM_API_KEY is not configured on the server.' });
+      return false;
+    }
+
+    if (token !== configuredKey) {
+      console.log('Authentication failed: Provided API key does not match CRM_API_KEY.');
+      res.status(401).json({ success: false, message: 'Unauthorized: Invalid API key.' });
+      return false;
+    }
+
+    // Success
+    console.log('Authentication successful.');
+    return true;
     
   } catch (e) {
-    console.error('Error during API key validation:', e.message);
+    console.error('Error during API authentication:', e.message);
     res.status(500).json({ success: false, message: 'Internal Server Error during authentication.' });
-    return null;
+    return false;
   }
 }
 

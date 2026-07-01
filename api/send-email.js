@@ -24,8 +24,8 @@ module.exports = async (req, res) => {
 
   try {
     // 1. Authenticate Request using shared middleware
-    const resolvedUserId = await authenticateRequest(req, res);
-    if (!resolvedUserId) {
+    const isAuthenticated = await authenticateRequest(req, res);
+    if (!isAuthenticated) {
       // The middleware already sent the 401 response, so we just abort here.
       return;
     }

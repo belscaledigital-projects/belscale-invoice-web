@@ -21,8 +21,8 @@ module.exports = async (req, res) => {
 
   try {
     // 1. Authenticate Request using shared middleware
-    const resolvedUserId = await authenticateRequest(req, res);
-    if (!resolvedUserId) {
+    const isAuthenticated = await authenticateRequest(req, res);
+    if (!isAuthenticated) {
       // The middleware already sent the 401 response, so we just abort here.
       return;
     }
@@ -52,7 +52,7 @@ module.exports = async (req, res) => {
     }
 
     // Resolve Admin User ID dynamically from profiles table if not configured in env
-    let userId = resolvedUserId || process.env.ADMIN_USER_ID;
+    let userId = process.env.ADMIN_USER_ID;
     if (!userId) {
       const profiles = await supabaseFetch('/rest/v1/profiles?select=id&order=created_at.asc&limit=1');
       if (profiles && profiles.length > 0) {
