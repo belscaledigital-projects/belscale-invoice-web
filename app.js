@@ -1048,6 +1048,22 @@ document.addEventListener('DOMContentLoaded', () => {
       pullCloudSyncSilent();
     }
   }, 30000);
+
+  // Fast polling for website enquiries to ensure they appear immediately
+  setInterval(async () => {
+    if (currentUser) {
+      try {
+        const newData = await fetchTableData('website_enquiries');
+        if (JSON.stringify(newData) !== JSON.stringify(state.websiteEnquiries)) {
+          state.websiteEnquiries = newData;
+          renderWebsiteEnquiries();
+          console.log('[Sync] Website Enquiries updated automatically.');
+        }
+      } catch (err) {
+        // silently fail on background fast poll
+      }
+    }
+  }, 5000);
 });
 
 function initNavigation() {

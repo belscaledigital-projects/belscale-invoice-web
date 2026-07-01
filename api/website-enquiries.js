@@ -69,11 +69,14 @@ module.exports = async (req, res) => {
     const enquiryNumber = 'WE-' + Math.floor(1000 + Math.random() * 9000);
     const currentTime = new Date().toISOString();
 
+    console.log(`[API] Attempting to insert website enquiry into Supabase (user_id: ${userId}, email: ${email})`);
+
+    let insertedRow = null;
     try {
-      await supabaseFetch('/rest/v1/website_enquiries', {
+      insertedRow = await supabaseFetch('/rest/v1/website_enquiries', {
         method: 'POST',
         headers: {
-          'Prefer': 'resolution=merge-duplicates'
+          'Prefer': 'return=representation'
         },
         body: JSON.stringify({
           id: enquiryId,
@@ -98,33 +101,42 @@ module.exports = async (req, res) => {
           updated_at: currentTime
         })
       });
+      console.log(`[API] Database insert successful. Inserted row data:`, insertedRow);
     } catch (insertError) {
-      console.error('Database Insert Failed for website_enquiries:', insertError.message);
-      throw new Error(`Database Insert Failed: ${insertError.message}`);
+      console.error('[API] Exact Database Insert Error for website_enquiries:', insertError.message);
+      return res.status(500).json({ success: false, message: `Database Insert Failed: ${insertError.message}` });
     }
 
     // 4. Add details to activities history
     const activityId = 'act-' + Date.now() + Math.random().toString(36).substr(2, 4);
     const activityText = `New Website Enquiry received from ${name} (${company || 'No Company'}): Interested in ${serviceInterested || 'N/A'}`;
     
-    await supabaseFetch('/rest/v1/activities', {
-      method: 'POST',
-      body: JSON.stringify({
-        id: activityId,
-        user_id: userId,
-        type: 'lead',
-        text: activityText,
-        time: currentTime.replace('T', ' ').substring(0, 16)
-      })
-    });
+    try {
+      await supabaseFetch('/rest/v1/activities', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: activityId,
+          user_id: userId,
+          type: 'lead',
+          text: activityText,
+          time: currentTime.replace('T', ' ').substring(0, 16)
+        })
+      });
+      console.log(`[API] Activity history logged successfully.`);
+    } catch (activityError) {
+      console.error('[API] Failed to log activity:', activityError.message);
+      // We do not fail the request if activity logging fails
+    }
     
+    console.log(`[API] Sending success response to client.`);
     return res.status(200).json({ 
       success: true, 
-      message: 'Website enquiry saved successfully.'
+      message: 'Website enquiry saved successfully.',
+      data: insertedRow
     });
 
   } catch (err) {
-    console.error('API integration operation error:', err);
+    console.error('[API] Uncaught API integration operation error:', err);
     return res.status(500).json({ success: false, message: `Internal Server Error: ${err.message}` });
   }
 };
