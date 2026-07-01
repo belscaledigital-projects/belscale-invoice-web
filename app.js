@@ -9168,7 +9168,6 @@ async function syncStateToSupabase() {
     // List of array-based tables to sync
     const tables = [
       ['clients', 'clients', mapClientToDB],
-      ['leads', 'leads', mapLeadToDB],
       ['staff', 'staff', mapStaffToDB],
       ['workLogs', 'work_logs', mapWorkLogToDB],
       ['items', 'items', mapItemToDB],
@@ -9358,7 +9357,6 @@ async function pullStateFromSupabase() {
       ['calendarPosts', 'calendar_posts', mapCalendarPostFromDB],
       ['workLogs', 'work_logs', mapWorkLogFromDB],
       ['clientSocialAccounts', 'client_social_accounts', mapSocialAccountFromDB],
-      ['leads', 'leads', mapLeadFromDB],
       ['transactions', 'transactions', mapTransactionFromDB]
     ];
 
@@ -9375,13 +9373,6 @@ async function pullStateFromSupabase() {
           }
           continue;
         }
-        if (tableName === 'leads') {
-          console.warn(`Failed to pull leads: ${err.message}. Defaulting to empty.`);
-          if (!Array.isArray(state.leads)) {
-            state.leads = [];
-          }
-          continue;
-        }
         if (tableName === 'transactions') {
           console.warn(`Failed to pull transactions: ${err.message}. Defaulting to empty.`);
           if (!Array.isArray(state.transactions)) {
@@ -9391,6 +9382,32 @@ async function pullStateFromSupabase() {
         }
         throw err;
       }
+    }
+
+    // The 'leads' table was removed, so we build state.leads directly from clients
+    // A client is considered a lead if their package_tier is 'None' or empty.
+    if (Array.isArray(state.clients)) {
+      state.leads = state.clients
+        .filter(c => !c.packageTier || c.packageTier === 'None' || c.packageTier === '')
+        .map(c => ({
+          id: c.id,
+          clientId: c.id,
+          name: c.name,
+          company: c.company || '',
+          email: c.email || '',
+          phone: c.phone || '',
+          whatsapp: '',
+          businessType: '',
+          serviceInterested: 'General Enquiry',
+          budget: '',
+          preferredContact: '',
+          message: c.notes || '',
+          source: 'System',
+          status: 'New Website Lead',
+          createdAt: c.createdAt || new Date().toISOString()
+        }));
+    } else {
+      state.leads = [];
     }
 
     // Check for new website leads to show toast notifications

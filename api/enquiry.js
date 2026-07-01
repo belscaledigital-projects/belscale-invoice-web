@@ -201,33 +201,13 @@ module.exports = async (req, res) => {
       });
     }
 
-    // 6. Create a new lead record (linked to the client profile)
-    const leadId = 'ld-' + Math.random().toString(36).substr(2, 9);
-    await supabaseFetch('/rest/v1/leads', {
-      method: 'POST',
-      body: JSON.stringify({
-        id: leadId,
-        user_id: userId,
-        client_id: targetClientId,
-        name: name,
-        company: company || '',
-        email: email || '',
-        phone: phone || '',
-        whatsapp: whatsapp || '',
-        business_type: businessType || '',
-        service_interested: serviceInterested || '',
-        budget: budget || '',
-        preferred_contact: preferredContact || '',
-        message: message || '',
-        source: source || 'Official Website',
-        status: 'New Website Lead'
-      })
-    });
-
+    // The 'leads' table insertion has been completely removed to fix the PGRST205 error.
+    // We now rely solely on the 'clients' record and 'activities' notification created above.
+    
     return res.status(200).json({ 
       success: true, 
-      message: 'Lead created successfully.',
-      leadId: leadId
+      message: 'Enquiry submitted successfully.',
+      clientId: targetClientId
     });
 
   } catch (err) {
