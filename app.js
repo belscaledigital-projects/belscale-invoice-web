@@ -1292,16 +1292,20 @@ function renderDashboard() {
   const bankBalance = recalculateBankBalance();
 
   // Render metrics DOM
-  document.getElementById('dashboard-metric-bank-balance').textContent = formatCurr(bankBalance);
-  document.getElementById('dashboard-metric-revenue').textContent = formatCurr(totalRevenue);
-  document.getElementById('dashboard-metric-outstanding').textContent = formatCurr(totalOutstanding);
-  document.getElementById('dashboard-metric-paid-count').textContent = paidCount;
-  document.getElementById('dashboard-metric-overdue').textContent = formatCurr(overdueAmount);
-  document.getElementById('dashboard-metric-payroll').textContent = formatCurr(totalPayroll);
+  const setMetric = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setMetric('dashboard-metric-bank-balance', formatCurr(bankBalance));
+  setMetric('dashboard-metric-revenue', formatCurr(totalRevenue));
+  setMetric('dashboard-metric-outstanding', formatCurr(totalOutstanding));
+  setMetric('dashboard-metric-paid-count', paidCount);
+  setMetric('dashboard-metric-overdue', formatCurr(overdueAmount));
+  setMetric('dashboard-metric-payroll', formatCurr(totalPayroll));
   
-  document.getElementById('dashboard-metric-unpaid-count').textContent = `${unpaidCount} unpaid invoices`;
-  document.getElementById('dashboard-metric-overdue-count').textContent = `${overdueCount} invoices overdue`;
-  document.getElementById('dashboard-metric-staff-count').textContent = `${employeeCount} employees registered`;
+  setMetric('dashboard-metric-unpaid-count', `${unpaidCount} unpaid invoices`);
+  setMetric('dashboard-metric-overdue-count', `${overdueCount} invoices overdue`);
+  setMetric('dashboard-metric-staff-count', `${employeeCount} employees registered`);
   
   // 2. Render recent activities list
   const actsList = document.getElementById('dashboard-recent-activities');
