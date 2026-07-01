@@ -9135,25 +9135,6 @@ const mapApiKeyFromDB = row => ({
 });
 
 
-const mapApiKeyToDB = (k, userId) => ({
-  id: k.id,
-  user_id: userId,
-  name: k.name,
-  api_key: k.api_key,
-  status: k.status,
-  last_used_at: k.last_used_at,
-  created_at: k.created_at || new Date().toISOString()
-});
-
-const mapApiKeyFromDB = row => ({
-  id: row.id,
-  name: row.name,
-  api_key: row.api_key,
-  status: row.status,
-  last_used_at: row.last_used_at,
-  created_at: row.created_at
-});
-
 async function syncStateToSupabase() {
   const session = loadSupabaseSession();
   if (!session || !currentUser) {
