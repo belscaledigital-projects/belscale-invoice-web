@@ -175,10 +175,13 @@ module.exports = async (req, res) => {
       // 5. Create new client profile
       targetClientId = 'c-' + Math.random().toString(36).substr(2, 9);
       const leadData = JSON.stringify({ status: 'New Website Lead', whatsapp: whatsapp || '', businessType: businessType || '', serviceInterested: serviceInterested || '', budget: budget || '', preferredContact: preferredContact || '', source: source || 'Official Website' });
-      const notes = `[Website Enquiry - ${new Date().toISOString().substring(0, 10)}]\nService: ${serviceInterested || 'N/A'}\nBudget: ${budget || 'N/A'}\nMessage: ${message || 'N/A'}\n<!--LEAD_DATA:${leadData}-->`;
+      const notes = `[Website Enquiry - ${new Date().toISOString().substring(0, 10)}]\nService: ${serviceInterested || 'N/A'}\nBudget: ${budget || 'N/A'}\nMessage: ${message || 'N/A'}\n<!--LEAD_DATA:${leadData}-->\n<!--PACKAGE:None-->`;
       
       await supabaseFetch('/rest/v1/clients', {
         method: 'POST',
+        headers: {
+          'Prefer': 'resolution=merge-duplicates'
+        },
         body: JSON.stringify({
           id: targetClientId,
           user_id: userId,
@@ -186,7 +189,10 @@ module.exports = async (req, res) => {
           company: company || '',
           email: email || '',
           phone: phone || '',
-          notes: notes
+          address: '',
+          tax_id: '',
+          notes: notes,
+          package_tier: 'None'
         })
       });
 
