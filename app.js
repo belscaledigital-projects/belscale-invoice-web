@@ -130,6 +130,7 @@ async function supabaseFetch(path, options = {}) {
 // Global state holding all business records
 let state = {
   clients: [],
+  leads: [],
   items: [],
   invoices: [],
   proposals: [],
@@ -297,6 +298,7 @@ function loadState() {
       if (!state.pendingExpenses) state.pendingExpenses = [];
       if (!state.workLogs) state.workLogs = [];
       if (!state.transactions) state.transactions = [];
+      if (!state.leads) state.leads = [];
       const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
       
@@ -314,12 +316,38 @@ function loadState() {
 
 function saveState() {
   generateMissingTransactions();
+
+  let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+  const oldStateStr = localStorage.getItem('nexus_billing_state');
+  if (oldStateStr) {
+    try {
+      const oldState = JSON.parse(oldStateStr);
+      for (const key of Object.keys(state)) {
+        if (JSON.stringify(state[key]) !== JSON.stringify(oldState[key])) {
+          if (!dirtyTables.includes(key)) dirtyTables.push(key);
+        }
+      }
+    } catch(e) {
+      Object.keys(state).forEach(key => { if(!dirtyTables.includes(key)) dirtyTables.push(key) });
+    }
+  } else {
+    Object.keys(state).forEach(key => { if(!dirtyTables.includes(key)) dirtyTables.push(key) });
+  }
+
+  const oldActivitiesStr = localStorage.getItem('nexus_billing_activities');
+  if (oldActivitiesStr !== JSON.stringify(activities)) {
+    if (!dirtyTables.includes('activities')) dirtyTables.push('activities');
+  }
+
+  localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
   localStorage.setItem('nexus_billing_state', JSON.stringify(state));
   localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+  
   let changeCount = parseInt(localStorage.getItem('nexus_change_count') || '0', 10);
   changeCount++;
   localStorage.setItem('nexus_change_count', changeCount.toString());
   localStorage.setItem('nexus_needs_sync', 'true');
+  
   pushCloudSyncSilent();
 }
 
@@ -346,6 +374,7 @@ function seedDummyData() {
   ];
   state.workLogs = [];
   state.transactions = [];
+  state.leads = [];
   // settings are loaded from default state
   saveState();
 }
@@ -704,6 +733,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initAuth();
   initCredentialsSettings();
   initStatementFilters();
+  initLeadsFilters();
 
   if (currentUser) {
     document.getElementById('auth-container').style.display = 'none';
@@ -799,6 +829,7 @@ function switchView(viewName) {
   const headers = {
     dashboard: { title: 'Dashboard', sub: 'Welcome back, here is your business at a glance.' },
     clients: { title: 'Clients Directory', sub: 'Manage your client accounts, billing information and history.' },
+    leads: { title: 'CRM Leads Directory', sub: 'Receive enquiries, follow up with leads, and convert them to clients.' },
     items: { title: 'Product & Services Database', sub: 'Track your agency services, rates, categories, and inventory.' },
     invoices: { title: 'Invoices Hub', sub: 'Generate, send, print, and track details of invoices.' },
     proposals: { title: 'Proposals & Quotations', sub: 'Design estimates, define project scopes, and convert contracts.' },
@@ -846,6 +877,9 @@ function refreshCurrentPane() {
       break;
     case 'clients':
       renderClients();
+      break;
+    case 'leads':
+      renderLeads();
       break;
     case 'items':
       renderItems();
@@ -8797,20 +8831,28 @@ async function syncStateToSupabase() {
 
   try {
     // 1. Sync Settings
-    if (state.settings) {
-      const settingsPayload = mapSettingsToDB(state.settings, userId);
-      await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
-        method: 'POST',
-        headers: {
-          'Prefer': 'resolution=merge-duplicates'
-        },
-        body: JSON.stringify(settingsPayload)
-      });
+    let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+    if (state.settings && (dirtyTables.length === 0 || dirtyTables.includes('settings'))) {
+      try {
+        const settingsPayload = mapSettingsToDB(state.settings, userId);
+        await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
+          method: 'POST',
+          headers: {
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify(settingsPayload)
+        });
+        dirtyTables = dirtyTables.filter(t => t !== 'settings');
+        localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+      } catch (err) {
+        console.warn('Failed to sync settings:', err.message);
+      }
     }
 
     // List of array-based tables to sync
     const tables = [
       ['clients', 'clients', mapClientToDB],
+      ['leads', 'leads', mapLeadToDB],
       ['staff', 'staff', mapStaffToDB],
       ['workLogs', 'work_logs', mapWorkLogToDB],
       ['items', 'items', mapItemToDB],
@@ -8826,7 +8868,12 @@ async function syncStateToSupabase() {
       ['activities', 'activities', mapActivityToDB]
     ];
 
-    for (const [arrayKey, tableName, mapper] of tables) {
+    let tablesToSync = tables;
+    if (dirtyTables.length > 0) {
+      tablesToSync = tables.filter(t => dirtyTables.includes(t[0]));
+    }
+
+    for (const [arrayKey, tableName, mapper] of tablesToSync) {
       let localArray = arrayKey === 'activities' ? activities : state[arrayKey];
       if (!Array.isArray(localArray)) continue;
 
@@ -8850,15 +8897,8 @@ async function syncStateToSupabase() {
         const remoteItems = await remoteRes.json();
         remoteIds = remoteItems.map(item => item.id);
       } catch (err) {
-        if (tableName === 'client_social_accounts') {
-          console.warn(`Failed to fetch client_social_accounts: ${err.message}. Skipping sync for this table.`);
-          continue;
-        }
-        if (tableName === 'transactions') {
-          console.warn(`Failed to fetch transactions: ${err.message}. If the table does not exist, please run the SQL migration. Skipping sync for this table.`);
-          continue;
-        }
-        throw err;
+        console.warn(`Failed to fetch ${tableName}: ${err.message}. Skipping sync for this table.`);
+        continue;
       }
       const localIds = new Set(localArray.map(item => item.id));
 
@@ -8884,14 +8924,6 @@ async function syncStateToSupabase() {
             body: JSON.stringify(payload)
           });
         } catch (err) {
-          if (tableName === 'client_social_accounts') {
-            console.warn(`Failed to sync client_social_accounts: ${err.message}. If the table does not exist, please run the SQL migration.`);
-            continue;
-          }
-          if (tableName === 'transactions') {
-            console.warn(`Failed to sync transactions: ${err.message}. If the table does not exist, please run the SQL migration.`);
-            continue;
-          }
           if (err.message && err.message.includes('PGRST204')) {
             console.warn(`PGRST204 error detected for ${tableName}. Retrying sync after removing missing columns from payload...`);
             payload = payload.map(item => {
@@ -8923,22 +8955,33 @@ async function syncStateToSupabase() {
                   delete cleaned.work_proof;
                   return cleaned;
                 });
-                await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
-                  method: 'POST',
-                  headers: {
-                    'Prefer': 'resolution=merge-duplicates'
-                  },
-                  body: JSON.stringify(payload)
-                });
+                try {
+                  await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
+                    method: 'POST',
+                    headers: {
+                      'Prefer': 'resolution=merge-duplicates'
+                    },
+                    body: JSON.stringify(payload)
+                  });
+                } catch (retryErr2) {
+                  console.warn(`Failed to sync ${tableName} on second retry: ${retryErr2.message}. Skipping...`);
+                  continue;
+                }
               } else {
-                throw retryErr;
+                console.warn(`Failed to sync ${tableName} on retry: ${retryErr.message}. Skipping...`);
+                continue;
               }
             }
           } else {
-            throw err;
+            console.warn(`Failed to sync ${tableName}: ${err.message}. Skipping...`);
+            continue;
           }
         }
       }
+      
+      // Successfully synced this table! Remove from dirty queue.
+      dirtyTables = dirtyTables.filter(t => t !== arrayKey);
+      localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
     }
 
     const currentCount = localStorage.getItem('nexus_change_count') || '0';
@@ -8999,6 +9042,7 @@ async function pullStateFromSupabase() {
       ['calendarPosts', 'calendar_posts', mapCalendarPostFromDB],
       ['workLogs', 'work_logs', mapWorkLogFromDB],
       ['clientSocialAccounts', 'client_social_accounts', mapSocialAccountFromDB],
+      ['leads', 'leads', mapLeadFromDB],
       ['transactions', 'transactions', mapTransactionFromDB]
     ];
 
@@ -9015,6 +9059,13 @@ async function pullStateFromSupabase() {
           }
           continue;
         }
+        if (tableName === 'leads') {
+          console.warn(`Failed to pull leads: ${err.message}. Defaulting to empty.`);
+          if (!Array.isArray(state.leads)) {
+            state.leads = [];
+          }
+          continue;
+        }
         if (tableName === 'transactions') {
           console.warn(`Failed to pull transactions: ${err.message}. Defaulting to empty.`);
           if (!Array.isArray(state.transactions)) {
@@ -9023,6 +9074,19 @@ async function pullStateFromSupabase() {
           continue;
         }
         throw err;
+      }
+    }
+
+    // Check for new website leads to show toast notifications
+    if (Array.isArray(state.leads)) {
+      const notifiedLeads = JSON.parse(localStorage.getItem('nexus_notified_leads') || '[]');
+      const newWebLeads = state.leads.filter(l => l.status === 'New Website Lead' && !notifiedLeads.includes(l.id));
+      if (newWebLeads.length > 0) {
+        newWebLeads.forEach(l => {
+          showToast(`<strong>New Website Lead</strong><br>A new enquiry has been received from the official Novarae Nexus website.`, 'info');
+          notifiedLeads.push(l.id);
+        });
+        localStorage.setItem('nexus_notified_leads', JSON.stringify(notifiedLeads));
       }
     }
 
@@ -9930,6 +9994,288 @@ function initStatementFilters() {
 
   const filterYearOnly = document.getElementById('statement-filter-year');
   if (filterYearOnly) filterYearOnly.addEventListener('change', renderStatement);
+}
+
+// ==========================================
+// CRM LEADS CONTROLLER & MAPPERS
+// ==========================================
+
+const mapLeadToDB = (l, userId) => ({
+  id: l.id,
+  user_id: userId,
+  client_id: l.clientId || null,
+  name: l.name || '',
+  company: l.company || '',
+  email: l.email || '',
+  phone: l.phone || '',
+  whatsapp: l.whatsapp || '',
+  business_type: l.businessType || '',
+  service_interested: l.serviceInterested || '',
+  budget: l.budget || '',
+  preferred_contact: l.preferredContact || '',
+  message: l.message || '',
+  source: l.source || 'Official Website',
+  status: l.status || 'New Website Lead'
+});
+
+const mapLeadFromDB = (row) => ({
+  id: row.id,
+  clientId: row.client_id || '',
+  name: row.name,
+  company: row.company || '',
+  email: row.email || '',
+  phone: row.phone || '',
+  whatsapp: row.whatsapp || '',
+  businessType: row.business_type || '',
+  serviceInterested: row.service_interested || '',
+  budget: row.budget || '',
+  preferredContact: row.preferred_contact || '',
+  message: row.message || '',
+  source: row.source || 'Official Website',
+  status: row.status || 'New Website Lead',
+  createdAt: row.created_at
+});
+
+function renderLeads() {
+  const searchInput = document.getElementById('lead-search');
+  const filterStatusSelect = document.getElementById('lead-filter-status');
+  const search = searchInput ? searchInput.value.toLowerCase() : '';
+  const filterStatus = filterStatusSelect ? filterStatusSelect.value : 'all';
+  const tbody = document.getElementById('leads-list-body');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  if (!state.leads) state.leads = [];
+
+  const filtered = state.leads.filter(l => {
+    const matchesSearch = (l.name && l.name.toLowerCase().includes(search)) || 
+                          (l.company && l.company.toLowerCase().includes(search)) ||
+                          (l.email && l.email.toLowerCase().includes(search)) ||
+                          (l.serviceInterested && l.serviceInterested.toLowerCase().includes(search));
+                          
+    const matchesStatus = filterStatus === 'all' || l.status === filterStatus;
+    
+    return matchesSearch && matchesStatus;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">No leads found.</td></tr>`;
+    return;
+  }
+
+  filtered.forEach(l => {
+    const tr = document.createElement('tr');
+    
+    // Status Badge class
+    let badgeClass = 'badge-unpaid';
+    if (l.status === 'Converted') badgeClass = 'badge-paid';
+    else if (l.status === 'Lost') badgeClass = 'badge-overdue';
+    else if (l.status === 'Contacted') badgeClass = 'badge-draft';
+    
+    const dateStr = l.createdAt ? new Date(l.createdAt).toLocaleDateString() : 'N/A';
+    
+    tr.innerHTML = `
+      <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="openLeadDetails('${l.id}')">${escapeHtml(l.name)}</td>
+      <td>
+        <div style="font-size: 13px;">${escapeHtml(l.email || 'No Email')}</div>
+        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(l.phone || 'No Phone')}</div>
+      </td>
+      <td>
+        <div style="font-weight: 500;">${escapeHtml(l.serviceInterested || 'N/A')}</div>
+        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(l.company || 'Personal')} (${escapeHtml(l.businessType || 'N/A')})</div>
+      </td>
+      <td style="font-weight: 600; color: var(--success);">${escapeHtml(l.budget || 'N/A')}</td>
+      <td>
+        <div>${escapeHtml(l.source || 'Website')}</div>
+        <div style="font-size: 11px; color: var(--text-muted);">${dateStr}</div>
+      </td>
+      <td><span class="badge ${badgeClass}">${escapeHtml(l.status)}</span></td>
+      <td style="text-align: right;">
+        <button class="btn btn-secondary btn-sm" onclick="openLeadDetails('${l.id}')" title="View details"><i class="fa-solid fa-eye"></i></button>
+        <button class="btn btn-primary btn-sm" onclick="openLeadConvert('${l.id}')" title="Convert Lead"><i class="fa-solid fa-shuffle"></i></button>
+        <button class="btn btn-danger btn-sm" onclick="deleteLead('${l.id}')" title="Delete Lead"><i class="fa-solid fa-trash"></i></button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+let currentActiveLeadId = null;
+
+function openLeadDetails(leadId) {
+  const l = state.leads.find(x => x.id === leadId);
+  if (!l) return;
+  currentActiveLeadId = leadId;
+
+  document.getElementById('lead-details-name').textContent = l.name || 'N/A';
+  document.getElementById('lead-details-company').textContent = l.company || 'N/A';
+  document.getElementById('lead-details-email').textContent = l.email || 'N/A';
+  document.getElementById('lead-details-phone').textContent = l.phone || 'N/A';
+  document.getElementById('lead-details-whatsapp').textContent = l.whatsapp || 'N/A';
+  document.getElementById('lead-details-contact-method').textContent = l.preferredContact || 'N/A';
+  document.getElementById('lead-details-business-type').textContent = l.businessType || 'N/A';
+  document.getElementById('lead-details-service').textContent = l.serviceInterested || 'N/A';
+  document.getElementById('lead-details-budget').textContent = l.budget || 'N/A';
+  
+  const dateStr = l.createdAt ? new Date(l.createdAt).toLocaleString() : 'N/A';
+  document.getElementById('lead-details-source-date').textContent = `${l.source || 'Website'} / ${dateStr}`;
+  document.getElementById('lead-details-message').textContent = l.message || 'No message provided.';
+  
+  document.getElementById('lead-details-status-select').value = l.status || 'New Website Lead';
+
+  // Attach convert button click
+  document.getElementById('lead-details-convert-btn').onclick = () => {
+    closeModal('modal-lead-details');
+    openLeadConvert(leadId);
+  };
+
+  openModal('modal-lead-details');
+}
+
+function updateLeadStatus(leadId, newStatus) {
+  const idx = state.leads.findIndex(x => x.id === leadId);
+  if (idx !== -1) {
+    state.leads[idx].status = newStatus;
+    saveState();
+    renderLeads();
+    showToast(`Lead status updated to ${newStatus}`);
+  }
+}
+
+function deleteLead(leadId) {
+  if (!confirm('Are you sure you want to delete this lead?')) return;
+  state.leads = state.leads.filter(x => x.id !== leadId);
+  saveState();
+  renderLeads();
+  showToast('Lead deleted successfully.');
+}
+
+function openLeadConvert(leadId) {
+  const l = state.leads.find(x => x.id === leadId);
+  if (!l) return;
+  currentActiveLeadId = leadId;
+
+  // Setup buttons inside Convert modal
+  document.getElementById('lead-convert-proposal-btn').onclick = () => {
+    closeModal('modal-lead-convert');
+    convertLeadToProposal(l);
+  };
+
+  document.getElementById('lead-convert-invoice-btn').onclick = () => {
+    closeModal('modal-lead-convert');
+    convertLeadToInvoice(l);
+  };
+
+  document.getElementById('lead-convert-project-btn').onclick = () => {
+    closeModal('modal-lead-convert');
+    convertLeadToProject(l);
+  };
+
+  openModal('modal-lead-convert');
+}
+
+function convertLeadToProposal(l) {
+  switchView('proposals');
+  openProposalBuilder(null);
+
+  const clientSelect = document.getElementById('builder-proposal-client');
+  if (clientSelect) {
+    clientSelect.value = l.clientId || '';
+  }
+
+  const tbody = document.getElementById('proposal-builder-items-tbody');
+  if (tbody) {
+    tbody.innerHTML = '';
+    createBuilderRow('proposal-builder-items-tbody', {
+      itemId: 'custom',
+      name: l.serviceInterested || 'Service Enquiry',
+      desc: `Lead Details:\nBudget: ${l.budget || 'N/A'}\nEnquiry Message: ${l.message || ''}`,
+      qty: 1,
+      rate: 0,
+      tax: state.settings.defaultTaxRate || 10,
+      discount: 0
+    });
+  }
+
+  updateLeadStatus(l.id, 'Converted');
+}
+
+function convertLeadToInvoice(l) {
+  switchView('invoices');
+  openInvoiceBuilder(null);
+
+  const clientSelect = document.getElementById('builder-invoice-client');
+  if (clientSelect) {
+    clientSelect.value = l.clientId || '';
+  }
+
+  const tbody = document.getElementById('builder-items-tbody');
+  if (tbody) {
+    tbody.innerHTML = '';
+    createBuilderRow('builder-items-tbody', {
+      itemId: 'custom',
+      name: l.serviceInterested || 'Service Enquiry',
+      desc: `Lead Details:\nBudget: ${l.budget || 'N/A'}\nEnquiry Message: ${l.message || ''}`,
+      qty: 1,
+      rate: 0,
+      tax: state.settings.defaultTaxRate || 10,
+      discount: 0
+    });
+  }
+
+  updateLeadStatus(l.id, 'Converted');
+}
+
+function convertLeadToProject(l) {
+  switchView('commissions');
+  openWorkLogModal(null);
+  
+  const clientSelect = document.getElementById('modal-work-client');
+  if (clientSelect) {
+    clientSelect.value = l.clientId || '';
+  }
+  
+  const detailsInput = document.getElementById('modal-work-details');
+  if (detailsInput) {
+    detailsInput.value = `${l.serviceInterested || ''} - Lead Enquiry: ${l.message || ''}`.substring(0, 100);
+  }
+  
+  const earnedInput = document.getElementById('modal-work-earned');
+  if (earnedInput && l.budget) {
+    const budgetNum = parseFloat(l.budget.replace(/[^0-9.]/g, ''));
+    if (!isNaN(budgetNum)) {
+      earnedInput.value = budgetNum.toFixed(2);
+    }
+  }
+
+  updateLeadStatus(l.id, 'Converted');
+}
+
+function initLeadsFilters() {
+  const searchInput = document.getElementById('lead-search');
+  if (searchInput) searchInput.addEventListener('input', renderLeads);
+
+  const statusFilter = document.getElementById('lead-filter-status');
+  if (statusFilter) statusFilter.addEventListener('change', renderLeads);
+
+  const detailsStatusSelect = document.getElementById('lead-details-status-select');
+  if (detailsStatusSelect) {
+    detailsStatusSelect.addEventListener('change', () => {
+      if (currentActiveLeadId) {
+        updateLeadStatus(currentActiveLeadId, detailsStatusSelect.value);
+      }
+    });
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
 

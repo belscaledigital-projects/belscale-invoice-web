@@ -4,6 +4,8 @@
   "description": "Invoice & Proposal web application with SMTP email sending",
   "main": "app.js",
   "dependencies": {
-    "nodemailer": "^6.9.13"
+    "dotenv": "^17.4.2",
+    "nodemailer": "^6.9.13",
+    "pg": "^8.22.0"
   }
 }
