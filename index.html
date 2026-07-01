@@ -3433,6 +3433,93 @@
   <!-- Hidden File Input for Action Uploads -->
   <input type="file" id="action-payroll-proof-input" style="display: none;" accept="image/*">
 
+
+  <!-- ENQUIRY DETAILS MODAL -->
+  <div class="modal-overlay" id="modal-enquiry-details">
+    <div class="modal-wrapper" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Website Enquiry Details</h3>
+        <button class="modal-close" onclick="closeModal('modal-enquiry-details')">&times;</button>
+      </div>
+      <div class="modal-body" style="font-size: 14px; line-height: 1.6;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+          <div><strong>Enquiry #:</strong> <span id="enquiry-details-number"></span></div>
+          <div><strong>Date:</strong> <span id="enquiry-details-date"></span></div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Full Name</div>
+            <div id="enquiry-details-name" style="font-weight: 600; font-size: 16px; color: #fff;"></div>
+          </div>
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Company Name</div>
+            <div id="enquiry-details-company" style="font-weight: 600; font-size: 16px; color: #fff;"></div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; border-top: 1px solid var(--border-light); padding-top: 16px;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Email Address</div>
+            <div id="enquiry-details-email"></div>
+          </div>
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Phone / WhatsApp</div>
+            <div id="enquiry-details-phone"></div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; border-top: 1px solid var(--border-light); padding-top: 16px;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Service Interested</div>
+            <div id="enquiry-details-service" style="font-weight: 600; color: var(--accent);"></div>
+          </div>
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Budget</div>
+            <div id="enquiry-details-budget"></div>
+          </div>
+        </div>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; border-top: 1px solid var(--border-light); padding-top: 16px;">
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Business Type</div>
+            <div id="enquiry-details-business"></div>
+          </div>
+          <div>
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Preferred Contact</div>
+            <div id="enquiry-details-contact"></div>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 20px; border-top: 1px solid var(--border-light); padding-top: 16px;">
+          <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; margin-bottom: 8px;">Message</div>
+          <div id="enquiry-details-message" style="background: rgba(255,255,255,0.05); padding: 12px; border-radius: 8px; font-style: italic;"></div>
+        </div>
+
+        <div style="margin-bottom: 20px; border-top: 1px solid var(--border-light); padding-top: 16px;">
+          <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; margin-bottom: 8px;">Update Status</div>
+          <select id="enquiry-details-status-select" class="form-input">
+            <option value="New">New</option>
+            <option value="Contacted">Contacted</option>
+            <option value="Qualified">Qualified</option>
+            <option value="Converted">Converted</option>
+          </select>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+          <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; margin-bottom: 8px;">Admin Notes</div>
+          <textarea id="enquiry-details-notes" class="form-input" rows="3" placeholder="Add internal notes here..."></textarea>
+        </div>
+        
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 30px;">
+          <button class="btn btn-secondary" onclick="closeModal('modal-enquiry-details')">Cancel</button>
+          <button class="btn btn-primary" id="enquiry-details-convert-btn"><i class="fa-solid fa-bolt"></i> Convert</button>
+          <button class="btn btn-primary" id="enquiry-details-save-notes-btn"><i class="fa-solid fa-save"></i> Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div class="toast-container" id="toast-notifications">
     <!-- Notifications will pop here -->

@@ -10850,21 +10850,30 @@ function openEnquiryDetails(id) {
   if (!e) return;
   currentActiveEnquiryId = id;
 
-  document.getElementById('enquiry-details-number').textContent = e.enquiryNumber || e.id.substring(0,8);
-  document.getElementById('enquiry-details-date').textContent = e.createdAt ? new Date(e.createdAt).toLocaleString() : 'N/A';
-  document.getElementById('enquiry-details-name').textContent = e.fullName || 'N/A';
-  document.getElementById('enquiry-details-company').textContent = e.companyName || 'N/A';
-  document.getElementById('enquiry-details-email').textContent = e.email || 'N/A';
-  document.getElementById('enquiry-details-phone').textContent = `${e.phone || 'No Phone'} / ${e.whatsapp || 'No WhatsApp'}`;
-  document.getElementById('enquiry-details-service').textContent = e.serviceInterested || 'N/A';
-  document.getElementById('enquiry-details-budget').textContent = e.budget || 'N/A';
-  document.getElementById('enquiry-details-business').textContent = e.businessType || 'N/A';
-  document.getElementById('enquiry-details-contact').textContent = e.preferredContactMethod || 'N/A';
+  const setElText = (elId, text) => {
+    const el = document.getElementById(elId);
+    if (el) el.textContent = text;
+  };
   
-  document.getElementById('enquiry-details-message').textContent = e.message || 'No message provided.';
+  const setElVal = (elId, val) => {
+    const el = document.getElementById(elId);
+    if (el) el.value = val;
+  };
+
+  setElText('enquiry-details-number', e.enquiryNumber || e.id.substring(0,8));
+  setElText('enquiry-details-date', e.createdAt ? new Date(e.createdAt).toLocaleString() : 'N/A');
+  setElText('enquiry-details-name', e.fullName || 'N/A');
+  setElText('enquiry-details-company', e.companyName || 'N/A');
+  setElText('enquiry-details-email', e.email || 'N/A');
+  setElText('enquiry-details-phone', `${e.phone || 'No Phone'} / ${e.whatsapp || 'No WhatsApp'}`);
+  setElText('enquiry-details-service', e.serviceInterested || 'N/A');
+  setElText('enquiry-details-budget', e.budget || 'N/A');
+  setElText('enquiry-details-business', e.businessType || 'N/A');
+  setElText('enquiry-details-contact', e.preferredContactMethod || 'N/A');
+  setElText('enquiry-details-message', e.message || 'No message provided.');
   
-  document.getElementById('enquiry-details-notes').value = e.notes || '';
-  document.getElementById('enquiry-details-status-select').value = e.status || 'New';
+  setElVal('enquiry-details-notes', e.notes || '');
+  setElVal('enquiry-details-status-select', e.status || 'New');
 
   const convertBtn = document.getElementById('enquiry-details-convert-btn');
   if (convertBtn) {
@@ -10906,12 +10915,95 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('enquiry-search').addEventListener('input', renderWebsiteEnquiries);
     document.getElementById('enquiry-filter-status').addEventListener('change', renderWebsiteEnquiries);
     document.getElementById('enquiry-filter-service').addEventListener('change', renderWebsiteEnquiries);
+    
     if(document.getElementById('btn-export-enquiries-csv')) {
       document.getElementById('btn-export-enquiries-csv').addEventListener('click', () => {
         exportToCSV(state.websiteEnquiries || [], 'Website_Enquiries.csv');
       });
     }
+    
+    if(document.getElementById('btn-export-enquiries-excel')) {
+      document.getElementById('btn-export-enquiries-excel').addEventListener('click', () => {
+        exportToExcel(state.websiteEnquiries || [], 'Website_Enquiries.xls');
+      });
+    }
   }
+  
+function exportToCSV(dataArray, filename) {
+  if (!dataArray || dataArray.length === 0) {
+    showToast("No data to export.", "error");
+    return;
+  }
+  const headers = ['Enquiry Number', 'Date', 'Full Name', 'Company', 'Email', 'Phone', 'WhatsApp', 'Service', 'Budget', 'Business Type', 'Contact Method', 'Status', 'Message'];
+  const rows = dataArray.map(e => [
+    e.enquiryNumber || e.id.substring(0,8),
+    e.createdAt ? new Date(e.createdAt).toLocaleString() : 'N/A',
+    e.fullName,
+    e.companyName,
+    e.email,
+    e.phone,
+    e.whatsapp,
+    e.serviceInterested,
+    e.budget,
+    e.businessType,
+    e.preferredContactMethod,
+    e.status,
+    e.message
+  ]);
+  
+  let csvContent = "data:text/csv;charset=utf-8," 
+    + [headers, ...rows].map(e => e.map(item => `"${(item || '').toString().replace(/"/g, '""')}"`).join(",")).join("\n");
+    
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement("a");
+  link.setAttribute("href", encodedUri);
+  link.setAttribute("download", filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function exportToExcel(dataArray, filename) {
+  if (!dataArray || dataArray.length === 0) {
+    showToast("No data to export.", "error");
+    return;
+  }
+  const headers = ['Enquiry Number', 'Date', 'Full Name', 'Company', 'Email', 'Phone', 'WhatsApp', 'Service', 'Budget', 'Business Type', 'Contact Method', 'Status', 'Message'];
+  let tableHTML = '<table border="1"><tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr>';
+  
+  dataArray.forEach(e => {
+    tableHTML += '<tr>';
+    const rowData = [
+      e.enquiryNumber || e.id.substring(0,8),
+      e.createdAt ? new Date(e.createdAt).toLocaleString() : 'N/A',
+      e.fullName,
+      e.companyName,
+      e.email,
+      e.phone,
+      e.whatsapp,
+      e.serviceInterested,
+      e.budget,
+      e.businessType,
+      e.preferredContactMethod,
+      e.status,
+      e.message
+    ];
+    rowData.forEach(item => {
+      tableHTML += `<td>${item || ''}</td>`;
+    });
+    tableHTML += '</tr>';
+  });
+  
+  tableHTML += '</table>';
+  
+  const excelContent = "data:application/vnd.ms-excel;charset=utf-8," + encodeURIComponent(tableHTML);
+  const link = document.createElement("a");
+  link.setAttribute("href", excelContent);
+  link.setAttribute("download", filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
 
   const btnJustClient = document.getElementById('enquiry-convert-client-btn');
   const btnProposal = document.getElementById('enquiry-convert-proposal-btn');
