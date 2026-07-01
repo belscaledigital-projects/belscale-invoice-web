@@ -91,6 +91,7 @@ module.exports = async (req, res) => {
     }
 
     // 2. Parse and Validate Input Fields
+    console.log("Incoming Enquiry Payload:", req.body);
     const {
       name,
       company,
@@ -139,7 +140,10 @@ module.exports = async (req, res) => {
     if (existingClient) {
       // 4. Update existing client profile notes and contact fields if they were empty
       targetClientId = existingClient.id;
-      const updatedNotes = `${existingClient.notes || ''}\n\n[Website Enquiry - ${new Date().toISOString().substring(0, 10)}]\nService: ${serviceInterested || 'N/A'}\nBudget: ${budget || 'N/A'}\nMessage: ${message || 'N/A'}`.trim();
+      const leadData = JSON.stringify({ status: 'New Website Lead', whatsapp: whatsapp || '', businessType: businessType || '', serviceInterested: serviceInterested || '', budget: budget || '', preferredContact: preferredContact || '', source: source || 'Official Website' });
+      // Strip out any previous LEAD_DATA block
+      let baseNotes = (existingClient.notes || '').replace(/<!--LEAD_DATA:.*?-->/g, '').trim();
+      const updatedNotes = `${baseNotes}\n\n[Website Enquiry - ${new Date().toISOString().substring(0, 10)}]\nService: ${serviceInterested || 'N/A'}\nBudget: ${budget || 'N/A'}\nMessage: ${message || 'N/A'}\n<!--LEAD_DATA:${leadData}-->`.trim();
       
       await supabaseFetch(`/rest/v1/clients?id=eq.${existingClient.id}`, {
         method: 'PATCH',
@@ -170,7 +174,8 @@ module.exports = async (req, res) => {
     } else {
       // 5. Create new client profile
       targetClientId = 'c-' + Math.random().toString(36).substr(2, 9);
-      const notes = `[Website Enquiry - ${new Date().toISOString().substring(0, 10)}]\nService: ${serviceInterested || 'N/A'}\nBudget: ${budget || 'N/A'}\nMessage: ${message || 'N/A'}`;
+      const leadData = JSON.stringify({ status: 'New Website Lead', whatsapp: whatsapp || '', businessType: businessType || '', serviceInterested: serviceInterested || '', budget: budget || '', preferredContact: preferredContact || '', source: source || 'Official Website' });
+      const notes = `[Website Enquiry - ${new Date().toISOString().substring(0, 10)}]\nService: ${serviceInterested || 'N/A'}\nBudget: ${budget || 'N/A'}\nMessage: ${message || 'N/A'}\n<!--LEAD_DATA:${leadData}-->`;
       
       await supabaseFetch('/rest/v1/clients', {
         method: 'POST',

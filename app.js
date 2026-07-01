@@ -9389,23 +9389,34 @@ async function pullStateFromSupabase() {
     if (Array.isArray(state.clients)) {
       state.leads = state.clients
         .filter(c => !c.packageTier || c.packageTier === 'None' || c.packageTier === '')
-        .map(c => ({
-          id: c.id,
-          clientId: c.id,
-          name: c.name,
-          company: c.company || '',
-          email: c.email || '',
-          phone: c.phone || '',
-          whatsapp: '',
-          businessType: '',
-          serviceInterested: 'General Enquiry',
-          budget: '',
-          preferredContact: '',
-          message: c.notes || '',
-          source: 'System',
-          status: 'New Website Lead',
-          createdAt: c.createdAt || new Date().toISOString()
-        }));
+        .map(c => {
+          let leadData = {
+            status: 'New Website Lead',
+            whatsapp: '',
+            businessType: '',
+            serviceInterested: 'General Enquiry',
+            budget: '',
+            preferredContact: '',
+            source: 'System'
+          };
+          const match = (c.notes || '').match(/<!--LEAD_DATA:(.*?)-->/);
+          if (match) {
+            try {
+              leadData = { ...leadData, ...JSON.parse(match[1]) };
+            } catch(e) {}
+          }
+          return {
+            id: c.id,
+            clientId: c.id,
+            name: c.name,
+            company: c.company || '',
+            email: c.email || '',
+            phone: c.phone || '',
+            message: c.notes ? c.notes.replace(/<!--LEAD_DATA:.*?-->/g, '').trim() : '',
+            createdAt: c.createdAt || new Date().toISOString(),
+            ...leadData
+          };
+        });
     } else {
       state.leads = [];
     }
@@ -10466,10 +10477,31 @@ function openLeadDetails(leadId) {
 }
 
 function updateLeadStatus(leadId, newStatus) {
-  const idx = state.leads.findIndex(x => x.id === leadId);
-  if (idx !== -1) {
-    state.leads[idx].status = newStatus;
+  const lIdx = state.leads.findIndex(x => x.id === leadId);
+  const cIdx = state.clients.findIndex(x => x.id === leadId);
+  if (lIdx !== -1 && cIdx !== -1) {
+    state.leads[lIdx].status = newStatus;
+    
+    // Update the underlying client notes to persist this status
+    let c = state.clients[cIdx];
+    let baseNotes = (c.notes || '').replace(/<!--LEAD_DATA:.*?-->/g, '').trim();
+    let leadData = state.leads[lIdx];
+    const meta = {
+      status: newStatus,
+      whatsapp: leadData.whatsapp || '',
+      businessType: leadData.businessType || '',
+      serviceInterested: leadData.serviceInterested || '',
+      budget: leadData.budget || '',
+      preferredContact: leadData.preferredContact || '',
+      source: leadData.source || 'Official Website'
+    };
+    c.notes = `${baseNotes}\n<!--LEAD_DATA:${JSON.stringify(meta)}-->`.trim();
+    
     saveState();
+    let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+    if (!dirtyTables.includes('clients')) dirtyTables.push('clients');
+    localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+    
     renderLeads();
     showToast(`Lead status updated to ${newStatus}`);
   }
@@ -10478,7 +10510,13 @@ function updateLeadStatus(leadId, newStatus) {
 function deleteLead(leadId) {
   if (!confirm('Are you sure you want to delete this lead?')) return;
   state.leads = state.leads.filter(x => x.id !== leadId);
+  state.clients = state.clients.filter(x => x.id !== leadId);
   saveState();
+  
+  let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+  if (!dirtyTables.includes('clients')) dirtyTables.push('clients');
+  localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+  
   renderLeads();
   showToast('Lead deleted successfully.');
 }
