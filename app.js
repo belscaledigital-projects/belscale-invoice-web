@@ -9501,15 +9501,7 @@ async function pullStateFromSupabase() {
       if (!Array.isArray(state.websiteEnquiries)) {
         state.websiteEnquiries = [];
       }
-    }          if (!Array.isArray(state.transactions)) {
-            state.transactions = [];
-          }
-          continue;
-        }
-        throw err;
-      }
     }
-
     // The 'leads' table was removed, so we build state.leads directly from clients
     // A client is considered a lead if their package_tier is 'None' or empty.
     if (Array.isArray(state.clients)) {
