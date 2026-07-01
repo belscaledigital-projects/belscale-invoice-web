@@ -7,10 +7,10 @@ async function supabaseFetch(path, options = {}) {
     throw new Error('SUPABASE_SERVICE_ROLE_KEY is missing. This API requires the service role key to bypass RLS.');
   }
 
-  const url = \`\${SUPABASE_URL}\${path}\`;
+  const url = `${SUPABASE_URL}${path}`;
   const headers = {
     'apikey': SUPABASE_SERVICE_ROLE_KEY,
-    'Authorization': \`Bearer \${SUPABASE_SERVICE_ROLE_KEY}\`,
+    'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
     'Content-Type': 'application/json',
     'Prefer': 'return=representation',
     ...options.headers
@@ -21,7 +21,7 @@ async function supabaseFetch(path, options = {}) {
   });
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(\`Supabase REST API returned \${response.status} \${response.statusText}: \${text}\`);
+    throw new Error(`Supabase REST API returned ${response.status} ${response.statusText}: ${text}`);
   }
   if (response.status === 204) return null;
   const text = await response.text();
@@ -67,14 +67,14 @@ module.exports = async (req, res) => {
     
     try {
       // Check dynamic api_keys table first
-      const apiKeysCheck = await supabaseFetch(\`/rest/v1/api_keys?api_key=eq.\${token}&status=eq.active&select=id,user_id,api_key&limit=1\`);
+      const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=id,user_id,api_key&limit=1`);
       
       if (apiKeysCheck && apiKeysCheck.length > 0) {
         const matchedKey = apiKeysCheck[0];
         resolvedUserId = matchedKey.user_id;
         
         // Fire-and-forget update last_used_at
-        supabaseFetch(\`/rest/v1/api_keys?id=eq.\${matchedKey.id}\`, {
+        supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
           method: 'PATCH',
           body: JSON.stringify({ last_used_at: new Date().toISOString() })
         }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
@@ -164,7 +164,7 @@ module.exports = async (req, res) => {
 
     // 4. Add details to activities history
     const activityId = 'act-' + Date.now() + Math.random().toString(36).substr(2, 4);
-    const activityText = \`New Website Enquiry received from \${name} (\${company || 'No Company'}): Interested in \${serviceInterested || 'N/A'}\`;
+    const activityText = `New Website Enquiry received from ${name} (${company || 'No Company'}): Interested in ${serviceInterested || 'N/A'}`;
     
     await supabaseFetch('/rest/v1/activities', {
       method: 'POST',
@@ -185,6 +185,6 @@ module.exports = async (req, res) => {
 
   } catch (err) {
     console.error('API integration operation error:', err);
-    return res.status(500).json({ success: false, message: \`Internal Server Error: \${err.message}\` });
+    return res.status(500).json({ success: false, message: `Internal Server Error: ${err.message}` });
   }
 };
