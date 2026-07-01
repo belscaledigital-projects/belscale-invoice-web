@@ -1053,14 +1053,22 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(async () => {
     if (currentUser) {
       try {
-        const newData = await fetchTableData('website_enquiries');
+        const weRes = await supabaseFetch('/rest/v1/website_enquiries?select=*');
+        const weRows = await weRes.json();
+        const newData = weRows.map(mapEnquiryFromDB);
+        
+        // Fast comparison to avoid unnecessary re-renders
         if (JSON.stringify(newData) !== JSON.stringify(state.websiteEnquiries)) {
+          console.log('[Fast Sync Data Fetch] website_enquiries query executed.');
+          console.log('[Fast Sync Data Fetch] website_enquiries row count:', weRows.length);
+          console.log('[Fast Sync Data Fetch] website_enquiries data:', weRows);
+          
           state.websiteEnquiries = newData;
           renderWebsiteEnquiries();
           console.log('[Sync] Website Enquiries updated automatically.');
         }
       } catch (err) {
-        // silently fail on background fast poll
+        console.error('[Fast Sync Data Fetch Error] website_enquiries query failed:', err.message);
       }
     }
   }, 5000);
@@ -9449,8 +9457,7 @@ async function pullStateFromSupabase() {
       ['calendarPosts', 'calendar_posts', mapCalendarPostFromDB],
       ['workLogs', 'work_logs', mapWorkLogFromDB],
       ['clientSocialAccounts', 'client_social_accounts', mapSocialAccountFromDB],
-      ['transactions', 'transactions', mapTransactionFromDB],
-      ['websiteEnquiries', 'website_enquiries', mapEnquiryFromDB]
+      ['transactions', 'transactions', mapTransactionFromDB]
     ];
 
     for (const [stateKey, tableName, mapper] of tables) {
@@ -9469,6 +9476,32 @@ async function pullStateFromSupabase() {
         if (tableName === 'transactions') {
           console.warn(`Failed to pull transactions: ${err.message}. Defaulting to empty.`);
           if (!Array.isArray(state.transactions)) {
+            state.transactions = [];
+          }
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    // Special handling for website_enquiries
+    try {
+      // Intentionally NOT filtering by user_id to ensure we fetch all enquiries 
+      // (in case API assigned them to a different user/admin by mistake)
+      const weRes = await supabaseFetch(`/rest/v1/website_enquiries?select=*`);
+      const weRows = await weRes.json();
+      
+      console.log('[Data Fetch] website_enquiries query executed.');
+      console.log('[Data Fetch] website_enquiries row count:', weRows.length);
+      console.log('[Data Fetch] website_enquiries data:', weRows);
+      
+      state.websiteEnquiries = weRows.map(mapEnquiryFromDB);
+    } catch (weErr) {
+      console.error('[Data Fetch Error] website_enquiries query failed:', weErr.message);
+      if (!Array.isArray(state.websiteEnquiries)) {
+        state.websiteEnquiries = [];
+      }
+    }          if (!Array.isArray(state.transactions)) {
             state.transactions = [];
           }
           continue;
