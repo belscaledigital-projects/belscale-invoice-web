@@ -64,22 +64,30 @@ module.exports = async (req, res) => {
 
     let resolvedUserId = null;
     
-    // Check dynamic api_keys table first
-    const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=id,user_id,api_key&limit=1`);
-    
-    if (apiKeysCheck && apiKeysCheck.length > 0) {
-      const matchedKey = apiKeysCheck[0];
-      resolvedUserId = matchedKey.user_id;
+    try {
+      // Check dynamic api_keys table first
+      const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=id,user_id,api_key&limit=1`);
       
-      // Fire-and-forget update last_used_at
-      supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ last_used_at: new Date().toISOString() })
-      }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
-      
-    } else if (token !== expectedSecret) {
-      console.error('Unauthorized API request received.');
-      return res.status(401).json({ success: false, message: 'Unauthorized: Invalid API secret key.' });
+      if (apiKeysCheck && apiKeysCheck.length > 0) {
+        const matchedKey = apiKeysCheck[0];
+        resolvedUserId = matchedKey.user_id;
+        
+        // Fire-and-forget update last_used_at
+        supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ last_used_at: new Date().toISOString() })
+        }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
+        
+      } else if (token !== expectedSecret) {
+        console.error('Unauthorized API request received (invalid key).');
+        return res.status(401).json({ success: false, message: 'Unauthorized: Invalid API secret key.' });
+      }
+    } catch (e) {
+      console.warn('Dynamic api_keys table check failed (table may not exist). Falling back to master secret key check.');
+      if (token !== expectedSecret) {
+        console.error('Unauthorized API request received (invalid master secret key).');
+        return res.status(401).json({ success: false, message: 'Unauthorized: Invalid API secret key.' });
+      }
     }
 
     // 2. Parse and Validate Input Fields
