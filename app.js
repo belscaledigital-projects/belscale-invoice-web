@@ -733,6 +733,7 @@ function renderApiIntegrations() {
   const lastUsedLabel = document.getElementById('api-last-used');
   const createdAtLabel = document.getElementById('api-created-at');
   const revokeBtn = document.getElementById('btn-revoke-api-key');
+  const authHeaderCode = document.getElementById('auth-header-code');
 
   if (!state.api_keys) state.api_keys = [];
 
@@ -742,9 +743,30 @@ function renderApiIntegrations() {
     primaryKey = state.api_keys[0];
   }
 
+  // Auto-generate if no key exists
+  if (!primaryKey) {
+    const newKey = 'nn_live_' + Array.from(crypto.getRandomValues(new Uint8Array(24)))
+      .map(b => b.toString(16).padStart(2, '0')).join('');
+    
+    primaryKey = {
+      id: makeId('apk'),
+      name: 'Novarae Nexus Official Website',
+      api_key: newKey,
+      status: 'active',
+      last_used_at: null,
+      created_at: new Date().toISOString()
+    };
+    state.api_keys.push(primaryKey);
+    saveState(); // Persist to local storage and sync to Supabase
+  }
+
   if (primaryKey) {
     apiKeyInput.value = primaryKey.api_key;
     apiKeyInput.type = 'password';
+    
+    if (authHeaderCode) {
+      authHeaderCode.innerText = `Authorization: Bearer ${primaryKey.api_key}`;
+    }
     
     if (primaryKey.status === 'active') {
       statusBadge.className = 'badge badge-success';
@@ -758,14 +780,6 @@ function renderApiIntegrations() {
 
     lastUsedLabel.innerText = primaryKey.last_used_at ? new Date(primaryKey.last_used_at).toLocaleString() : 'Never';
     createdAtLabel.innerText = new Date(primaryKey.created_at).toLocaleDateString();
-  } else {
-    apiKeyInput.value = 'No key generated yet';
-    apiKeyInput.type = 'text';
-    statusBadge.className = 'badge';
-    statusBadge.innerText = 'None';
-    lastUsedLabel.innerText = '--';
-    createdAtLabel.innerText = '--';
-    revokeBtn.style.display = 'none';
   }
 }
 
