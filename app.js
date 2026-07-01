@@ -10789,7 +10789,8 @@ function renderWebsiteEnquiries() {
   if (!state.websiteEnquiries) state.websiteEnquiries = [];
 
   const filtered = state.websiteEnquiries.filter(e => {
-    const matchesSearch = (e.fullName && e.fullName.toLowerCase().includes(search)) || 
+    const matchesSearch = search === '' || 
+                          (e.fullName && e.fullName.toLowerCase().includes(search)) || 
                           (e.companyName && e.companyName.toLowerCase().includes(search)) ||
                           (e.email && e.email.toLowerCase().includes(search)) ||
                           (e.phone && e.phone.toLowerCase().includes(search));
