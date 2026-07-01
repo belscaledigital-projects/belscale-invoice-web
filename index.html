@@ -173,6 +173,12 @@
             <span>Settings</span>
           </a>
         </li>
+        <li class="nav-item">
+          <a class="nav-link" data-view="api-integrations">
+            <i class="fa-solid fa-code"></i>
+            <span>Developer API</span>
+          </a>
+        </li>
       </ul>
       
       <div class="sidebar-footer">
@@ -2026,6 +2032,136 @@
           </div>
         </section>
         
+        <!-- API INTEGRATIONS VIEW -->
+        <section class="view-pane" id="view-api-integrations">
+          <div class="settings-layout">
+            <div class="settings-content-area" style="max-width: 900px; margin: 0 auto; width: 100%;">
+              
+              <div class="settings-header" style="margin-bottom: 24px;">
+                <h2 style="color: #fff; font-size: 24px; font-weight: 700; margin-bottom: 8px;">API Integrations</h2>
+                <p style="color: var(--text-muted); font-size: 14px;">Manage API keys to securely connect external applications to the Invoice & CRM System.</p>
+              </div>
+
+              <!-- Main API Credentials Card -->
+              <div class="glass-card" style="margin-bottom: 24px;">
+                <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 16px; border-bottom: 1px solid var(--border-light); margin-bottom: 20px;">
+                  <h3 style="font-size: 16px; font-weight: 600; color: #fff;">Production API Credentials</h3>
+                  <div style="display: flex; gap: 10px;">
+                    <span id="api-status-badge" class="badge badge-success">Active</span>
+                  </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 20px;">
+                  <label style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px; display: block; margin-bottom: 8px;">API Endpoint</label>
+                  <div class="input-group" style="display: flex; align-items: center; background: rgba(0,0,0,0.2); border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden;">
+                    <input type="text" id="api-endpoint-url" value="https://novaraenexus-invoice-web.vercel.app/api/enquiry" readonly style="flex: 1; background: transparent; border: none; padding: 12px 16px; color: #fff; font-family: monospace; font-size: 14px; outline: none;">
+                    <button class="btn btn-secondary" onclick="copyToClipboard(document.getElementById('api-endpoint-url').value)" style="border-radius: 0; border: none; border-left: 1px solid var(--border-light); padding: 12px 20px;" title="Copy Endpoint">
+                      <i class="fa-regular fa-copy"></i> Copy
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 20px;">
+                  <label style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px; display: block; margin-bottom: 8px;">Secret API Key</label>
+                  <div class="input-group" style="display: flex; align-items: center; background: rgba(0,0,0,0.2); border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden;">
+                    <input type="password" id="api-secret-key" value="" readonly style="flex: 1; background: transparent; border: none; padding: 12px 16px; color: var(--accent); font-family: monospace; font-size: 14px; font-weight: 600; outline: none;">
+                    <button class="btn btn-icon" id="toggle-api-key-btn" style="border-radius: 0; border: none; border-left: 1px solid var(--border-light); padding: 12px 16px;" title="Show/Hide">
+                      <i class="fa-regular fa-eye"></i>
+                    </button>
+                    <button class="btn btn-secondary" id="copy-api-key-btn" style="border-radius: 0; border: none; border-left: 1px solid var(--border-light); padding: 12px 20px;" title="Copy API Key">
+                      <i class="fa-regular fa-copy"></i> Copy
+                    </button>
+                  </div>
+                  <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;"><i class="fa-solid fa-triangle-exclamation" style="color: var(--warning); margin-right: 4px;"></i> Keep this key secret. Do not expose it in client-side code.</p>
+                </div>
+                
+                <div style="display: flex; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border-light);">
+                  <button class="btn btn-secondary" id="btn-generate-api-key">
+                    <i class="fa-solid fa-rotate"></i> <span>Roll API Key</span>
+                  </button>
+                  <button class="btn btn-danger-outline" id="btn-revoke-api-key">
+                    <i class="fa-solid fa-ban"></i> <span>Revoke Key</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Integration Guide & Code Samples -->
+              <div class="glass-card" style="margin-bottom: 24px;">
+                <div class="glass-card-header" style="padding-bottom: 16px; border-bottom: 1px solid var(--border-light); margin-bottom: 20px;">
+                  <h3 style="font-size: 16px; font-weight: 600; color: #fff;">Integration Guide</h3>
+                </div>
+
+                <div style="margin-bottom: 24px;">
+                  <h4 style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px;">1. Authentication</h4>
+                  <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">Authenticate your API requests by providing the API key in the Authorization header as a Bearer token.</p>
+                  <div style="position: relative; background: rgba(0,0,0,0.4); border: 1px solid var(--border-light); border-radius: 8px; padding: 16px;">
+                    <code style="color: #fff; font-family: monospace; font-size: 13px;" id="auth-header-code">Authorization: Bearer YOUR_API_KEY</code>
+                    <button class="btn btn-icon" onclick="copyToClipboard(document.getElementById('auth-header-code').innerText)" style="position: absolute; right: 10px; top: 10px; font-size: 14px; padding: 6px;">
+                      <i class="fa-regular fa-copy"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div style="margin-bottom: 24px;">
+                  <h4 style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px;">2. Create CRM Lead (POST)</h4>
+                  <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">Submit a JSON payload to securely create a Lead in the CRM.</p>
+                  
+                  <div style="position: relative; background: rgba(0,0,0,0.4); border: 1px solid var(--border-light); border-radius: 8px; padding: 16px; margin-bottom: 16px;">
+<pre style="margin: 0; color: #a6accd; font-family: monospace; font-size: 13px; line-height: 1.5; overflow-x: auto;" id="sample-request-code">{
+  <span style="color: #89ddff;">"name"</span>: <span style="color: #c3e88d;">"John Doe"</span>,
+  <span style="color: #89ddff;">"email"</span>: <span style="color: #c3e88d;">"john@example.com"</span>,
+  <span style="color: #89ddff;">"phone"</span>: <span style="color: #c3e88d;">"+1234567890"</span>,
+  <span style="color: #89ddff;">"company"</span>: <span style="color: #c3e88d;">"Acme Corp"</span>,
+  <span style="color: #89ddff;">"businessType"</span>: <span style="color: #c3e88d;">"E-commerce"</span>,
+  <span style="color: #89ddff;">"serviceInterested"</span>: <span style="color: #c3e88d;">"Web Development"</span>,
+  <span style="color: #89ddff;">"budget"</span>: <span style="color: #c3e88d;">"$5k - $10k"</span>,
+  <span style="color: #89ddff;">"message"</span>: <span style="color: #c3e88d;">"I am looking for a new website."</span>
+}</pre>
+                    <button class="btn btn-icon" onclick="copyToClipboard(document.getElementById('sample-request-code').innerText)" style="position: absolute; right: 10px; top: 10px; font-size: 14px; padding: 6px;">
+                      <i class="fa-regular fa-copy"></i>
+                    </button>
+                  </div>
+                  
+                  <h5 style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">Success Response (200 OK)</h5>
+                  <div style="position: relative; background: rgba(0,0,0,0.4); border: 1px solid var(--border-light); border-radius: 8px; padding: 16px;">
+<pre style="margin: 0; color: #a6accd; font-family: monospace; font-size: 13px; line-height: 1.5;" id="sample-response-code">{
+  <span style="color: #89ddff;">"success"</span>: <span style="color: #f78c6c;">true</span>,
+  <span style="color: #89ddff;">"message"</span>: <span style="color: #c3e88d;">"Enquiry successfully submitted"</span>,
+  <span style="color: #89ddff;">"leadId"</span>: <span style="color: #c3e88d;">"ld-xy12z9a"</span>
+}</pre>
+                    <button class="btn btn-icon" onclick="copyToClipboard(document.getElementById('sample-response-code').innerText)" style="position: absolute; right: 10px; top: 10px; font-size: 14px; padding: 6px;">
+                      <i class="fa-regular fa-copy"></i>
+                    </button>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- API Status & Stats -->
+              <div class="glass-card">
+                <div class="glass-card-header" style="padding-bottom: 16px; border-bottom: 1px solid var(--border-light); margin-bottom: 20px;">
+                  <h3 style="font-size: 16px; font-weight: 600; color: #fff;">API Usage & Status</h3>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+                  <div style="background: rgba(255,255,255,0.03); padding: 16px; border-radius: 8px; border: 1px solid var(--border-light);">
+                    <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">Last Request</div>
+                    <div style="font-size: 16px; font-weight: 600; color: #fff;" id="api-last-used">Never</div>
+                  </div>
+                  <div style="background: rgba(255,255,255,0.03); padding: 16px; border-radius: 8px; border: 1px solid var(--border-light);">
+                    <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">Connected Apps</div>
+                    <div style="font-size: 16px; font-weight: 600; color: #fff;">Novarae Nexus Official Website</div>
+                  </div>
+                  <div style="background: rgba(255,255,255,0.03); padding: 16px; border-radius: 8px; border: 1px solid var(--border-light);">
+                    <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">Created</div>
+                    <div style="font-size: 16px; font-weight: 600; color: #fff;" id="api-created-at">--</div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
       </div>
     </main>
   </div>
