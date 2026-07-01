@@ -727,6 +727,26 @@ function sendProposalEmail(proposalId) {
 // ==========================================
 // API INTEGRATIONS CONTROLLER
 // ==========================================
+function createSecureApiKey() {
+  try {
+    if (typeof window !== 'undefined' && window.crypto && window.crypto.getRandomValues) {
+      const array = new Uint8Array(32);
+      window.crypto.getRandomValues(array);
+      return 'nn_live_' + Array.from(array).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch (e) {
+    console.warn("window.crypto not available");
+  }
+  
+  // Fallback for non-secure contexts
+  let key = 'nn_live_';
+  const chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for (let i = 0; i < 48; i++) {
+    key += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return key;
+}
+
 function renderApiIntegrations() {
   const apiKeyInput = document.getElementById('api-secret-key');
   const statusBadge = document.getElementById('api-status-badge');
@@ -745,8 +765,7 @@ function renderApiIntegrations() {
 
   // Auto-generate if no key exists
   if (!primaryKey) {
-    const newKey = 'nn_live_' + Array.from(crypto.getRandomValues(new Uint8Array(24)))
-      .map(b => b.toString(16).padStart(2, '0')).join('');
+    const newKey = createSecureApiKey();
     
     primaryKey = {
       id: makeId('apk'),
@@ -792,8 +811,7 @@ function generateNewApiKey() {
       state.api_keys = [];
     }
 
-    const newKey = 'nn_live_' + Array.from(crypto.getRandomValues(new Uint8Array(24)))
-      .map(b => b.toString(16).padStart(2, '0')).join('');
+    const newKey = createSecureApiKey();
     
     state.api_keys.push({
       id: makeId('apk'),
@@ -879,6 +897,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initCredentialsSettings();
   initStatementFilters();
   initLeadsFilters();
+  initApiIntegrationsEvents();
 
   if (currentUser) {
     document.getElementById('auth-container').style.display = 'none';
