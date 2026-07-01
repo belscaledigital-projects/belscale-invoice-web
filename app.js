@@ -1310,6 +1310,23 @@ function renderDashboard() {
   setMetric('dashboard-metric-overdue-count', `${overdueCount} invoices overdue`);
   setMetric('dashboard-metric-staff-count', `${employeeCount} employees registered`);
   
+  // Calculate Website Enquiries stats
+  const enquiries = state.websiteEnquiries || [];
+  let eTotal = enquiries.length;
+  let eNew = 0, eContacted = 0, eConverted = 0;
+  
+  enquiries.forEach(e => {
+    if (e.status === 'New') eNew++;
+    else if (e.status === 'Contacted') eContacted++;
+    else if (e.status === 'Converted') eConverted++;
+  });
+  
+  setMetric('dashboard-metric-total-enquiries', eTotal);
+  setMetric('dashboard-metric-new-enquiries', `${eNew} New`);
+  setMetric('dashboard-metric-contacted-enquiries', `${eContacted} Contacted`);
+  setMetric('dashboard-metric-converted-enquiries', `${eConverted} Converted`);
+
+  
   // 2. Render recent activities list
   const actsList = document.getElementById('dashboard-recent-activities');
   actsList.innerHTML = '';
@@ -10899,12 +10916,10 @@ function convertEnquiryToClient(id) {
   const e = state.websiteEnquiries.find(x => x.id === id);
   if (!e) return null;
   
-  const newClientId = 'c-' + Math.random().toString(36).substr(2, 9);
+  if(!state.clients) state.clients = [];
   
-  let parsedNotes = e.notes || '';
-  if (!parsedNotes.includes('<!--PACKAGE:None-->')) {
-    parsedNotes += '\n<!--PACKAGE:None-->';
-  }
+  let targetClient = state.clients.find(c => c.email && c.email.toLowerCase() === (e.email || '').toLowerCase());
+  let newClientId;
   
   const leadData = {
     serviceInterested: e.serviceInterested,
@@ -10917,24 +10932,37 @@ function convertEnquiryToClient(id) {
     status: 'New Website Lead'
   };
   
-  parsedNotes += `\n<!--LEAD_DATA:${JSON.stringify(leadData)}-->`;
-
-  const newClient = {
-    id: newClientId,
-    clientNumber: e.enquiryNumber || ('C-' + Math.floor(1000 + Math.random() * 9000)),
-    companyName: e.companyName || '',
-    contactPerson: e.fullName || '',
-    email: e.email || '',
-    phone: e.phone || '',
-    address: '',
-    taxId: '',
-    packageTier: 'None',
-    notes: parsedNotes,
-    createdAt: new Date().toISOString()
-  };
-  
-  if(!state.clients) state.clients = [];
-  state.clients.push(newClient);
+  if (targetClient) {
+    newClientId = targetClient.id;
+    let parsedNotes = targetClient.notes || '';
+    if (!parsedNotes.includes('<!--PACKAGE:None-->')) {
+      parsedNotes += '\n<!--PACKAGE:None-->';
+    }
+    parsedNotes += `\n<!--LEAD_DATA:${JSON.stringify(leadData)}-->`;
+    targetClient.notes = parsedNotes;
+  } else {
+    newClientId = 'c-' + Math.random().toString(36).substr(2, 9);
+    let parsedNotes = e.notes || '';
+    if (!parsedNotes.includes('<!--PACKAGE:None-->')) {
+      parsedNotes += '\n<!--PACKAGE:None-->';
+    }
+    parsedNotes += `\n<!--LEAD_DATA:${JSON.stringify(leadData)}-->`;
+    
+    targetClient = {
+      id: newClientId,
+      clientNumber: e.enquiryNumber || ('C-' + Math.floor(1000 + Math.random() * 9000)),
+      companyName: e.companyName || '',
+      contactPerson: e.fullName || '',
+      email: e.email || '',
+      phone: e.phone || '',
+      address: '',
+      taxId: '',
+      packageTier: 'None',
+      notes: parsedNotes,
+      createdAt: new Date().toISOString()
+    };
+    state.clients.push(targetClient);
+  }
   
   e.status = 'Converted';
   e.updatedAt = new Date().toISOString();
