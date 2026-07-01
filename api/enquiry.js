@@ -133,34 +133,39 @@ module.exports = async (req, res) => {
     const enquiryNumber = 'WE-' + Math.floor(1000 + Math.random() * 9000);
     const currentTime = new Date().toISOString();
 
-    await supabaseFetch('/rest/v1/website_enquiries', {
-      method: 'POST',
-      headers: {
-        'Prefer': 'resolution=merge-duplicates'
-      },
-      body: JSON.stringify({
-        id: enquiryId,
-        user_id: userId,
-        enquiry_number: enquiryNumber,
-        full_name: name,
-        company_name: company || '',
-        email: email || '',
-        phone: phone || '',
-        whatsapp: whatsapp || '',
-        business_type: businessType || '',
-        service_interested: serviceInterested || '',
-        budget: budget || '',
-        preferred_contact_method: preferredContact || '',
-        message: message || '',
-        source: source || 'Official Website',
-        status: 'New',
-        assigned_to: null,
-        notes: '',
-        submitted_at: currentTime,
-        created_at: currentTime,
-        updated_at: currentTime
-      })
-    });
+    try {
+      await supabaseFetch('/rest/v1/website_enquiries', {
+        method: 'POST',
+        headers: {
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          id: enquiryId,
+          user_id: userId,
+          enquiry_number: enquiryNumber,
+          full_name: name,
+          company_name: company || '',
+          email: email || '',
+          phone: phone || '',
+          whatsapp: whatsapp || '',
+          business_type: businessType || '',
+          service_interested: serviceInterested || '',
+          budget: budget || '',
+          preferred_contact_method: preferredContact || '',
+          message: message || '',
+          source: source || 'Official Website',
+          status: 'New',
+          assigned_to: null,
+          notes: '',
+          submitted_at: currentTime,
+          created_at: currentTime,
+          updated_at: currentTime
+        })
+      });
+    } catch (insertError) {
+      console.error('Database Insert Failed for website_enquiries:', insertError.message);
+      throw new Error(`Database Insert Failed: ${insertError.message}`);
+    }
 
     // 4. Add details to activities history
     const activityId = 'act-' + Date.now() + Math.random().toString(36).substr(2, 4);
@@ -179,8 +184,7 @@ module.exports = async (req, res) => {
     
     return res.status(200).json({ 
       success: true, 
-      message: 'Enquiry submitted successfully.',
-      enquiryId: enquiryId
+      message: 'Website enquiry saved successfully.'
     });
 
   } catch (err) {

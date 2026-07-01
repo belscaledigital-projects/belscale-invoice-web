@@ -1215,6 +1215,9 @@ function refreshCurrentPane() {
     case 'settings':
       renderSettings();
       break;
+    case 'enquiries':
+      renderWebsiteEnquiries();
+      break;
   }
 }
 
@@ -10739,7 +10742,7 @@ function renderWebsiteEnquiries() {
     return matchesSearch && matchesStatus && matchesService;
   });
 
-  filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  filtered.sort((a, b) => new Date(b.submittedAt || b.createdAt || 0) - new Date(a.submittedAt || a.createdAt || 0));
 
   if (filtered.length === 0) {
     tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 30px;">No enquiries found.</td></tr>';
