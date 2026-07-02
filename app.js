@@ -11018,7 +11018,6 @@ function deleteEnquiry(id) {
   const idx = state.websiteEnquiries.findIndex(e => e.id === id);
   if (idx > -1) {
     state.websiteEnquiries.splice(idx, 1);
-    addActivity('Deleted Website Enquiry');
     saveState();
     renderWebsiteEnquiries();
     renderDashboard();
