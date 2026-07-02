@@ -1036,7 +1036,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initAuth();
   initCredentialsSettings();
   initStatementFilters();
-  initLeadsFilters();
   initApiIntegrationsEvents();
 
   if (currentUser) {
@@ -1157,7 +1156,6 @@ function switchView(viewName) {
   const headers = {
     dashboard: { title: 'Dashboard', sub: 'Welcome back, here is your business at a glance.' },
     clients: { title: 'Clients Directory', sub: 'Manage your client accounts, billing information and history.' },
-    leads: { title: 'CRM Leads Directory', sub: 'Receive enquiries, follow up with leads, and convert them to clients.' },
     items: { title: 'Product & Services Database', sub: 'Track your agency services, rates, categories, and inventory.' },
     invoices: { title: 'Invoices Hub', sub: 'Generate, send, print, and track details of invoices.' },
     proposals: { title: 'Proposals & Quotations', sub: 'Design estimates, define project scopes, and convert contracts.' },
@@ -5609,7 +5607,7 @@ function generateClientReportData(client, periodValue) {
   let totalReach = 0;
   let totalPrevReach = 0;
   let totalEngagement = 0;
-  let totalLeads = 0;
+  let totalInquiries = 0;
   let totalMessages = 0;
   let totalFollowersGrown = 0;
   let totalPrevFollowers = 0;
@@ -5628,44 +5626,44 @@ function generateClientReportData(client, periodValue) {
 
     let pReach = 0;
     let pEngagement = 0;
-    let pLeads = 0;
+    let pInquiries = 0;
     let pFollowers = 0;
 
     if (platform === 'Instagram') {
       pReach = Math.floor(3000 + r1 * 9000);
       pEngagement = Math.floor(200 + r2 * 600);
-      pLeads = Math.floor(3 + r3 * 12);
+      pInquiries = Math.floor(3 + r3 * 12);
       pFollowers = Math.floor(40 + r4 * 140);
     } else if (platform === 'Facebook') {
       pReach = Math.floor(4500 + r1 * 11000);
       pEngagement = Math.floor(150 + r2 * 450);
-      pLeads = Math.floor(4 + r3 * 10);
+      pInquiries = Math.floor(4 + r3 * 10);
       pFollowers = Math.floor(25 + r4 * 90);
     } else if (platform === 'LinkedIn') {
       pReach = Math.floor(1200 + r1 * 3800);
       pEngagement = Math.floor(90 + r2 * 280);
-      pLeads = Math.floor(6 + r3 * 16);
+      pInquiries = Math.floor(6 + r3 * 16);
       pFollowers = Math.floor(12 + r4 * 58);
     } else if (platform === 'X') {
       pReach = Math.floor(6000 + r1 * 16000);
       pEngagement = Math.floor(70 + r2 * 180);
-      pLeads = Math.floor(1 + r3 * 6);
+      pInquiries = Math.floor(1 + r3 * 6);
       pFollowers = Math.floor(20 + r4 * 110);
     } else if (platform === 'Google Business Profile') {
       pReach = Math.floor(2000 + r1 * 5000); // Profile views
       pEngagement = Math.floor(80 + r2 * 220); // Action clicks (calls/directions)
-      pLeads = Math.floor(3 + r3 * 14);
+      pInquiries = Math.floor(3 + r3 * 14);
       pFollowers = 0; // Not applicable
     }
 
     const pPrevReach = Math.floor(pReach * (0.87 + r5 * 0.22));
-    const pMessages = Math.floor(pLeads * (2.1 + r2 * 2.5));
+    const pMessages = Math.floor(pInquiries * (2.1 + r2 * 2.5));
     const pPrevFollowers = Math.floor(5000 + r3 * 15000);
 
     totalReach += pReach;
     totalPrevReach += pPrevReach;
     totalEngagement += pEngagement;
-    totalLeads += pLeads;
+    totalInquiries += pInquiries;
     totalMessages += pMessages;
     totalFollowersGrown += pFollowers;
     totalPrevFollowers += pPrevFollowers;
@@ -5677,7 +5675,7 @@ function generateClientReportData(client, periodValue) {
       reach: pReach,
       prevReach: pPrevReach,
       engagement: pEngagement,
-      leads: pLeads,
+      inquiries: pInquiries,
       messages: pMessages,
       followers: pFollowers
     });
@@ -5724,7 +5722,7 @@ function generateClientReportData(client, periodValue) {
     reachTrend,
     engagement: totalEngagement,
     engagementRate,
-    leads: totalLeads,
+    inquiries: totalInquiries,
     messages: totalMessages,
     followersGrown: totalFollowersGrown,
     followerGrowthRate,
@@ -5928,14 +5926,14 @@ function updateReportContent(client, periodValue) {
     </div>
   `;
   
-  // Metric 3: Leads & Messages
+  // Metric 3: Inquiries & Messages
   metricsGrid.innerHTML += `
     <div class="metric-card glass-card" style="display: flex; flex-direction: column; gap: 8px;">
       <div style="display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-size: 12px; color: var(--text-muted); text-transform: uppercase;">Leads & Messages</span>
+        <span style="font-size: 12px; color: var(--text-muted); text-transform: uppercase;">Inquiries & Messages</span>
         <i class="fa-solid fa-comments" style="color: var(--info);"></i>
       </div>
-      <h3 style="font-size: 22px; font-weight: 800; color: #ffffff; margin: 4px 0;">${data.leads} Leads</h3>
+      <h3 style="font-size: 22px; font-weight: 800; color: #ffffff; margin: 4px 0;">${data.inquiries} Inquiries</h3>
       <span style="font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 4px;">
         <i class="fa-solid fa-envelope-open-text"></i> ${data.messages} inbox inquiries
       </span>
@@ -5969,7 +5967,7 @@ function updateReportContent(client, periodValue) {
         During this reporting period, marketing campaigns for <strong>${client.company || client.name}</strong> delivered solid performance. 
         We achieved a total reach of <strong>${data.reach.toLocaleString()}</strong> users across all tracked digital marketing channels. 
         User interest remained high, yielding an engagement rate of <strong>${data.engagementRate}%</strong>. 
-        Inquiries and conversions showed steady progress, producing <strong>${data.leads}</strong> high-intent business leads and <strong>${data.messages}</strong> direct incoming customer inquiries.
+        Inquiries and conversions showed steady progress, producing <strong>${data.inquiries}</strong> high-intent business inquiries and <strong>${data.messages}</strong> direct incoming customer inquiries.
       </p>
     </div>
   `;
@@ -5979,7 +5977,7 @@ function updateReportContent(client, periodValue) {
   data.platformBreakdown.forEach(pb => {
     const reachPct = data.reach > 0 ? ((pb.reach / data.reach) * 100).toFixed(1) : '0.0';
     const engagementPct = data.engagement > 0 ? ((pb.engagement / data.engagement) * 100).toFixed(1) : '0.0';
-    const leadsPct = data.leads > 0 ? ((pb.leads / data.leads) * 100).toFixed(1) : '0.0';
+    const inquiriesPct = data.inquiries > 0 ? ((pb.inquiries / data.inquiries) * 100).toFixed(1) : '0.0';
     
     let platformClass = pb.platform.toLowerCase().replace(/ /g, '-');
     if (pb.platform === 'X') platformClass = 'x';
@@ -6003,8 +6001,8 @@ function updateReportContent(client, periodValue) {
           <span style="font-size: 10px; color: var(--text-muted); font-weight: 500; display: block;">${engagementPct}% share</span>
         </td>
         <td style="padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.03); text-align: right; color: #ffffff; font-weight: 700;">
-          ${pb.leads}
-          <span style="font-size: 10px; color: var(--text-muted); font-weight: 500; display: block;">${leadsPct}% share</span>
+          ${pb.inquiries}
+          <span style="font-size: 10px; color: var(--text-muted); font-weight: 500; display: block;">${inquiriesPct}% share</span>
         </td>
       </tr>
     `;
@@ -6024,7 +6022,7 @@ function updateReportContent(client, periodValue) {
               <th style="padding: 10px 12px; border-bottom: 1px solid var(--border-light); font-size: 11px; text-transform: uppercase; color: var(--text-muted);">Handle / Account ID</th>
               <th style="padding: 10px 12px; border-bottom: 1px solid var(--border-light); font-size: 11px; text-transform: uppercase; color: var(--text-muted); text-align: right;">Reach</th>
               <th style="padding: 10px 12px; border-bottom: 1px solid var(--border-light); font-size: 11px; text-transform: uppercase; color: var(--text-muted); text-align: right;">Engagement</th>
-              <th style="padding: 10px 12px; border-bottom: 1px solid var(--border-light); font-size: 11px; text-transform: uppercase; color: var(--text-muted); text-align: right;">Leads</th>
+              <th style="padding: 10px 12px; border-bottom: 1px solid var(--border-light); font-size: 11px; text-transform: uppercase; color: var(--text-muted); text-align: right;">Inquiries</th>
             </tr>
           </thead>
           <tbody>
@@ -6139,7 +6137,7 @@ function updateReportContent(client, periodValue) {
         <h3 class="glass-card-title"><i class="fa-solid fa-lightbulb"></i> Recommendations for Improvement</h3>
         <ul style="font-size: 14px; line-height: 1.8; color: var(--text-secondary); padding-left: 20px; margin-bottom: 0;">
           <li><strong>Launch Video Reels:</strong> Create weekly short-form video reels highlighting client results or product demonstrations.</li>
-          <li><strong>Run Lead Contests:</strong> Implement a local community contest to grow email subscriber lists and direct message leads.</li>
+          <li><strong>Run Lead Contests:</strong> Implement a local community contest to grow email subscriber lists and direct message inquiries.</li>
           <li><strong>Proactive Outreach:</strong> Spend 15 minutes daily interacting with potential local clients' accounts to foster community ties.</li>
         </ul>
       </div>

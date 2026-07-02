@@ -117,7 +117,7 @@ module.exports = async (req, res) => {
         body: JSON.stringify({
           id: activityId,
           user_id: userId,
-          type: 'lead',
+          type: 'client',
           text: activityText,
           time: currentTime.replace('T', ' ').substring(0, 16)
         })
