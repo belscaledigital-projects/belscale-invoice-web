@@ -10903,17 +10903,55 @@ function openEnquiryDetails(id) {
 document.addEventListener('DOMContentLoaded', () => {
   const saveStatusBtn = document.getElementById('enquiry-details-save-status-btn');
   if (saveStatusBtn) {
-    saveStatusBtn.addEventListener('click', () => {
+    saveStatusBtn.addEventListener('click', async () => {
       if (!currentActiveEnquiryId) return;
       const e = state.websiteEnquiries.find(x => x.id === currentActiveEnquiryId);
       if (e) {
-        e.status = document.getElementById('enquiry-details-status-select').value;
-        e.updatedAt = new Date().toISOString();
-        saveState();
-        renderWebsiteEnquiries();
-        renderDashboard();
-        closeModal('modal-enquiry-details');
-        showToast("Enquiry updated successfully.");
+        const oldStatus = e.status || 'New';
+        const newStatus = document.getElementById('enquiry-details-status-select').value;
+        const originalText = saveStatusBtn.innerHTML;
+        saveStatusBtn.disabled = true;
+        saveStatusBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+        
+        try {
+          console.log(`[Enquiry Update] ID: ${e.id}`);
+          console.log(`[Enquiry Update] Previous status: ${oldStatus}`);
+          console.log(`[Enquiry Update] New status: ${newStatus}`);
+          
+          const payload = { status: newStatus };
+          
+          const res = await supabaseFetch(`/rest/v1/website_enquiries?id=eq.${e.id}`, {
+            method: 'PATCH',
+            headers: {
+              'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(payload)
+          });
+          
+          const data = await res.json();
+          console.log(`[Enquiry Update] Supabase Result:`, data);
+          console.log(`[Enquiry Update] Rows Updated:`, data.length);
+          
+          if (data && data.length > 0) {
+            const updatedRow = data[0];
+            e.status = updatedRow.status;
+            e.updatedAt = updatedRow.updated_at || new Date().toISOString();
+            
+            saveState(); // Update local storage too
+            renderWebsiteEnquiries();
+            renderDashboard();
+            closeModal('modal-enquiry-details');
+            showToast("Enquiry updated successfully.");
+          } else {
+            throw new Error("Update returned 0 rows. Check RLS policies or if ID exists.");
+          }
+        } catch (err) {
+          console.error(`[Enquiry Update] Supabase error:`, err);
+          showToast(`Error saving status: ${err.message}`, "error");
+        } finally {
+          saveStatusBtn.disabled = false;
+          saveStatusBtn.innerHTML = originalText;
+        }
       }
     });
   }
