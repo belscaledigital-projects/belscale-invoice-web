@@ -3434,6 +3434,50 @@
   <input type="file" id="action-payroll-proof-input" style="display: none;" accept="image/*">
 
 
+
+  <!-- ENQUIRY CONVERT MODAL -->
+  <div class="modal-overlay" id="modal-enquiry-convert">
+    <div class="modal-wrapper" style="max-width: 450px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Convert Website Enquiry</h3>
+        <button class="modal-close" onclick="closeModal('modal-enquiry-convert')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom: 20px; font-size: 14px; color: var(--text-secondary);">
+          Choose an action to perform for this enquiry:
+        </p>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <button type="button" class="btn btn-primary" id="enquiry-convert-client-btn" style="justify-content: flex-start; padding: 12px 16px;">
+            <i class="fa-solid fa-user-plus" style="margin-right: 12px; font-size: 16px; width: 20px; text-align: center;"></i>
+            <div style="text-align: left;">
+              <div style="font-weight: 600;">Convert to Client</div>
+              <div style="font-size: 11px; color: rgba(255,255,255,0.6); font-weight: normal;">Just convert to a client, without generating an estimate yet.</div>
+            </div>
+          </button>
+
+          <button type="button" class="btn btn-primary" id="enquiry-convert-proposal-btn" style="justify-content: flex-start; padding: 12px 16px; background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+            <i class="fa-solid fa-paper-plane" style="margin-right: 12px; font-size: 16px; width: 20px; text-align: center;"></i>
+            <div style="text-align: left;">
+              <div style="font-weight: 600;">Create Proposal</div>
+              <div style="font-size: 11px; color: rgba(255,255,255,0.6); font-weight: normal;">Start an estimate for this enquiry's interested service.</div>
+            </div>
+          </button>
+          
+          <button type="button" class="btn btn-primary" id="enquiry-convert-invoice-btn" style="justify-content: flex-start; padding: 12px 16px; background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%);">
+            <i class="fa-solid fa-file-invoice" style="margin-right: 12px; font-size: 16px; width: 20px; text-align: center;"></i>
+            <div style="text-align: left;">
+              <div style="font-weight: 600;">Create Invoice</div>
+              <div style="font-size: 11px; color: rgba(255,255,255,0.6); font-weight: normal;">Generate a bill for services directly.</div>
+            </div>
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; padding: 16px; border-top: 1px solid var(--border-light); margin-top: 20px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-enquiry-convert')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ENQUIRY DETAILS MODAL -->
   <div class="modal-overlay" id="modal-enquiry-details">
     <div class="modal-wrapper" style="max-width: 600px;">

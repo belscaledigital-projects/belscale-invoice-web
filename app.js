@@ -1250,11 +1250,19 @@ function refreshCurrentPane() {
 // ==========================================
 
 function openModal(modalId) {
-  document.getElementById(modalId).classList.add('active');
+  const el = document.getElementById(modalId);
+  if (el) {
+    el.classList.add('active');
+  } else {
+    console.warn('openModal: Element not found for ID', modalId);
+  }
 }
 
 function closeModal(modalId) {
-  document.getElementById(modalId).classList.remove('active');
+  const el = document.getElementById(modalId);
+  if (el) {
+    el.classList.remove('active');
+  }
 }
 
 // ==========================================
