@@ -10910,7 +10910,7 @@ document.addEventListener('DOMContentLoaded', () => {
         e.notes = document.getElementById('enquiry-details-notes').value;
         e.status = document.getElementById('enquiry-details-status-select').value;
         e.updatedAt = new Date().toISOString();
-        triggerSync();
+        saveState();
         renderWebsiteEnquiries();
         updateDashboardStats();
         closeModal('modal-enquiry-details');
@@ -11111,7 +11111,7 @@ function convertEnquiryToClient(id) {
   
   addActivity(`Converted website enquiry ${e.enquiryNumber || e.id.substring(0,8)} to Client`);
   
-  triggerSync();
+  saveState();
   renderClients();
   renderWebsiteEnquiries();
   updateDashboardStats();
@@ -11126,7 +11126,7 @@ function deleteEnquiry(id) {
   if (idx > -1) {
     state.websiteEnquiries.splice(idx, 1);
     addActivity('Deleted Website Enquiry');
-    triggerSync();
+    saveState();
     renderWebsiteEnquiries();
     updateDashboardStats();
     showToast("Enquiry deleted.");
