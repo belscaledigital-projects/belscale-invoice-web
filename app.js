@@ -5,6 +5,16 @@
 let currentUser = null;
 
 // ==========================================
+// NULL-SAFE DOM HELPERS
+// ==========================================
+function setElText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
+function setElHTML(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
+function setElVal(id, val) { const el = document.getElementById(id); if (el) el.value = val; }
+function setElStyle(id, prop, val) { const el = document.getElementById(id); if (el) el.style[prop] = val; }
+function getElVal(id) { const el = document.getElementById(id); return el ? el.value : ''; }
+function getElText(id) { const el = document.getElementById(id); return el ? el.textContent : ''; }
+
+// ==========================================
 // SUPABASE CONFIGURATION
 // ==========================================
 const SUPABASE_URL = 'https://oygjuqdudgruljzprvji.supabase.co';
@@ -14,15 +24,6 @@ function loadSupabaseSession() {
   const sessionData = localStorage.getItem('nexus_supabase_session');
   if (sessionData) {
 
-// ==========================================
-// NULL-SAFE DOM HELPERS
-// ==========================================
-function setElText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
-function setElHTML(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
-function setElVal(id, val) { const el = document.getElementById(id); if (el) el.value = val; }
-function setElStyle(id, prop, val) { const el = document.getElementById(id); if (el) el.style[prop] = val; }
-function getElVal(id) { const el = document.getElementById(id); return el ? el.value : ''; }
-function getElText(id) { const el = document.getElementById(id); return el ? el.textContent : ''; }
 
     try {
       const session = JSON.parse(sessionData);
