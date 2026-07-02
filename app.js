@@ -13,6 +13,17 @@ const SUPABASE_ANON_KEY = 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
 function loadSupabaseSession() {
   const sessionData = localStorage.getItem('nexus_supabase_session');
   if (sessionData) {
+
+// ==========================================
+// NULL-SAFE DOM HELPERS
+// ==========================================
+function setElText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
+function setElHTML(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
+function setElVal(id, val) { const el = document.getElementById(id); if (el) el.value = val; }
+function setElStyle(id, prop, val) { const el = document.getElementById(id); if (el) el.style[prop] = val; }
+function getElVal(id) { const el = document.getElementById(id); return el ? el.value : ''; }
+function getElText(id) { const el = document.getElementById(id); return el ? el.textContent : ''; }
+
     try {
       const session = JSON.parse(sessionData);
       if (session && session.user) {
@@ -76,7 +87,7 @@ async function refreshSupabaseToken() {
       const authContainer = document.getElementById('auth-container');
       if (authContainer) {
         authContainer.style.display = 'flex';
-        document.getElementById('app-workspace-layout').style.display = 'none';
+        setElStyle('app-workspace-layout', "display", 'none');
       }
       return null;
     }
@@ -563,9 +574,9 @@ function openEmailPreviewModal(toEmail, subject, initialBody, attachments = [], 
   const modal = document.getElementById('modal-email-preview');
   if (!modal) return;
 
-  document.getElementById('email-preview-to').value = toEmail;
-  document.getElementById('email-preview-subject').value = subject;
-  document.getElementById('email-preview-body').value = initialBody;
+  setElVal('email-preview-to', toEmail);
+  setElVal('email-preview-subject', subject);
+  setElVal('email-preview-body', initialBody);
 
   const listContainer = document.getElementById('email-preview-attachments');
   listContainer.innerHTML = '';
@@ -1032,14 +1043,14 @@ document.addEventListener('DOMContentLoaded', () => {
   initApiIntegrationsEvents();
 
   if (currentUser) {
-    document.getElementById('auth-container').style.display = 'none';
-    document.getElementById('app-workspace-layout').style.display = 'flex';
+    setElStyle('auth-container', "display", 'none');
+    setElStyle('app-workspace-layout', "display", 'flex');
     loadState();
     refreshCurrentPane();
     pullCloudSyncSilent();
   } else {
-    document.getElementById('auth-container').style.display = 'flex';
-    document.getElementById('app-workspace-layout').style.display = 'none';
+    setElStyle('auth-container', "display", 'flex');
+    setElStyle('app-workspace-layout', "display", 'none');
   }
 
   // Start background auto-pull interval every 30 seconds to sync multi-device changes
@@ -1129,17 +1140,17 @@ function switchView(viewName) {
   if (targetPane) targetPane.classList.add('active');
   
   // Reset sub-pages
-  document.getElementById('clients-main-panel').style.display = 'block';
-  document.getElementById('client-profile-panel').style.display = 'none';
-  document.getElementById('invoices-list-panel').style.display = 'block';
-  document.getElementById('invoice-builder-panel').style.display = 'none';
-  document.getElementById('proposals-list-panel').style.display = 'block';
-  document.getElementById('proposal-builder-panel').style.display = 'none';
+  setElStyle('clients-main-panel', "display", 'block');
+  setElStyle('client-profile-panel', "display", 'none');
+  setElStyle('invoices-list-panel', "display", 'block');
+  setElStyle('invoice-builder-panel', "display", 'none');
+  setElStyle('proposals-list-panel', "display", 'block');
+  setElStyle('proposal-builder-panel', "display", 'none');
   if (document.getElementById('staff-main-panel')) {
-    document.getElementById('staff-main-panel').style.display = 'block';
+    setElStyle('staff-main-panel', "display", 'block');
   }
   if (document.getElementById('staff-profile-panel')) {
-    document.getElementById('staff-profile-panel').style.display = 'none';
+    setElStyle('staff-profile-panel', "display", 'none');
   }
   
   // Update header title / subtitle
@@ -1185,10 +1196,10 @@ function switchView(viewName) {
 function refreshCurrentPane() {
   // Always update user details in sidebar footer
   if (currentUser) {
-    document.getElementById('sidebar-user-name').textContent = currentUser.name;
-    document.getElementById('sidebar-user-email').textContent = currentUser.email;
+    setElText('sidebar-user-name', currentUser.name);
+    setElText('sidebar-user-email', currentUser.email);
     const initials = currentUser.name.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
-    document.getElementById('sidebar-user-avatar').textContent = initials || 'U';
+    setElText('sidebar-user-avatar', initials || 'U');
   }
 
   switch (currentView) {
@@ -1641,15 +1652,15 @@ function openClientProfile(clientId) {
   if (!client) return;
   
   // Toggle visibility
-  document.getElementById('clients-main-panel').style.display = 'none';
-  document.getElementById('client-profile-panel').style.display = 'block';
+  setElStyle('clients-main-panel', "display", 'none');
+  setElStyle('client-profile-panel', "display", 'block');
   
   // Reset tab selection to billing when profile is loaded
   switchClientProfileTab('billing');
   
   // Populate profile fields
-  document.getElementById('profile-client-name').textContent = client.name;
-  document.getElementById('profile-client-company').textContent = client.company;
+  setElText('profile-client-name', client.name);
+  setElText('profile-client-company', client.company);
   
   const pkg = parseClientPackage(client.notes || '');
   const badge = document.getElementById('profile-client-package-badge');
@@ -1658,11 +1669,11 @@ function openClientProfile(clientId) {
     badge.style.cssText = getPackageBadgeStyle(pkg);
   }
   
-  document.getElementById('profile-client-email').textContent = client.email;
-  document.getElementById('profile-client-phone').textContent = client.phone || 'N/A';
-  document.getElementById('profile-client-address').textContent = client.address || 'N/A';
-  document.getElementById('profile-client-tax').textContent = client.taxId || 'N/A';
-  document.getElementById('profile-client-notes').textContent = cleanClientNotes(client.notes || '') || 'No client notes listed.';
+  setElText('profile-client-email', client.email);
+  setElText('profile-client-phone', client.phone || 'N/A');
+  setElText('profile-client-address', client.address || 'N/A');
+  setElText('profile-client-tax', client.taxId || 'N/A');
+  setElText('profile-client-notes', cleanClientNotes(client.notes || '') || 'No client notes listed.');
   
   // Run financials for specific client
   const invoices = state.invoices.filter(i => i.clientId === clientId);
@@ -1677,10 +1688,10 @@ function openClientProfile(clientId) {
   
   const proposals = state.proposals.filter(p => p.clientId === clientId);
   
-  document.getElementById('profile-client-total-billed').textContent = formatCurr(totalBilled);
-  document.getElementById('profile-client-total-paid').textContent = formatCurr(totalPaid);
-  document.getElementById('profile-client-total-pending').textContent = formatCurr(pendingAmount);
-  document.getElementById('profile-client-proposals-count').textContent = `${proposals.length} Sent`;
+  setElText('profile-client-total-billed', formatCurr(totalBilled));
+  setElText('profile-client-total-paid', formatCurr(totalPaid));
+  setElText('profile-client-total-pending', formatCurr(pendingAmount));
+  setElText('profile-client-proposals-count', `${proposals.length} Sent`);
   
   // Build client invoices table list
   const invTbody = document.getElementById('profile-client-invoices-list');
@@ -2080,8 +2091,8 @@ function renderInvoices() {
 }
 
 function openInvoiceBuilder(invoiceId = null) {
-  document.getElementById('invoices-list-panel').style.display = 'none';
-  document.getElementById('invoice-builder-panel').style.display = 'block';
+  setElStyle('invoices-list-panel', "display", 'none');
+  setElStyle('invoice-builder-panel', "display", 'block');
   
   const clientSelect = document.getElementById('builder-invoice-client');
   clientSelect.innerHTML = `<option value="" disabled selected>Select Client</option>`;
@@ -2097,14 +2108,14 @@ function openInvoiceBuilder(invoiceId = null) {
     const inv = state.invoices.find(i => i.id === invoiceId);
     if (!inv) return;
     
-    document.getElementById('invoice-builder-title').textContent = `Edit Invoice ${inv.number}`;
-    document.getElementById('builder-invoice-id').value = inv.id;
-    document.getElementById('builder-invoice-number').value = inv.number;
-    document.getElementById('builder-invoice-client').value = inv.clientId;
-    document.getElementById('builder-invoice-currency').value = inv.currency;
-    document.getElementById('builder-invoice-date').value = inv.date;
-    document.getElementById('builder-invoice-due-date').value = inv.dueDate;
-    document.getElementById('builder-invoice-notes').value = inv.notes || '';
+    setElText('invoice-builder-title', `Edit Invoice ${inv.number}`);
+    setElVal('builder-invoice-id', inv.id);
+    setElVal('builder-invoice-number', inv.number);
+    setElVal('builder-invoice-client', inv.clientId);
+    setElVal('builder-invoice-currency', inv.currency);
+    setElVal('builder-invoice-date', inv.date);
+    setElVal('builder-invoice-due-date', inv.dueDate);
+    setElVal('builder-invoice-notes', inv.notes || '');
     
     // Load rows
     inv.items.forEach(item => {
@@ -2112,29 +2123,29 @@ function openInvoiceBuilder(invoiceId = null) {
     });
 
     const totals = inv.totals || {};
-    document.getElementById('builder-invoice-discount-type').value = totals.totalDiscountType || 'Fixed';
-    document.getElementById('builder-invoice-discount-value').value = totals.totalDiscountValue || 0;
+    setElVal('builder-invoice-discount-type', totals.totalDiscountType || 'Fixed');
+    setElVal('builder-invoice-discount-value', totals.totalDiscountValue || 0);
   } else {
     // New Mode
-    document.getElementById('invoice-builder-title').textContent = 'Create Invoice';
-    document.getElementById('builder-invoice-id').value = '';
+    setElText('invoice-builder-title', 'Create Invoice');
+    setElVal('builder-invoice-id', '');
     
     const prefix = state.settings.invoicePrefix || 'INV-';
     const num = state.settings.nextInvoiceNumber || 1001;
-    document.getElementById('builder-invoice-number').value = prefix + num;
-    document.getElementById('builder-invoice-currency').value = state.settings.defaultCurrency;
+    setElVal('builder-invoice-number', prefix + num);
+    setElVal('builder-invoice-currency', state.settings.defaultCurrency);
     
     const today = new Date().toISOString().substring(0, 10);
-    document.getElementById('builder-invoice-date').value = today;
+    setElVal('builder-invoice-date', today);
     
     const due = new Date();
     due.setDate(due.getDate() + 30);
-    document.getElementById('builder-invoice-due-date').value = due.toISOString().substring(0, 10);
+    setElVal('builder-invoice-due-date', due.toISOString().substring(0, 10));
     
-    document.getElementById('builder-invoice-notes').value = '';
+    setElVal('builder-invoice-notes', '');
     
-    document.getElementById('builder-invoice-discount-type').value = 'Fixed';
-    document.getElementById('builder-invoice-discount-value').value = 0;
+    setElVal('builder-invoice-discount-type', 'Fixed');
+    setElVal('builder-invoice-discount-value', 0);
     
     // Create initial row
     createBuilderRow('builder-items-tbody');
@@ -2388,7 +2399,7 @@ function triggerLogPaymentForInv(invoiceId) {
   
   // Set default amount
   updateLogPaymentBalanceHint();
-  document.getElementById('modal-payment-date').value = new Date().toISOString().substring(0, 10);
+  setElVal('modal-payment-date', new Date().toISOString().substring(0, 10));
 
   // Default payment method and toggle requirement
   const methodSelect = document.getElementById('modal-payment-method');
@@ -2615,8 +2626,8 @@ function handleProposalDocumentFile(file) {
 }
 
 function openProposalBuilder(proposalId = null) {
-  document.getElementById('proposals-list-panel').style.display = 'none';
-  document.getElementById('proposal-builder-panel').style.display = 'block';
+  setElStyle('proposals-list-panel', "display", 'none');
+  setElStyle('proposal-builder-panel', "display", 'block');
   
   const clientSelect = document.getElementById('builder-proposal-client');
   clientSelect.innerHTML = `<option value="" disabled selected>Select Client</option>`;
@@ -2634,44 +2645,44 @@ function openProposalBuilder(proposalId = null) {
     const prop = state.proposals.find(p => p.id === proposalId);
     if (!prop) return;
     
-    document.getElementById('proposal-builder-title').textContent = `Edit Proposal ${prop.number}`;
-    document.getElementById('builder-proposal-id').value = prop.id;
-    document.getElementById('builder-proposal-number').value = prop.number;
-    document.getElementById('builder-proposal-client').value = prop.clientId;
-    document.getElementById('builder-proposal-currency').value = prop.currency;
-    document.getElementById('builder-proposal-date').value = prop.date;
-    document.getElementById('builder-proposal-expiry').value = prop.expiryDate;
-    document.getElementById('builder-proposal-terms').value = prop.terms || '';
+    setElText('proposal-builder-title', `Edit Proposal ${prop.number}`);
+    setElVal('builder-proposal-id', prop.id);
+    setElVal('builder-proposal-number', prop.number);
+    setElVal('builder-proposal-client', prop.clientId);
+    setElVal('builder-proposal-currency', prop.currency);
+    setElVal('builder-proposal-date', prop.date);
+    setElVal('builder-proposal-expiry', prop.expiryDate);
+    setElVal('builder-proposal-terms', prop.terms || '');
     
     prop.items.forEach(item => {
       createBuilderRow('proposal-builder-items-tbody', item);
     });
 
     const totals = prop.totals || {};
-    document.getElementById('proposal-builder-discount-type').value = totals.totalDiscountType || 'Fixed';
-    document.getElementById('proposal-builder-discount-value').value = totals.totalDiscountValue || 0;
+    setElVal('proposal-builder-discount-type', totals.totalDiscountType || 'Fixed');
+    setElVal('proposal-builder-discount-value', totals.totalDiscountValue || 0);
     
     currentProposalDocument = totals.uploadedDocument || null;
   } else {
-    document.getElementById('proposal-builder-title').textContent = 'Create Proposal';
-    document.getElementById('builder-proposal-id').value = '';
+    setElText('proposal-builder-title', 'Create Proposal');
+    setElVal('builder-proposal-id', '');
     
     const prefix = state.settings.proposalPrefix || 'PROP-';
     const numVal = state.settings.nextProposalNumber || 501;
-    document.getElementById('builder-proposal-number').value = prefix + numVal;
-    document.getElementById('builder-proposal-currency').value = state.settings.defaultCurrency;
+    setElVal('builder-proposal-number', prefix + numVal);
+    setElVal('builder-proposal-currency', state.settings.defaultCurrency);
     
     const today = new Date().toISOString().substring(0, 10);
-    document.getElementById('builder-proposal-date').value = today;
+    setElVal('builder-proposal-date', today);
     
     const exp = new Date();
     exp.setDate(exp.getDate() + 15);
-    document.getElementById('builder-proposal-expiry').value = exp.toISOString().substring(0, 10);
+    setElVal('builder-proposal-expiry', exp.toISOString().substring(0, 10));
     
-    document.getElementById('builder-proposal-terms').value = DEFAULT_PROPOSAL_TERMS;
+    setElVal('builder-proposal-terms', DEFAULT_PROPOSAL_TERMS);
     
-    document.getElementById('proposal-builder-discount-type').value = 'Fixed';
-    document.getElementById('proposal-builder-discount-value').value = 0;
+    setElVal('proposal-builder-discount-type', 'Fixed');
+    setElVal('proposal-builder-discount-value', 0);
 
     createBuilderRow('proposal-builder-items-tbody');
     
@@ -2952,10 +2963,10 @@ function renderPayments() {
   const totalBilled = totalPaid + totalPending;
   const colRate = totalBilled > 0 ? ((totalPaid / totalBilled) * 100).toFixed(1) : '100.0';
   
-  document.getElementById('payments-metric-total-paid').textContent = formatCurr(totalPaid);
-  document.getElementById('payments-metric-total-pending').textContent = formatCurr(totalPending);
-  document.getElementById('payments-metric-total-billed').textContent = formatCurr(totalBilled);
-  document.getElementById('payments-metric-collection-rate').textContent = `${colRate}%`;
+  setElText('payments-metric-total-paid', formatCurr(totalPaid));
+  setElText('payments-metric-total-pending', formatCurr(totalPending));
+  setElText('payments-metric-total-billed', formatCurr(totalBilled));
+  setElText('payments-metric-collection-rate', `${colRate}%`);
   
   if (filtered.length === 0) {
     tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No payment records logged.</td></tr>`;
@@ -3070,10 +3081,10 @@ function updateLogPaymentSummary() {
       const percentage = total > 0 ? ((received / total) * 100).toFixed(0) : '0';
       
       // Update DOM
-      document.getElementById('modal-pay-summary-total').textContent = formatCurr(total, inv.currency);
-      document.getElementById('modal-pay-summary-received').textContent = formatCurr(received, inv.currency);
-      document.getElementById('modal-pay-summary-balance').textContent = formatCurr(balance, inv.currency);
-      document.getElementById('modal-pay-summary-percentage').textContent = `${percentage}%`;
+      setElText('modal-pay-summary-total', formatCurr(total, inv.currency));
+      setElText('modal-pay-summary-received', formatCurr(received, inv.currency));
+      setElText('modal-pay-summary-balance', formatCurr(balance, inv.currency));
+      setElText('modal-pay-summary-percentage', `${percentage}%`);
       
       const statusEl = document.getElementById('modal-pay-summary-status');
       statusEl.textContent = inv.status;
@@ -3097,8 +3108,8 @@ function updateLogPaymentSummary() {
           projectedStatus = inv.status;
         }
         
-        document.getElementById('modal-pay-live-balance').textContent = formatCurr(projectedBalance, inv.currency);
-        document.getElementById('modal-pay-live-percentage').textContent = `${projectedPercentage}%`;
+        setElText('modal-pay-live-balance', formatCurr(projectedBalance, inv.currency));
+        setElText('modal-pay-live-percentage', `${projectedPercentage}%`);
         
         const liveStatusEl = document.getElementById('modal-pay-live-status');
         liveStatusEl.textContent = projectedStatus;
@@ -3276,19 +3287,19 @@ function openStaffProfile(staffId) {
   const s = state.staff.find(x => x.id === staffId);
   if (!s) return;
   
-  document.getElementById('staff-main-panel').style.display = 'none';
-  document.getElementById('staff-profile-panel').style.display = 'block';
+  setElStyle('staff-main-panel', "display", 'none');
+  setElStyle('staff-profile-panel', "display", 'block');
   
   const profileLogExpBtn = document.getElementById('staff-profile-log-expense-btn');
   if (profileLogExpBtn) {
     profileLogExpBtn.style.display = isEligibleForPersonalExpense(s.position) ? 'inline-flex' : 'none';
   }
   
-  document.getElementById('profile-staff-name').textContent = s.name;
-  document.getElementById('profile-staff-position').textContent = s.position;
-  document.getElementById('profile-staff-email').textContent = s.email;
-  document.getElementById('profile-staff-phone').textContent = s.phone || 'N/A';
-  document.getElementById('profile-staff-join-date').textContent = `Joined: ${s.joinDate}`;
+  setElText('profile-staff-name', s.name);
+  setElText('profile-staff-position', s.position);
+  setElText('profile-staff-email', s.email);
+  setElText('profile-staff-phone', s.phone || 'N/A');
+  setElText('profile-staff-join-date', `Joined: ${s.joinDate}`);
   
   const statusText = document.getElementById('profile-staff-status-text');
   const statusIcon = document.getElementById('profile-staff-status-icon');
@@ -3308,7 +3319,7 @@ function openStaffProfile(staffId) {
   } else {
     displayedSalary = formatCurr(s.salary);
   }
-  document.getElementById('profile-staff-base-salary').textContent = displayedSalary;
+  setElText('profile-staff-base-salary', displayedSalary);
   
   // Render payroll history
   const payrolls = state.payroll.filter(p => p.staffId === staffId);
@@ -3405,8 +3416,8 @@ function editStaff(staffId) {
   const s = state.staff.find(x => x.id === staffId);
   if (!s) return;
   
-  document.getElementById('modal-staff-id').value = s.id;
-  document.getElementById('modal-staff-name').value = s.name;
+  setElVal('modal-staff-id', s.id);
+  setElVal('modal-staff-name', s.name);
   
   const standardPositions = ['CEO / FOUNDER', 'MANAGING DIRECTOR / CREATIVE DIRECTTOR', 'SENIOR EDITOR', 'JUNIOR EDITOR', 'FREELANCER'];
   const posSelect = document.getElementById('modal-staff-position');
@@ -3424,8 +3435,8 @@ function editStaff(staffId) {
     posSelect.value = s.position;
   }
   
-  document.getElementById('modal-staff-email').value = s.email;
-  document.getElementById('modal-staff-phone').value = s.phone || '';
+  setElVal('modal-staff-email', s.email);
+  setElVal('modal-staff-phone', s.phone || '');
   
   let displayedSalary = '';
   if (s.position === 'CEO / FOUNDER' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
@@ -3435,13 +3446,13 @@ function editStaff(staffId) {
   } else {
     displayedSalary = s.salary || '';
   }
-  document.getElementById('modal-staff-salary').value = displayedSalary;
+  setElVal('modal-staff-salary', displayedSalary);
   
-  document.getElementById('modal-staff-join-date').value = s.joinDate;
-  document.getElementById('modal-staff-status').value = s.status;
+  setElVal('modal-staff-join-date', s.joinDate);
+  setElVal('modal-staff-status', s.status);
   
-  document.getElementById('modal-staff-title').textContent = 'Edit Employee';
-  document.getElementById('modal-staff-submit-btn').textContent = 'Save Changes';
+  setElText('modal-staff-title', 'Edit Employee');
+  setElText('modal-staff-submit-btn', 'Save Changes');
   openModal('modal-staff');
 }
 
@@ -3486,8 +3497,8 @@ function triggerLogSalaryForStaff(staffId) {
   });
   
   updateSalaryModalHint();
-  document.getElementById('modal-salary-date').value = new Date().toISOString().substring(0, 10);
-  document.getElementById('modal-salary-ref').value = '';
+  setElVal('modal-salary-date', new Date().toISOString().substring(0, 10));
+  setElVal('modal-salary-ref', '');
   toggleSalaryProofRequirement();
 }
 
@@ -3686,10 +3697,10 @@ function triggerLogExpenseForStaff(staffId) {
     }
   });
   
-  document.getElementById('modal-staff-expense-title').value = '';
-  document.getElementById('modal-staff-expense-amount').value = '';
-  document.getElementById('modal-staff-expense-date').value = new Date().toISOString().substring(0, 10);
-  document.getElementById('modal-staff-expense-ref').value = '';
+  setElVal('modal-staff-expense-title', '');
+  setElVal('modal-staff-expense-amount', '');
+  setElVal('modal-staff-expense-date', new Date().toISOString().substring(0, 10));
+  setElVal('modal-staff-expense-ref', '');
   toggleStaffExpenseProofRequirement();
 }
 
@@ -3820,14 +3831,14 @@ function openWorkLogModal(workLogId = null, presetProgress = null) {
     idInput.value = wl.id;
     staffSelect.value = wl.staffId || '';
     clientSelect.value = wl.clientId || '';
-    document.getElementById('modal-work-details').value = wl.taskDetails || '';
-    document.getElementById('modal-work-date').value = wl.completionDate || '';
-    document.getElementById('modal-work-status').value = wl.paymentStatus || 'Unpaid';
-    document.getElementById('modal-work-paid').value = wl.amountPaid || 0;
-    document.getElementById('modal-work-earned').value = wl.commissionEarned || 0;
-    document.getElementById('modal-work-payment-method').value = wl.paymentMethod || '';
-    document.getElementById('modal-work-progress').value = presetProgress || wl.workProgress || 'Work Assigned';
-    document.getElementById('modal-work-assignment-type').value = wl.assignmentType || 'Paid';
+    setElVal('modal-work-details', wl.taskDetails || '');
+    setElVal('modal-work-date', wl.completionDate || '');
+    setElVal('modal-work-status', wl.paymentStatus || 'Unpaid');
+    setElVal('modal-work-paid', wl.amountPaid || 0);
+    setElVal('modal-work-earned', wl.commissionEarned || 0);
+    setElVal('modal-work-payment-method', wl.paymentMethod || '');
+    setElVal('modal-work-progress', presetProgress || wl.workProgress || 'Work Assigned');
+    setElVal('modal-work-assignment-type', wl.assignmentType || 'Paid');
     toggleWorkAssignmentTypeFields();
 
     if (wl.workProof) {
@@ -3840,13 +3851,13 @@ function openWorkLogModal(workLogId = null, presetProgress = null) {
   } else {
     form.reset();
     idInput.value = '';
-    document.getElementById('modal-work-date').value = new Date().toISOString().substring(0, 10);
-    document.getElementById('modal-work-status').value = 'Unpaid';
-    document.getElementById('modal-work-paid').value = '0.00';
-    document.getElementById('modal-work-payment-method').value = '';
-    document.getElementById('modal-work-earned').value = '';
-    document.getElementById('modal-work-progress').value = 'Work Assigned';
-    document.getElementById('modal-work-assignment-type').value = 'Paid';
+    setElVal('modal-work-date', new Date().toISOString().substring(0, 10));
+    setElVal('modal-work-status', 'Unpaid');
+    setElVal('modal-work-paid', '0.00');
+    setElVal('modal-work-payment-method', '');
+    setElVal('modal-work-earned', '');
+    setElVal('modal-work-progress', 'Work Assigned');
+    setElVal('modal-work-assignment-type', 'Paid');
     toggleWorkAssignmentTypeFields();
 
     if (titleEl) titleEl.textContent = 'Log Completed Work';
@@ -4243,24 +4254,24 @@ function openPayCommissionModal(workLogId) {
   const staff = state.staff.find(s => s.id === wl.staffId);
   const staffName = staff ? staff.name : 'Unknown Staff';
 
-  document.getElementById('modal-pay-comm-work-log-id').value = wl.id;
-  document.getElementById('modal-pay-comm-staff').value = staffName;
-  document.getElementById('modal-pay-comm-task').value = wl.taskDetails || '';
+  setElVal('modal-pay-comm-work-log-id', wl.id);
+  setElVal('modal-pay-comm-staff', staffName);
+  setElVal('modal-pay-comm-task', wl.taskDetails || '');
   
   const earned = wl.commissionEarned || 0;
   const paid = wl.amountPaid || 0;
   const balance = Math.max(0, earned - paid);
 
-  document.getElementById('modal-pay-comm-earned-display').textContent = formatCurr(earned);
-  document.getElementById('modal-pay-comm-paid-display').textContent = formatCurr(paid);
-  document.getElementById('modal-pay-comm-balance-display').textContent = formatCurr(balance);
+  setElText('modal-pay-comm-earned-display', formatCurr(earned));
+  setElText('modal-pay-comm-paid-display', formatCurr(paid));
+  setElText('modal-pay-comm-balance-display', formatCurr(balance));
 
   const amountInput = document.getElementById('modal-pay-comm-amount');
   amountInput.value = balance.toFixed(2);
   amountInput.max = balance;
 
-  document.getElementById('modal-pay-comm-date').value = new Date().toISOString().substring(0, 10);
-  document.getElementById('modal-pay-comm-ref').value = '';
+  setElVal('modal-pay-comm-date', new Date().toISOString().substring(0, 10));
+  setElVal('modal-pay-comm-ref', '');
 
   payCommProofBase64 = null;
   const receiptInput = document.getElementById('modal-pay-comm-receipt');
@@ -4909,38 +4920,38 @@ function renderSettings() {
   const s = state.settings;
   
   // Company Form
-  document.getElementById('settings-company-name').value = s.companyName;
-  document.getElementById('settings-company-email').value = s.companyEmail;
-  document.getElementById('settings-company-phone').value = s.companyPhone || '';
-  document.getElementById('settings-company-address').value = s.companyAddress;
-  document.getElementById('settings-company-tax').value = s.companyTaxId || '';
+  setElVal('settings-company-name', s.companyName);
+  setElVal('settings-company-email', s.companyEmail);
+  setElVal('settings-company-phone', s.companyPhone || '');
+  setElVal('settings-company-address', s.companyAddress);
+  setElVal('settings-company-tax', s.companyTaxId || '');
   
   // Format Form
-  document.getElementById('settings-invoice-prefix').value = s.invoicePrefix || 'INV-';
-  document.getElementById('settings-invoice-number').value = s.nextInvoiceNumber || 1001;
-  document.getElementById('settings-proposal-prefix').value = s.proposalPrefix || 'PROP-';
-  document.getElementById('settings-proposal-number').value = s.nextProposalNumber || 501;
-  document.getElementById('settings-default-tax').value = s.defaultTaxRate || 0;
-  document.getElementById('settings-default-currency').value = s.defaultCurrency || 'USD';
+  setElVal('settings-invoice-prefix', s.invoicePrefix || 'INV-');
+  setElVal('settings-invoice-number', s.nextInvoiceNumber || 1001);
+  setElVal('settings-proposal-prefix', s.proposalPrefix || 'PROP-');
+  setElVal('settings-proposal-number', s.nextProposalNumber || 501);
+  setElVal('settings-default-tax', s.defaultTaxRate || 0);
+  setElVal('settings-default-currency', s.defaultCurrency || 'USD');
   
   const requireProofDigitalEl = document.getElementById('settings-require-proof-digital');
   if (requireProofDigitalEl) {
     requireProofDigitalEl.checked = s.requireProofForDigital !== false;
   }
   
-  document.getElementById('settings-email-template-invoice').value = s.emailTemplateInvoice;
-  document.getElementById('settings-email-template-proposal').value = s.emailTemplateProposal;
-  document.getElementById('settings-email-template-reminder').value = s.emailTemplateReminder;
+  setElVal('settings-email-template-invoice', s.emailTemplateInvoice);
+  setElVal('settings-email-template-proposal', s.emailTemplateProposal);
+  setElVal('settings-email-template-reminder', s.emailTemplateReminder);
 
   // SMTP Form
   const smtp = s.smtp || { host: '', port: '', secure: 'false', senderName: '', user: '', pass: '', from: '' };
-  document.getElementById('settings-smtp-host').value = smtp.host || '';
-  document.getElementById('settings-smtp-port').value = smtp.port || '';
-  document.getElementById('settings-smtp-secure').value = String(smtp.secure || 'false');
-  document.getElementById('settings-smtp-sender-name').value = smtp.senderName || '';
-  document.getElementById('settings-smtp-user').value = smtp.user || '';
-  document.getElementById('settings-smtp-password').value = smtp.pass || '';
-  document.getElementById('settings-smtp-from').value = smtp.from || '';
+  setElVal('settings-smtp-host', smtp.host || '');
+  setElVal('settings-smtp-port', smtp.port || '');
+  setElVal('settings-smtp-secure', String(smtp.secure || 'false'));
+  setElVal('settings-smtp-sender-name', smtp.senderName || '');
+  setElVal('settings-smtp-user', smtp.user || '');
+  setElVal('settings-smtp-password', smtp.pass || '');
+  setElVal('settings-smtp-from', smtp.from || '');
 
   // Admin Credentials and Sync Form
   const adminEmailInput = document.getElementById('settings-admin-email');
@@ -5167,7 +5178,7 @@ function previewInvoice(invoiceId, showModal = true) {
   `;
   
   if (showModal) {
-    document.getElementById('modal-document-preview-title').textContent = `Invoice ${inv.number} Preview`;
+    setElText('modal-document-preview-title', `Invoice ${inv.number} Preview`);
     openModal('modal-document-preview');
   }
 }
@@ -5298,7 +5309,7 @@ function previewProposal(proposalId, showModal = true) {
   `;
   
   if (showModal) {
-    document.getElementById('modal-document-preview-title').textContent = `Proposal ${prop.number} Preview`;
+    setElText('modal-document-preview-title', `Proposal ${prop.number} Preview`);
     openModal('modal-document-preview');
   }
 }
@@ -5737,7 +5748,7 @@ function renderClientReports(clientId) {
   const pkg = parseClientPackage(client.notes || '');
   
   // Update name, subtitle, and badge
-  document.getElementById('report-client-name').textContent = client.company || client.name;
+  setElText('report-client-name', client.company || client.name);
   
   const badge = document.getElementById('report-package-badge');
   badge.textContent = pkg === 'None' ? 'No Package Selected' : pkg + ' Package';
@@ -5848,7 +5859,7 @@ function renderClientReports(clientId) {
 function updateReportContent(client, periodValue) {
   const periodSelectEl = document.getElementById('report-period-select');
   const periodText = periodSelectEl.options[periodSelectEl.selectedIndex].text;
-  document.getElementById('report-subtitle-period').textContent = periodText;
+  setElText('report-subtitle-period', periodText);
   
   const data = generateClientReportData(client, periodValue);
   
@@ -6402,14 +6413,14 @@ function initiateSocialConnection(platform) {
   }
   
   // Set up inputs
-  document.getElementById('modal-social-platform').value = platform;
-  document.getElementById('modal-social-handle').value = '';
-  document.getElementById('modal-social-name').value = '';
+  setElVal('modal-social-platform', platform);
+  setElVal('modal-social-handle', '');
+  setElVal('modal-social-name', '');
   
   // Reset form view
-  document.getElementById('modal-social-fields').style.display = 'block';
-  document.getElementById('modal-social-footer').style.display = 'flex';
-  document.getElementById('modal-social-connecting').style.display = 'none';
+  setElStyle('modal-social-fields', "display", 'block');
+  setElStyle('modal-social-footer', "display", 'flex');
+  setElStyle('modal-social-connecting', "display", 'none');
   
   const indicator = document.getElementById('modal-social-platform-indicator');
   if (indicator) {
@@ -6447,9 +6458,9 @@ function saveSocialConnection() {
     return;
   }
   
-  document.getElementById('modal-social-fields').style.display = 'none';
-  document.getElementById('modal-social-footer').style.display = 'none';
-  document.getElementById('modal-social-connecting').style.display = 'flex';
+  setElStyle('modal-social-fields', "display", 'none');
+  setElStyle('modal-social-footer', "display", 'none');
+  setElStyle('modal-social-connecting', "display", 'flex');
   
   setTimeout(() => {
     const newConn = {
@@ -6706,11 +6717,11 @@ function openPostModal(postId, defaultDate = null, preselectClientId = null) {
     const post = state.calendarPosts.find(p => p.id === postId);
     if (!post) return;
     
-    document.getElementById('modal-post-id').value = post.id;
-    document.getElementById('modal-post-title-input').value = post.title;
-    document.getElementById('modal-post-platform').value = post.platform;
-    document.getElementById('modal-post-status').value = post.status;
-    document.getElementById('modal-post-date').value = post.date;
+    setElVal('modal-post-id', post.id);
+    setElVal('modal-post-title-input', post.title);
+    setElVal('modal-post-platform', post.platform);
+    setElVal('modal-post-status', post.status);
+    setElVal('modal-post-date', post.date);
     
     let hour = '12';
     let minute = '00';
@@ -6736,11 +6747,11 @@ function openPostModal(postId, defaultDate = null, preselectClientId = null) {
         hour = h24.toString().padStart(2, '0');
       }
     }
-    document.getElementById('modal-post-time-hour').value = hour;
-    document.getElementById('modal-post-time-minute').value = minute;
-    document.getElementById('modal-post-time-period').value = period;
+    setElVal('modal-post-time-hour', hour);
+    setElVal('modal-post-time-minute', minute);
+    setElVal('modal-post-time-period', period);
 
-    document.getElementById('modal-post-notes').value = post.notes || '';
+    setElVal('modal-post-notes', post.notes || '');
     
     if (clientSelect) {
       clientSelect.value = post.clientId;
@@ -6756,13 +6767,13 @@ function openPostModal(postId, defaultDate = null, preselectClientId = null) {
     submitBtn.textContent = 'Save Changes';
   } else {
     // Create Mode
-    document.getElementById('modal-post-id').value = '';
+    setElVal('modal-post-id', '');
     
     const todayStr = defaultDate || new Date().toISOString().substring(0, 10);
-    document.getElementById('modal-post-date').value = todayStr;
-    document.getElementById('modal-post-time-hour').value = '12';
-    document.getElementById('modal-post-time-minute').value = '00';
-    document.getElementById('modal-post-time-period').value = 'PM';
+    setElVal('modal-post-date', todayStr);
+    setElVal('modal-post-time-hour', '12');
+    setElVal('modal-post-time-minute', '00');
+    setElVal('modal-post-time-period', 'PM');
     
     if (clientSelect) {
       if (currentView === 'clients' && selectedClientId) {
@@ -7526,33 +7537,33 @@ function initForms() {
   
   // Back button listeners
   document.getElementById('client-profile-back-btn').addEventListener('click', () => {
-    document.getElementById('client-profile-panel').style.display = 'none';
-    document.getElementById('clients-main-panel').style.display = 'block';
+    setElStyle('client-profile-panel', "display", 'none');
+    setElStyle('clients-main-panel', "display", 'block');
   });
   document.getElementById('invoice-builder-back-btn').addEventListener('click', () => {
-    document.getElementById('invoice-builder-panel').style.display = 'none';
-    document.getElementById('invoices-list-panel').style.display = 'block';
+    setElStyle('invoice-builder-panel', "display", 'none');
+    setElStyle('invoices-list-panel', "display", 'block');
   });
   document.getElementById('proposal-builder-back-btn').addEventListener('click', () => {
-    document.getElementById('proposal-builder-panel').style.display = 'none';
-    document.getElementById('proposals-list-panel').style.display = 'block';
+    setElStyle('proposal-builder-panel', "display", 'none');
+    setElStyle('proposals-list-panel', "display", 'block');
   });
   
   // Add dialog triggers
   document.getElementById('add-client-trigger').addEventListener('click', () => {
     document.getElementById('modal-client-form').reset();
-    document.getElementById('modal-client-id').value = '';
-    document.getElementById('modal-client-package').value = 'None';
-    document.getElementById('modal-client-title').textContent = 'Add Client';
-    document.getElementById('modal-client-submit-btn').textContent = 'Save Client';
+    setElVal('modal-client-id', '');
+    setElVal('modal-client-package', 'None');
+    setElText('modal-client-title', 'Add Client');
+    setElText('modal-client-submit-btn', 'Save Client');
     openModal('modal-client');
   });
   
   document.getElementById('add-item-trigger').addEventListener('click', () => {
     document.getElementById('modal-item-form').reset();
-    document.getElementById('modal-item-id').value = '';
-    document.getElementById('modal-item-title').textContent = 'Add Item or Service';
-    document.getElementById('modal-item-submit-btn').textContent = 'Save Product';
+    setElVal('modal-item-id', '');
+    setElText('modal-item-title', 'Add Item or Service');
+    setElText('modal-item-submit-btn', 'Save Product');
     openModal('modal-item');
   });
   
@@ -7622,8 +7633,8 @@ function initForms() {
   const staffBack = document.getElementById('staff-profile-back-btn');
   if (staffBack) {
     staffBack.addEventListener('click', () => {
-      document.getElementById('staff-profile-panel').style.display = 'none';
-      document.getElementById('staff-main-panel').style.display = 'block';
+      setElStyle('staff-profile-panel', "display", 'none');
+      setElStyle('staff-main-panel', "display", 'block');
     });
   }
   
@@ -7632,10 +7643,10 @@ function initForms() {
   if (addStaffTrig) {
     addStaffTrig.addEventListener('click', () => {
       document.getElementById('modal-staff-form').reset();
-      document.getElementById('modal-staff-id').value = '';
-      document.getElementById('modal-staff-title').textContent = 'Add Staff Member';
-      document.getElementById('modal-staff-submit-btn').textContent = 'Save Member';
-      document.getElementById('modal-staff-join-date').value = new Date().toISOString().substring(0, 10);
+      setElVal('modal-staff-id', '');
+      setElText('modal-staff-title', 'Add Staff Member');
+      setElText('modal-staff-submit-btn', 'Save Member');
+      setElVal('modal-staff-join-date', new Date().toISOString().substring(0, 10));
       openModal('modal-staff');
     });
   }
@@ -7802,7 +7813,7 @@ function initForms() {
         expenseReceiptInput.required = e.target.checked;
       }
       if (e.target.checked) {
-        document.getElementById('modal-expense-date-paid').value = new Date().toISOString().substring(0, 10);
+        setElVal('modal-expense-date-paid', new Date().toISOString().substring(0, 10));
       }
     });
   }
@@ -8071,19 +8082,19 @@ function initForms() {
   const btnAddStatementTx = document.getElementById('btn-add-statement-tx');
   if (btnAddStatementTx) {
     btnAddStatementTx.addEventListener('click', () => {
-      document.getElementById('modal-transaction-id').value = '';
-      document.getElementById('modal-transaction-title').textContent = 'Log Bank Transaction';
-      document.getElementById('modal-transaction-desc').value = '';
-      document.getElementById('modal-transaction-amount').value = '';
-      document.getElementById('modal-transaction-type').value = 'Income';
+      setElVal('modal-transaction-id', '');
+      setElText('modal-transaction-title', 'Log Bank Transaction');
+      setElVal('modal-transaction-desc', '');
+      setElVal('modal-transaction-amount', '');
+      setElVal('modal-transaction-type', 'Income');
       
       // Trigger category populate
       if (txTypeSelect) txTypeSelect.dispatchEvent(new Event('change'));
       
-      document.getElementById('modal-transaction-date').value = new Date().toISOString().substring(0, 10);
-      document.getElementById('modal-transaction-method').value = 'Bank Transfer';
-      document.getElementById('modal-transaction-ref').value = '';
-      document.getElementById('modal-transaction-status').value = 'Completed';
+      setElVal('modal-transaction-date', new Date().toISOString().substring(0, 10));
+      setElVal('modal-transaction-method', 'Bank Transfer');
+      setElVal('modal-transaction-ref', '');
+      setElVal('modal-transaction-status', 'Completed');
       
       openModal('modal-transaction');
     });
@@ -8150,18 +8161,18 @@ function initHeaderActions() {
     const c = state.clients.find(item => item.id === selectedClientId);
     if (!c) return;
     
-    document.getElementById('modal-client-id').value = c.id;
-    document.getElementById('modal-client-name').value = c.name;
-    document.getElementById('modal-client-company').value = c.company;
-    document.getElementById('modal-client-email').value = c.email;
-    document.getElementById('modal-client-phone').value = c.phone || '';
-    document.getElementById('modal-client-address').value = c.address || '';
-    document.getElementById('modal-client-tax').value = c.taxId || '';
-    document.getElementById('modal-client-notes').value = cleanClientNotes(c.notes || '');
-    document.getElementById('modal-client-package').value = parseClientPackage(c.notes || '');
+    setElVal('modal-client-id', c.id);
+    setElVal('modal-client-name', c.name);
+    setElVal('modal-client-company', c.company);
+    setElVal('modal-client-email', c.email);
+    setElVal('modal-client-phone', c.phone || '');
+    setElVal('modal-client-address', c.address || '');
+    setElVal('modal-client-tax', c.taxId || '');
+    setElVal('modal-client-notes', cleanClientNotes(c.notes || ''));
+    setElVal('modal-client-package', parseClientPackage(c.notes || ''));
     
-    document.getElementById('modal-client-title').textContent = 'Edit Client';
-    document.getElementById('modal-client-submit-btn').textContent = 'Save Changes';
+    setElText('modal-client-title', 'Edit Client');
+    setElText('modal-client-submit-btn', 'Save Changes');
     openModal('modal-client');
   });
   
@@ -8275,16 +8286,16 @@ function editItem(itemId) {
   const item = state.items.find(i => i.id === itemId);
   if (!item) return;
   
-  document.getElementById('modal-item-id').value = item.id;
-  document.getElementById('modal-item-name').value = item.name;
-  document.getElementById('modal-item-sku').value = item.sku || '';
-  document.getElementById('modal-item-category').value = item.category;
-  document.getElementById('modal-item-price').value = item.price.toFixed(2);
-  document.getElementById('modal-item-tax').value = item.taxRate.toFixed(2);
-  document.getElementById('modal-item-desc').value = item.desc || '';
+  setElVal('modal-item-id', item.id);
+  setElVal('modal-item-name', item.name);
+  setElVal('modal-item-sku', item.sku || '');
+  setElVal('modal-item-category', item.category);
+  setElVal('modal-item-price', item.price.toFixed(2));
+  setElVal('modal-item-tax', item.taxRate.toFixed(2));
+  setElVal('modal-item-desc', item.desc || '');
   
-  document.getElementById('modal-item-title').textContent = 'Edit Item/Service';
-  document.getElementById('modal-item-submit-btn').textContent = 'Save Changes';
+  setElText('modal-item-title', 'Edit Item/Service');
+  setElText('modal-item-submit-btn', 'Save Changes');
   openModal('modal-item');
 }
 
@@ -8311,10 +8322,10 @@ function renderExpenses() {
   const monthlyBudget = state.pendingExpenses.filter(item => item.frequency === 'Monthly').reduce((sum, item) => sum + item.amount, 0);
   const yearlyBudget = state.pendingExpenses.filter(item => item.frequency === 'Yearly').reduce((sum, item) => sum + item.amount, 0);
   
-  document.getElementById('expense-metric-total-paid').textContent = formatCurr(totalPaid);
-  document.getElementById('expense-metric-total-pending').textContent = formatCurr(totalPending);
-  document.getElementById('expense-metric-monthly-budget').textContent = formatCurr(monthlyBudget);
-  document.getElementById('expense-metric-yearly-budget').textContent = formatCurr(yearlyBudget);
+  setElText('expense-metric-total-paid', formatCurr(totalPaid));
+  setElText('expense-metric-total-pending', formatCurr(totalPending));
+  setElText('expense-metric-monthly-budget', formatCurr(monthlyBudget));
+  setElText('expense-metric-yearly-budget', formatCurr(yearlyBudget));
   
   // Render Pending List Table
   const pendingTbody = document.getElementById('pending-expenses-list-body');
@@ -8382,11 +8393,11 @@ function renderExpenses() {
 
 function openAddExpenseModal() {
   document.getElementById('modal-expense-form').reset();
-  document.getElementById('modal-expense-id').value = '';
-  document.getElementById('modal-expense-title').textContent = 'Add Expense';
-  document.getElementById('modal-expense-submit-btn').textContent = 'Save Expense';
+  setElVal('modal-expense-id', '');
+  setElText('modal-expense-title', 'Add Expense');
+  setElText('modal-expense-submit-btn', 'Save Expense');
   document.getElementById('modal-expense-log-paid').checked = false;
-  document.getElementById('modal-expense-paid-fields').style.display = 'none';
+  setElStyle('modal-expense-paid-fields', "display", 'none');
   
   // reset file input
   expenseReceiptBase64 = null;
@@ -8397,8 +8408,8 @@ function openAddExpenseModal() {
   
   // set default dates to today
   const today = new Date().toISOString().substring(0, 10);
-  document.getElementById('modal-expense-due-date').value = today;
-  document.getElementById('modal-expense-date-paid').value = today;
+  setElVal('modal-expense-due-date', today);
+  setElVal('modal-expense-date-paid', today);
   
   toggleExpenseProofRequirement();
   openModal('modal-expense');
@@ -8408,16 +8419,16 @@ function openEditExpenseModal(id) {
   const item = state.pendingExpenses.find(i => i.id === id);
   if (!item) return;
   
-  document.getElementById('modal-expense-id').value = item.id;
-  document.getElementById('modal-expense-name').value = item.name;
-  document.getElementById('modal-expense-amount').value = item.amount;
-  document.getElementById('modal-expense-frequency').value = item.frequency;
-  document.getElementById('modal-expense-due-date').value = item.dueDate;
+  setElVal('modal-expense-id', item.id);
+  setElVal('modal-expense-name', item.name);
+  setElVal('modal-expense-amount', item.amount);
+  setElVal('modal-expense-frequency', item.frequency);
+  setElVal('modal-expense-due-date', item.dueDate);
   
-  document.getElementById('modal-expense-title').textContent = 'Edit Expense';
-  document.getElementById('modal-expense-submit-btn').textContent = 'Save Changes';
+  setElText('modal-expense-title', 'Edit Expense');
+  setElText('modal-expense-submit-btn', 'Save Changes');
   document.getElementById('modal-expense-log-paid').checked = false;
-  document.getElementById('modal-expense-paid-fields').style.display = 'none';
+  setElStyle('modal-expense-paid-fields', "display", 'none');
   
   // reset file input
   expenseReceiptBase64 = null;
@@ -8457,10 +8468,10 @@ function openPayExpenseModal(id) {
   const item = state.pendingExpenses.find(i => i.id === id);
   if (!item) return;
   
-  document.getElementById('modal-pay-expense-id').value = item.id;
-  document.getElementById('modal-pay-expense-display').textContent = `${item.name} (${formatCurr(item.amount)})`;
-  document.getElementById('modal-pay-date').value = new Date().toISOString().substring(0, 10);
-  document.getElementById('modal-pay-method').value = 'UPI'; // Default to UPI as requested
+  setElVal('modal-pay-expense-id', item.id);
+  setElText('modal-pay-expense-display', `${item.name} (${formatCurr(item.amount)})`);
+  setElVal('modal-pay-date', new Date().toISOString().substring(0, 10));
+  setElVal('modal-pay-method', 'UPI'); // Default to UPI as requested
   
   // reset file input
   payReceiptBase64 = null;
@@ -8508,21 +8519,21 @@ function initAuth() {
 
       if (authMode === 'login') {
         authMode = 'signup';
-        document.getElementById('auth-card-title').textContent = 'Create Account';
-        document.getElementById('auth-card-subtitle').textContent = 'Sign up for a new billing workspace';
-        document.getElementById('auth-group-name').style.display = 'flex';
+        setElText('auth-card-title', 'Create Account');
+        setElText('auth-card-subtitle', 'Sign up for a new billing workspace');
+        setElStyle('auth-group-name', "display", 'flex');
         document.getElementById('auth-input-name').required = true;
-        document.getElementById('auth-btn-action').textContent = 'Sign Up';
-        document.getElementById('auth-switch-text').textContent = 'Already have an account?';
+        setElText('auth-btn-action', 'Sign Up');
+        setElText('auth-switch-text', 'Already have an account?');
         switchLink.textContent = 'Sign In';
       } else {
         authMode = 'login';
-        document.getElementById('auth-card-title').textContent = 'Welcome to Nexus Billing';
-        document.getElementById('auth-card-subtitle').textContent = 'Please sign in to access your dashboard';
-        document.getElementById('auth-group-name').style.display = 'none';
+        setElText('auth-card-title', 'Welcome to Nexus Billing');
+        setElText('auth-card-subtitle', 'Please sign in to access your dashboard');
+        setElStyle('auth-group-name', "display", 'none');
         document.getElementById('auth-input-name').required = false;
-        document.getElementById('auth-btn-action').textContent = 'Sign In';
-        document.getElementById('auth-switch-text').textContent = "Don't have an account?";
+        setElText('auth-btn-action', 'Sign In');
+        setElText('auth-switch-text', "Don't have an account?");
         switchLink.textContent = 'Sign Up';
       }
     });
@@ -8618,8 +8629,8 @@ function initAuth() {
             // Sync/Push new workspace structure to Supabase
             await syncStateToSupabase();
 
-            document.getElementById('auth-container').style.display = 'none';
-            document.getElementById('app-workspace-layout').style.display = 'flex';
+            setElStyle('auth-container', "display", 'none');
+            setElStyle('app-workspace-layout', "display", 'flex');
 
             refreshCurrentPane();
             showToast(`Workspace created. Welcome, ${name}!`);
@@ -8659,8 +8670,8 @@ function initAuth() {
             localStorage.removeItem('nexus_change_count');
             loadSupabaseSession();
 
-            document.getElementById('auth-container').style.display = 'none';
-            document.getElementById('app-workspace-layout').style.display = 'flex';
+            setElStyle('auth-container', "display", 'none');
+            setElStyle('app-workspace-layout', "display", 'flex');
 
             // Pull latest state from Supabase Structured Database!
             await pullStateFromSupabase();
@@ -8694,8 +8705,8 @@ function initAuth() {
         localStorage.removeItem('nexus_current_user');
         
         // Hide workspace, show login card
-        document.getElementById('app-workspace-layout').style.display = 'none';
-        document.getElementById('auth-container').style.display = 'flex';
+        setElStyle('app-workspace-layout', "display", 'none');
+        setElStyle('auth-container', "display", 'flex');
         
         // Reset dashboard views & navigation
         switchView('dashboard');
@@ -10216,20 +10227,20 @@ function editTransaction(id) {
   const tx = state.transactions.find(t => t.id === id);
   if (!tx) return;
   
-  document.getElementById('modal-transaction-id').value = tx.id;
-  document.getElementById('modal-transaction-title').textContent = tx.relatedId ? 'Edit Linked Transaction' : 'Edit Transaction';
-  document.getElementById('modal-transaction-desc').value = tx.description;
-  document.getElementById('modal-transaction-amount').value = tx.amount;
-  document.getElementById('modal-transaction-type').value = tx.type;
+  setElVal('modal-transaction-id', tx.id);
+  setElText('modal-transaction-title', tx.relatedId ? 'Edit Linked Transaction' : 'Edit Transaction');
+  setElVal('modal-transaction-desc', tx.description);
+  setElVal('modal-transaction-amount', tx.amount);
+  setElVal('modal-transaction-type', tx.type);
   
   const typeSelect = document.getElementById('modal-transaction-type');
   typeSelect.dispatchEvent(new Event('change'));
   
-  document.getElementById('modal-transaction-category').value = tx.category;
-  document.getElementById('modal-transaction-date').value = tx.date;
-  document.getElementById('modal-transaction-method').value = tx.paymentMethod || 'Bank Transfer';
-  document.getElementById('modal-transaction-ref').value = tx.reference || '';
-  document.getElementById('modal-transaction-status').value = tx.status || 'Completed';
+  setElVal('modal-transaction-category', tx.category);
+  setElVal('modal-transaction-date', tx.date);
+  setElVal('modal-transaction-method', tx.paymentMethod || 'Bank Transfer');
+  setElVal('modal-transaction-ref', tx.reference || '');
+  setElVal('modal-transaction-status', tx.status || 'Completed');
   
   openModal('modal-transaction');
 }
@@ -10577,21 +10588,21 @@ function openLeadDetails(leadId) {
   if (!l) return;
   currentActiveLeadId = leadId;
 
-  document.getElementById('lead-details-name').textContent = l.name || 'N/A';
-  document.getElementById('lead-details-company').textContent = l.company || 'N/A';
-  document.getElementById('lead-details-email').textContent = l.email || 'N/A';
-  document.getElementById('lead-details-phone').textContent = l.phone || 'N/A';
-  document.getElementById('lead-details-whatsapp').textContent = l.whatsapp || 'N/A';
-  document.getElementById('lead-details-contact-method').textContent = l.preferredContact || 'N/A';
-  document.getElementById('lead-details-business-type').textContent = l.businessType || 'N/A';
-  document.getElementById('lead-details-service').textContent = l.serviceInterested || 'N/A';
-  document.getElementById('lead-details-budget').textContent = l.budget || 'N/A';
+  setElText('lead-details-name', l.name || 'N/A');
+  setElText('lead-details-company', l.company || 'N/A');
+  setElText('lead-details-email', l.email || 'N/A');
+  setElText('lead-details-phone', l.phone || 'N/A');
+  setElText('lead-details-whatsapp', l.whatsapp || 'N/A');
+  setElText('lead-details-contact-method', l.preferredContact || 'N/A');
+  setElText('lead-details-business-type', l.businessType || 'N/A');
+  setElText('lead-details-service', l.serviceInterested || 'N/A');
+  setElText('lead-details-budget', l.budget || 'N/A');
   
   const dateStr = l.createdAt ? new Date(l.createdAt).toLocaleString() : 'N/A';
-  document.getElementById('lead-details-source-date').textContent = `${l.source || 'Website'} / ${dateStr}`;
-  document.getElementById('lead-details-message').textContent = l.message || 'No message provided.';
+  setElText('lead-details-source-date', `${l.source || 'Website'} / ${dateStr}`);
+  setElText('lead-details-message', l.message || 'No message provided.');
   
-  document.getElementById('lead-details-status-select').value = l.status || 'New Website Lead';
+  setElVal('lead-details-status-select', l.status || 'New Website Lead');
 
   // Attach convert button click
   document.getElementById('lead-details-convert-btn').onclick = () => {
