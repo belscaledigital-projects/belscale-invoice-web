@@ -142,7 +142,6 @@ async function supabaseFetch(path, options = {}) {
 // Global state holding all business records
 let state = {
   clients: [],
-  leads: [],
   websiteEnquiries: [],
   api_keys: [],
   api_keys: [],
@@ -313,7 +312,6 @@ function loadState() {
       if (!state.pendingExpenses) state.pendingExpenses = [];
       if (!state.workLogs) state.workLogs = [];
       if (!state.transactions) state.transactions = [];
-      if (!state.leads) state.leads = [];
       const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
       
@@ -389,8 +387,6 @@ function seedDummyData() {
   ];
   state.workLogs = [];
   state.transactions = [];
-  state.leads = [];
-  state.api_keys = [];
   state.api_keys = [];
   // settings are loaded from default state
   saveState();
@@ -1215,9 +1211,7 @@ function refreshCurrentPane() {
     case 'clients':
       renderClients();
       break;
-    case 'leads':
-      renderLeads();
-      break;
+
     case 'items':
       renderItems();
       break;
@@ -9524,55 +9518,6 @@ async function pullStateFromSupabase() {
         state.websiteEnquiries = [];
       }
     }
-    // The 'leads' table was removed, so we build state.leads directly from clients
-    // A client is considered a lead if their package_tier is 'None' or empty.
-    if (Array.isArray(state.clients)) {
-      state.leads = state.clients
-        .filter(c => !c.packageTier || c.packageTier === 'None' || c.packageTier === '')
-        .map(c => {
-          let leadData = {
-            status: 'New Website Lead',
-            whatsapp: '',
-            businessType: '',
-            serviceInterested: 'General Enquiry',
-            budget: '',
-            preferredContact: '',
-            source: 'System'
-          };
-          const match = (c.notes || '').match(/<!--LEAD_DATA:(.*?)-->/);
-          if (match) {
-            try {
-              leadData = { ...leadData, ...JSON.parse(match[1]) };
-            } catch(e) {}
-          }
-          return {
-            id: c.id,
-            clientId: c.id,
-            name: c.name,
-            company: c.company || '',
-            email: c.email || '',
-            phone: c.phone || '',
-            message: c.notes ? c.notes.replace(/<!--LEAD_DATA:.*?-->/g, '').trim() : '',
-            createdAt: c.createdAt || new Date().toISOString(),
-            ...leadData
-          };
-        });
-    } else {
-      state.leads = [];
-    }
-
-    // Check for new website leads to show toast notifications
-    if (Array.isArray(state.leads)) {
-      const notifiedLeads = JSON.parse(localStorage.getItem('nexus_notified_leads') || '[]');
-      const newWebLeads = state.leads.filter(l => l.status === 'New Website Lead' && !notifiedLeads.includes(l.id));
-      if (newWebLeads.length > 0) {
-        newWebLeads.forEach(l => {
-          showToast(`<strong>New Website Lead</strong><br>A new enquiry has been received from the official Novarae Nexus website.`, 'info');
-          notifiedLeads.push(l.id);
-        });
-        localStorage.setItem('nexus_notified_leads', JSON.stringify(notifiedLeads));
-      }
-    }
 
     // Backfill any missing transactions and recalculate balance
     generateMissingTransactions();
@@ -10481,303 +10426,7 @@ function initStatementFilters() {
 }
 
 // ==========================================
-// CRM LEADS CONTROLLER & MAPPERS
-// ==========================================
 
-const mapLeadToDB = (l, userId) => ({
-  id: l.id,
-  user_id: userId,
-  client_id: l.clientId || null,
-  name: l.name || '',
-  company: l.company || '',
-  email: l.email || '',
-  phone: l.phone || '',
-  whatsapp: l.whatsapp || '',
-  business_type: l.businessType || '',
-  service_interested: l.serviceInterested || '',
-  budget: l.budget || '',
-  preferred_contact: l.preferredContact || '',
-  message: l.message || '',
-  source: l.source || 'Official Website',
-  status: l.status || 'New Website Lead'
-});
-
-const mapLeadFromDB = (row) => ({
-  id: row.id,
-  clientId: row.client_id || '',
-  name: row.name,
-  company: row.company || '',
-  email: row.email || '',
-  phone: row.phone || '',
-  whatsapp: row.whatsapp || '',
-  businessType: row.business_type || '',
-  serviceInterested: row.service_interested || '',
-  budget: row.budget || '',
-  preferredContact: row.preferred_contact || '',
-  message: row.message || '',
-  source: row.source || 'Official Website',
-  status: row.status || 'New Website Lead',
-  createdAt: row.created_at
-});
-
-function renderLeads() {
-  const searchInput = document.getElementById('lead-search');
-  const filterStatusSelect = document.getElementById('lead-filter-status');
-  const search = searchInput ? searchInput.value.toLowerCase() : '';
-  const filterStatus = filterStatusSelect ? filterStatusSelect.value : 'all';
-  const tbody = document.getElementById('leads-list-body');
-  if (!tbody) return;
-  tbody.innerHTML = '';
-
-  if (!state.leads) state.leads = [];
-
-  const filtered = state.leads.filter(l => {
-    const matchesSearch = (l.name && l.name.toLowerCase().includes(search)) || 
-                          (l.company && l.company.toLowerCase().includes(search)) ||
-                          (l.email && l.email.toLowerCase().includes(search)) ||
-                          (l.serviceInterested && l.serviceInterested.toLowerCase().includes(search));
-                          
-    const matchesStatus = filterStatus === 'all' || l.status === filterStatus;
-    
-    return matchesSearch && matchesStatus;
-  });
-
-  if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">No leads found.</td></tr>`;
-    return;
-  }
-
-  filtered.forEach(l => {
-    const tr = document.createElement('tr');
-    
-    // Status Badge class
-    let badgeClass = 'badge-unpaid';
-    if (l.status === 'Converted') badgeClass = 'badge-paid';
-    else if (l.status === 'Lost') badgeClass = 'badge-overdue';
-    else if (l.status === 'Contacted') badgeClass = 'badge-draft';
-    
-    const dateStr = l.createdAt ? new Date(l.createdAt).toLocaleDateString() : 'N/A';
-    
-    tr.innerHTML = `
-      <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="openLeadDetails('${l.id}')">${escapeHtml(l.name)}</td>
-      <td>
-        <div style="font-size: 13px;">${escapeHtml(l.email || 'No Email')}</div>
-        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(l.phone || 'No Phone')}</div>
-      </td>
-      <td>
-        <div style="font-weight: 500;">${escapeHtml(l.serviceInterested || 'N/A')}</div>
-        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(l.company || 'Personal')} (${escapeHtml(l.businessType || 'N/A')})</div>
-      </td>
-      <td style="font-weight: 600; color: var(--success);">${escapeHtml(l.budget || 'N/A')}</td>
-      <td>
-        <div>${escapeHtml(l.source || 'Website')}</div>
-        <div style="font-size: 11px; color: var(--text-muted);">${dateStr}</div>
-      </td>
-      <td><span class="badge ${badgeClass}">${escapeHtml(l.status)}</span></td>
-      <td style="text-align: right;">
-        <button class="btn btn-secondary btn-sm" onclick="openLeadDetails('${l.id}')" title="View details"><i class="fa-solid fa-eye"></i></button>
-        <button class="btn btn-primary btn-sm" onclick="openLeadConvert('${l.id}')" title="Convert Lead"><i class="fa-solid fa-shuffle"></i></button>
-        <button class="btn btn-danger btn-sm" onclick="deleteLead('${l.id}')" title="Delete Lead"><i class="fa-solid fa-trash"></i></button>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
-}
-
-let currentActiveLeadId = null;
-
-function openLeadDetails(leadId) {
-  const l = state.leads.find(x => x.id === leadId);
-  if (!l) return;
-  currentActiveLeadId = leadId;
-
-  setElText('lead-details-name', l.name || 'N/A');
-  setElText('lead-details-company', l.company || 'N/A');
-  setElText('lead-details-email', l.email || 'N/A');
-  setElText('lead-details-phone', l.phone || 'N/A');
-  setElText('lead-details-whatsapp', l.whatsapp || 'N/A');
-  setElText('lead-details-contact-method', l.preferredContact || 'N/A');
-  setElText('lead-details-business-type', l.businessType || 'N/A');
-  setElText('lead-details-service', l.serviceInterested || 'N/A');
-  setElText('lead-details-budget', l.budget || 'N/A');
-  
-  const dateStr = l.createdAt ? new Date(l.createdAt).toLocaleString() : 'N/A';
-  setElText('lead-details-source-date', `${l.source || 'Website'} / ${dateStr}`);
-  setElText('lead-details-message', l.message || 'No message provided.');
-  
-  setElVal('lead-details-status-select', l.status || 'New Website Lead');
-
-  // Attach convert button click
-  document.getElementById('lead-details-convert-btn').onclick = () => {
-    closeModal('modal-lead-details');
-    openLeadConvert(leadId);
-  };
-
-  openModal('modal-lead-details');
-}
-
-function updateLeadStatus(leadId, newStatus) {
-  const lIdx = state.leads.findIndex(x => x.id === leadId);
-  const cIdx = state.clients.findIndex(x => x.id === leadId);
-  if (lIdx !== -1 && cIdx !== -1) {
-    state.leads[lIdx].status = newStatus;
-    
-    // Update the underlying client notes to persist this status
-    let c = state.clients[cIdx];
-    let baseNotes = (c.notes || '').replace(/<!--LEAD_DATA:.*?-->/g, '').trim();
-    let leadData = state.leads[lIdx];
-    const meta = {
-      status: newStatus,
-      whatsapp: leadData.whatsapp || '',
-      businessType: leadData.businessType || '',
-      serviceInterested: leadData.serviceInterested || '',
-      budget: leadData.budget || '',
-      preferredContact: leadData.preferredContact || '',
-      source: leadData.source || 'Official Website'
-    };
-    c.notes = `${baseNotes}\n<!--LEAD_DATA:${JSON.stringify(meta)}-->`.trim();
-    
-    saveState();
-    let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
-    if (!dirtyTables.includes('clients')) dirtyTables.push('clients');
-    localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
-    
-    renderLeads();
-    showToast(`Lead status updated to ${newStatus}`);
-  }
-}
-
-function deleteLead(leadId) {
-  if (!confirm('Are you sure you want to delete this lead?')) return;
-  state.leads = state.leads.filter(x => x.id !== leadId);
-  state.clients = state.clients.filter(x => x.id !== leadId);
-  saveState();
-  
-  let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
-  if (!dirtyTables.includes('clients')) dirtyTables.push('clients');
-  localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
-  
-  renderLeads();
-  showToast('Lead deleted successfully.');
-}
-
-function openLeadConvert(leadId) {
-  const l = state.leads.find(x => x.id === leadId);
-  if (!l) return;
-  currentActiveLeadId = leadId;
-
-  // Setup buttons inside Convert modal
-  document.getElementById('lead-convert-proposal-btn').onclick = () => {
-    closeModal('modal-lead-convert');
-    convertLeadToProposal(l);
-  };
-
-  document.getElementById('lead-convert-invoice-btn').onclick = () => {
-    closeModal('modal-lead-convert');
-    convertLeadToInvoice(l);
-  };
-
-  document.getElementById('lead-convert-project-btn').onclick = () => {
-    closeModal('modal-lead-convert');
-    convertLeadToProject(l);
-  };
-
-  openModal('modal-lead-convert');
-}
-
-function convertLeadToProposal(l) {
-  switchView('proposals');
-  openProposalBuilder(null);
-
-  const clientSelect = document.getElementById('builder-proposal-client');
-  if (clientSelect) {
-    clientSelect.value = l.clientId || '';
-  }
-
-  const tbody = document.getElementById('proposal-builder-items-tbody');
-  if (tbody) {
-    tbody.innerHTML = '';
-    createBuilderRow('proposal-builder-items-tbody', {
-      itemId: 'custom',
-      name: l.serviceInterested || 'Service Enquiry',
-      desc: `Lead Details:\nBudget: ${l.budget || 'N/A'}\nEnquiry Message: ${l.message || ''}`,
-      qty: 1,
-      rate: 0,
-      tax: state.settings.defaultTaxRate || 10,
-      discount: 0
-    });
-  }
-
-  updateLeadStatus(l.id, 'Converted');
-}
-
-function convertLeadToInvoice(l) {
-  switchView('invoices');
-  openInvoiceBuilder(null);
-
-  const clientSelect = document.getElementById('builder-invoice-client');
-  if (clientSelect) {
-    clientSelect.value = l.clientId || '';
-  }
-
-  const tbody = document.getElementById('builder-items-tbody');
-  if (tbody) {
-    tbody.innerHTML = '';
-    createBuilderRow('builder-items-tbody', {
-      itemId: 'custom',
-      name: l.serviceInterested || 'Service Enquiry',
-      desc: `Lead Details:\nBudget: ${l.budget || 'N/A'}\nEnquiry Message: ${l.message || ''}`,
-      qty: 1,
-      rate: 0,
-      tax: state.settings.defaultTaxRate || 10,
-      discount: 0
-    });
-  }
-
-  updateLeadStatus(l.id, 'Converted');
-}
-
-function convertLeadToProject(l) {
-  switchView('commissions');
-  openWorkLogModal(null);
-  
-  const clientSelect = document.getElementById('modal-work-client');
-  if (clientSelect) {
-    clientSelect.value = l.clientId || '';
-  }
-  
-  const detailsInput = document.getElementById('modal-work-details');
-  if (detailsInput) {
-    detailsInput.value = `${l.serviceInterested || ''} - Lead Enquiry: ${l.message || ''}`.substring(0, 100);
-  }
-  
-  const earnedInput = document.getElementById('modal-work-earned');
-  if (earnedInput && l.budget) {
-    const budgetNum = parseFloat(l.budget.replace(/[^0-9.]/g, ''));
-    if (!isNaN(budgetNum)) {
-      earnedInput.value = budgetNum.toFixed(2);
-    }
-  }
-
-  updateLeadStatus(l.id, 'Converted');
-}
-
-function initLeadsFilters() {
-  const searchInput = document.getElementById('lead-search');
-  if (searchInput) searchInput.addEventListener('input', renderLeads);
-
-  const statusFilter = document.getElementById('lead-filter-status');
-  if (statusFilter) statusFilter.addEventListener('change', renderLeads);
-
-  const detailsStatusSelect = document.getElementById('lead-details-status-select');
-  if (detailsStatusSelect) {
-    detailsStatusSelect.addEventListener('change', () => {
-      if (currentActiveLeadId) {
-        updateLeadStatus(currentActiveLeadId, detailsStatusSelect.value);
-      }
-    });
-  }
-}
 
 function escapeHtml(str) {
   if (!str) return '';
