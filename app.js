@@ -10943,7 +10943,14 @@ document.addEventListener('DOMContentLoaded', () => {
             closeModal('modal-enquiry-details');
             showToast("Enquiry updated successfully.");
           } else {
-            throw new Error("Update returned 0 rows. Check RLS policies or if ID exists.");
+            console.error("--- UPDATE FAILED: 0 ROWS AFFECTED ---");
+            console.error("1. Enquiry ID:", e.id);
+            console.error("2. Generated SQL filter equivalent:", `UPDATE public.website_enquiries SET status = '${newStatus}' WHERE id = '${e.id}'`);
+            console.error("3. Supabase Response:", data);
+            console.error("4. Explanation: No row matched the query. This happens for one of two reasons:");
+            console.error("   a) The ID does not exist in the public.website_enquiries table.");
+            console.error("   b) Row Level Security (RLS) is enabled, but the authenticated user does not have permission to UPDATE this row. If the enquiry was submitted via the public API, its user_id might not match your current admin auth.uid().");
+            throw new Error("Update returned 0 rows. Check RLS policies or if ID exists (see console for details).");
           }
         } catch (err) {
           console.error(`[Enquiry Update] Supabase error:`, err);
