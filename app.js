@@ -1357,18 +1357,20 @@ function renderDashboard() {
   // Calculate Website Enquiries stats
   const enquiries = state.websiteEnquiries || [];
   let eTotal = enquiries.length;
-  let eNew = 0, eContacted = 0, eConverted = 0;
+  let eNew = 0, eContacted = 0, eConverted = 0, eLost = 0;
   
   enquiries.forEach(e => {
     if (e.status === 'New') eNew++;
     else if (e.status === 'Contacted') eContacted++;
     else if (e.status === 'Converted') eConverted++;
+    else if (e.status === 'Lost') eLost++;
   });
   
   setMetric('dashboard-metric-total-enquiries', eTotal);
   setMetric('dashboard-metric-new-enquiries', `${eNew} New`);
   setMetric('dashboard-metric-contacted-enquiries', `${eContacted} Contacted`);
   setMetric('dashboard-metric-converted-enquiries', `${eConverted} Converted`);
+  setMetric('dashboard-metric-lost-enquiries', `${eLost} Lost`);
 
   
   // 2. Render recent activities list
@@ -10836,6 +10838,7 @@ function renderWebsiteEnquiries() {
     else if (e.status === 'New') badgeClass = 'badge-unpaid';
     else if (e.status === 'Contacted') badgeClass = 'badge-draft';
     else if (e.status === 'Qualified') badgeClass = 'badge-pending';
+    else if (e.status === 'Lost') badgeClass = 'badge-cancelled';
     
     const dateStr = e.createdAt ? new Date(e.createdAt).toLocaleString() : 'N/A';
     
@@ -10855,7 +10858,6 @@ function renderWebsiteEnquiries() {
       <td><span class="badge ${badgeClass}">${escapeHtml(e.status)}</span></td>
       <td style="text-align: right;">
         <button class="btn btn-secondary btn-sm" onclick="openEnquiryDetails('${e.id}')" title="View details"><i class="fa-solid fa-eye"></i></button>
-        <button class="btn btn-primary btn-sm" onclick="openEnquiryConvert('${e.id}')" title="Convert to Client" ${e.status === 'Converted' ? 'disabled' : ''}><i class="fa-solid fa-bolt"></i></button>
         <button class="btn btn-danger btn-sm" onclick="deleteEnquiry('${e.id}')" title="Delete"><i class="fa-solid fa-trash"></i></button>
       </td>
     `;
@@ -10892,39 +10894,24 @@ function openEnquiryDetails(id) {
   setElText('enquiry-details-contact', e.preferredContactMethod || 'N/A');
   setElText('enquiry-details-message', e.message || 'No message provided.');
   
-  setElVal('enquiry-details-notes', e.notes || '');
   setElVal('enquiry-details-status-select', e.status || 'New');
-
-  const convertBtn = document.getElementById('enquiry-details-convert-btn');
-  if (convertBtn) {
-    if (e.status === 'Converted') {
-      convertBtn.style.display = 'none';
-    } else {
-      convertBtn.style.display = 'block';
-      convertBtn.onclick = () => {
-        closeModal('modal-enquiry-details');
-        openEnquiryConvert(id);
-      };
-    }
-  }
 
   openModal('modal-enquiry-details');
 }
 
-// Event listener for Enquiry Notes & Status Save
+// Event listener for Enquiry Status Save
 document.addEventListener('DOMContentLoaded', () => {
-  const saveNotesBtn = document.getElementById('enquiry-details-save-notes-btn');
-  if (saveNotesBtn) {
-    saveNotesBtn.addEventListener('click', () => {
+  const saveStatusBtn = document.getElementById('enquiry-details-save-status-btn');
+  if (saveStatusBtn) {
+    saveStatusBtn.addEventListener('click', () => {
       if (!currentActiveEnquiryId) return;
       const e = state.websiteEnquiries.find(x => x.id === currentActiveEnquiryId);
       if (e) {
-        e.notes = document.getElementById('enquiry-details-notes').value;
         e.status = document.getElementById('enquiry-details-status-select').value;
         e.updatedAt = new Date().toISOString();
         saveState();
         renderWebsiteEnquiries();
-        updateDashboardStats();
+        renderDashboard();
         closeModal('modal-enquiry-details');
         showToast("Enquiry updated successfully.");
       }
@@ -10948,6 +10935,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
   }
+});
   
 function exportToCSV(dataArray, filename) {
   if (!dataArray || dataArray.length === 0) {
@@ -11025,113 +11013,6 @@ function exportToExcel(dataArray, filename) {
   document.body.removeChild(link);
 }
 
-  const btnJustClient = document.getElementById('enquiry-convert-client-btn');
-  const btnProposal = document.getElementById('enquiry-convert-proposal-btn');
-  const btnInvoice = document.getElementById('enquiry-convert-invoice-btn');
-  
-  if (btnJustClient) {
-    btnJustClient.addEventListener('click', () => {
-      convertEnquiryToClient(currentActiveEnquiryId);
-      closeModal('modal-enquiry-convert');
-    });
-  }
-  if (btnProposal) {
-    btnProposal.addEventListener('click', () => {
-      const clientId = convertEnquiryToClient(currentActiveEnquiryId);
-      closeModal('modal-enquiry-convert');
-      if (clientId) {
-        setTimeout(() => { openProposalBuilderForClient(clientId); }, 300);
-      }
-    });
-  }
-  if (btnInvoice) {
-    btnInvoice.addEventListener('click', () => {
-      const clientId = convertEnquiryToClient(currentActiveEnquiryId);
-      closeModal('modal-enquiry-convert');
-      if (clientId) {
-        setTimeout(() => { openInvoiceBuilderForClient(clientId); }, 300);
-      }
-    });
-  }
-});
-
-function openEnquiryConvert(id) {
-  const e = state.websiteEnquiries.find(x => x.id === id);
-  if (!e) return;
-  if (e.status === 'Converted') {
-    showToast("This enquiry has already been converted.");
-    return;
-  }
-  currentActiveEnquiryId = id;
-  openModal('modal-enquiry-convert');
-}
-
-function convertEnquiryToClient(id) {
-  const e = state.websiteEnquiries.find(x => x.id === id);
-  if (!e) return null;
-  
-  if(!state.clients) state.clients = [];
-  
-  let targetClient = state.clients.find(c => c.email && c.email.toLowerCase() === (e.email || '').toLowerCase());
-  let newClientId;
-  
-  const leadData = {
-    serviceInterested: e.serviceInterested,
-    budget: e.budget,
-    businessType: e.businessType,
-    preferredContact: e.preferredContactMethod,
-    whatsapp: e.whatsapp,
-    message: e.message,
-    source: e.source,
-    status: 'New Website Lead'
-  };
-  
-  if (targetClient) {
-    newClientId = targetClient.id;
-    let parsedNotes = targetClient.notes || '';
-    if (!parsedNotes.includes('<!--PACKAGE:None-->')) {
-      parsedNotes += '\n<!--PACKAGE:None-->';
-    }
-    parsedNotes += `\n<!--LEAD_DATA:${JSON.stringify(leadData)}-->`;
-    targetClient.notes = parsedNotes;
-  } else {
-    newClientId = 'c-' + Math.random().toString(36).substr(2, 9);
-    let parsedNotes = e.notes || '';
-    if (!parsedNotes.includes('<!--PACKAGE:None-->')) {
-      parsedNotes += '\n<!--PACKAGE:None-->';
-    }
-    parsedNotes += `\n<!--LEAD_DATA:${JSON.stringify(leadData)}-->`;
-    
-    targetClient = {
-      id: newClientId,
-      clientNumber: e.enquiryNumber || ('C-' + Math.floor(1000 + Math.random() * 9000)),
-      companyName: e.companyName || '',
-      contactPerson: e.fullName || '',
-      email: e.email || '',
-      phone: e.phone || '',
-      address: '',
-      taxId: '',
-      packageTier: 'None',
-      notes: parsedNotes,
-      createdAt: new Date().toISOString()
-    };
-    state.clients.push(targetClient);
-  }
-  
-  e.status = 'Converted';
-  e.updatedAt = new Date().toISOString();
-  
-  addActivity(`Converted website enquiry ${e.enquiryNumber || e.id.substring(0,8)} to Client`);
-  
-  saveState();
-  renderClients();
-  renderWebsiteEnquiries();
-  updateDashboardStats();
-  
-  showToast("Enquiry successfully converted to Client.");
-  return newClientId;
-}
-
 function deleteEnquiry(id) {
   if (!confirm("Are you sure you want to delete this enquiry?")) return;
   const idx = state.websiteEnquiries.findIndex(e => e.id === id);
@@ -11140,7 +11021,7 @@ function deleteEnquiry(id) {
     addActivity('Deleted Website Enquiry');
     saveState();
     renderWebsiteEnquiries();
-    updateDashboardStats();
+    renderDashboard();
     showToast("Enquiry deleted.");
   }
 }
