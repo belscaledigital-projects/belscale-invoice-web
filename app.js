@@ -5113,7 +5113,7 @@ function previewInvoice(invoiceId, showModal = true) {
         <thead>
           <tr>
             <th style="width: 5%;">#</th>
-            <th style="width: 45%;">Service Line Details</th>
+            <th style="width: 40%;">Service Line Details</th>
             <th style="width: 8%;" class="right">Qty</th>
             <th style="width: 12%;" class="right">Rate</th>
             <th style="width: 10%;" class="right">Discount</th>
@@ -5252,7 +5252,7 @@ function previewProposal(proposalId, showModal = true) {
         <thead>
           <tr>
             <th style="width: 5%;">#</th>
-            <th style="width: 45%;">Project Scope & deliverables</th>
+            <th style="width: 40%;">Project Scope & deliverables</th>
             <th style="width: 8%;" class="right">Qty</th>
             <th style="width: 12%;" class="right">Rate</th>
             <th style="width: 10%;" class="right">Discount</th>

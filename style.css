@@ -732,6 +732,7 @@ input[type="file"].form-input::file-selector-button:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 /* Row 2 Layout */
@@ -747,6 +748,7 @@ input[type="file"].form-input::file-selector-button:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .builder-item-row-total {
@@ -1332,6 +1334,7 @@ input[type="file"].form-input::file-selector-button:hover {
   width: 100%;
   border-collapse: collapse;
   margin-bottom: 30px;
+  table-layout: fixed;
 }
 
 .doc-items-table th {
@@ -1349,6 +1352,9 @@ input[type="file"].form-input::file-selector-button:hover {
   padding: 12px;
   font-size: 13px;
   border-bottom: 1px solid #e1e1e1;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .doc-items-table th.right, .doc-items-table td.right {
