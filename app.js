@@ -10705,14 +10705,27 @@ function exportToExcel(dataArray, filename) {
   document.body.removeChild(link);
 }
 
-function deleteEnquiry(id) {
+async function deleteEnquiry(id) {
   if (!confirm("Are you sure you want to delete this enquiry?")) return;
-  const idx = state.websiteEnquiries.findIndex(e => e.id === id);
-  if (idx > -1) {
-    state.websiteEnquiries.splice(idx, 1);
-    saveState();
-    renderWebsiteEnquiries();
-    renderDashboard();
-    showToast("Enquiry deleted.");
+  try {
+    const res = await supabaseFetch(`/rest/v1/website_enquiries?id=eq.${id}`, {
+      method: 'DELETE'
+    });
+    
+    if (!res.ok) {
+      throw new Error(`Failed to delete from database. Status: ${res.status}`);
+    }
+    
+    const idx = state.websiteEnquiries.findIndex(e => e.id === id);
+    if (idx > -1) {
+      state.websiteEnquiries.splice(idx, 1);
+      saveState();
+      renderWebsiteEnquiries();
+      renderDashboard();
+      showToast("Enquiry deleted.");
+    }
+  } catch (err) {
+    console.error("Error deleting enquiry:", err);
+    showToast("Error deleting enquiry: " + err.message, "error");
   }
 }
