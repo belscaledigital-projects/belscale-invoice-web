@@ -178,7 +178,7 @@ module.exports = async (req, res) => {
     `;
 
     const mailOptions = {
-      from: \`"\${senderName}" <\${fromAddress}>\`,
+      from: `"${senderName}" <${fromAddress}>`,
       to: to,
       subject: subject,
       text: body,
@@ -192,6 +192,6 @@ module.exports = async (req, res) => {
     return res.status(200).json({ status: 'success', message: 'Email sent successfully!' });
   } catch (error) {
     console.error('Nodemailer error:', error);
-    return res.status(500).json({ error: \`SMTP Dispatch Error: \${error.message}\` });
+    return res.status(500).json({ error: `SMTP Dispatch Error: ${error.message}` });
   }
 };

@@ -21,11 +21,14 @@ module.exports = async (req, res) => {
 
   try {
     // 1. Authenticate Request using shared middleware
-    const isAuthenticated = await authenticateRequest(req, res);
-    if (!isAuthenticated) {
+    const authResult = await authenticateRequest(req, res);
+    if (!authResult) {
       // The middleware already sent the 401 response, so we just abort here.
       return;
     }
+
+    // Extract dynamic user ID if API key was used
+    let dynamicUserId = (typeof authResult === 'string') ? authResult : null;
 
     // 2. Parse and Validate Input Fields
     console.log("Incoming Enquiry Payload:", req.body);
@@ -51,8 +54,8 @@ module.exports = async (req, res) => {
       return res.status(400).json({ success: false, message: 'At least one contact method (email or phone) is required.' });
     }
 
-    // Resolve Admin User ID explicitly to novaraenexus@gmail.com
-    let userId = process.env.ADMIN_USER_ID;
+    // Resolve user ID: Prefer dynamic API key owner, then fallback to env, then fallback to novaraenexus@gmail.com
+    let userId = dynamicUserId || process.env.ADMIN_USER_ID;
     if (!userId) {
       const profiles = await supabaseFetch('/rest/v1/profiles?email=eq.novaraenexus@gmail.com&select=id&limit=1');
       if (profiles && profiles.length > 0) {

@@ -58,20 +58,37 @@ async function authenticateRequest(req, res) {
       return false;
     }
 
-    if (!configuredKey) {
-      console.error('Authentication failed: CRM_API_KEY environment variable is undefined.');
-      res.status(500).json({ success: false, message: 'Internal Server Error: CRM_API_KEY is not configured on the server.' });
-      return false;
+    // Check dynamic api_keys table first
+    const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=id,user_id,api_key&limit=1`);
+    
+    if (apiKeysCheck && apiKeysCheck.length > 0) {
+      const matchedKey = apiKeysCheck[0];
+      console.log(`Authentication successful via dynamic API key for user: ${matchedKey.user_id}`);
+      
+      // Fire-and-forget update last_used_at
+      supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ last_used_at: new Date().toISOString() })
+      }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
+      
+      return matchedKey.user_id;
     }
 
-    if (token !== configuredKey) {
-      console.log('Authentication failed: Provided API key does not match CRM_API_KEY.');
+    // Fallback to legacy environment variable if API key wasn't in DB
+    if (!configuredKey) {
+      console.error('Authentication failed: CRM_API_KEY environment variable is undefined and token not found in database.');
       res.status(401).json({ success: false, message: 'Unauthorized: Invalid API key.' });
       return false;
     }
 
-    // Success
-    console.log('Authentication successful.');
+    if (token !== configuredKey) {
+      console.log('Authentication failed: Provided API key does not match CRM_API_KEY or dynamic keys.');
+      res.status(401).json({ success: false, message: 'Unauthorized: Invalid API key.' });
+      return false;
+    }
+
+    // Success with legacy fallback
+    console.log('Authentication successful via legacy fallback key.');
     return true;
     
   } catch (e) {
