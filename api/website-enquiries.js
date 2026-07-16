@@ -27,8 +27,8 @@ module.exports = async (req, res) => {
       return;
     }
 
-    // Extract dynamic user ID if API key was used
-    let dynamicUserId = (typeof authResult === 'string') ? authResult : null;
+    // Extract dynamic account ID if API key was used
+    let dynamicAccountId = (typeof authResult === 'string') ? authResult : null;
 
     // 2. Parse and Validate Input Fields
     console.log("Incoming Enquiry Payload:", req.body);
@@ -54,17 +54,17 @@ module.exports = async (req, res) => {
       return res.status(400).json({ success: false, message: 'At least one contact method (email or phone) is required.' });
     }
 
-    // Resolve user ID: Prefer dynamic API key owner, then fallback to env, then fallback to novaraenexus@gmail.com
-    let userId = dynamicUserId || process.env.ADMIN_USER_ID;
-    if (!userId) {
-      const profiles = await supabaseFetch('/rest/v1/profiles?email=eq.novaraenexus@gmail.com&select=id&limit=1');
+    // Resolve account ID: Prefer dynamic API key owner, then fallback to env, then fallback to novaraenexus@gmail.com
+    let accountId = dynamicAccountId || process.env.ADMIN_USER_ID || process.env.ACCOUNT_ID;
+    if (!accountId) {
+      const profiles = await supabaseFetch('/rest/v1/profiles?email=eq.novaraenexus@gmail.com&select=id,account_id&limit=1');
       if (profiles && profiles.length > 0) {
-        userId = profiles[0].id;
+        accountId = profiles[0].account_id || profiles[0].id;
       }
     }
     
-    if (!userId) {
-      throw new Error('No administrator user profile found in database.');
+    if (!accountId) {
+      throw new Error('No administrator account profile found in database.');
     }
 
     // 3. Create Website Enquiry
@@ -72,7 +72,7 @@ module.exports = async (req, res) => {
     const enquiryNumber = 'WE-' + Math.floor(1000 + Math.random() * 9000);
     const currentTime = new Date().toISOString();
 
-    console.log(`[API] Attempting to insert website enquiry into Supabase (user_id: ${userId}, email: ${email})`);
+    console.log(`[API] Attempting to insert website enquiry into Supabase (account_id: ${accountId}, email: ${email})`);
 
     let insertedRow = null;
     try {
@@ -83,7 +83,7 @@ module.exports = async (req, res) => {
         },
         body: JSON.stringify({
           id: enquiryId,
-          user_id: userId,
+          account_id: accountId,
           enquiry_number: enquiryNumber,
           full_name: name,
           company_name: company || '',
@@ -119,7 +119,7 @@ module.exports = async (req, res) => {
         method: 'POST',
         body: JSON.stringify({
           id: activityId,
-          user_id: userId,
+          account_id: accountId,
           type: 'client',
           text: activityText,
           time: currentTime.replace('T', ' ').substring(0, 16)

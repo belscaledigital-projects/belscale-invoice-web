@@ -59,11 +59,13 @@ async function authenticateRequest(req, res) {
     }
 
     // Check dynamic api_keys table first
-    const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=id,user_id,api_key&limit=1`);
+    console.log(`[Auth] Checking dynamic api_keys table for token...`);
+    const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=*&limit=1`);
     
     if (apiKeysCheck && apiKeysCheck.length > 0) {
       const matchedKey = apiKeysCheck[0];
-      console.log(`Authentication successful via dynamic API key for user: ${matchedKey.user_id}`);
+      const accountId = matchedKey.account_id || matchedKey.user_id;
+      console.log(`Authentication successful via dynamic API key for account/user: ${accountId}`);
       
       // Fire-and-forget update last_used_at
       supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
@@ -71,7 +73,7 @@ async function authenticateRequest(req, res) {
         body: JSON.stringify({ last_used_at: new Date().toISOString() })
       }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
       
-      return matchedKey.user_id;
+      return accountId;
     }
 
     // Fallback to legacy environment variable if API key wasn't in DB
@@ -92,8 +94,11 @@ async function authenticateRequest(req, res) {
     return true;
     
   } catch (e) {
-    console.error('Error during API authentication:', e.message);
-    res.status(500).json({ success: false, message: 'Internal Server Error during authentication.' });
+    console.error(`[Auth] Error during API authentication: ${e.message}`);
+    if (e.stack) {
+      console.error(e.stack);
+    }
+    res.status(500).json({ success: false, message: `Internal Server Error during authentication: ${e.message}` });
     return false;
   }
 }

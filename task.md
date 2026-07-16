@@ -1,0 +1,6 @@
+- [x] Update `index.html` to include the "Developer -> API Keys" menu and the `view-api-integrations` section.
+- [x] Add necessary styles to `style.css` for the Stripe-like integration cards.
+- [x] Update `app.js` to manage `state.api_keys` and implement `renderApiIntegrations()`.
+- [x] Update `app.js` global sync architecture to include the `api_keys` table.
+- [x] Refactor `api/enquiry.js` to validate requests against the `api_keys` table instead of the static environment variable.
+- [x] Test the UI and API integration.
