@@ -25,10 +25,7 @@ module.exports = async (req, res) => {
     if (!authResult) {
       // The middleware already sent the 401 response, so we just abort here.
       return;
-    }
 
-    // Extract dynamic account ID if API key was used
-    let dynamicAccountId = (typeof authResult === 'string') ? authResult : null;
 
     // 2. Parse and Validate Input Fields
     console.log("Incoming Enquiry Payload:", req.body);
@@ -54,17 +51,11 @@ module.exports = async (req, res) => {
       return res.status(400).json({ success: false, message: 'At least one contact method (email or phone) is required.' });
     }
 
-    // Resolve account ID: Prefer dynamic API key owner, then fallback to env, then fallback to novaraenexus@gmail.com
-    let accountId = dynamicAccountId || process.env.ADMIN_USER_ID || process.env.ACCOUNT_ID;
-    if (!accountId) {
-      const profiles = await supabaseFetch('/rest/v1/profiles?email=eq.novaraenexus@gmail.com&select=id,account_id&limit=1');
-      if (profiles && profiles.length > 0) {
-        accountId = profiles[0].account_id || profiles[0].id;
-      }
-    }
+    // Resolve account ID: Use existing configured account/workspace identification mechanism
+    let accountId = process.env.ACCOUNT_ID || process.env.ADMIN_USER_ID;
     
     if (!accountId) {
-      throw new Error('No administrator account profile found in database.');
+      throw new Error('No administrator account/workspace profile identifier found in server configuration (ACCOUNT_ID).');
     }
 
     // 3. Create Website Enquiry

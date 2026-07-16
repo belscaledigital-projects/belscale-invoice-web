@@ -58,43 +58,20 @@ async function authenticateRequest(req, res) {
       return false;
     }
 
-    // Check dynamic api_keys table first, wrapping in try/catch in case the table doesn't exist (PGRST205)
-    console.log(`[Auth] Checking dynamic api_keys table for token...`);
-    try {
-      const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=*&limit=1`);
-      
-      if (apiKeysCheck && apiKeysCheck.length > 0) {
-        const matchedKey = apiKeysCheck[0];
-        const accountId = matchedKey.account_id || matchedKey.user_id;
-        console.log(`Authentication successful via dynamic API key for account/user: ${accountId}`);
-        
-        // Fire-and-forget update last_used_at
-        supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ last_used_at: new Date().toISOString() })
-        }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
-        
-        return accountId;
-      }
-    } catch (dbError) {
-      console.warn(`[Auth] Dynamic API key check failed or table missing: ${dbError.message}. Proceeding to legacy fallback.`);
-    }
-
-    // Fallback to legacy environment variable if API key wasn't in DB
+    // Authenticate solely via environment variable CRM_API_KEY
     if (!configuredKey) {
-      console.error('Authentication failed: CRM_API_KEY environment variable is undefined and token not found in database.');
-      res.status(401).json({ success: false, message: 'Unauthorized: Invalid API key.' });
+      console.error('Authentication failed: CRM_API_KEY environment variable is undefined.');
+      res.status(401).json({ success: false, message: 'Unauthorized: Server configuration missing.' });
       return false;
     }
 
     if (token !== configuredKey) {
-      console.log('Authentication failed: Provided API key does not match CRM_API_KEY or dynamic keys.');
+      console.log('Authentication failed: Provided API key does not match CRM_API_KEY.');
       res.status(401).json({ success: false, message: 'Unauthorized: Invalid API key.' });
       return false;
     }
 
-    // Success with legacy fallback
-    console.log('Authentication successful via legacy fallback key.');
+    console.log('Authentication successful via configured CRM_API_KEY.');
     return true;
     
   } catch (e) {
