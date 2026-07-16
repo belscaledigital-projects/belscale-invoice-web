@@ -2,7 +2,7 @@ fetch('https://novaraenexus-invoice-web.vercel.app/api/enquiry', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',
-    'Authorization': 'Bearer nexus_enquiry_sec_key_2026_xyz'
+    'Authorization': 'Bearer nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
   },
   body: JSON.stringify({
     name: 'John Integration Tester',
