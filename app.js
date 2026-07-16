@@ -1058,9 +1058,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Fast polling for website enquiries to ensure they appear immediately
   setInterval(async () => {
-    if (currentUser) {
+    if (currentUser && !isSyncing && localStorage.getItem('nexus_needs_sync') !== 'true') {
       try {
-        const weRes = await supabaseFetch('/rest/v1/website_enquiries?select=*');
+        const weRes = await supabaseFetch(`/rest/v1/website_enquiries?user_id=eq.${currentUser.id}&select=*`);
         const weRows = await weRes.json();
         const newData = weRows.map(mapEnquiryFromDB);
         
@@ -8584,6 +8584,16 @@ function initAuth() {
             localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
             loadSupabaseSession();
             
+            // Full tenant isolation wipe before initializing new blank state
+            localStorage.removeItem('nexus_billing_state');
+            localStorage.removeItem('nexus_billing_activities');
+            localStorage.removeItem('nexus_dirty_tables');
+            localStorage.removeItem('nexus_change_count');
+            localStorage.removeItem('nexus_needs_sync');
+            localStorage.removeItem('nexus_last_sync_time');
+            activities = [];
+            dirtyTables = [];
+            
             // Seed a blank state locally first
             state = {
               clients: [],
@@ -8698,6 +8708,31 @@ function initAuth() {
         currentUser = null;
         localStorage.removeItem('nexus_supabase_session');
         localStorage.removeItem('nexus_current_user');
+        
+        // Full tenant isolation wipe
+        localStorage.removeItem('nexus_billing_state');
+        localStorage.removeItem('nexus_billing_activities');
+        localStorage.removeItem('nexus_dirty_tables');
+        localStorage.removeItem('nexus_change_count');
+        localStorage.removeItem('nexus_needs_sync');
+        localStorage.removeItem('nexus_last_sync_time');
+        
+        state = {
+          clients: [], websiteEnquiries: [], api_keys: [], items: [],
+          invoices: [], proposals: [], payments: [], staff: [], payroll: [],
+          calendarPosts: [], expenses: [], pendingExpenses: [], workLogs: [],
+          clientSocialAccounts: [], transactions: [],
+          settings: {
+            companyName: 'Novarae Nexus Agency', companyEmail: '', companyPhone: '', companyAddress: '',
+            companyTaxId: '', invoicePrefix: 'INV-', nextInvoiceNumber: 1001,
+            proposalPrefix: 'PROP-', nextProposalNumber: 501, defaultTaxRate: 10.0, defaultCurrency: 'AED',
+            emailTemplateInvoice: '', emailTemplateProposal: '', emailTemplateReminder: '',
+            smtp: { host: '', port: '', secure: 'false', senderName: '', user: '', pass: '', debug: 'false' },
+            reminders: { '0days': false, '3days': false, '7days': false }
+          }
+        };
+        activities = [];
+        dirtyTables = [];
         
         // Hide workspace, show login card
         setElStyle('app-workspace-layout', "display", 'none');
@@ -9500,9 +9535,7 @@ async function pullStateFromSupabase() {
 
     // Special handling for website_enquiries
     try {
-      // Intentionally NOT filtering by user_id to ensure we fetch all enquiries 
-      // (in case API assigned them to a different user/admin by mistake)
-      const weRes = await supabaseFetch(`/rest/v1/website_enquiries?select=*`);
+      const weRes = await supabaseFetch(`/rest/v1/website_enquiries?user_id=eq.${userId}&select=*`);
       const weRows = await weRes.json();
       
       console.log('[Data Fetch] website_enquiries query executed.');
