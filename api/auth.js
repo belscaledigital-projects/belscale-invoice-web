@@ -58,22 +58,26 @@ async function authenticateRequest(req, res) {
       return false;
     }
 
-    // Check dynamic api_keys table first
+    // Check dynamic api_keys table first, wrapping in try/catch in case the table doesn't exist (PGRST205)
     console.log(`[Auth] Checking dynamic api_keys table for token...`);
-    const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=*&limit=1`);
-    
-    if (apiKeysCheck && apiKeysCheck.length > 0) {
-      const matchedKey = apiKeysCheck[0];
-      const accountId = matchedKey.account_id || matchedKey.user_id;
-      console.log(`Authentication successful via dynamic API key for account/user: ${accountId}`);
+    try {
+      const apiKeysCheck = await supabaseFetch(`/rest/v1/api_keys?api_key=eq.${token}&status=eq.active&select=*&limit=1`);
       
-      // Fire-and-forget update last_used_at
-      supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ last_used_at: new Date().toISOString() })
-      }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
-      
-      return accountId;
+      if (apiKeysCheck && apiKeysCheck.length > 0) {
+        const matchedKey = apiKeysCheck[0];
+        const accountId = matchedKey.account_id || matchedKey.user_id;
+        console.log(`Authentication successful via dynamic API key for account/user: ${accountId}`);
+        
+        // Fire-and-forget update last_used_at
+        supabaseFetch(`/rest/v1/api_keys?id=eq.${matchedKey.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ last_used_at: new Date().toISOString() })
+        }).catch(e => console.error('Failed to update API key last_used_at:', e.message));
+        
+        return accountId;
+      }
+    } catch (dbError) {
+      console.warn(`[Auth] Dynamic API key check failed or table missing: ${dbError.message}. Proceeding to legacy fallback.`);
     }
 
     // Fallback to legacy environment variable if API key wasn't in DB
