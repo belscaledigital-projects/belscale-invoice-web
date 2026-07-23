@@ -122,6 +122,51 @@ module.exports = async (req, res) => {
       // We do not fail the request if activity logging fails
     }
     
+    // 5. Send Email Notification
+    if (process.env.SMTP_HOST && process.env.SMTP_USER) {
+      try {
+        const nodemailer = require('nodemailer');
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST,
+          port: parseInt(process.env.SMTP_PORT) || 587,
+          secure: process.env.SMTP_SECURE === 'true', // true for 465, false for other ports
+          auth: {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS,
+          },
+        });
+
+        const mailOptions = {
+          from: process.env.SMTP_FROM || process.env.SMTP_USER,
+          to: process.env.SMTP_TO || process.env.SMTP_USER,
+          subject: `New Website Enquiry: ${name} (${serviceInterested || 'N/A'})`,
+          html: `
+            <h2>New Website Enquiry Received</h2>
+            <p><strong>Name:</strong> ${name}</p>
+            <p><strong>Company:</strong> ${company || 'N/A'}</p>
+            <p><strong>Email:</strong> ${email || 'N/A'}</p>
+            <p><strong>Phone:</strong> ${phone || 'N/A'}</p>
+            <p><strong>Whatsapp:</strong> ${whatsapp || 'N/A'}</p>
+            <p><strong>Preferred Contact:</strong> ${preferredContact || 'N/A'}</p>
+            <p><strong>Business Type:</strong> ${businessType || 'N/A'}</p>
+            <p><strong>Budget:</strong> ${budget || 'N/A'}</p>
+            <p><strong>Service Interested:</strong> ${serviceInterested || 'N/A'}</p>
+            <p><strong>Source:</strong> ${source || 'Official Website'}</p>
+            <hr>
+            <h3>Message:</h3>
+            <p>${message ? message.replace(/\n/g, '<br>') : 'No message provided.'}</p>
+          `
+        };
+
+        await transporter.sendMail(mailOptions);
+        console.log(`[API] Email notification sent successfully.`);
+      } catch (emailError) {
+        console.error('[API] Failed to send email notification:', emailError.message);
+      }
+    } else {
+      console.log(`[API] Email notification skipped (SMTP credentials not configured).`);
+    }
+
     console.log(`[API] Sending success response to client.`);
     return res.status(200).json({ 
       success: true, 
