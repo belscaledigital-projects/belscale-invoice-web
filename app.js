@@ -7492,15 +7492,46 @@ function initForms() {
       if (response.ok) {
         showToast('SMTP Test successful! Check your inbox.');
       } else {
-        showToast(`SMTP Test failed: ${resData.error || response.statusText}`, 'error');
+        const errStr = resData.error || response.statusText;
+        showToast(`SMTP Test failed`, 'error');
+        alert(`SMTP Test Failed:\n\n${errStr}\n\nAction: Please update your SMTP Settings and try again.`);
       }
     } catch (err) {
-      showToast(`SMTP Connection error: ${err.message}`, 'error');
+      showToast(`SMTP Connection error`, 'error');
+      alert(`SMTP Connection error:\n\n${err.message}`);
     } finally {
       testBtn.disabled = false;
       testBtn.innerHTML = originalText;
     }
   });
+
+  // Reset SMTP Configuration
+  const resetSmtpBtn = document.getElementById('btn-reset-smtp');
+  if (resetSmtpBtn) {
+    resetSmtpBtn.addEventListener('click', () => {
+      if (confirm('Are you sure you want to completely reset the SMTP configuration? This will delete all saved credentials, clear all inputs, and reset the form to its default state. This action cannot be undone.')) {
+        
+        // 1. Reset State Object
+        if (!state.settings) state.settings = {};
+        state.settings.smtp = { host: '', port: '', secure: 'false', senderName: '', user: '', pass: '', debug: 'false' };
+        
+        // 2. Clear DOM inputs
+        document.getElementById('settings-smtp-host').value = '';
+        document.getElementById('settings-smtp-port').value = '';
+        document.getElementById('settings-smtp-secure').value = 'false';
+        document.getElementById('settings-smtp-sender-name').value = '';
+        document.getElementById('settings-smtp-user').value = '';
+        document.getElementById('settings-smtp-password').value = '';
+        document.getElementById('settings-smtp-from').value = '';
+        
+        // 3. Save to database / local storage
+        saveState();
+        
+        // 4. Show Confirmation
+        showToast('SMTP Configuration completely reset to default state.', 'success');
+      }
+    });
+  }
 
   // Attach search listeners
   document.getElementById('client-search').addEventListener('input', renderClients);

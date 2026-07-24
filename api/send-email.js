@@ -41,10 +41,15 @@ module.exports = async (req, res) => {
     }
 
     // 2. Configure SMTP Transporter
-    const secure = smtp.secure === true || smtp.secure === 'true' || smtp.port === 465 || smtp.port === '465';
+    const portNum = parseInt(smtp.port, 10);
+    // Secure should be true for 465 (Implicit SSL), false for 587/25 (STARTTLS)
+    let secure = smtp.secure === true || smtp.secure === 'true';
+    if (portNum === 465) secure = true;
+    if (portNum === 587 || portNum === 25) secure = false;
+
     const transporter = nodemailer.createTransport({
       host: smtp.host,
-      port: parseInt(smtp.port, 10),
+      port: portNum,
       secure: secure,
       auth: {
         user: smtp.user,
@@ -55,6 +60,26 @@ module.exports = async (req, res) => {
         rejectUnauthorized: false
       }
     });
+
+    // 2.5 Verify connection and credentials before sending
+    try {
+      await transporter.verify();
+    } catch (verifyError) {
+      console.error('SMTP Verification failed:', verifyError);
+      let errorMsg = verifyError.message;
+      if (verifyError.code === 'EAUTH') {
+        const isGmail = smtp.host.toLowerCase().includes('gmail.com');
+        errorMsg = 'Authentication Failed. Please check your SMTP username and password.';
+        if (isGmail) {
+          errorMsg += ' For Gmail, ensure you have 2-Step Verification enabled and are using a generated 16-character App Password (not your regular login password).';
+        }
+      } else if (verifyError.code === 'ECONNREFUSED' || verifyError.code === 'ETIMEDOUT') {
+        errorMsg = `Connection to SMTP server failed (Port ${portNum}). Please verify the Host and Port settings, and check your firewall/network.`;
+      } else if (verifyError.code === 'ESOCKET') {
+        errorMsg = 'Socket Error: Secure connection failed. If using Port 587, try setting Encryption to None/STARTTLS.';
+      }
+      return res.status(400).json({ error: errorMsg, details: verifyError.response || verifyError.code });
+    }
 
     // 3. Map Attachments if present
     const mailAttachments = [];
