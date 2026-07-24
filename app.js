@@ -7458,13 +7458,13 @@ function initForms() {
     testBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Testing...';
 
     const testSmtp = {
-      host: document.getElementById('settings-smtp-host').value,
-      port: document.getElementById('settings-smtp-port').value,
+      host: document.getElementById('settings-smtp-host').value.trim(),
+      port: document.getElementById('settings-smtp-port').value.trim(),
       secure: document.getElementById('settings-smtp-secure').value === 'true',
-      senderName: document.getElementById('settings-smtp-sender-name').value,
-      user: document.getElementById('settings-smtp-user').value,
-      pass: document.getElementById('settings-smtp-password').value,
-      from: document.getElementById('settings-smtp-from').value
+      senderName: document.getElementById('settings-smtp-sender-name').value.trim(),
+      user: document.getElementById('settings-smtp-user').value.trim(),
+      pass: document.getElementById('settings-smtp-password').value.trim(),
+      from: document.getElementById('settings-smtp-from').value.trim()
     };
 
     if (!testSmtp.host || !testSmtp.port || !testSmtp.user || !testSmtp.pass || !testSmtp.from) {

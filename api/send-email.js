@@ -30,45 +30,89 @@ module.exports = async (req, res) => {
       return;
     }
 
-    const { smtp, to, subject, body, attachments } = req.body;
+    const logStep = (phase, details = {}) => {
+      console.log(JSON.stringify({
+        timestamp: new Date().toISOString(),
+        phase,
+        ...details
+      }));
+    };
 
-    if (!smtp || !smtp.host || !smtp.port || !smtp.user || !smtp.pass) {
+    let { smtp, to, subject, body, attachments } = req.body;
+
+    // 1.5 Environment Variable Fallback
+    smtp = smtp || {};
+    const finalSmtp = {
+      host: smtp.host || process.env.SMTP_HOST,
+      port: smtp.port || process.env.SMTP_PORT,
+      user: smtp.user || process.env.SMTP_USER,
+      pass: smtp.pass || process.env.SMTP_PASS,
+      secure: smtp.secure !== undefined ? smtp.secure : (process.env.SMTP_SECURE === 'true'),
+      from: smtp.from || process.env.SMTP_FROM || smtp.user || process.env.SMTP_USER
+    };
+
+    if (!finalSmtp.host || !finalSmtp.port || !finalSmtp.user || !finalSmtp.pass) {
+      logStep('CONFIG_ERROR', { error: 'Missing configuration', config: { host: !!finalSmtp.host, port: !!finalSmtp.port, user: !!finalSmtp.user, pass: !!finalSmtp.pass } });
       return res.status(400).json({ error: 'Missing SMTP configuration settings.' });
     }
 
     if (!to || !subject || !body) {
+      logStep('VALIDATION_ERROR', { error: 'Missing required email fields' });
       return res.status(400).json({ error: 'Missing required email fields (to, subject, body).' });
     }
 
+    logStep('CONFIG_LOADED', { host: finalSmtp.host, port: finalSmtp.port });
+
     // 2. Configure SMTP Transporter
-    const portNum = parseInt(smtp.port, 10);
+    const portNum = parseInt(finalSmtp.port, 10);
     // Secure should be true for 465 (Implicit SSL), false for 587/25 (STARTTLS)
-    let secure = smtp.secure === true || smtp.secure === 'true';
+    let secure = finalSmtp.secure === true || finalSmtp.secure === 'true';
     if (portNum === 465) secure = true;
     if (portNum === 587 || portNum === 25) secure = false;
 
     const transporter = nodemailer.createTransport({
-      host: smtp.host,
+      host: finalSmtp.host,
       port: portNum,
       secure: secure,
       auth: {
-        user: smtp.user,
-        pass: smtp.pass
+        user: finalSmtp.user,
+        pass: finalSmtp.pass
       },
       tls: {
         // Do not fail on invalid certs
         rejectUnauthorized: false
-      }
+      },
+      logger: true, // Enable built-in nodemailer logger for debugging
+      debug: true // Include SMTP traffic in the logs
     });
+
+    logStep('TRANSPORT_CREATED', { secure, port: portNum });
+
+    // Helper for retry
+    const verifyWithRetry = async (retries = 1) => {
+      for (let attempt = 1; attempt <= retries + 1; attempt++) {
+        try {
+          logStep('VERIFY_ATTEMPT', { attempt });
+          await transporter.verify();
+          logStep('VERIFY_SUCCESS');
+          return;
+        } catch (error) {
+          logStep('VERIFY_FAILED', { attempt, errorCode: error.code, message: error.message, command: error.command, response: error.response });
+          if (attempt === retries + 1) {
+            throw error;
+          }
+          await new Promise(res => setTimeout(res, 1000)); // wait 1s before retry
+        }
+      }
+    };
 
     // 2.5 Verify connection and credentials before sending
     try {
-      await transporter.verify();
+      await verifyWithRetry(1);
     } catch (verifyError) {
-      console.error('SMTP Verification failed:', verifyError);
       let errorMsg = verifyError.message;
       if (verifyError.code === 'EAUTH') {
-        const isGmail = smtp.host.toLowerCase().includes('gmail.com');
+        const isGmail = finalSmtp.host.toLowerCase().includes('gmail.com');
         errorMsg = 'Authentication Failed. Please check your SMTP username and password.';
         if (isGmail) {
           errorMsg += ' For Gmail, ensure you have 2-Step Verification enabled and are using a generated 16-character App Password (not your regular login password).';
@@ -78,7 +122,11 @@ module.exports = async (req, res) => {
       } else if (verifyError.code === 'ESOCKET') {
         errorMsg = 'Socket Error: Secure connection failed. If using Port 587, try setting Encryption to None/STARTTLS.';
       }
-      return res.status(400).json({ error: errorMsg, details: verifyError.response || verifyError.code });
+      return res.status(400).json({ 
+        error: errorMsg, 
+        details: verifyError.response || verifyError.code,
+        rawError: { code: verifyError.code, command: verifyError.command, response: verifyError.response }
+      });
     }
 
     // 3. Map Attachments if present
@@ -102,7 +150,7 @@ module.exports = async (req, res) => {
 
     // 4. Setup Mail Options
     const senderName = 'Novarae Nexus';
-    const fromAddress = smtp.from || smtp.user;
+    const fromAddress = finalSmtp.from;
 
     // Attach official logo if present
     const logoPath = path.join(process.cwd(), 'Novarae Nexus with tagline wt bck.png');
@@ -211,12 +259,35 @@ module.exports = async (req, res) => {
       attachments: mailAttachments
     };
 
-    // 5. Send Email
-    await transporter.sendMail(mailOptions);
+    // 5. Send Email with Retry
+    const sendWithRetry = async (retries = 1) => {
+      for (let attempt = 1; attempt <= retries + 1; attempt++) {
+        try {
+          logStep('SEND_ATTEMPT', { attempt, to });
+          await transporter.sendMail(mailOptions);
+          logStep('SEND_SUCCESS');
+          return;
+        } catch (error) {
+          logStep('SEND_FAILED', { attempt, errorCode: error.code, message: error.message, command: error.command, response: error.response });
+          if (attempt === retries + 1) {
+            throw error;
+          }
+          await new Promise(res => setTimeout(res, 1000));
+        }
+      }
+    };
 
+    await sendWithRetry(1);
+
+    logStep('RESPONSE_OK', { status: 'success' });
     return res.status(200).json({ status: 'success', message: 'Email sent successfully!' });
   } catch (error) {
     console.error('Nodemailer error:', error);
-    return res.status(500).json({ error: `SMTP Dispatch Error: ${error.message}` });
+    // Determine if it was a configuration error that got bubbled, or a dispatch error
+    const statusCode = error.code === 'EAUTH' ? 401 : 500;
+    return res.status(statusCode).json({ 
+      error: `SMTP Error: ${error.message}`,
+      rawError: { code: error.code, command: error.command, response: error.response }
+    });
   }
 };
