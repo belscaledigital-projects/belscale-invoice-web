@@ -5091,20 +5091,20 @@ function previewInvoice(invoiceId, showModal = true) {
     <div class="doc-details-row">
       <div class="doc-from">
         <h4>From</h4>
-        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">${s.companyName}</div>
-        <div style="white-space: pre-line;">${s.companyAddress}</div>
+        <div style="font-weight: 700; font-size: 14px;">${s.companyName}</div>
+        <div style="white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;">${s.companyAddress}</div>
         ${s.companyTaxId ? `<div><strong>Tax ID:</strong> ${s.companyTaxId}</div>` : ''}
-        <div><strong>Email:</strong> ${s.companyEmail}</div>
+        <div style="word-break: break-word; overflow-wrap: anywhere;"><strong>Email:</strong> ${s.companyEmail}</div>
         <div><strong>Phone:</strong> ${s.companyPhone || ''}</div>
       </div>
       
       <div class="doc-bill-to">
         <h4>Bill To</h4>
-        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">${client.name}</div>
-        <div style="font-weight: 600; color: #4a4a4a; margin-bottom: 4px;">${client.company}</div>
-        <div style="white-space: pre-line;">${client.address || 'No address provided.'}</div>
+        <div style="font-weight: 700; font-size: 14px;">${client.name}</div>
+        <div style="font-weight: 600; color: #4a4a4a;">${client.company}</div>
+        <div style="white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;">${client.address || 'No address provided.'}</div>
         ${client.taxId ? `<div><strong>Client Tax ID:</strong> ${client.taxId}</div>` : ''}
-        <div><strong>Email:</strong> ${client.email}</div>
+        <div style="word-break: break-word; overflow-wrap: anywhere;"><strong>Email:</strong> ${client.email}</div>
       </div>
     </div>
     
@@ -5232,18 +5232,18 @@ function previewProposal(proposalId, showModal = true) {
     <div class="doc-details-row">
       <div class="doc-from">
         <h4>Prepared By</h4>
-        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">${s.companyName}</div>
-        <div style="white-space: pre-line;">${s.companyAddress}</div>
-        <div><strong>Email:</strong> ${s.companyEmail}</div>
+        <div style="font-weight: 700; font-size: 14px;">${s.companyName}</div>
+        <div style="white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;">${s.companyAddress}</div>
+        <div style="word-break: break-word; overflow-wrap: anywhere;"><strong>Email:</strong> ${s.companyEmail}</div>
         <div><strong>Phone:</strong> ${s.companyPhone || ''}</div>
       </div>
       
       <div class="doc-bill-to">
         <h4>Prepared For</h4>
-        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">${client.name}</div>
-        <div style="font-weight: 600; color: #4a4a4a; margin-bottom: 4px;">${client.company}</div>
-        <div style="white-space: pre-line;">${client.address || 'No address provided.'}</div>
-        <div><strong>Email:</strong> ${client.email}</div>
+        <div style="font-weight: 700; font-size: 14px;">${client.name}</div>
+        <div style="font-weight: 600; color: #4a4a4a;">${client.company}</div>
+        <div style="white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;">${client.address || 'No address provided.'}</div>
+        <div style="word-break: break-word; overflow-wrap: anywhere;"><strong>Email:</strong> ${client.email}</div>
       </div>
     </div>
     

@@ -1304,11 +1304,17 @@ input[type="file"].form-input::file-selector-button:hover {
   font-size: 13px;
 }
 
+.doc-bill-to, .doc-from {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .doc-bill-to h4, .doc-from h4 {
   font-size: 11px;
   text-transform: uppercase;
   color: #7a7a7a;
-  margin-bottom: 8px;
+  margin-bottom: 2px;
   letter-spacing: 0.05em;
   font-weight: 700;
 }
