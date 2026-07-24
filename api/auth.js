@@ -50,15 +50,38 @@ async function authenticateRequest(req, res) {
       token = apiKeyHeader;
     }
 
-    const configuredKey = process.env.CRM_API_KEY || process.env.NEXUS_API_SECRET || 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c';
-
     if (!token) {
       console.log('Authentication failed: Authorization header or API key is missing.');
-      res.status(401).json({ success: false, message: 'Unauthorized: Missing API key.' });
+      res.status(401).json({ success: false, message: 'Unauthorized: Missing API key or token.' });
       return false;
     }
 
-    // Authenticate solely via environment variable CRM_API_KEY or fallback
+    // 1. Try Supabase JWT Validation
+    if (token.split('.').length === 3) {
+      try {
+        const url = `${SUPABASE_URL}/auth/v1/user`;
+        const response = await fetch(url, {
+          headers: {
+            'apikey': SUPABASE_SERVICE_ROLE_KEY,
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        if (response.ok) {
+          console.log('Authentication successful via Supabase JWT.');
+          return true;
+        } else {
+          console.log(`Supabase JWT validation failed: ${response.status} ${response.statusText}`);
+          // Fall through to API key check just in case
+        }
+      } catch (e) {
+        console.error('Error validating Supabase JWT:', e);
+      }
+    }
+
+    // 2. Fallback to Server API Key Validation
+    const configuredKey = process.env.CRM_API_KEY || process.env.NEXUS_API_SECRET || 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c';
+    
     if (!configuredKey) {
       console.error('Authentication failed: CRM_API_KEY environment variable is undefined.');
       res.status(401).json({ success: false, message: 'Unauthorized: Server configuration missing.' });
@@ -66,7 +89,7 @@ async function authenticateRequest(req, res) {
     }
 
     if (token !== configuredKey) {
-      console.log('Authentication failed: Provided API key does not match CRM_API_KEY.');
+      console.log('Authentication failed: Provided API key does not match CRM_API_KEY or valid JWT.');
       res.status(401).json({ success: false, message: 'Unauthorized: Invalid API key.' });
       return false;
     }

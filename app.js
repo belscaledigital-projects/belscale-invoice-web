@@ -56,6 +56,18 @@ function isTokenExpired(token) {
     return true;
   }
 }
+function getApiAuthToken() {
+  try {
+    const sessionData = localStorage.getItem('nexus_supabase_session');
+    if (sessionData) {
+      const session = JSON.parse(sessionData);
+      if (session && session.access_token) {
+        return session.access_token;
+      }
+    }
+  } catch (e) {}
+  return 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c';
+}
 
 async function refreshSupabaseToken() {
   const sessionData = localStorage.getItem('nexus_supabase_session');
@@ -712,7 +724,7 @@ function sendProposalEmail(proposalId) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
+        'Authorization': 'Bearer ' + getApiAuthToken()
       },
       body: JSON.stringify({
         smtp: smtp,
@@ -5423,7 +5435,7 @@ function handleSendEmail() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
+          'Authorization': 'Bearer ' + getApiAuthToken()
         },
         body: JSON.stringify({
           smtp: smtp,
@@ -5509,7 +5521,7 @@ function handleSendEmail() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
+          'Authorization': 'Bearer ' + getApiAuthToken()
         },
         body: JSON.stringify({
           smtp: smtp,
@@ -6289,7 +6301,7 @@ function emailClientReport(client) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
+        'Authorization': 'Bearer ' + getApiAuthToken()
       },
       body: JSON.stringify({
         smtp: smtp,
@@ -7483,7 +7495,7 @@ function initForms() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
+          'Authorization': 'Bearer ' + getApiAuthToken()
         },
         body: JSON.stringify({
           smtp: testSmtp,
