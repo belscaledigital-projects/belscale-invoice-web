@@ -711,7 +711,8 @@ function sendProposalEmail(proposalId) {
     const res = await fetch('/api/send-email', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
       },
       body: JSON.stringify({
         smtp: smtp,
@@ -5421,7 +5422,8 @@ function handleSendEmail() {
       const res = await fetch('/api/send-email', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
         },
         body: JSON.stringify({
           smtp: smtp,
@@ -5506,7 +5508,8 @@ function handleSendEmail() {
       const res = await fetch('/api/send-email', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
         },
         body: JSON.stringify({
           smtp: smtp,
@@ -6285,7 +6288,8 @@ function emailClientReport(client) {
     const res = await fetch('/api/send-email', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
       },
       body: JSON.stringify({
         smtp: smtp,
@@ -7478,7 +7482,8 @@ function initForms() {
       const response = await fetch('/api/send-email', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
         },
         body: JSON.stringify({
           smtp: testSmtp,
@@ -7488,13 +7493,21 @@ function initForms() {
         })
       });
 
-      const resData = await response.json();
+      let resData;
+      try {
+        resData = await response.json();
+      } catch (e) {
+        resData = { error: `HTTP Error ${response.status}: ${response.statusText}` };
+      }
+
       if (response.ok) {
         showToast('SMTP Test successful! Check your inbox.');
       } else {
-        const errStr = resData.error || response.statusText;
+        const errStr = resData.error || resData.message || response.statusText;
+        const rawErrStr = resData.rawError ? `\n\nRaw Provider Error:\nCode: ${resData.rawError.code}\nResponse: ${resData.rawError.response}` : '';
+        
         showToast(`SMTP Test failed`, 'error');
-        alert(`SMTP Test Failed:\n\n${errStr}\n\nAction: Please update your SMTP Settings and try again.`);
+        alert(`SMTP Test Failed:\n\n${errStr}${rawErrStr}\n\nAction: Please update your SMTP Settings and try again.`);
       }
     } catch (err) {
       showToast(`SMTP Connection error`, 'error');
