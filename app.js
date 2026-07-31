@@ -2559,6 +2559,7 @@ function renderProposals() {
       <td><span class="badge badge-${p.status.toLowerCase()}">${p.status}</span></td>
       <td>
         <div class="table-action-group">
+          <button class="btn btn-secondary btn-icon" onclick="openProposalWebsiteModal('${p.id}')" title="Website"><i class="fa-solid fa-globe"></i></button>
           <button class="btn btn-secondary btn-icon" onclick="previewProposal('${p.id}')" title="Print/Preview PDF"><i class="fa-solid fa-file-lines"></i></button>
           ${p.status === 'Accepted' ? `
             <button class="btn btn-success btn-icon" onclick="convertProposalToInvoice('${p.id}')" title="Convert to Invoice"><i class="fa-solid fa-exchange"></i></button>
@@ -2572,6 +2573,74 @@ function renderProposals() {
     `;
     tbody.appendChild(tr);
   });
+}
+
+function openProposalWebsiteModal(proposalId) {
+  const p = state.proposals.find(p => p.id === proposalId);
+  if (!p) return;
+  
+  // If the user is somehow marked as a client, just open directly
+  const isClient = currentUser && currentUser.role === 'client';
+  
+  if (isClient) {
+    if (p.websiteUrl) {
+      window.open(p.websiteUrl, '_blank');
+    } else {
+      showToast('No website has been associated with this proposal.', 'error');
+    }
+    return;
+  }
+
+  document.getElementById('proposal-website-id').value = p.id;
+  
+  const viewMode = document.getElementById('proposal-website-view-mode');
+  const formMode = document.getElementById('form-proposal-website');
+  const urlInput = document.getElementById('proposal-website-url');
+  
+  if (p.websiteUrl) {
+    viewMode.style.display = 'block';
+    formMode.style.display = 'none';
+    urlInput.value = p.websiteUrl;
+    
+    document.getElementById('btn-open-proposal-website').onclick = () => {
+      window.open(p.websiteUrl, '_blank');
+    };
+    
+    document.getElementById('btn-edit-proposal-website').onclick = () => {
+      viewMode.style.display = 'none';
+      formMode.style.display = 'block';
+    };
+  } else {
+    viewMode.style.display = 'none';
+    formMode.style.display = 'block';
+    urlInput.value = '';
+  }
+  
+  openModal('modal-proposal-website');
+}
+
+function saveProposalWebsite(e) {
+  e.preventDefault();
+  const proposalId = document.getElementById('proposal-website-id').value;
+  let url = document.getElementById('proposal-website-url').value.trim();
+  
+  if (!url) {
+    showToast('Please enter a website URL.', 'error');
+    return;
+  }
+  
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    url = 'https://' + url;
+  }
+  
+  const p = state.proposals.find(p => p.id === proposalId);
+  if (p) {
+    p.websiteUrl = url;
+    saveState();
+    showToast('Proposal website link saved successfully!');
+    closeModal('modal-proposal-website');
+    renderProposals(); // Re-render to ensure any state updates are reflected
+  }
 }
 
 function renderProposalDocumentList() {
