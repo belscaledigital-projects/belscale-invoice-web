@@ -2639,7 +2639,7 @@ function renderProposals() {
       <td><span class="badge badge-${p.status.toLowerCase()}">${p.status}</span></td>
       <td>
         <div class="table-action-group">
-          <button class="btn btn-secondary btn-icon" onclick="openProposalWebsiteModal('${p.id}')" title="Website"><i class="fa-solid fa-globe"></i></button>
+          <button class="btn btn-secondary btn-icon" onclick="openProposalWebsiteModal('${p.id}')" title="Proposal Website"><i class="fa-solid fa-globe"></i></button>
           <button class="btn btn-secondary btn-icon" onclick="previewProposal('${p.id}')" title="Print/Preview PDF"><i class="fa-solid fa-file-lines"></i></button>
           ${p.status === 'Accepted' ? `
             <button class="btn btn-success btn-icon" onclick="convertProposalToInvoice('${p.id}')" title="Convert to Invoice"><i class="fa-solid fa-exchange"></i></button>
@@ -2663,7 +2663,7 @@ function openProposalWebsiteModal(proposalId) {
   
   document.getElementById('proposal-website-id').value = p.id;
   
-  // Setup Project Website Section
+  // Setup Proposal Website Section
   const webView = document.getElementById('proposal-website-view-mode');
   const webForm = document.getElementById('form-proposal-website');
   const webStatus = document.getElementById('proposal-website-status');
@@ -2754,7 +2754,7 @@ function saveProposalLink(e, type) {
       p.clientPortalUrl = url;
     }
     saveState();
-    showToast(`${type === 'website' ? 'Project Website' : 'Client Portal'} link saved successfully!`);
+    showToast(`${type === 'website' ? 'Proposal Website' : 'Client Portal'} link saved successfully!`);
     
     // Refresh modal to show updated view
     openProposalWebsiteModal(p.id);
