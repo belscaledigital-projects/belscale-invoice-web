@@ -2659,53 +2659,86 @@ function openProposalWebsiteModal(proposalId) {
   const p = state.proposals.find(p => p.id === proposalId);
   if (!p) return;
   
-  // If the user is somehow marked as a client, just open directly
   const isClient = currentUser && currentUser.role === 'client';
   
-  if (isClient) {
-    if (p.websiteUrl) {
-      window.open(p.websiteUrl, '_blank');
-    } else {
-      showToast('No website has been associated with this proposal.', 'error');
-    }
-    return;
-  }
-
   document.getElementById('proposal-website-id').value = p.id;
   
-  const viewMode = document.getElementById('proposal-website-view-mode');
-  const formMode = document.getElementById('form-proposal-website');
-  const urlInput = document.getElementById('proposal-website-url');
+  // Setup Project Website Section
+  const webView = document.getElementById('proposal-website-view-mode');
+  const webForm = document.getElementById('form-proposal-website');
+  const webStatus = document.getElementById('proposal-website-status');
+  const btnOpenWeb = document.getElementById('btn-open-proposal-website');
+  const btnEditWeb = document.getElementById('btn-edit-proposal-website');
+  const webInput = document.getElementById('proposal-website-url');
   
-  if (p.websiteUrl) {
-    viewMode.style.display = 'block';
-    formMode.style.display = 'none';
-    urlInput.value = p.websiteUrl;
-    
-    document.getElementById('btn-open-proposal-website').onclick = () => {
-      window.open(p.websiteUrl, '_blank');
-    };
-    
-    document.getElementById('btn-edit-proposal-website').onclick = () => {
-      viewMode.style.display = 'none';
-      formMode.style.display = 'block';
-    };
-  } else {
-    viewMode.style.display = 'none';
-    formMode.style.display = 'block';
-    urlInput.value = '';
-  }
+  // Setup Client Portal Section
+  const portView = document.getElementById('proposal-portal-view-mode');
+  const portForm = document.getElementById('form-proposal-portal');
+  const portStatus = document.getElementById('proposal-portal-status');
+  const btnOpenPort = document.getElementById('btn-open-proposal-portal');
+  const btnEditPort = document.getElementById('btn-edit-proposal-portal');
+  const portInput = document.getElementById('proposal-portal-url');
+
+  const setupSection = (url, viewMode, formMode, statusEl, btnOpen, btnEdit, inputEl) => {
+    if (url) {
+      viewMode.style.display = 'block';
+      formMode.style.display = 'none';
+      inputEl.value = url;
+      statusEl.textContent = url;
+      statusEl.style.color = 'var(--text-primary)';
+      
+      btnOpen.style.display = 'inline-block';
+      btnOpen.onclick = () => window.open(url, '_blank');
+      
+      if (isClient) {
+        btnEdit.style.display = 'none';
+      } else {
+        btnEdit.style.display = 'inline-block';
+        btnEdit.onclick = () => {
+          viewMode.style.display = 'none';
+          formMode.style.display = 'block';
+        };
+      }
+    } else {
+      if (isClient) {
+        viewMode.style.display = 'block';
+        formMode.style.display = 'none';
+        statusEl.textContent = 'No link available.';
+        statusEl.style.color = 'var(--text-secondary)';
+        btnOpen.style.display = 'none';
+        btnEdit.style.display = 'none';
+      } else {
+        viewMode.style.display = 'none';
+        formMode.style.display = 'block';
+        inputEl.value = '';
+      }
+    }
+  };
+
+  setupSection(p.websiteUrl, webView, webForm, webStatus, btnOpenWeb, btnEditWeb, webInput);
+  setupSection(p.clientPortalUrl, portView, portForm, portStatus, btnOpenPort, btnEditPort, portInput);
   
+  document.getElementById('btn-cancel-proposal-website').onclick = () => {
+    if (p.websiteUrl) setupSection(p.websiteUrl, webView, webForm, webStatus, btnOpenWeb, btnEditWeb, webInput);
+    else closeModal('modal-proposal-website');
+  };
+  
+  document.getElementById('btn-cancel-proposal-portal').onclick = () => {
+    if (p.clientPortalUrl) setupSection(p.clientPortalUrl, portView, portForm, portStatus, btnOpenPort, btnEditPort, portInput);
+    else closeModal('modal-proposal-website');
+  };
+
   openModal('modal-proposal-website');
 }
 
-function saveProposalWebsite(e) {
+function saveProposalLink(e, type) {
   e.preventDefault();
   const proposalId = document.getElementById('proposal-website-id').value;
-  let url = document.getElementById('proposal-website-url').value.trim();
+  const inputId = type === 'website' ? 'proposal-website-url' : 'proposal-portal-url';
+  let url = document.getElementById(inputId).value.trim();
   
   if (!url) {
-    showToast('Please enter a website URL.', 'error');
+    showToast('Please enter a valid URL.', 'error');
     return;
   }
   
@@ -2715,11 +2748,17 @@ function saveProposalWebsite(e) {
   
   const p = state.proposals.find(p => p.id === proposalId);
   if (p) {
-    p.websiteUrl = url;
+    if (type === 'website') {
+      p.websiteUrl = url;
+    } else {
+      p.clientPortalUrl = url;
+    }
     saveState();
-    showToast('Proposal website link saved successfully!');
-    closeModal('modal-proposal-website');
-    renderProposals(); // Re-render to ensure any state updates are reflected
+    showToast(`${type === 'website' ? 'Project Website' : 'Client Portal'} link saved successfully!`);
+    
+    // Refresh modal to show updated view
+    openProposalWebsiteModal(p.id);
+    renderProposals();
   }
 }
 
