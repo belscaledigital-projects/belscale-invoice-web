@@ -2761,10 +2761,12 @@ async function saveProposalLink(e, type) {
   
   const p = state.proposals.find(p => p.id === proposalId);
   if (p) {
-    const btn = e.target.closest('button') || e.target;
-    const originalText = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+    const btn = e.target.querySelector('button[type="submit"]');
+    const originalText = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+    }
 
     const payload = type === 'website' 
       ? { proposal_website_url: url } 
@@ -2791,8 +2793,10 @@ async function saveProposalLink(e, type) {
       console.error(err);
       showToast(`Failed to save link: ${err.message}`, 'error');
     } finally {
-      btn.disabled = false;
-      btn.innerHTML = originalText;
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+      }
     }
   }
 }
