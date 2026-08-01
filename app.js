@@ -555,6 +555,86 @@ function showToastWithProposalEmailAction(message, proposalId) {
   }, 6500);
 }
 
+async function saveFileWithDialog(data, defaultFilename) {
+  try {
+    let blob;
+    if (typeof data === 'string' && data.startsWith('data:')) {
+      const arr = data.split(',');
+      const mime = arr[0].match(/:(.*?);/)[1];
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while(n--){
+          u8arr[n] = bstr.charCodeAt(n);
+      }
+      blob = new Blob([u8arr], {type: mime});
+    } else if (data instanceof Blob) {
+      blob = data;
+    } else if (typeof data === 'string' && data.startsWith('http')) {
+      const response = await fetch(data);
+      blob = await response.blob();
+    } else {
+      blob = new Blob([data]); // Fallback for raw string data, though unlikely to be correct for images/pdfs.
+    }
+
+    if (window.showSaveFilePicker) {
+      const extension = defaultFilename.split('.').pop().toLowerCase();
+      const options = {
+        suggestedName: defaultFilename,
+        types: [{
+          description: extension.toUpperCase() + ' File',
+          accept: {}
+        }]
+      };
+      
+      if (extension === 'pdf') {
+        options.types[0].accept = { 'application/pdf': ['.pdf'] };
+      } else if (extension === 'jpg' || extension === 'jpeg') {
+        options.types[0].accept = { 'image/jpeg': ['.jpg', '.jpeg'] };
+      } else if (extension === 'png') {
+        options.types[0].accept = { 'image/png': ['.png'] };
+      }
+      
+      const handle = await window.showSaveFilePicker(options);
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return true;
+    }
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      return false;
+    }
+    console.error('File System Access API failed, falling back:', err);
+  }
+  
+  // Fallback to standard <a> tag download
+  const link = document.createElement('a');
+  if (typeof data === 'string' && (data.startsWith('data:') || data.startsWith('http'))) {
+    link.href = data;
+  } else {
+    // If it's a blob, create an object URL.
+    try {
+      let blobObj = (data instanceof Blob) ? data : new Blob([data]);
+      link.href = URL.createObjectURL(blobObj);
+    } catch(e) {
+      console.error('Error creating ObjectURL:', e);
+      return false;
+    }
+  }
+  
+  link.download = defaultFilename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  
+  // Cleanup
+  if (link.href.startsWith('blob:')) {
+    setTimeout(() => URL.revokeObjectURL(link.href), 100);
+  }
+  return true;
+}
+
 function generatePdfDataUri(element, filename) {
   const opt = {
     margin:       10,
@@ -3107,12 +3187,8 @@ function viewPayrollReceipt(payrollId) {
 function downloadReceiptImage() {
   const img = document.getElementById('receipt-preview-img');
   if (img && img.src && img.src.startsWith('data:image')) {
-    const link = document.createElement('a');
-    link.href = img.src;
-    link.download = activeReceiptFilename || 'receipt_proof.jpg';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const filename = activeReceiptFilename || 'receipt_proof.jpg';
+    saveFileWithDialog(img.src, filename);
   } else {
     showToast('No valid proof image to download.', 'error');
   }
@@ -4812,13 +4888,9 @@ function downloadWorkProofFile(workLogId, fileName) {
     return;
   }
 
-  const link = document.createElement('a');
-  link.href = file.data;
-  link.download = file.name;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  showToast(`Downloading: ${file.name}`);
+  saveFileWithDialog(file.data, file.name).then((success) => {
+    if (success) showToast(`Downloading: ${file.name}`);
+  });
 }
 
 // ==========================================
@@ -5428,12 +5500,15 @@ function handlePdfDownload() {
   // Temporary style changes for nice rendering on PDF
   element.style.boxShadow = 'none';
   
-  html2pdf().set(opt).from(element).save().then(() => {
-    showToast(`PDF download initiated successfully!`);
+  html2pdf().set(opt).from(element).output('datauristring').then(dataUri => {
+    return saveFileWithDialog(dataUri, filename);
+  }).then((success) => {
+    if (success) showToast(`PDF download initiated successfully!`);
     element.style.boxShadow = 'var(--shadow-md)';
   }).catch(err => {
     console.error(err);
     showToast('Failed to output PDF.', 'error');
+    element.style.boxShadow = 'var(--shadow-md)';
   });
 }
 
@@ -6309,8 +6384,10 @@ function downloadClientReportPdf(client) {
   
   showToast('Generating report PDF... Please wait.', 'info');
   
-  html2pdf().set(opt).from(element).save().then(() => {
-    showToast('Report PDF downloaded successfully!');
+  html2pdf().set(opt).from(element).output('datauristring').then(dataUri => {
+    return saveFileWithDialog(dataUri, opt.filename);
+  }).then((success) => {
+    if (success) showToast('Report PDF downloaded successfully!');
   }).catch(err => {
     console.error(err);
     showToast('Failed to download report PDF.', 'error');
@@ -6988,8 +7065,10 @@ function downloadClientCalendarPdf() {
   if (addTrigger) addTrigger.style.display = 'none';
   if (dlBtn) dlBtn.style.display = 'none';
   
-  html2pdf().set(opt).from(element).save().then(() => {
-    showToast('Calendar PDF downloaded successfully!');
+  html2pdf().set(opt).from(element).output('datauristring').then(dataUri => {
+    return saveFileWithDialog(dataUri, opt.filename);
+  }).then((success) => {
+    if (success) showToast('Calendar PDF downloaded successfully!');
     document.body.classList.remove('pdf-printing');
     if (prevBtn) prevBtn.style.display = 'inline-flex';
     if (nextBtn) nextBtn.style.display = 'inline-flex';
@@ -7053,8 +7132,10 @@ function downloadGlobalCalendarPdf() {
   if (dlBtn) dlBtn.style.display = 'none';
   if (filterGroup) filterGroup.style.display = 'none';
   
-  html2pdf().set(opt).from(element).save().then(() => {
-    showToast('Calendar PDF downloaded successfully!');
+  html2pdf().set(opt).from(element).output('datauristring').then(dataUri => {
+    return saveFileWithDialog(dataUri, opt.filename);
+  }).then((success) => {
+    if (success) showToast('Calendar PDF downloaded successfully!');
     document.body.classList.remove('pdf-printing');
     if (prevBtn) prevBtn.style.display = 'inline-flex';
     if (nextBtn) nextBtn.style.display = 'inline-flex';
