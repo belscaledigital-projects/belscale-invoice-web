@@ -2655,11 +2655,24 @@ function renderProposals() {
   });
 }
 
-function openProposalWebsiteModal(proposalId) {
+async function openProposalWebsiteModal(proposalId) {
   const p = state.proposals.find(p => p.id === proposalId);
   if (!p) return;
   
   const isClient = currentUser && currentUser.role === 'client';
+
+  try {
+    const res = await supabaseFetch(`/rest/v1/proposals?id=eq.${proposalId}&select=proposal_website_url,client_portal_url`);
+    const data = await res.json();
+    if (data && data.length > 0) {
+      const row = data[0];
+      p.websiteUrl = row.proposal_website_url || '';
+      p.clientPortalUrl = row.client_portal_url || '';
+      saveState();
+    }
+  } catch(err) {
+    console.error('Error fetching proposal links:', err);
+  }
   
   document.getElementById('proposal-website-id').value = p.id;
   
@@ -2731,7 +2744,7 @@ function openProposalWebsiteModal(proposalId) {
   openModal('modal-proposal-website');
 }
 
-function saveProposalLink(e, type) {
+async function saveProposalLink(e, type) {
   e.preventDefault();
   const proposalId = document.getElementById('proposal-website-id').value;
   const inputId = type === 'website' ? 'proposal-website-url' : 'proposal-portal-url';
@@ -2748,17 +2761,39 @@ function saveProposalLink(e, type) {
   
   const p = state.proposals.find(p => p.id === proposalId);
   if (p) {
-    if (type === 'website') {
-      p.websiteUrl = url;
-    } else {
-      p.clientPortalUrl = url;
+    const btn = e.target.closest('button') || e.target;
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+    const payload = type === 'website' 
+      ? { proposal_website_url: url } 
+      : { client_portal_url: url };
+
+    try {
+      await supabaseFetch(`/rest/v1/proposals?id=eq.${proposalId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      });
+      
+      if (type === 'website') {
+        p.websiteUrl = url;
+      } else {
+        p.clientPortalUrl = url;
+      }
+      saveState();
+      showToast(`${type === 'website' ? 'Proposal Website' : 'Client Portal'} link saved successfully!`);
+      
+      // Refresh modal to show updated view
+      await openProposalWebsiteModal(p.id);
+      renderProposals();
+    } catch (err) {
+      console.error(err);
+      showToast(`Failed to save link: ${err.message}`, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = originalText;
     }
-    saveState();
-    showToast(`${type === 'website' ? 'Proposal Website' : 'Client Portal'} link saved successfully!`);
-    
-    // Refresh modal to show updated view
-    openProposalWebsiteModal(p.id);
-    renderProposals();
   }
 }
 
@@ -9157,7 +9192,9 @@ const mapProposalToDB = (prop, userId) => ({
   terms: prop.terms || '',
   notes: prop.notes || '',
   items: prop.items || [],
-  totals: prop.totals || {}
+  totals: prop.totals || {},
+  proposal_website_url: prop.websiteUrl || null,
+  client_portal_url: prop.clientPortalUrl || null
 });
 
 const mapProposalFromDB = (row) => ({
@@ -9171,7 +9208,9 @@ const mapProposalFromDB = (row) => ({
   terms: row.terms || '',
   notes: row.notes || '',
   items: row.items || [],
-  totals: row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total || 0) }
+  totals: row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total || 0) },
+  websiteUrl: row.proposal_website_url || '',
+  clientPortalUrl: row.client_portal_url || ''
 });
 
 const mapExpenseToDB = (exp, userId) => ({
