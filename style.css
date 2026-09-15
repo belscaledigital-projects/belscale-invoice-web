@@ -4291,3 +4291,95 @@ pre, code {
   }
 }
 
+/* ==========================================================================
+   MOBILE RESPONSIVE UTILITY CLASSES & INVOICE AGREEMENT SECTION
+   ========================================================================== */
+.flex { display: flex !important; }
+.flex-col { flex-direction: column !important; }
+.items-stretch { align-items: stretch !important; }
+.items-center { align-items: center !important; }
+.justify-between { justify-content: space-between !important; }
+.gap-2 { gap: 8px !important; }
+.gap-3 { gap: 12px !important; }
+.w-full { width: 100% !important; }
+.flex-1 { flex: 1 1 0% !important; }
+
+@media (min-width: 640px) {
+  .sm\:flex-row { flex-direction: row !important; }
+  .sm\:items-center { align-items: center !important; }
+  .sm\:flex-1 { flex: 1 1 0% !important; }
+  .sm\:w-auto { width: auto !important; }
+  .sm\:flex-initial { flex: 0 1 auto !important; }
+}
+
+/* Invoice Agreement Attach Section */
+.invoice-agreement-attach-section {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.invoice-agreement-attach-section .form-select {
+  min-height: 42px;
+  box-sizing: border-box;
+}
+
+.invoice-agreement-attach-section .btn {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .invoice-agreement-attach-section {
+    padding: 12px !important;
+  }
+  .invoice-agreement-attach-section .form-select {
+    width: 100% !important;
+    font-size: 13.5px;
+  }
+  .invoice-agreement-attach-section .btn {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+}
+
+/* Document preview modal mobile responsiveness */
+.doc-preview-modal-body {
+  background-color: var(--bg-base);
+  padding: 24px 32px;
+  box-sizing: border-box;
+}
+
+.agr-services-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 16px 0;
+}
+
+@media (max-width: 640px) {
+  .doc-preview-modal-body {
+    padding: 12px 8px !important;
+  }
+  .modal-wrapper {
+    width: 95% !important;
+    max-height: 94vh !important;
+    border-radius: 14px !important;
+  }
+  .modal-footer {
+    padding: 12px 14px !important;
+  }
+  .document-preview-container {
+    padding: 16px 12px !important;
+    border-radius: 8px !important;
+    box-sizing: border-box;
+    max-width: 100% !important;
+    overflow-x: hidden;
+  }
+  .agr-preview-paper {
+    padding: 0 !important;
+  }
+}

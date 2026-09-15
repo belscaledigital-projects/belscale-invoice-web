@@ -2380,6 +2380,157 @@ function renderInvoices() {
   });
 }
 
+/**
+ * Populates agreement dropdown in the Invoice Builder based on selected client
+ * @param {string} clientId
+ * @param {string} selectedAgrId
+ */
+function populateInvoiceAgreementDropdown(clientId, selectedAgrId = null) {
+  const select = document.getElementById('builder-invoice-agreement');
+  if (!select) return;
+
+  const statusPill = document.getElementById('invoice-agreement-status-pill');
+
+  if (!clientId) {
+    select.innerHTML = `<option value="">-- Select a client to view agreements --</option>`;
+    if (statusPill) statusPill.style.display = 'none';
+    return;
+  }
+
+  const clientAgreements = (state.agreements || []).filter(a => a.clientId === clientId);
+
+  if (clientAgreements.length === 0) {
+    select.innerHTML = `<option value="">-- No agreements found for this client (Standalone Invoice) --</option>`;
+    if (statusPill) statusPill.style.display = 'none';
+    return;
+  }
+
+  let html = `<option value="">-- No agreement attached (Standalone Invoice) --</option>`;
+  clientAgreements.forEach(agr => {
+    const isSigned = (agr.status === 'Signed' || !!agr.clientSignedAt || !!agr.signedAt || !!agr.client_signed_at);
+    const statusLabel = isSigned ? '✓ Signed' : (agr.status || 'Draft');
+    const isSel = (selectedAgrId && (agr.id === selectedAgrId || agr.number === selectedAgrId)) ? 'selected' : '';
+    html += `<option value="${agr.id}" ${isSel}>${escapeHtml(agr.number || agr.id)} - ${escapeHtml(agr.title || 'Agreement')} (${statusLabel})</option>`;
+  });
+
+  select.innerHTML = html;
+
+  // If selectedAgrId was passed or dropdown has a value, update pill
+  const activeAgr = clientAgreements.find(a => a.id === select.value);
+  updateInvoiceAgreementStatusPill(activeAgr);
+}
+
+/**
+ * Updates status pill next to agreement label in Invoice Builder
+ */
+function updateInvoiceAgreementStatusPill(agr) {
+  const statusPill = document.getElementById('invoice-agreement-status-pill');
+  if (!statusPill) return;
+
+  if (!agr) {
+    statusPill.style.display = 'none';
+    statusPill.innerHTML = '';
+    return;
+  }
+
+  const isSigned = (agr.status === 'Signed' || !!agr.clientSignedAt || !!agr.signedAt || !!agr.client_signed_at);
+  if (isSigned) {
+    statusPill.innerHTML = `<span class="badge badge-success" style="font-size: 11px; padding: 2px 8px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3);"><i class="fa-solid fa-circle-check"></i> Executed & Signed</span>`;
+  } else {
+    statusPill.innerHTML = `<span class="badge badge-warning" style="font-size: 11px; padding: 2px 8px; border-radius: 12px; background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3);"><i class="fa-solid fa-clock"></i> ${escapeHtml(agr.status || 'Draft')}</span>`;
+  }
+  statusPill.style.display = 'inline-block';
+}
+
+/**
+ * Handles change event on invoice builder agreement select
+ */
+function handleInvoiceAgreementSelectionChange() {
+  const select = document.getElementById('builder-invoice-agreement');
+  const selVal = select?.value;
+  if (!selVal) {
+    updateInvoiceAgreementStatusPill(null);
+    return;
+  }
+  const agr = (state.agreements || []).find(a => a.id === selVal);
+  updateInvoiceAgreementStatusPill(agr);
+}
+
+/**
+ * Previews the selected agreement from the Invoice Builder in modal
+ */
+function previewInvoiceLinkedAgreement() {
+  const select = document.getElementById('builder-invoice-agreement');
+  const selVal = select?.value;
+  if (!selVal) {
+    showToast("Please select an agreement from the dropdown first to preview.", "warning");
+    return;
+  }
+  const agr = (state.agreements || []).find(a => a.id === selVal);
+  if (!agr) {
+    showToast("Selected agreement could not be found.", "error");
+    return;
+  }
+
+  const previewContent = document.getElementById('printable-document-content');
+  if (previewContent && typeof generateAgreementHTML === 'function') {
+    previewContent.innerHTML = generateAgreementHTML(agr);
+  }
+  setElText('modal-document-preview-title', `Agreement ${agr.number || agr.id} Preview`);
+  openModal('modal-document-preview');
+}
+
+/**
+ * Links agreement and imports scope deliverables into invoice builder line items
+ */
+function attachInvoiceAgreementItems() {
+  const select = document.getElementById('builder-invoice-agreement');
+  const selVal = select?.value;
+  if (!selVal) {
+    showToast("Please select an agreement from the dropdown to link.", "warning");
+    return;
+  }
+  const agr = (state.agreements || []).find(a => a.id === selVal);
+  if (!agr) {
+    showToast("Selected agreement could not be found.", "error");
+    return;
+  }
+
+  // Pre-fill currency
+  if (agr.currency) {
+    setElVal('builder-invoice-currency', agr.currency);
+  }
+
+  // Set or append notes
+  const notesEl = document.getElementById('builder-invoice-notes');
+  if (notesEl && (!notesEl.value || notesEl.value.includes('Referenced Contract: Agreement') || notesEl.value.includes('Generated from signed Agreement'))) {
+    notesEl.value = `Referenced Contract: Agreement ${agr.number || agr.id} - "${agr.title}". Terms: Net 30.`;
+  }
+
+  // Import line items from services
+  if (Array.isArray(agr.services) && agr.services.length > 0) {
+    const tbody = document.getElementById('builder-items-tbody');
+    if (tbody) {
+      tbody.innerHTML = '';
+      agr.services.forEach(s => {
+        createBuilderRow('builder-items-tbody', {
+          itemId: 'custom',
+          name: s.name || '',
+          desc: s.description || '',
+          qty: 1,
+          rate: parseFloat(s.price || 0),
+          tax: state.settings?.defaultTaxRate || 0,
+          discount: 0
+        });
+      });
+      calculateBuilderTotals('builder-items-tbody');
+    }
+  }
+
+  updateInvoiceAgreementStatusPill(agr);
+  showToast(`Linked Agreement ${agr.number || agr.id} and imported deliverables!`, "success");
+}
+
 function openInvoiceBuilder(invoiceId = null) {
   setElStyle('invoices-list-panel', "display", 'none');
   setElStyle('invoice-builder-panel', "display", 'block');
@@ -2389,6 +2540,11 @@ function openInvoiceBuilder(invoiceId = null) {
   state.clients.forEach(c => {
     clientSelect.innerHTML += `<option value="${c.id}">${c.name} (${c.company})</option>`;
   });
+
+  // Attach change listener on client select to dynamically populate client agreements
+  clientSelect.onchange = (e) => {
+    populateInvoiceAgreementDropdown(e.target.value);
+  };
   
   const tbody = document.getElementById('builder-items-tbody');
   tbody.innerHTML = '';
@@ -2406,6 +2562,9 @@ function openInvoiceBuilder(invoiceId = null) {
     setElVal('builder-invoice-date', inv.date);
     setElVal('builder-invoice-due-date', inv.dueDate);
     setElVal('builder-invoice-notes', inv.notes || '');
+
+    // Populate agreements for this client and pre-select linked agreement
+    populateInvoiceAgreementDropdown(inv.clientId, inv.agreementId);
     
     // Load rows
     inv.items.forEach(item => {
@@ -2436,6 +2595,8 @@ function openInvoiceBuilder(invoiceId = null) {
     
     setElVal('builder-invoice-discount-type', 'Fixed');
     setElVal('builder-invoice-discount-value', 0);
+
+    populateInvoiceAgreementDropdown(null);
     
     // Create initial row
     createBuilderRow('builder-items-tbody');
@@ -2575,10 +2736,13 @@ function handleInvoiceSubmit(isDraft = false) {
     }
   }
   
+  const linkedAgreementId = document.getElementById('builder-invoice-agreement')?.value || '';
+
   const invoiceData = {
     id: invId || makeId('inv'),
     number: num,
     clientId: clientId,
+    agreementId: linkedAgreementId || null,
     date: date,
     dueDate: dueDate,
     currency: currency,
@@ -2610,6 +2774,14 @@ function handleInvoiceSubmit(isDraft = false) {
     state.settings.nextInvoiceNumber++;
     logActivity('created', `Created Invoice ${num} for ${state.clients.find(c => c.id === clientId).name}`);
     showToast(`Invoice ${num} generated successfully.`);
+  }
+
+  // Link invoice back to agreement if selected
+  if (linkedAgreementId && Array.isArray(state.agreements)) {
+    const matchedAgr = state.agreements.find(a => a.id === linkedAgreementId);
+    if (matchedAgr) {
+      matchedAgr.invoiceId = invoiceData.id;
+    }
   }
   
   saveState();
@@ -11409,26 +11581,28 @@ function processAgreementVariables(content, data = {}) {
   let servicesHtml = '';
   if (Array.isArray(data.services) && data.services.length > 0) {
     servicesHtml = `
-      <table class="agr-services-table">
-        <thead>
-          <tr>
-            <th>Service / Scope Item</th>
-            <th>Description</th>
-            <th class="col-amount" style="text-align: right; white-space: nowrap; min-width: 110px; font-variant-numeric: tabular-nums;">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${data.services.map(s => `
+      <div class="agr-services-table-wrapper">
+        <table class="agr-services-table">
+          <thead>
             <tr>
-              <td><strong>${escapeHtml(s.name || '')}</strong></td>
-              <td>${escapeHtml(s.description || '')}</td>
-              <td class="col-amount" style="text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 110px;">
-                <span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(s.price || 0, curr)}</span>
-              </td>
+              <th>Service / Scope Item</th>
+              <th>Description</th>
+              <th class="col-amount" style="text-align: right; white-space: nowrap; min-width: 110px; font-variant-numeric: tabular-nums;">Amount</th>
             </tr>
-          `).join('')}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            ${data.services.map(s => `
+              <tr>
+                <td><strong>${escapeHtml(s.name || '')}</strong></td>
+                <td>${escapeHtml(s.description || '')}</td>
+                <td class="col-amount" style="text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 110px;">
+                  <span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(s.price || 0, curr)}</span>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
     `;
   } else {
     servicesHtml = '<p style="font-style: italic; color: #6b7280;">No specific service line items listed.</p>';
@@ -12336,22 +12510,33 @@ function createInvoiceFromAgreement(agreementId) {
   const clientSelect = document.getElementById('builder-invoice-client');
   if (clientSelect) clientSelect.value = agr.clientId || '';
 
+  // Populate agreements and pre-select this agreement
+  populateInvoiceAgreementDropdown(agr.clientId, agr.id);
+
   const currSelect = document.getElementById('builder-invoice-currency');
   if (currSelect) currSelect.value = agr.currency || state.settings.defaultCurrency || 'AED';
 
   const notesText = document.getElementById('builder-invoice-notes');
-  if (notesText) notesText.value = `Generated from signed Agreement ${agr.number} (${agr.title})`;
+  if (notesText) notesText.value = `Referenced Contract: Agreement ${agr.number} - "${agr.title}". Terms: Net 30.`;
 
   // Populate line items
-  if (typeof renderInvoiceBuilderItemsRows === 'function') {
-    const items = (agr.services || []).map(s => ({
-      name: s.name,
-      description: s.description,
-      qty: 1,
-      price: s.price,
-      amount: s.price
-    }));
-    renderInvoiceBuilderItemsRows(items);
+  if (Array.isArray(agr.services) && agr.services.length > 0) {
+    const tbody = document.getElementById('builder-items-tbody');
+    if (tbody) {
+      tbody.innerHTML = '';
+      agr.services.forEach(s => {
+        createBuilderRow('builder-items-tbody', {
+          itemId: 'custom',
+          name: s.name || '',
+          desc: s.description || '',
+          qty: 1,
+          rate: parseFloat(s.price || 0),
+          tax: state.settings?.defaultTaxRate || 0,
+          discount: 0
+        });
+      });
+      calculateBuilderTotals('builder-items-tbody');
+    }
   }
 
   // Update agreement record invoice link
@@ -13300,14 +13485,14 @@ function generateAgreementHTML(agreement) {
     `<span style="color: #94a3b8; font-style: italic;">Date: Pending Signature</span>`;
 
   return `
-    <div style="background: #ffffff !important; color: #0f172a !important; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 1.6; box-sizing: border-box; width: 100%;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 20px; border-bottom: 2px solid #e2e8f0; margin-bottom: 24px;">
-        <div>
+    <div class="agr-preview-paper" style="background: #ffffff !important; color: #0f172a !important; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 1.6; box-sizing: border-box; width: 100%; max-width: 100%; overflow-x: hidden;">
+      <div class="agr-doc-header flex flex-col sm:flex-row justify-between items-start" style="padding-bottom: 20px; border-bottom: 2px solid #e2e8f0; margin-bottom: 24px; gap: 16px;">
+        <div class="agr-doc-brand" style="flex: 1 1 auto;">
           <h2 style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 0 0 4px 0;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}</h2>
           <p style="font-size: 12px; color: #64748b; margin: 0;">${escapeHtml(state.settings?.companyEmail || 'novaraenexus@gmail.com')}${state.settings?.companyPhone ? ` | ${escapeHtml(state.settings.companyPhone)}` : ''}</p>
           ${state.settings?.companyAddress ? `<p style="font-size: 11px; color: #94a3b8; margin: 4px 0 0 0; white-space: pre-line;">${escapeHtml(state.settings.companyAddress)}</p>` : ''}
         </div>
-        <div style="text-align: right;">
+        <div class="agr-doc-meta" style="flex: 0 0 auto;">
           <div style="font-size: 18px; font-weight: 700; color: #4f46e5; margin-bottom: 4px;">${escapeHtml(agr.number || agr.agreement_number || 'AGR')}</div>
           <div style="font-size: 12px; color: #64748b;">Effective: <strong>${escapeHtml(agr.startDate || new Date().toISOString().substring(0, 10))}</strong></div>
           ${agr.endDate ? `<div style="font-size: 11px; color: #64748b;">Expiration: <strong>${escapeHtml(agr.endDate)}</strong></div>` : ''}
@@ -13319,13 +13504,13 @@ function generateAgreementHTML(agreement) {
         </div>
       </div>
 
-      <div style="display: flex; gap: 24px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
-        <div style="flex: 1;">
+      <div class="agr-doc-parties flex flex-col sm:flex-row" style="gap: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
+        <div class="agr-party-col" style="flex: 1 1 0%;">
           <h4 style="font-size: 11px; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; font-weight: 700; margin: 0 0 6px 0;">SERVICE PROVIDER</h4>
           <div style="font-size: 14px; font-weight: 700; color: #0f172a;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}</div>
           <div style="font-size: 12px; color: #475569;">${escapeHtml(state.settings?.companyEmail || '')}</div>
         </div>
-        <div style="flex: 1;">
+        <div class="agr-party-col" style="flex: 1 1 0%;">
           <h4 style="font-size: 11px; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; font-weight: 700; margin: 0 0 6px 0;">CLIENT RECIPIENT</h4>
           <div style="font-size: 14px; font-weight: 700; color: #0f172a;">${escapeHtml(agr.clientName || 'Client')}</div>
           <div style="font-size: 12px; color: #475569;">${escapeHtml(agr.companyName || '')}${agr.clientEmail ? ` (${escapeHtml(agr.clientEmail)})` : ''}</div>
@@ -13336,29 +13521,29 @@ function generateAgreementHTML(agreement) {
         ${escapeHtml(agr.title || 'Agreement')}
       </div>
 
-      <div style="color: #334155; font-size: 13px; line-height: 1.7; margin-bottom: 28px;">
+      <div style="color: #334155; font-size: 13px; line-height: 1.7; margin-bottom: 28px; word-break: break-word; overflow-wrap: break-word;">
         ${processedBody}
       </div>
 
-      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 20px; margin-top: 20px; margin-bottom: 28px;">
-        <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #475569;">
+      <div class="agr-financial-box" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 20px; margin-top: 20px; margin-bottom: 28px; box-sizing: border-box; width: 100%;">
+        <div class="agr-fin-row" style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #475569; gap: 12px; flex-wrap: wrap;">
           <span>Total Contract Amount:</span>
           <strong style="color: #0f172a;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.totalAmount || 0, curr)}</span></strong>
         </div>
-        <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #475569;">
+        <div class="agr-fin-row" style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #475569; gap: 12px; flex-wrap: wrap;">
           <span>Initial Deposit / Advance Required:</span>
           <span><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.advanceAmount || 0, curr)}</span></span>
         </div>
-        <div style="display: flex; justify-content: space-between; border-top: 1px solid #cbd5e1; margin-top: 8px; padding-top: 10px; font-size: 16px; font-weight: 700; color: #0f172a;">
+        <div class="agr-fin-row total-row" style="display: flex; justify-content: space-between; border-top: 1px solid #cbd5e1; margin-top: 8px; padding-top: 10px; font-size: 16px; font-weight: 700; color: #0f172a; gap: 12px; flex-wrap: wrap;">
           <span>Remaining Milestone Balance:</span>
           <span style="color: #4f46e5;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.balanceAmount || 0, curr)}</span></span>
         </div>
       </div>
 
-      <div style="display: flex; gap: 32px; margin-top: 36px; padding-top: 24px; border-top: 2px dashed #e2e8f0;">
-        <div style="flex: 1;">
+      <div class="agr-signatures-box flex flex-col sm:flex-row" style="gap: 24px; margin-top: 36px; padding-top: 24px; border-top: 2px dashed #e2e8f0;">
+        <div class="agr-sig-block" style="flex: 1 1 0%;">
           <h5 style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; margin: 0 0 12px 0;">SERVICE PROVIDER AUTHORIZATION</h5>
-          <div style="height: 65px; border-bottom: 1px solid #94a3b8; display: flex; align-items: flex-end; padding-bottom: 6px; margin-bottom: 6px;">
+          <div class="agr-sig-space" style="min-height: 65px; border-bottom: 1px solid #94a3b8; display: flex; align-items: flex-end; padding-bottom: 6px; margin-bottom: 6px;">
             <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 26px; color: #1e1b4b; font-weight: 700; line-height: 1;">
               ${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}
             </span>
@@ -13367,9 +13552,9 @@ function generateAgreementHTML(agreement) {
           <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Date: ${escapeHtml(agr.startDate || new Date().toISOString().substring(0, 10))}</div>
         </div>
 
-        <div style="flex: 1;">
+        <div class="agr-sig-block" style="flex: 1 1 0%;">
           <h5 style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; margin: 0 0 12px 0;">CLIENT ELECTRONIC SIGNATURE</h5>
-          <div style="height: 65px; border-bottom: 1px solid #94a3b8; display: flex; align-items: flex-end; padding-bottom: 6px; margin-bottom: 6px;">
+          <div class="agr-sig-space" style="min-height: 65px; border-bottom: 1px solid #94a3b8; display: flex; align-items: flex-end; padding-bottom: 6px; margin-bottom: 6px;">
             ${sigHtml}
           </div>
           <div style="font-size: 12px; font-weight: 600; color: #0f172a;">${escapeHtml(agr.signerName || agr.clientName || 'Client Representative')}</div>

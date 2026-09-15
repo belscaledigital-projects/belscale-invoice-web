@@ -889,6 +889,37 @@
                     <input type="date" class="form-input" id="builder-invoice-due-date" required>
                   </div>
                 </div>
+
+                <!-- Agreement Selection & Quick-Attach Bar -->
+                <div class="form-group invoice-agreement-attach-section" style="margin-top: 16px; margin-bottom: 24px; padding: 16px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-light); border-radius: 12px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+                    <label class="form-label" for="builder-invoice-agreement" style="margin-bottom: 0; display: flex; align-items: center; gap: 6px;">
+                      <i class="fa-solid fa-file-contract" style="color: var(--accent);"></i> Linked Agreement / Contract
+                    </label>
+                    <div id="invoice-agreement-status-pill" style="display: none;">
+                      <!-- Populated dynamically: status badge -->
+                    </div>
+                  </div>
+                  
+                  <!-- Responsive Flex Quick-Attach Bar -->
+                  <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full">
+                    <!-- Select Input: full width on mobile -->
+                    <select class="form-select w-full sm:flex-1" id="builder-invoice-agreement" onchange="handleInvoiceAgreementSelectionChange()">
+                      <option value="">-- No agreement attached (Standalone Invoice) --</option>
+                      <!-- Populated dynamically via JS -->
+                    </select>
+                    
+                    <!-- Action Buttons: full width stacked on mobile, inline on desktop -->
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                      <button type="button" class="btn btn-secondary flex-1 sm:flex-initial" id="btn-preview-invoice-agreement" onclick="previewInvoiceLinkedAgreement()" title="Preview Selected Agreement">
+                        <i class="fa-solid fa-eye"></i> Preview
+                      </button>
+                      <button type="button" class="btn btn-secondary flex-1 sm:flex-initial" id="btn-attach-invoice-agreement" onclick="attachInvoiceAgreementItems()" title="Link Agreement & Import Deliverables">
+                        <i class="fa-solid fa-link"></i> Link Agreement
+                      </button>
+                    </div>
+                  </div>
+                </div>
                 
                 <!-- Dynamic Item lines -->
                 <div style="margin-top: 24px;">
@@ -3244,21 +3275,21 @@
         <h3 class="modal-title" id="modal-document-preview-title">Document Preview</h3>
         <button class="modal-close" onclick="closeModal('modal-document-preview')">&times;</button>
       </div>
-      <div class="modal-body" style="background-color: var(--bg-base); padding: 24px 40px;">
+      <div class="modal-body doc-preview-modal-body">
         <!-- Dynamic printable sheet will be rendered here -->
         <div class="document-preview-container" id="printable-document-content">
           <!-- Filled by JS -->
         </div>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-document-preview')">Close Preview</button>
-        <button type="button" class="btn btn-secondary" id="modal-document-print-btn">
+      <div class="modal-footer flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <button type="button" class="btn btn-secondary flex-1 sm:flex-initial" onclick="closeModal('modal-document-preview')">Close Preview</button>
+        <button type="button" class="btn btn-secondary flex-1 sm:flex-initial" id="modal-document-print-btn">
           <i class="fa-solid fa-print"></i> Print Document
         </button>
-        <button type="button" class="btn btn-primary" id="modal-document-pdf-btn">
+        <button type="button" class="btn btn-primary flex-1 sm:flex-initial" id="modal-document-pdf-btn">
           <i class="fa-solid fa-file-pdf"></i> Download PDF
         </button>
-        <button type="button" class="btn btn-success" id="modal-document-email-btn">
+        <button type="button" class="btn btn-success flex-1 sm:flex-initial" id="modal-document-email-btn">
           <i class="fa-solid fa-paper-plane"></i> Send Email
         </button>
       </div>
