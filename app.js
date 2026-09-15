@@ -156,10 +156,11 @@ let state = {
   clients: [],
   websiteEnquiries: [],
   api_keys: [],
-  api_keys: [],
   items: [],
   invoices: [],
   proposals: [],
+  agreements: [],
+  agreementTemplates: [],
   payments: [],
   staff: [],
   payroll: [],
@@ -179,6 +180,8 @@ let state = {
     nextInvoiceNumber: 1001,
     proposalPrefix: 'PROP-',
     nextProposalNumber: 501,
+    agreementPrefix: 'AGR-',
+    nextAgreementNumber: 301,
     defaultTaxRate: 10.0,
     defaultCurrency: 'AED',
     emailTemplateInvoice: 'Dear {clientName},\n\nPlease find attached invoice {invoiceNumber} for {invoiceAmount}.\nDue Date: {dueDate}\n\nBest regards,\n{companyName}',
@@ -213,6 +216,182 @@ const SEED_ITEMS = [];
 const SEED_INVOICES = [];
 
 const SEED_PROPOSALS = [];
+
+const SEED_AGREEMENT_TEMPLATES = [
+  {
+    id: 'tpl-msa',
+    name: 'Master Services Agreement (MSA)',
+    description: 'Comprehensive agency contract covering scope of work, timeline, deliverables, payment terms, and legal clauses.',
+    category: 'General',
+    isDefault: true,
+    content: `<h3>MASTER SERVICES AGREEMENT</h3>
+<p>This Master Services Agreement ("Agreement") is entered into as of <strong>{START_DATE}</strong> by and between <strong>Novarae Nexus Agency</strong> ("Service Provider") and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong> ("Client").</p>
+
+<h4>1. SCOPE OF SERVICES</h4>
+<p>Service Provider agrees to perform the services and deliver items detailed below during the contract period ending on <strong>{END_DATE}</strong>:</p>
+{SERVICES}
+
+<h4>2. FINANCIAL TERMS & PAYMENT BREAKDOWN</h4>
+<p>The total contract value for services outlined under this Agreement is <strong>{TOTAL_AMOUNT}</strong>.</p>
+<ul>
+  <li><strong>Initial Advance Payment:</strong> {ADVANCE_AMOUNT} due upon contract execution.</li>
+  <li><strong>Remaining Balance Amount:</strong> {BALANCE_AMOUNT} payable upon final delivery and client acceptance.</li>
+</ul>
+
+<h4>3. INTELLECTUAL PROPERTY & OWNERSHIP</h4>
+<p>Upon receipt of full payment, all final work products, deliverables, graphics, and custom source files created by Service Provider under this Agreement shall belong exclusively to {CLIENT_NAME}.</p>
+
+<h4>4. CONFIDENTIALITY</h4>
+<p>Both parties agree to protect and maintain confidentiality regarding all proprietary information, customer lists, software, and trade secrets disclosed during the performance of this Agreement.</p>
+
+<h4>5. GOVERNING LAW & TERMINATION</h4>
+<p>This Agreement shall be governed by applicable laws. Either party may terminate this Agreement upon 14 days written notice if the other party breaches any material obligation.</p>`
+  },
+  {
+    id: 'tpl-retainer',
+    name: 'Social Media & Marketing Retainer Agreement',
+    description: 'Monthly ongoing marketing retainer agreement defining social platforms, content frequency, ad management, and monthly billing terms.',
+    category: 'Marketing',
+    isDefault: true,
+    content: `<h3>SOCIAL MEDIA MARKETING RETAINER AGREEMENT</h3>
+<p>This Retainer Contract is made effective as of <strong>{START_DATE}</strong> between <strong>Novarae Nexus Agency</strong> and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong>.</p>
+
+<h4>1. MONTHLY RETAINER DELIVERABLES</h4>
+<p>Service Provider will deliver monthly social media and marketing services for <strong>{COMPANY_NAME}</strong> as specified below:</p>
+{SERVICES}
+
+<h4>2. RETAINER COMPENSATION & DATES</h4>
+<p>Contract Period: Effective from <strong>{START_DATE}</strong> through <strong>{END_DATE}</strong>.</p>
+<p><strong>Total Retainer Value:</strong> {TOTAL_AMOUNT}</p>
+<p><strong>Initial Retainer Deposit:</strong> {ADVANCE_AMOUNT}</p>
+<p><strong>Monthly Recurring Balance:</strong> {BALANCE_AMOUNT}</p>
+
+<h4>3. APPROVAL & TIMELINES</h4>
+<p>Client agrees to review and approve monthly content calendars at least 3 business days prior to scheduled publication dates.</p>`
+  },
+  {
+    id: 'tpl-webdev',
+    name: 'Web Design & Development Contract',
+    description: 'Full website design and software development agreement specifying milestone deposits, launch warranty, and final handover terms.',
+    category: 'Development',
+    isDefault: true,
+    content: `<h3>WEB DESIGN & DEVELOPMENT CONTRACT</h3>
+<p>Effective Date: <strong>{START_DATE}</strong> | Targeted Launch Date: <strong>{END_DATE}</strong></p>
+<p>Contracted Client: <strong>{CLIENT_NAME}</strong> representing <strong>{COMPANY_NAME}</strong>.</p>
+
+<h4>1. PROJECT SCOPE & TECHNICAL DELIVERABLES</h4>
+{SERVICES}
+
+<h4>2. PAYMENT MILESTONES</h4>
+<p>Total Development Price: <strong>{TOTAL_AMOUNT}</strong></p>
+<ul>
+  <li><strong>50% Kickoff Deposit:</strong> {ADVANCE_AMOUNT} (Triggers UI design and backend setup)</li>
+  <li><strong>50% Final Release Balance:</strong> {BALANCE_AMOUNT} (Due upon staging sign-off prior to live DNS deployment)</li>
+</ul>
+
+<h4>3. TESTING, WARRANTY & BUG FIXES</h4>
+<p>Service Provider includes 30 days of post-launch technical support to resolve any software bugs or layout anomalies.</p>`
+  },
+  {
+    id: 'tpl-nda',
+    name: 'Non-Disclosure & Confidentiality Agreement (NDA)',
+    description: 'Standard mutual confidentiality agreement protecting business ideas, credentials, software code, and financial information.',
+    category: 'NDA',
+    isDefault: true,
+    content: `<h3>MUTUAL NON-DISCLOSURE & CONFIDENTIALITY AGREEMENT</h3>
+<p>This Non-Disclosure Agreement is executed on <strong>{START_DATE}</strong> between <strong>Novarae Nexus Agency</strong> and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong>.</p>
+
+<h4>1. DEFINITION OF CONFIDENTIAL INFORMATION</h4>
+<p>Confidential Information includes all trade secrets, financial records, client databases, software code, marketing plans, and operational procedures shared between the parties.</p>
+
+<h4>2. NON-DISCLOSURE OBLIGATIONS</h4>
+<p>Neither party shall disclose, reproduce, or distribute Confidential Information to third parties without prior express written consent.</p>
+
+<h4>3. TERM</h4>
+<p>This confidentiality commitment shall remain in full force from <strong>{START_DATE}</strong> until <strong>{END_DATE}</strong>, and survive termination for a period of 2 years.</p>`
+  }
+];
+
+const SEED_AGREEMENTS = [
+  {
+    id: 'agr-301',
+    clientId: 'cli-1',
+    proposalId: 'prop-501',
+    templateId: 'tpl-retainer',
+    number: 'AGR-301',
+    title: 'Master Digital Marketing & Social Retainer Agreement',
+    status: 'Signed',
+    content: `<h3>SOCIAL MEDIA MARKETING RETAINER AGREEMENT</h3>
+<p>This Retainer Contract is made effective as of <strong>2026-06-01</strong> between <strong>Novarae Nexus Agency</strong> and <strong>Sarah Jenkins (Alpha Corp)</strong>.</p>
+
+<h4>1. MONTHLY RETAINER DELIVERABLES</h4>
+<p>Service Provider will deliver monthly social media and marketing services for <strong>Alpha Corp</strong> as specified below:</p>
+<table class="agr-services-table"><thead><tr><th>Service</th><th>Description</th><th>Amount</th></tr></thead><tbody><tr><td>Social Media Retainer</td><td>12 Instagram posts, 4 Reels, monthly analytics & ad strategy</td><td>AED 4,500.00</td></tr><tr><td>SEO & Content Strategy</td><td>Blog writing, keyword optimization, technical backlink audit</td><td>AED 2,500.00</td></tr></tbody></table>
+
+<h4>2. RETAINER COMPENSATION & DATES</h4>
+<p>Contract Period: Effective from <strong>2026-06-01</strong> through <strong>2026-12-31</strong>.</p>
+<p><strong>Total Retainer Value:</strong> AED 7,000.00</p>
+<p><strong>Initial Retainer Deposit:</strong> AED 3,500.00</p>
+<p><strong>Monthly Recurring Balance:</strong> AED 3,500.00</p>`,
+    clientName: 'Sarah Jenkins',
+    companyName: 'Alpha Corp',
+    clientEmail: 'sarah@alphacorp.com',
+    startDate: '2026-06-01',
+    endDate: '2026-12-31',
+    currency: 'AED',
+    totalAmount: 7000.00,
+    advanceAmount: 3500.00,
+    balanceAmount: 3500.00,
+    services: [
+      { name: 'Social Media Retainer', description: '12 Instagram posts, 4 Reels, monthly analytics & ad strategy', price: 4500.00 },
+      { name: 'SEO & Content Strategy', description: 'Blog writing, keyword optimization, technical backlink audit', price: 2500.00 }
+    ],
+    signingToken: 'token-agr-301',
+    signatureData: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="80"><path d="M 10 50 Q 50 10, 100 50 T 200 50 T 280 30" fill="none" stroke="%231e1b4b" stroke-width="3"/></svg>',
+    signerName: 'Sarah Jenkins',
+    signedAt: '2026-06-02 14:30',
+    invoiceId: 'inv-1001'
+  },
+  {
+    id: 'agr-302',
+    clientId: 'cli-2',
+    proposalId: '',
+    templateId: 'tpl-webdev',
+    number: 'AGR-302',
+    title: 'E-Commerce Web Portal Development Contract',
+    status: 'Sent',
+    content: `<h3>WEB DESIGN & DEVELOPMENT CONTRACT</h3>
+<p>Effective Date: <strong>2026-06-10</strong> | Targeted Launch Date: <strong>2026-08-15</strong></p>
+<p>Contracted Client: <strong>Michael Chang</strong> representing <strong>Beta Trading LLC</strong>.</p>
+
+<h4>1. PROJECT SCOPE & TECHNICAL DELIVERABLES</h4>
+<table class="agr-services-table"><thead><tr><th>Service</th><th>Description</th><th>Amount</th></tr></thead><tbody><tr><td>Custom E-Commerce Platform</td><td>Custom storefront design, shopping cart, Stripe & PayPal gateway integration</td><td>AED 12,000.00</td></tr></tbody></table>
+
+<h4>2. PAYMENT MILESTONES</h4>
+<p>Total Development Price: <strong>AED 12,000.00</strong></p>
+<ul>
+  <li><strong>50% Kickoff Deposit:</strong> AED 6,000.00 (Triggers UI design and backend setup)</li>
+  <li><strong>50% Final Release Balance:</strong> AED 6,000.00 (Due upon staging sign-off prior to live DNS deployment)</li>
+</ul>`,
+    clientName: 'Michael Chang',
+    companyName: 'Beta Trading LLC',
+    clientEmail: 'mchang@betatrading.com',
+    startDate: '2026-06-10',
+    endDate: '2026-08-15',
+    currency: 'AED',
+    totalAmount: 12000.00,
+    advanceAmount: 6000.00,
+    balanceAmount: 6000.00,
+    services: [
+      { name: 'Custom E-Commerce Platform', description: 'Custom storefront design, shopping cart, Stripe & PayPal gateway integration', price: 12000.00 }
+    ],
+    signingToken: 'token-agr-302',
+    signatureData: '',
+    signerName: '',
+    signedAt: '',
+    invoiceId: ''
+  }
+];
 
 const SEED_PAYMENTS = [];
 
@@ -381,6 +560,8 @@ function seedDummyData() {
   state.items = [...SEED_ITEMS];
   state.invoices = [...SEED_INVOICES];
   state.proposals = [...SEED_PROPOSALS];
+  state.agreementTemplates = [...SEED_AGREEMENT_TEMPLATES];
+  state.agreements = [...SEED_AGREEMENTS];
   state.payments = [...SEED_PAYMENTS];
   state.staff = [...SEED_STAFF];
   state.payroll = [...SEED_PAYROLL];
@@ -400,7 +581,6 @@ function seedDummyData() {
   state.workLogs = [];
   state.transactions = [];
   state.api_keys = [];
-  // settings are loaded from default state
   saveState();
 }
 
@@ -1235,6 +1415,11 @@ function switchView(viewName) {
   setElStyle('invoice-builder-panel', "display", 'none');
   setElStyle('proposals-list-panel', "display", 'block');
   setElStyle('proposal-builder-panel', "display", 'none');
+  if (document.getElementById('agreements-history-panel')) {
+    setElStyle('agreements-history-panel', "display", 'block');
+    setElStyle('agreements-editor-panel', "display", 'none');
+    setElStyle('agreements-templates-panel', "display", 'none');
+  }
   if (document.getElementById('staff-main-panel')) {
     setElStyle('staff-main-panel', "display", 'block');
   }
@@ -1252,6 +1437,8 @@ function switchView(viewName) {
     items: { title: 'Product & Services Database', sub: 'Track your agency services, rates, categories, and inventory.' },
     invoices: { title: 'Invoices Hub', sub: 'Generate, send, print, and track details of invoices.' },
     proposals: { title: 'Proposals & Quotations', sub: 'Design estimates, define project scopes, and convert contracts.' },
+    agreements: { title: 'Agreements & Contracts Suite', sub: 'Create, manage, e-sign agreements and automate client contracts.' },
+    'client-signing': { title: 'Client E-Signing Portal', sub: 'Review document, legal terms, and submit electronic signature.' },
     payments: { title: 'Payment Tracking Ledger', sub: 'Log payments collected, track collection rate, and reference transactions.' },
     staff: { title: 'Staff & Payroll Management', sub: 'Manage employee profiles, roles, base salaries, and track payroll history.' },
     commissions: { title: 'Work Attribution & Commission Tracking', sub: 'Assign client work, track tasks, and monitor employee commissions.' },
@@ -1311,6 +1498,12 @@ function refreshCurrentPane() {
       break;
     case 'proposals':
       renderProposals();
+      break;
+    case 'agreements':
+      renderAgreements();
+      break;
+    case 'client-signing':
+      renderClientSigningView();
       break;
     case 'payments':
       renderPayments();
@@ -2641,6 +2834,7 @@ function renderProposals() {
         <div class="table-action-group">
           <button class="btn btn-secondary btn-icon" onclick="openProposalWebsiteModal('${p.id}')" title="Proposal Website"><i class="fa-solid fa-globe"></i></button>
           <button class="btn btn-secondary btn-icon" onclick="previewProposal('${p.id}')" title="Print/Preview PDF"><i class="fa-solid fa-file-lines"></i></button>
+          <button class="btn btn-secondary btn-icon" onclick="createAgreementFromProposal('${p.id}')" title="Create Agreement from Proposal" style="color: var(--accent);"><i class="fa-solid fa-file-contract"></i></button>
           ${p.status === 'Accepted' ? `
             <button class="btn btn-success btn-icon" onclick="convertProposalToInvoice('${p.id}')" title="Convert to Invoice"><i class="fa-solid fa-exchange"></i></button>
           ` : ''}
@@ -9571,6 +9765,83 @@ const mapApiKeyFromDB = row => ({
 });
 
 
+const mapAgreementTemplateToDB = (tpl, userId) => ({
+  id: tpl.id,
+  user_id: userId,
+  name: tpl.name,
+  description: tpl.description || '',
+  category: tpl.category || 'General',
+  content: tpl.content || '',
+  is_default: Boolean(tpl.isDefault)
+});
+
+const mapAgreementTemplateFromDB = (row) => ({
+  id: row.id,
+  name: row.name,
+  description: row.description || '',
+  category: row.category || 'General',
+  content: row.content || '',
+  isDefault: Boolean(row.is_default)
+});
+
+const mapAgreementToDB = (agr, userId) => ({
+  id: agr.id,
+  user_id: userId,
+  client_id: agr.clientId || null,
+  proposal_id: agr.proposalId || null,
+  template_id: agr.templateId || null,
+  number: agr.number,
+  title: agr.title,
+  status: agr.status || 'Draft',
+  content: agr.content || '',
+  client_name: agr.clientName || '',
+  company_name: agr.companyName || '',
+  client_email: agr.clientEmail || '',
+  start_date: agr.startDate || '',
+  end_date: agr.endDate || '',
+  currency: agr.currency || 'AED',
+  total_amount: Number(agr.totalAmount || 0),
+  advance_amount: Number(agr.advanceAmount || 0),
+  balance_amount: Number(agr.balanceAmount || 0),
+  services: agr.services || [],
+  custom_variables: agr.customVariables || {},
+  signing_token: agr.signingToken || null,
+  signature_data: agr.signatureData || '',
+  signer_name: agr.signerName || '',
+  signed_at: agr.signedAt || '',
+  signed_pdf_url: agr.signedPdfUrl || '',
+  invoice_id: agr.invoiceId || null
+});
+
+const mapAgreementFromDB = (row) => ({
+  id: row.id,
+  clientId: row.client_id || '',
+  proposalId: row.proposal_id || '',
+  templateId: row.template_id || '',
+  number: row.number || '',
+  title: row.title || '',
+  status: row.status || 'Draft',
+  content: row.content || '',
+  clientName: row.client_name || '',
+  companyName: row.company_name || '',
+  clientEmail: row.client_email || '',
+  startDate: row.start_date || '',
+  endDate: row.end_date || '',
+  currency: row.currency || 'AED',
+  totalAmount: Number(row.total_amount || 0),
+  advanceAmount: Number(row.advance_amount || 0),
+  balanceAmount: Number(row.balance_amount || 0),
+  services: row.services || [],
+  customVariables: row.custom_variables || {},
+  signingToken: row.signing_token || '',
+  signatureData: row.signature_data || '',
+  signerName: row.signer_name || '',
+  signedAt: row.signed_at || '',
+  signedPdfUrl: row.signed_pdf_url || '',
+  invoiceId: row.invoice_id || ''
+});
+
+
 async function syncStateToSupabase() {
   const session = loadSupabaseSession();
   if (!session || !currentUser) {
@@ -9609,6 +9880,8 @@ async function syncStateToSupabase() {
       ['items', 'items', mapItemToDB],
       ['invoices', 'invoices', mapInvoiceToDB],
       ['proposals', 'proposals', mapProposalToDB],
+      ['agreementTemplates', 'agreement_templates', mapAgreementTemplateToDB],
+      ['agreements', 'agreements', mapAgreementToDB],
       ['expenses', 'expenses', mapExpenseToDB],
       ['pendingExpenses', 'pending_expenses', mapPendingExpenseToDB],
       ['payments', 'payments', mapPaymentToDB],
@@ -9786,6 +10059,8 @@ async function pullStateFromSupabase() {
       ['items', 'items', mapItemFromDB],
       ['invoices', 'invoices', mapInvoiceFromDB],
       ['proposals', 'proposals', mapProposalFromDB],
+      ['agreementTemplates', 'agreement_templates', mapAgreementTemplateFromDB],
+      ['agreements', 'agreements', mapAgreementFromDB],
       ['expenses', 'expenses', mapExpenseFromDB],
       ['pendingExpenses', 'pending_expenses', mapPendingExpenseFromDB],
       ['payments', 'payments', mapPaymentFromDB],
@@ -9803,6 +10078,13 @@ async function pullStateFromSupabase() {
         const rows = await res.json();
         state[stateKey] = rows.map(mapper);
       } catch (err) {
+        if (tableName === 'agreement_templates' || tableName === 'agreements') {
+          console.warn(`Failed to pull ${tableName}: ${err.message}. Preserving local state.`);
+          if (!Array.isArray(state[stateKey])) {
+            state[stateKey] = stateKey === 'agreementTemplates' ? [...SEED_AGREEMENT_TEMPLATES] : [...SEED_AGREEMENTS];
+          }
+          continue;
+        }
         if (tableName === 'client_social_accounts') {
           console.warn(`Failed to pull client_social_accounts: ${err.message}. Defaulting to empty.`);
           if (!Array.isArray(state.clientSocialAccounts)) {
@@ -11050,3 +11332,1384 @@ async function deleteEnquiry(id) {
     showToast("Error deleting enquiry: " + err.message, "error");
   }
 }
+
+/* ========================================================
+   AGREEMENT GENERATOR & E-SIGNATURE MODULE LOGIC
+   ======================================================== */
+
+let activeAgreementSubTab = 'history';
+let activeAgreementStatusFilter = 'all';
+let activeSignatureMode = 'draw';
+let signatureCanvasContext = null;
+let isDrawingSignature = false;
+
+// 1. Process Dynamic Variables in Agreement Content
+function processAgreementVariables(content, data = {}) {
+  if (!content) return '';
+  
+  let result = content;
+
+  // Format currency values
+  const curr = data.currency || state.settings.defaultCurrency || 'AED';
+  const formatVal = (val) => formatCurr(Number(val || 0), curr);
+
+  // Services HTML table builder if {SERVICES} tag is used
+  let servicesHtml = '';
+  if (Array.isArray(data.services) && data.services.length > 0) {
+    servicesHtml = `
+      <table class="agr-services-table">
+        <thead>
+          <tr>
+            <th>Service / Scope Item</th>
+            <th>Description</th>
+            <th style="text-align: right;">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${data.services.map(s => `
+            <tr>
+              <td><strong>${escapeHtml(s.name || '')}</strong></td>
+              <td>${escapeHtml(s.description || '')}</td>
+              <td style="text-align: right; font-weight: 600;">${formatVal(s.price || 0)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  } else {
+    servicesHtml = '<p style="font-style: italic; color: #6b7280;">No specific service line items listed.</p>';
+  }
+
+  // Replace variable tokens
+  result = result
+    .replace(/{CLIENT_NAME}/g, escapeHtml(data.clientName || 'Valued Client'))
+    .replace(/{COMPANY_NAME}/g, escapeHtml(data.companyName || state.settings.companyName || 'Novarae Nexus'))
+    .replace(/{START_DATE}/g, data.startDate || new Date().toISOString().split('T')[0])
+    .replace(/{END_DATE}/g, data.endDate || '--')
+    .replace(/{SERVICES}/g, servicesHtml)
+    .replace(/{TOTAL_AMOUNT}/g, formatVal(data.totalAmount))
+    .replace(/{ADVANCE_AMOUNT}/g, formatVal(data.advanceAmount))
+    .replace(/{BALANCE_AMOUNT}/g, formatVal(data.balanceAmount));
+
+  // Custom variables if any
+  if (data.customVariables && typeof data.customVariables === 'object') {
+    Object.keys(data.customVariables).forEach(key => {
+      const reg = new RegExp(`{${key}}`, 'g');
+      result = result.replace(reg, escapeHtml(data.customVariables[key]));
+    });
+  }
+
+  return result;
+}
+
+// 2. Render Main Agreements Workspace
+function renderAgreements() {
+  if (!Array.isArray(state.agreements)) state.agreements = [];
+  if (!Array.isArray(state.agreementTemplates)) state.agreementTemplates = [...SEED_AGREEMENT_TEMPLATES];
+
+  // Populate client dropdown in editor form
+  const clientSelect = document.getElementById('agr-client-select');
+  if (clientSelect) {
+    clientSelect.innerHTML = '<option value="">-- Choose Existing Client --</option>' +
+      state.clients.map(c => `<option value="${c.id}">${escapeHtml(c.name)}${c.company ? ' (' + escapeHtml(c.company) + ')' : ''}</option>`).join('');
+  }
+
+  // Populate template dropdown in editor form
+  const templateSelect = document.getElementById('agr-template-select');
+  if (templateSelect) {
+    templateSelect.innerHTML = '<option value="">-- Blank Custom Agreement --</option>' +
+      state.agreementTemplates.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+  }
+
+  renderAgreementsHistory();
+  renderAgreementTemplatesGrid();
+}
+
+// 3. Render Agreement History Table
+function renderAgreementsHistory() {
+  const tbody = document.getElementById('agreements-list-body');
+  if (!tbody) return;
+
+  const search = (document.getElementById('agreement-search')?.value || '').toLowerCase();
+  
+  let filtered = state.agreements.filter(a => {
+    // Status filter
+    if (activeAgreementStatusFilter !== 'all' && (a.status || 'Draft').toLowerCase() !== activeAgreementStatusFilter) {
+      return false;
+    }
+    // Search query
+    if (search) {
+      const numMatch = (a.number || '').toLowerCase().includes(search);
+      const titleMatch = (a.title || '').toLowerCase().includes(search);
+      const clientMatch = (a.clientName || '').toLowerCase().includes(search) || (a.companyName || '').toLowerCase().includes(search);
+      if (!numMatch && !titleMatch && !clientMatch) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">No agreements found. Click "Create Agreement" to generate one.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(a => {
+    const statusClass = `badge-status-${(a.status || 'Draft').toLowerCase()}`;
+    const curr = a.currency || state.settings.defaultCurrency || 'AED';
+
+    return `
+      <tr>
+        <td>
+          <span style="font-weight: 700; color: var(--accent); font-family: monospace;">${escapeHtml(a.number)}</span>
+          ${a.proposalId ? `<span style="font-size: 10px; display: block; color: var(--text-muted);"><i class="fa-solid fa-link"></i> Proposal</span>` : ''}
+        </td>
+        <td>
+          <div style="font-weight: 600; color: #fff;">${escapeHtml(a.title)}</div>
+          <div style="font-size: 12px; color: var(--text-muted);"><i class="fa-solid fa-user-tag"></i> ${escapeHtml(a.clientName || 'Unassigned')} ${a.companyName ? '(' + escapeHtml(a.companyName) + ')' : ''}</div>
+        </td>
+        <td>
+          <div style="font-weight: 700; color: #fff;">${formatCurr(a.totalAmount || 0, curr)}</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Adv: ${formatCurr(a.advanceAmount || 0, curr)} | Bal: <strong style="color: var(--accent);">${formatCurr(a.balanceAmount || 0, curr)}</strong></div>
+        </td>
+        <td>
+          <span class="badge ${statusClass}">${escapeHtml(a.status || 'Draft')}</span>
+        </td>
+        <td>
+          <div style="font-size: 12px; color: var(--text-secondary);">${a.startDate || '--'} to ${a.endDate || '--'}</div>
+          ${a.signedAt ? `<div style="font-size: 10px; color: var(--success);"><i class="fa-solid fa-check-double"></i> Signed ${a.signedAt}</div>` : ''}
+        </td>
+        <td style="text-align: right;">
+          <div style="display: flex; gap: 6px; justify-content: flex-end;">
+            <button class="btn btn-icon" onclick="openAgreementEditor('${a.id}')" title="Edit / View Agreement">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </button>
+            <button class="btn btn-icon" onclick="openClientSigningView('${a.id}')" title="Open E-Signing Portal">
+              <i class="fa-solid fa-signature" style="color: var(--accent);"></i>
+            </button>
+            <button class="btn btn-icon" onclick="copyAgreementSigningLink('${a.id}')" title="Copy Client Signing Link">
+              <i class="fa-solid fa-link"></i>
+            </button>
+            <button class="btn btn-icon" onclick="downloadAgreementPDF('${a.id}')" title="Download PDF Document">
+              <i class="fa-solid fa-file-pdf"></i>
+            </button>
+            ${(a.status === 'Signed' || a.status === 'Completed') ? `
+              <button class="btn btn-icon" onclick="createInvoiceFromAgreement('${a.id}')" title="Create Invoice from Agreement" style="color: var(--success);">
+                <i class="fa-solid fa-file-invoice-dollar"></i>
+              </button>
+            ` : ''}
+            <button class="btn btn-icon btn-danger-outline" onclick="deleteAgreement('${a.id}')" title="Delete Agreement" style="padding: 6px;">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// 4. Render Reusable Templates Grid
+function renderAgreementTemplatesGrid() {
+  const container = document.getElementById('agreements-templates-grid');
+  if (!container) return;
+
+  if (!state.agreementTemplates || state.agreementTemplates.length === 0) {
+    state.agreementTemplates = [...SEED_AGREEMENT_TEMPLATES];
+  }
+
+  container.innerHTML = state.agreementTemplates.map(t => `
+    <div class="template-card">
+      <div>
+        <div class="template-card-header">
+          <div>
+            <div class="template-card-title">${escapeHtml(t.name)}</div>
+            <span class="badge badge-info" style="font-size: 10px;">${escapeHtml(t.category || 'General')}</span>
+          </div>
+          ${t.isDefault ? '<span class="badge badge-success" style="font-size: 10px;">Preset</span>' : ''}
+        </div>
+        <p class="template-card-desc">${escapeHtml(t.description || 'Standard agreement template with dynamic variables.')}</p>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-light); padding-top: 12px; margin-top: 12px;">
+        <button class="btn btn-secondary" onclick="openAgreementEditorWithTemplate('${t.id}')" style="padding: 6px 12px; font-size: 12px;">
+          <i class="fa-solid fa-file-signature"></i> Use Template
+        </button>
+        <div style="display: flex; gap: 6px;">
+          <button class="btn btn-icon" onclick="openEditTemplateModal('${t.id}')" title="Edit Template">
+            <i class="fa-solid fa-pen"></i>
+          </button>
+          ${!t.isDefault ? `
+            <button class="btn btn-icon" onclick="deleteAgreementTemplate('${t.id}')" title="Delete Template" style="color: var(--danger);">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// 5. Open Visual Agreement Editor
+function openAgreementEditor(agreementOrId) {
+  let agr = null;
+  if (typeof agreementOrId === 'string') {
+    agr = state.agreements.find(a => a.id === agreementOrId);
+  } else if (typeof agreementOrId === 'object') {
+    agr = agreementOrId;
+  }
+
+  // Switch tab to editor
+  switchAgreementSubTab('editor');
+
+  const form = document.getElementById('form-agreement-editor');
+  if (!form) return;
+
+  if (agr) {
+    document.getElementById('agr-editor-header-title').textContent = `Edit Agreement ${agr.number}`;
+    document.getElementById('agr-editor-id').value = agr.id || '';
+    document.getElementById('agr-editor-proposal-id').value = agr.proposalId || '';
+    document.getElementById('agr-number').value = agr.number || '';
+    document.getElementById('agr-title').value = agr.title || '';
+    document.getElementById('agr-client-select').value = agr.clientId || '';
+    document.getElementById('agr-template-select').value = agr.templateId || '';
+    document.getElementById('agr-currency').value = agr.currency || state.settings.defaultCurrency || 'AED';
+    document.getElementById('agr-start-date').value = agr.startDate || new Date().toISOString().split('T')[0];
+    document.getElementById('agr-end-date').value = agr.endDate || '';
+    document.getElementById('agr-total-amount').value = agr.totalAmount || 0;
+    document.getElementById('agr-advance-amount').value = agr.advanceAmount || 0;
+    document.getElementById('agr-balance-amount').value = agr.balanceAmount || 0;
+    document.getElementById('agr-content').value = agr.content || '';
+
+    // Services list
+    renderEditorServicesRows(agr.services || []);
+
+    // Proposal linked banner
+    const banner = document.getElementById('agr-editor-proposal-banner');
+    if (agr.proposalId) {
+      const prop = state.proposals.find(p => p.id === agr.proposalId);
+      document.getElementById('agr-editor-proposal-number').textContent = prop ? `#${prop.number}` : `#${agr.proposalId}`;
+      setElStyle(banner, 'display', 'block');
+    } else {
+      setElStyle(banner, 'display', 'none');
+    }
+  } else {
+    // New Agreement Defaults
+    document.getElementById('agr-editor-header-title').textContent = 'Create New Agreement';
+    document.getElementById('agr-editor-id').value = '';
+    document.getElementById('agr-editor-proposal-id').value = '';
+    
+    const prefix = state.settings.agreementPrefix || 'AGR-';
+    const nextNum = state.settings.nextAgreementNumber || 301;
+    document.getElementById('agr-number').value = `${prefix}${nextNum}`;
+    document.getElementById('agr-title').value = 'Master Marketing & Service Agreement';
+    document.getElementById('agr-client-select').value = state.clients[0]?.id || '';
+    document.getElementById('agr-template-select').value = 'tpl-msa';
+    document.getElementById('agr-currency').value = state.settings.defaultCurrency || 'AED';
+    
+    const today = new Date();
+    const future = new Date();
+    future.setMonth(future.getMonth() + 6);
+    document.getElementById('agr-start-date').value = today.toISOString().split('T')[0];
+    document.getElementById('agr-end-date').value = future.toISOString().split('T')[0];
+    
+    document.getElementById('agr-total-amount').value = 5000;
+    document.getElementById('agr-advance-amount').value = 2500;
+    document.getElementById('agr-balance-amount').value = 2500;
+
+    // Load default template body
+    const defaultTpl = state.agreementTemplates.find(t => t.id === 'tpl-msa') || state.agreementTemplates[0];
+    document.getElementById('agr-content').value = defaultTpl ? defaultTpl.content : '';
+
+    // Sample service rows
+    renderEditorServicesRows([
+      { name: 'Core Agency Services', description: 'Strategy, design, content creation and reporting', price: 5000 }
+    ]);
+
+    setElStyle('agr-editor-proposal-banner', 'display', 'none');
+  }
+
+  // Trigger live document preview re-render
+  renderAgreementLivePreview();
+}
+
+// 6. Service Rows Editor Helper
+function renderEditorServicesRows(services = []) {
+  const tbody = document.getElementById('agr-services-tbody');
+  if (!tbody) return;
+
+  if (!Array.isArray(services) || services.length === 0) {
+    services = [{ name: '', description: '', price: 0 }];
+  }
+
+  tbody.innerHTML = services.map((s, idx) => `
+    <tr class="agr-service-row">
+      <td>
+        <input type="text" class="form-input agr-svc-name" value="${escapeHtml(s.name || '')}" placeholder="Service name..." style="padding: 6px 10px; font-size: 12px;">
+      </td>
+      <td>
+        <input type="text" class="form-input agr-svc-desc" value="${escapeHtml(s.description || '')}" placeholder="Scope description..." style="padding: 6px 10px; font-size: 12px;">
+      </td>
+      <td>
+        <input type="number" step="any" class="form-input agr-svc-price" value="${s.price || 0}" style="padding: 6px 10px; font-size: 12px; font-weight: 600; text-align: right;">
+      </td>
+      <td style="text-align: center;">
+        <button type="button" class="btn btn-icon btn-danger-outline" onclick="removeAgreementServiceRow(this)" style="padding: 4px 8px;">
+          <i class="fa-solid fa-times"></i>
+        </button>
+      </td>
+    </tr>
+  `).join('');
+
+  attachEditorServicesListeners();
+}
+
+function addAgreementServiceRow() {
+  const tbody = document.getElementById('agr-services-tbody');
+  if (!tbody) return;
+
+  const tr = document.createElement('tr');
+  tr.className = 'agr-service-row';
+  tr.innerHTML = `
+    <td>
+      <input type="text" class="form-input agr-svc-name" placeholder="Service name..." style="padding: 6px 10px; font-size: 12px;">
+    </td>
+    <td>
+      <input type="text" class="form-input agr-svc-desc" placeholder="Scope description..." style="padding: 6px 10px; font-size: 12px;">
+    </td>
+    <td>
+      <input type="number" step="any" class="form-input agr-svc-price" value="0" style="padding: 6px 10px; font-size: 12px; font-weight: 600; text-align: right;">
+    </td>
+    <td style="text-align: center;">
+      <button type="button" class="btn btn-icon btn-danger-outline" onclick="removeAgreementServiceRow(this)" style="padding: 4px 8px;">
+        <i class="fa-solid fa-times"></i>
+      </button>
+    </td>
+  `;
+  tbody.appendChild(tr);
+  attachEditorServicesListeners();
+}
+
+function removeAgreementServiceRow(btn) {
+  const row = btn.closest('tr');
+  if (row) row.remove();
+  recalculateAgreementTotalsFromServices();
+}
+
+function attachEditorServicesListeners() {
+  const priceInputs = document.querySelectorAll('.agr-svc-price');
+  priceInputs.forEach(inp => {
+    inp.removeEventListener('input', recalculateAgreementTotalsFromServices);
+    inp.addEventListener('input', recalculateAgreementTotalsFromServices);
+  });
+
+  const allInputs = document.querySelectorAll('#form-agreement-editor input, #form-agreement-editor select, #form-agreement-editor textarea');
+  allInputs.forEach(inp => {
+    inp.removeEventListener('input', renderAgreementLivePreview);
+    inp.addEventListener('input', renderAgreementLivePreview);
+    inp.removeEventListener('change', renderAgreementLivePreview);
+    inp.addEventListener('change', renderAgreementLivePreview);
+  });
+}
+
+function recalculateAgreementTotalsFromServices() {
+  const rows = document.querySelectorAll('.agr-service-row');
+  let total = 0;
+  rows.forEach(r => {
+    const val = parseFloat(r.querySelector('.agr-svc-price')?.value || 0);
+    total += val;
+  });
+
+  if (total > 0) {
+    document.getElementById('agr-total-amount').value = total.toFixed(2);
+    const advance = parseFloat(document.getElementById('agr-advance-amount').value || 0);
+    const balance = Math.max(0, total - advance);
+    document.getElementById('agr-balance-amount').value = balance.toFixed(2);
+  }
+
+  renderAgreementLivePreview();
+}
+
+// 7. Real-Time Document Live Preview Renderer
+function renderAgreementLivePreview() {
+  const previewDoc = document.getElementById('agr-live-preview-document');
+  if (!previewDoc) return;
+
+  const clientSelect = document.getElementById('agr-client-select');
+  const clientId = clientSelect ? clientSelect.value : '';
+  const clientObj = state.clients.find(c => c.id === clientId) || {};
+
+  const services = [];
+  document.querySelectorAll('.agr-service-row').forEach(r => {
+    services.push({
+      name: r.querySelector('.agr-svc-name')?.value || '',
+      description: r.querySelector('.agr-svc-desc')?.value || '',
+      price: parseFloat(r.querySelector('.agr-svc-price')?.value || 0)
+    });
+  });
+
+  const totalAmt = parseFloat(document.getElementById('agr-total-amount')?.value || 0);
+  const advAmt = parseFloat(document.getElementById('agr-advance-amount')?.value || 0);
+  const balAmt = Math.max(0, totalAmt - advAmt);
+  document.getElementById('agr-balance-amount').value = balAmt.toFixed(2);
+
+  const agrData = {
+    number: document.getElementById('agr-number')?.value || 'AGR-301',
+    title: document.getElementById('agr-title')?.value || 'Service Agreement',
+    clientName: clientObj.name || (clientId ? 'Selected Client' : 'Client Name'),
+    companyName: clientObj.company || state.settings.companyName || 'Novarae Nexus',
+    startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().split('T')[0],
+    endDate: document.getElementById('agr-end-date')?.value || '--',
+    currency: document.getElementById('agr-currency')?.value || state.settings.defaultCurrency || 'AED',
+    totalAmount: totalAmt,
+    advanceAmount: advAmt,
+    balanceAmount: balAmt,
+    services: services
+  };
+
+  const rawContent = document.getElementById('agr-content')?.value || '';
+  const processedBody = processAgreementVariables(rawContent, agrData);
+
+  const curr = agrData.currency;
+
+  previewDoc.innerHTML = `
+    <div class="agr-doc-header">
+      <div class="agr-doc-brand">
+        <h2>${escapeHtml(state.settings.companyName || 'Novarae Nexus Agency')}</h2>
+        <p>${escapeHtml(state.settings.companyEmail || 'billing@novaraenexus.com')} | ${escapeHtml(state.settings.companyPhone || '')}</p>
+        <p style="font-size: 11px; color: #9ca3af; white-space: pre-line; margin-top: 4px;">${escapeHtml(state.settings.companyAddress || '')}</p>
+      </div>
+
+      <div class="agr-doc-meta">
+        <div class="doc-num">${escapeHtml(agrData.number)}</div>
+        <div class="doc-date">Effective: <strong>${agrData.startDate}</strong></div>
+        <div class="doc-date">Expiration: <strong>${agrData.endDate}</strong></div>
+        <span class="badge badge-status-draft" style="margin-top: 8px;">DRAFT PREVIEW</span>
+      </div>
+    </div>
+
+    <div class="agr-doc-parties">
+      <div class="agr-party-col">
+        <h4>SERVICE PROVIDER</h4>
+        <div class="party-name">${escapeHtml(state.settings.companyName || 'Novarae Nexus Agency')}</div>
+        <div class="party-sub">${escapeHtml(state.settings.companyEmail || '')}</div>
+      </div>
+      <div class="agr-party-col">
+        <h4>CLIENT RECIPIENT</h4>
+        <div class="party-name">${escapeHtml(agrData.clientName)}</div>
+        <div class="party-sub">${escapeHtml(agrData.companyName)} (${escapeHtml(clientObj.email || 'client@company.com')})</div>
+      </div>
+    </div>
+
+    <div style="font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 16px; border-bottom: 1px solid #f3f4f6; padding-bottom: 8px;">
+      ${escapeHtml(agrData.title)}
+    </div>
+
+    <div class="agr-doc-body">
+      ${processedBody}
+    </div>
+
+    <div class="agr-financial-box">
+      <div class="agr-fin-row">
+        <span>Total Contract Amount:</span>
+        <strong style="color: #0f172a;">${formatCurr(totalAmt, curr)}</strong>
+      </div>
+      <div class="agr-fin-row">
+        <span>Initial Deposit / Advance Required:</span>
+        <span>${formatCurr(advAmt, curr)}</span>
+      </div>
+      <div class="agr-fin-row total-row">
+        <span>Remaining Milestone Balance:</span>
+        <span style="color: #4f46e5;">${formatCurr(balAmt, curr)}</span>
+      </div>
+    </div>
+
+    <div class="agr-signatures-box">
+      <div class="agr-sig-block">
+        <h5>SERVICE PROVIDER AUTHORIZATION</h5>
+        <div class="agr-sig-space">
+          <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">
+            ${escapeHtml(state.settings.companyName || 'Novarae Nexus')}
+          </span>
+        </div>
+        <div class="agr-sig-name">Authorized Representative</div>
+        <div class="agr-sig-date">Date: ${agrData.startDate}</div>
+      </div>
+
+      <div class="agr-sig-block">
+        <h5>CLIENT ELECTRONIC SIGNATURE</h5>
+        <div class="agr-sig-space" style="justify-content: center; align-items: center; background: #f9fafb; border-radius: 6px;">
+          <span style="font-size: 11px; color: #9ca3af; font-style: italic;">[ Pending Client Signature ]</span>
+        </div>
+        <div class="agr-sig-name">${escapeHtml(agrData.clientName)}</div>
+        <div class="agr-sig-date">Date: Pending Signature</div>
+      </div>
+    </div>
+  `;
+}
+
+// 8. Save Agreement (Draft or Sent)
+function saveAgreement(statusOverride = null) {
+  const form = document.getElementById('form-agreement-editor');
+  if (!form) return;
+
+  const idInput = document.getElementById('agr-editor-id');
+  const numberInput = document.getElementById('agr-number');
+  const titleInput = document.getElementById('agr-title');
+  const clientSelect = document.getElementById('agr-client-select');
+
+  if (!numberInput.value || !titleInput.value || !clientSelect.value) {
+    showToast("Please fill in Agreement Number, Title, and select a Client.", "error");
+    return;
+  }
+
+  const existingId = idInput.value;
+  const isNew = !existingId;
+  const agrId = existingId || makeId('agr');
+
+  const clientObj = state.clients.find(c => c.id === clientSelect.value) || {};
+
+  const services = [];
+  document.querySelectorAll('.agr-service-row').forEach(r => {
+    services.push({
+      name: r.querySelector('.agr-svc-name')?.value || '',
+      description: r.querySelector('.agr-svc-desc')?.value || '',
+      price: parseFloat(r.querySelector('.agr-svc-price')?.value || 0)
+    });
+  });
+
+  const totalAmt = parseFloat(document.getElementById('agr-total-amount')?.value || 0);
+  const advAmt = parseFloat(document.getElementById('agr-advance-amount')?.value || 0);
+  const balAmt = Math.max(0, totalAmt - advAmt);
+
+  const existingAgr = state.agreements.find(a => a.id === agrId) || {};
+
+  const agr = {
+    id: agrId,
+    clientId: clientSelect.value,
+    proposalId: document.getElementById('agr-editor-proposal-id')?.value || '',
+    templateId: document.getElementById('agr-template-select')?.value || '',
+    number: numberInput.value,
+    title: titleInput.value,
+    status: statusOverride || existingAgr.status || 'Draft',
+    content: document.getElementById('agr-content')?.value || '',
+    clientName: clientObj.name || '',
+    companyName: clientObj.company || '',
+    clientEmail: clientObj.email || '',
+    startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().split('T')[0],
+    endDate: document.getElementById('agr-end-date')?.value || '',
+    currency: document.getElementById('agr-currency')?.value || state.settings.defaultCurrency || 'AED',
+    totalAmount: totalAmt,
+    advanceAmount: advAmt,
+    balanceAmount: balAmt,
+    services: services,
+    signingToken: existingAgr.signingToken || `token-${agrId}`,
+    signatureData: existingAgr.signatureData || '',
+    signerName: existingAgr.signerName || '',
+    signedAt: existingAgr.signedAt || '',
+    signedPdfUrl: existingAgr.signedPdfUrl || '',
+    invoiceId: existingAgr.invoiceId || ''
+  };
+
+  if (isNew) {
+    state.agreements.unshift(agr);
+    // Increment next agreement number setting
+    state.settings.nextAgreementNumber = (state.settings.nextAgreementNumber || 301) + 1;
+    logActivity('agreement', `Created new agreement ${agr.number} for ${agr.clientName}`);
+  } else {
+    const idx = state.agreements.findIndex(a => a.id === agrId);
+    if (idx > -1) {
+      state.agreements[idx] = agr;
+    } else {
+      state.agreements.unshift(agr);
+    }
+    logActivity('agreement', `Updated agreement ${agr.number}`);
+  }
+
+  saveState();
+  showToast(`Agreement ${agr.number} successfully saved!`, "success");
+  switchAgreementSubTab('history');
+  renderAgreementsHistory();
+}
+
+// 9. Delete Agreement
+function deleteAgreement(id) {
+  const agr = state.agreements.find(a => a.id === id);
+  if (!agr) return;
+
+  if (confirm(`Are you sure you want to delete agreement ${agr.number}?`)) {
+    state.agreements = state.agreements.filter(a => a.id !== id);
+    logActivity('agreement', `Deleted agreement ${agr.number}`);
+    saveState();
+    renderAgreementsHistory();
+    showToast(`Agreement ${agr.number} deleted.`);
+  }
+}
+
+// 10. Create Agreement directly from Accepted Proposal
+function createAgreementFromProposal(proposalId) {
+  const prop = state.proposals.find(p => p.id === proposalId);
+  if (!prop) {
+    showToast("Proposal not found.", "error");
+    return;
+  }
+
+  const clientObj = state.clients.find(c => c.id === prop.clientId) || {};
+
+  const prefix = state.settings.agreementPrefix || 'AGR-';
+  const nextNum = state.settings.nextAgreementNumber || 301;
+  const newNum = `${prefix}${nextNum}`;
+
+  const services = (prop.items || []).map(i => ({
+    name: i.name || i.description || 'Service Line',
+    description: i.description || '',
+    price: Number(i.amount || (i.price * i.qty) || 0)
+  }));
+
+  const total = Number(prop.totals?.total || prop.total || 0);
+  const advance = total > 0 ? Math.round(total * 0.5 * 100) / 100 : 0;
+  const balance = Math.max(0, total - advance);
+
+  // Pre-fill editor fields
+  switchView('agreements');
+  switchAgreementSubTab('editor');
+
+  document.getElementById('agr-editor-header-title').textContent = `Create Agreement from Proposal #${prop.number}`;
+  document.getElementById('agr-editor-id').value = '';
+  document.getElementById('agr-editor-proposal-id').value = prop.id;
+  document.getElementById('agr-number').value = newNum;
+  document.getElementById('agr-title').value = `Agreement for Proposal ${prop.number}`;
+  document.getElementById('agr-client-select').value = prop.clientId || '';
+  document.getElementById('agr-currency').value = prop.currency || state.settings.defaultCurrency || 'AED';
+
+  const today = new Date();
+  const future = new Date();
+  future.setMonth(future.getMonth() + 6);
+  document.getElementById('agr-start-date').value = today.toISOString().split('T')[0];
+  document.getElementById('agr-end-date').value = future.toISOString().split('T')[0];
+
+  document.getElementById('agr-total-amount').value = total;
+  document.getElementById('agr-advance-amount').value = advance;
+  document.getElementById('agr-balance-amount').value = balance;
+
+  // Load default MSA content
+  const msaTpl = state.agreementTemplates.find(t => t.id === 'tpl-msa') || state.agreementTemplates[0];
+  document.getElementById('agr-content').value = msaTpl ? msaTpl.content : '';
+
+  renderEditorServicesRows(services);
+
+  const banner = document.getElementById('agr-editor-proposal-banner');
+  if (banner) {
+    document.getElementById('agr-editor-proposal-number').textContent = `#${prop.number}`;
+    setElStyle(banner, 'display', 'block');
+  }
+
+  renderAgreementLivePreview();
+  showToast(`Agreement pre-filled from Proposal #${prop.number}! Review and save.`, "info");
+}
+
+// 11. Create Invoice from Completed Agreement
+function createInvoiceFromAgreement(agreementId) {
+  const agr = state.agreements.find(a => a.id === agreementId);
+  if (!agr) {
+    showToast("Agreement not found.", "error");
+    return;
+  }
+
+  // Switch to Invoices view and open Invoice Builder
+  switchView('invoices');
+  
+  if (typeof openInvoiceBuilder === 'function') {
+    openInvoiceBuilder();
+  } else {
+    setElStyle('invoices-list-panel', 'display', 'none');
+    setElStyle('invoice-builder-panel', 'display', 'block');
+  }
+
+  // Pre-fill invoice builder fields
+  const clientSelect = document.getElementById('builder-invoice-client');
+  if (clientSelect) clientSelect.value = agr.clientId || '';
+
+  const currSelect = document.getElementById('builder-invoice-currency');
+  if (currSelect) currSelect.value = agr.currency || state.settings.defaultCurrency || 'AED';
+
+  const notesText = document.getElementById('builder-invoice-notes');
+  if (notesText) notesText.value = `Generated from signed Agreement ${agr.number} (${agr.title})`;
+
+  // Populate line items
+  if (typeof renderInvoiceBuilderItemsRows === 'function') {
+    const items = (agr.services || []).map(s => ({
+      name: s.name,
+      description: s.description,
+      qty: 1,
+      price: s.price,
+      amount: s.price
+    }));
+    renderInvoiceBuilderItemsRows(items);
+  }
+
+  // Update agreement record invoice link
+  agr.invoiceId = 'pending';
+  saveState();
+
+  showToast(`Transferred details from Agreement ${agr.number} into Invoice Builder.`, "success");
+}
+
+// 12. Client E-Signing Portal View
+function openClientSigningView(tokenOrId) {
+  const agr = state.agreements.find(a => a.id === tokenOrId || a.signingToken === tokenOrId) || state.agreements[0];
+  if (!agr) {
+    showToast("Agreement not found for signing.", "error");
+    return;
+  }
+
+  window.activeSigningAgreement = agr;
+
+  switchView('client-signing');
+
+  document.getElementById('cs-agency-name').textContent = state.settings.companyName || 'Novarae Nexus Agency';
+  document.getElementById('cs-doc-title').textContent = agr.title;
+  document.getElementById('cs-doc-number').textContent = agr.number;
+
+  const badge = document.getElementById('cs-status-badge');
+  if (badge) {
+    badge.textContent = agr.status || 'Draft';
+    badge.className = `badge badge-status-${(agr.status || 'Draft').toLowerCase()}`;
+  }
+
+  const signerNameInput = document.getElementById('cs-signer-name');
+  if (signerNameInput) signerNameInput.value = agr.signerName || agr.clientName || '';
+
+  const signerDateInput = document.getElementById('cs-signer-date');
+  if (signerDateInput) signerDateInput.value = agr.signedAt ? agr.signedAt.split(' ')[0] : new Date().toISOString().split('T')[0];
+
+  // Render Full Paper Document in Signing Review Area
+  const docContainer = document.getElementById('cs-document-body');
+  if (docContainer) {
+    const processedBody = processAgreementVariables(agr.content, agr);
+    const curr = agr.currency || state.settings.defaultCurrency || 'AED';
+
+    docContainer.innerHTML = `
+      <div class="agr-doc-header">
+        <div class="agr-doc-brand">
+          <h2>${escapeHtml(state.settings.companyName || 'Novarae Nexus Agency')}</h2>
+          <p>${escapeHtml(state.settings.companyEmail || 'billing@novaraenexus.com')}</p>
+        </div>
+        <div class="agr-doc-meta">
+          <div class="doc-num">${escapeHtml(agr.number)}</div>
+          <div class="doc-date">Effective: <strong>${agr.startDate}</strong></div>
+        </div>
+      </div>
+
+      <div class="agr-doc-parties">
+        <div class="agr-party-col">
+          <h4>CLIENT RECIPIENT</h4>
+          <div class="party-name">${escapeHtml(agr.clientName)}</div>
+          <div class="party-sub">${escapeHtml(agr.companyName)} (${escapeHtml(agr.clientEmail || '')})</div>
+        </div>
+      </div>
+
+      <div style="font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 16px;">
+        ${escapeHtml(agr.title)}
+      </div>
+
+      <div class="agr-doc-body">
+        ${processedBody}
+      </div>
+
+      <div class="agr-financial-box">
+        <div class="agr-fin-row total-row">
+          <span>Total Agreed Value:</span>
+          <span style="color: #4f46e5;">${formatCurr(agr.totalAmount, curr)}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  // Toggle Signing Action Box vs Confirmation Box if already signed
+  const actionBox = document.getElementById('cs-signing-action-box');
+  const confirmBox = document.getElementById('cs-success-confirmation');
+
+  if (agr.status === 'Signed' || agr.status === 'Completed') {
+    setElStyle(actionBox, 'display', 'none');
+    setElStyle(confirmBox, 'display', 'block');
+  } else {
+    setElStyle(actionBox, 'display', 'block');
+    setElStyle(confirmBox, 'display', 'none');
+    initSignatureCanvas();
+  }
+}
+
+// 13. HTML5 Canvas Signature Pad Logic
+function initSignatureCanvas() {
+  const canvas = document.getElementById('cs-signature-canvas');
+  if (!canvas) return;
+
+  // Fit canvas width to parent container
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width || 600;
+  canvas.height = 180;
+
+  signatureCanvasContext = canvas.getContext('2d');
+  signatureCanvasContext.strokeStyle = '#1e1b4b';
+  signatureCanvasContext.lineWidth = 3;
+  signatureCanvasContext.lineCap = 'round';
+  signatureCanvasContext.lineJoin = 'round';
+
+  const clearCanvas = () => {
+    signatureCanvasContext.clearRect(0, 0, canvas.width, canvas.height);
+  };
+
+  const getPos = (e) => {
+    const cRect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: clientX - cRect.left,
+      y: clientY - cRect.top
+    };
+  };
+
+  const startDraw = (e) => {
+    isDrawingSignature = true;
+    const pos = getPos(e);
+    signatureCanvasContext.beginPath();
+    signatureCanvasContext.moveTo(pos.x, pos.y);
+  };
+
+  const draw = (e) => {
+    if (!isDrawingSignature) return;
+    e.preventDefault();
+    const pos = getPos(e);
+    signatureCanvasContext.lineTo(pos.x, pos.y);
+    signatureCanvasContext.stroke();
+  };
+
+  const stopDraw = () => {
+    isDrawingSignature = false;
+  };
+
+  canvas.onmousedown = startDraw;
+  canvas.onmousemove = draw;
+  canvas.onmouseup = stopDraw;
+  canvas.onmouseleave = stopDraw;
+
+  canvas.ontouchstart = startDraw;
+  canvas.ontouchmove = draw;
+  canvas.ontouchend = stopDraw;
+
+  const clearBtn = document.getElementById('cs-btn-clear-canvas');
+  if (clearBtn) clearBtn.onclick = clearCanvas;
+}
+
+// 14. Submit Client E-Signature
+async function submitClientSignature() {
+  const agr = window.activeSigningAgreement;
+  if (!agr) {
+    showToast("No active agreement loaded for signing.", "error");
+    return;
+  }
+
+  const signerName = document.getElementById('cs-signer-name')?.value || '';
+  const consentChecked = document.getElementById('cs-consent-checkbox')?.checked;
+
+  if (!signerName.trim()) {
+    showToast("Please enter Signer Full Name.", "error");
+    return;
+  }
+
+  if (!consentChecked) {
+    showToast("Please check the authorization consent checkbox to complete signature.", "error");
+    return;
+  }
+
+  let sigDataUrl = '';
+
+  if (activeSignatureMode === 'draw') {
+    const canvas = document.getElementById('cs-signature-canvas');
+    if (canvas) {
+      sigDataUrl = canvas.toDataURL('image/png');
+    }
+  } else {
+    const typedName = document.getElementById('cs-typed-name')?.value || signerName;
+    sigDataUrl = `typed:${typedName}`;
+  }
+
+  const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 16);
+
+  // Update Agreement Record State
+  agr.status = 'Signed';
+  agr.signatureData = sigDataUrl;
+  agr.signerName = signerName;
+  agr.signedAt = nowStr;
+
+  saveState();
+  logActivity('agreement', `Agreement ${agr.number} was legally e-signed by ${signerName}`);
+
+  // Generate Signed PDF
+  try {
+    const pdfBlob = await downloadAgreementPDF(agr.id, true);
+    if (pdfBlob) {
+      agr.signedPdfUrl = URL.createObjectURL(pdfBlob);
+    }
+  } catch (err) {
+    console.warn("PDF generation error post-signing:", err);
+  }
+
+  // Display Confirmation UI
+  setElStyle('cs-signing-action-box', 'display', 'none');
+  setElStyle('cs-success-confirmation', 'display', 'block');
+
+  const badge = document.getElementById('cs-status-badge');
+  if (badge) {
+    badge.textContent = 'Signed';
+    badge.className = 'badge badge-status-signed';
+  }
+
+  showToast(`Agreement ${agr.number} successfully signed! Notification sent to agency.`, "success");
+}
+
+// 15. Download / Export Agreement PDF
+async function downloadAgreementPDF(agreementId, returnBlob = false) {
+  const agr = state.agreements.find(a => a.id === agreementId) || window.activeSigningAgreement;
+  if (!agr) return;
+
+  // Create temporary container for PDF rendering
+  const tempContainer = document.createElement('div');
+  tempContainer.style.position = 'absolute';
+  tempContainer.style.left = '-9999px';
+  tempContainer.style.top = '-9999px';
+  tempContainer.style.width = '800px';
+
+  const processedBody = processAgreementVariables(agr.content, agr);
+  const curr = agr.currency || state.settings.defaultCurrency || 'AED';
+
+  let sigHtml = '';
+  if (agr.signatureData && agr.signatureData.startsWith('data:image')) {
+    sigHtml = `<img src="${agr.signatureData}" class="agr-sig-img" alt="Client Signature">`;
+  } else if (agr.signatureData && agr.signatureData.startsWith('typed:')) {
+    const typedVal = agr.signatureData.replace('typed:', '');
+    sigHtml = `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 28px; color: #1e1b4b; font-weight: 700;">${escapeHtml(typedVal)}</span>`;
+  } else {
+    sigHtml = `<span style="font-size: 11px; color: #9ca3af;">[ Signed Electronically ]</span>`;
+  }
+
+  tempContainer.innerHTML = `
+    <div class="agreement-document-paper" style="box-shadow: none; border: 1px solid #e5e7eb; padding: 40px;">
+      <div class="agr-doc-header">
+        <div class="agr-doc-brand">
+          <h2 style="color: #111827; margin: 0;">${escapeHtml(state.settings.companyName || 'Novarae Nexus Agency')}</h2>
+          <p style="color: #6b7280; font-size: 12px; margin: 4px 0 0 0;">${escapeHtml(state.settings.companyEmail || '')}</p>
+        </div>
+        <div class="agr-doc-meta" style="text-align: right;">
+          <div style="font-size: 18px; font-weight: 700; color: #4f46e5;">${escapeHtml(agr.number)}</div>
+          <div style="font-size: 11px; color: #6b7280;">Date: ${agr.startDate}</div>
+        </div>
+      </div>
+
+      <div class="agr-doc-parties">
+        <div class="agr-party-col">
+          <h4>CLIENT RECIPIENT</h4>
+          <div class="party-name">${escapeHtml(agr.clientName)}</div>
+          <div class="party-sub">${escapeHtml(agr.companyName)}</div>
+        </div>
+      </div>
+
+      <h3 style="font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 16px;">${escapeHtml(agr.title)}</h3>
+
+      <div class="agr-doc-body">
+        ${processedBody}
+      </div>
+
+      <div class="agr-financial-box">
+        <div class="agr-fin-row total-row">
+          <span>Total Amount:</span>
+          <span style="color: #4f46e5;">${formatCurr(agr.totalAmount, curr)}</span>
+        </div>
+      </div>
+
+      <div class="agr-signatures-box">
+        <div class="agr-sig-block">
+          <h5>SERVICE PROVIDER AUTHORIZATION</h5>
+          <div class="agr-sig-space">
+            <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">
+              ${escapeHtml(state.settings.companyName || 'Novarae Nexus')}
+            </span>
+          </div>
+          <div class="agr-sig-name">Authorized Representative</div>
+        </div>
+
+        <div class="agr-sig-block">
+          <h5>CLIENT ELECTRONIC SIGNATURE</h5>
+          <div class="agr-sig-space">
+            ${sigHtml}
+          </div>
+          <div class="agr-sig-name">${escapeHtml(agr.signerName || agr.clientName)}</div>
+          <div class="agr-sig-date">Signed: ${agr.signedAt || 'Pending'}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(tempContainer);
+
+  const opt = {
+    margin: 10,
+    filename: `${agr.number}_Signed_Agreement.pdf`,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  };
+
+  if (window.html2pdf) {
+    if (returnBlob) {
+      const pdfBlob = await window.html2pdf().set(opt).from(tempContainer).output('blob');
+      document.body.removeChild(tempContainer);
+      return pdfBlob;
+    } else {
+      await window.html2pdf().set(opt).from(tempContainer).save();
+      document.body.removeChild(tempContainer);
+      showToast(`Downloaded ${agr.number} PDF.`);
+    }
+  } else {
+    window.print();
+    document.body.removeChild(tempContainer);
+  }
+}
+
+// 16. Template Management (Modal Add / Edit)
+function openEditTemplateModal(templateId = null) {
+  const modal = document.getElementById('modal-agreement-template');
+  if (!modal) return;
+
+  const titleEl = document.getElementById('modal-agr-template-title');
+  const idInput = document.getElementById('modal-agr-template-id');
+  const nameInput = document.getElementById('modal-agr-template-name');
+  const catInput = document.getElementById('modal-agr-template-category');
+  const descInput = document.getElementById('modal-agr-template-desc');
+  const contentInput = document.getElementById('modal-agr-template-content');
+
+  if (templateId) {
+    const t = state.agreementTemplates.find(tpl => tpl.id === templateId);
+    if (t) {
+      if (titleEl) titleEl.textContent = 'Edit Agreement Template';
+      if (idInput) idInput.value = t.id;
+      if (nameInput) nameInput.value = t.name;
+      if (catInput) catInput.value = t.category || 'General';
+      if (descInput) descInput.value = t.description || '';
+      if (contentInput) contentInput.value = t.content || '';
+    }
+  } else {
+    if (titleEl) titleEl.textContent = 'Create Custom Template';
+    if (idInput) idInput.value = '';
+    if (nameInput) nameInput.value = '';
+    if (catInput) catInput.value = 'General';
+    if (descInput) descInput.value = '';
+    if (contentInput) contentInput.value = SEED_AGREEMENT_TEMPLATES[0].content;
+  }
+
+  modal.classList.add('active');
+}
+
+function openAgreementEditorWithTemplate(templateId) {
+  const t = state.agreementTemplates.find(tpl => tpl.id === templateId);
+  if (!t) return;
+
+  openAgreementEditor(null);
+  document.getElementById('agr-template-select').value = t.id;
+  document.getElementById('agr-title').value = t.name;
+  document.getElementById('agr-content').value = t.content;
+  renderAgreementLivePreview();
+  showToast(`Loaded "${t.name}" into editor.`);
+}
+
+function deleteAgreementTemplate(templateId) {
+  const t = state.agreementTemplates.find(tpl => tpl.id === templateId);
+  if (!t) return;
+  if (t.isDefault) {
+    showToast("Built-in preset templates cannot be deleted.", "error");
+    return;
+  }
+
+  if (confirm(`Delete template "${t.name}"?`)) {
+    state.agreementTemplates = state.agreementTemplates.filter(tpl => tpl.id !== templateId);
+    saveState();
+    renderAgreementTemplatesGrid();
+    showToast("Template deleted.");
+  }
+}
+
+// 17. Helper to Copy Signing Link
+function copyAgreementSigningLink(agreementId) {
+  const agr = state.agreements.find(a => a.id === agreementId);
+  if (!agr) return;
+
+  const signingUrl = `${window.location.origin}${window.location.pathname}?sign=${agr.signingToken || agr.id}`;
+  copyToClipboard(signingUrl);
+}
+
+// 18. Sub-Tab Switcher helper
+function switchAgreementSubTab(tabName) {
+  activeAgreementSubTab = tabName;
+
+  const historyPanel = document.getElementById('agreements-history-panel');
+  const editorPanel = document.getElementById('agreements-editor-panel');
+  const templatesPanel = document.getElementById('agreements-templates-panel');
+
+  const tabBtns = document.querySelectorAll('#agreements-sub-tabs .filter-tab');
+  tabBtns.forEach(b => {
+    if (b.getAttribute('data-tab') === tabName) {
+      b.classList.add('active');
+    } else {
+      b.classList.remove('active');
+    }
+  });
+
+  if (tabName === 'history') {
+    setElStyle(historyPanel, 'display', 'block');
+    setElStyle(editorPanel, 'display', 'none');
+    setElStyle(templatesPanel, 'display', 'none');
+    renderAgreementsHistory();
+  } else if (tabName === 'editor') {
+    setElStyle(historyPanel, 'display', 'none');
+    setElStyle(editorPanel, 'display', 'block');
+    setElStyle(templatesPanel, 'display', 'none');
+  } else if (tabName === 'templates') {
+    setElStyle(historyPanel, 'display', 'none');
+    setElStyle(editorPanel, 'display', 'none');
+    setElStyle(templatesPanel, 'display', 'block');
+    renderAgreementTemplatesGrid();
+  }
+}
+
+// 19. Initialize Event Listeners for Agreements Module
+function initAgreementsEvents() {
+  // Sub-tabs clicks
+  document.querySelectorAll('#agreements-sub-tabs .filter-tab').forEach(btn => {
+    btn.onclick = () => {
+      const tab = btn.getAttribute('data-tab');
+      switchAgreementSubTab(tab);
+    };
+  });
+
+  // Status filter tabs
+  document.querySelectorAll('#agreement-status-filters .filter-tab').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#agreement-status-filters .filter-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeAgreementStatusFilter = btn.getAttribute('data-filter') || 'all';
+      renderAgreementsHistory();
+    };
+  });
+
+  // Create agreement button trigger
+  const createTrigger = document.getElementById('create-agreement-trigger');
+  if (createTrigger) {
+    createTrigger.onclick = () => openAgreementEditor(null);
+  }
+
+  // Editor Action Buttons
+  const backBtn = document.getElementById('agr-editor-back-btn');
+  if (backBtn) backBtn.onclick = () => switchAgreementSubTab('history');
+
+  const saveDraftBtn = document.getElementById('agr-btn-save-draft');
+  if (saveDraftBtn) saveDraftBtn.onclick = () => saveAgreement('Draft');
+
+  const saveSendBtn = document.getElementById('agr-btn-save-send');
+  if (saveSendBtn) saveSendBtn.onclick = () => saveAgreement('Sent');
+
+  const previewSigningBtn = document.getElementById('agr-btn-preview-signing');
+  if (previewSigningBtn) {
+    previewSigningBtn.onclick = () => {
+      const id = document.getElementById('agr-editor-id')?.value;
+      if (id) openClientSigningView(id);
+      else showToast("Please save agreement first to preview signing portal.", "info");
+    };
+  }
+
+  const copyUrlBtn = document.getElementById('agr-btn-copy-signing-url');
+  if (copyUrlBtn) {
+    copyUrlBtn.onclick = () => {
+      const id = document.getElementById('agr-editor-id')?.value;
+      if (id) copyAgreementSigningLink(id);
+      else showToast("Please save agreement first.", "info");
+    };
+  }
+
+  const downloadPdfBtn = document.getElementById('agr-btn-download-pdf');
+  if (downloadPdfBtn) {
+    downloadPdfBtn.onclick = () => {
+      const id = document.getElementById('agr-editor-id')?.value;
+      if (id) downloadAgreementPDF(id);
+      else showToast("Please save agreement first to download PDF.", "info");
+    };
+  }
+
+  const addSvcBtn = document.getElementById('agr-btn-add-service');
+  if (addSvcBtn) addSvcBtn.onclick = addAgreementServiceRow;
+
+  // Search input
+  const searchInput = document.getElementById('agreement-search');
+  if (searchInput) searchInput.oninput = renderAgreementsHistory;
+
+  // Template select change in editor
+  const templateSelect = document.getElementById('agr-template-select');
+  if (templateSelect) {
+    templateSelect.onchange = (e) => {
+      const tId = e.target.value;
+      if (tId) {
+        const t = state.agreementTemplates.find(tpl => tpl.id === tId);
+        if (t) {
+          document.getElementById('agr-content').value = t.content;
+          renderAgreementLivePreview();
+        }
+      }
+    };
+  }
+
+  // Client select change in editor -> auto populate preview
+  const clientSelect = document.getElementById('agr-client-select');
+  if (clientSelect) {
+    clientSelect.onchange = renderAgreementLivePreview;
+  }
+
+  // Dynamic Variable Chips Click Handler in Editor
+  const varChips = document.querySelectorAll('#agr-variable-chips .var-chip');
+  varChips.forEach(chip => {
+    chip.onclick = () => {
+      const varTag = chip.getAttribute('data-var');
+      const textarea = document.getElementById('agr-content');
+      if (textarea && varTag) {
+        const start = textarea.selectionStart || 0;
+        const end = textarea.selectionEnd || 0;
+        const text = textarea.value;
+        textarea.value = text.substring(0, start) + varTag + text.substring(end);
+        textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = start + varTag.length;
+        renderAgreementLivePreview();
+      }
+    };
+  });
+
+  // Dynamic Variable Chips in Template Modal
+  const modalVarChips = document.querySelectorAll('#modal-tpl-var-chips .var-chip');
+  modalVarChips.forEach(chip => {
+    chip.onclick = () => {
+      const varTag = chip.getAttribute('data-var');
+      const textarea = document.getElementById('modal-agr-template-content');
+      if (textarea && varTag) {
+        const start = textarea.selectionStart || 0;
+        const end = textarea.selectionEnd || 0;
+        const text = textarea.value;
+        textarea.value = text.substring(0, start) + varTag + text.substring(end);
+        textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = start + varTag.length;
+      }
+    };
+  });
+
+  // Create Template Trigger
+  const createTplTrigger = document.getElementById('btn-create-template-trigger');
+  if (createTplTrigger) createTplTrigger.onclick = () => openEditTemplateModal(null);
+
+  // Template Modal Form Submit
+  const tplForm = document.getElementById('modal-agr-template-form');
+  if (tplForm) {
+    tplForm.onsubmit = (e) => {
+      e.preventDefault();
+      const tId = document.getElementById('modal-agr-template-id')?.value;
+      const name = document.getElementById('modal-agr-template-name')?.value;
+      const category = document.getElementById('modal-agr-template-category')?.value;
+      const description = document.getElementById('modal-agr-template-desc')?.value;
+      const content = document.getElementById('modal-agr-template-content')?.value;
+
+      if (!name || !content) return;
+
+      if (tId) {
+        const t = state.agreementTemplates.find(tpl => tpl.id === tId);
+        if (t) {
+          t.name = name;
+          t.category = category;
+          t.description = description;
+          t.content = content;
+        }
+      } else {
+        const newTpl = {
+          id: makeId('tpl'),
+          name,
+          category,
+          description,
+          content,
+          isDefault: false
+        };
+        state.agreementTemplates.push(newTpl);
+      }
+
+      saveState();
+      closeModal('modal-agreement-template');
+      renderAgreementTemplatesGrid();
+      showToast("Template saved successfully.");
+    };
+  }
+
+  // Client Signing Mode Selector (Draw vs Type)
+  const drawModeBtn = document.getElementById('cs-mode-draw');
+  const typeModeBtn = document.getElementById('cs-mode-type');
+  const drawArea = document.getElementById('cs-signature-draw-area');
+  const typeArea = document.getElementById('cs-signature-type-area');
+  const typedInput = document.getElementById('cs-typed-name');
+  const typedPreview = document.getElementById('cs-typed-signature-preview');
+
+  if (drawModeBtn && typeModeBtn) {
+    drawModeBtn.onclick = () => {
+      drawModeBtn.classList.add('active');
+      typeModeBtn.classList.remove('active');
+      setElStyle(drawArea, 'display', 'block');
+      setElStyle(typeArea, 'display', 'none');
+      activeSignatureMode = 'draw';
+    };
+
+    typeModeBtn.onclick = () => {
+      typeModeBtn.classList.add('active');
+      drawModeBtn.classList.remove('active');
+      setElStyle(drawArea, 'display', 'none');
+      setElStyle(typeArea, 'display', 'block');
+      activeSignatureMode = 'type';
+    };
+  }
+
+  if (typedInput && typedPreview) {
+    typedInput.oninput = () => {
+      typedPreview.textContent = typedInput.value || 'Type your name above...';
+    };
+  }
+
+  // Submit Signature Button
+  const submitSigBtn = document.getElementById('cs-btn-submit-signature');
+  if (submitSigBtn) submitSigBtn.onclick = submitClientSignature;
+
+  // Final PDF Download Button in Confirmation Card
+  const pdfFinalBtn = document.getElementById('cs-btn-download-signed-pdf-final');
+  if (pdfFinalBtn) {
+    pdfFinalBtn.onclick = () => {
+      if (window.activeSigningAgreement) {
+        downloadAgreementPDF(window.activeSigningAgreement.id);
+      }
+    };
+  }
+}
+
+// 20. Auto-check URL Parameters on boot for Client Signing route
+function checkUrlForSigningToken() {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('sign') || params.get('token') || params.get('signing_id') || params.get('agreement_id');
+  if (token) {
+    openClientSigningView(token);
+  }
+}
+
+// Register initialization hook
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    initAgreementsEvents();
+    checkUrlForSigningToken();
+  }, 300);
+});
+

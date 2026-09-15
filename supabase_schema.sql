@@ -353,6 +353,71 @@ CREATE INDEX IF NOT EXISTS idx_leads_user_id ON public.leads(user_id);
 CREATE INDEX IF NOT EXISTS idx_leads_client_id ON public.leads(client_id);
 CREATE INDEX IF NOT EXISTS idx_leads_status ON public.leads(status);
 
+-- Migration: Add Agreement Templates Table
+CREATE TABLE IF NOT EXISTS public.agreement_templates (
+    id TEXT PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    category TEXT DEFAULT 'General',
+    content TEXT NOT NULL,
+    is_default BOOLEAN DEFAULT false,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.agreement_templates ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow individual read/write agreement_templates" ON public.agreement_templates;
+CREATE POLICY "Allow individual read/write agreement_templates" ON public.agreement_templates FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+CREATE INDEX IF NOT EXISTS idx_agreement_templates_user_id ON public.agreement_templates(user_id);
+
+-- Migration: Add Agreements Table
+CREATE TABLE IF NOT EXISTS public.agreements (
+    id TEXT PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+    client_id TEXT REFERENCES public.clients(id) ON DELETE SET NULL,
+    proposal_id TEXT REFERENCES public.proposals(id) ON DELETE SET NULL,
+    template_id TEXT REFERENCES public.agreement_templates(id) ON DELETE SET NULL,
+    number TEXT NOT NULL,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Draft',
+    content TEXT NOT NULL,
+    client_name TEXT DEFAULT '',
+    company_name TEXT DEFAULT '',
+    client_email TEXT DEFAULT '',
+    start_date TEXT DEFAULT '',
+    end_date TEXT DEFAULT '',
+    currency TEXT DEFAULT 'AED',
+    total_amount NUMERIC DEFAULT 0.0,
+    advance_amount NUMERIC DEFAULT 0.0,
+    balance_amount NUMERIC DEFAULT 0.0,
+    services JSONB DEFAULT '[]'::jsonb,
+    custom_variables JSONB DEFAULT '{}'::jsonb,
+    signing_token TEXT UNIQUE,
+    signature_data TEXT DEFAULT '',
+    signer_name TEXT DEFAULT '',
+    signed_at TEXT DEFAULT '',
+    signed_pdf_url TEXT DEFAULT '',
+    invoice_id TEXT REFERENCES public.invoices(id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.agreements ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow individual read/write agreements" ON public.agreements;
+CREATE POLICY "Allow individual read/write agreements" ON public.agreements FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- Public policy for signing via token
+DROP POLICY IF EXISTS "Allow public access for signing via token" ON public.agreements;
+CREATE POLICY "Allow public access for signing via token" ON public.agreements FOR ALL USING (signing_token IS NOT NULL);
+
+CREATE INDEX IF NOT EXISTS idx_agreements_user_id ON public.agreements(user_id);
+CREATE INDEX IF NOT EXISTS idx_agreements_client_id ON public.agreements(client_id);
+CREATE INDEX IF NOT EXISTS idx_agreements_signing_token ON public.agreements(signing_token);
+CREATE INDEX IF NOT EXISTS idx_agreements_status ON public.agreements(status);
+
+
 
 
 

@@ -159,6 +159,12 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" data-view="agreements">
+            <i class="fa-solid fa-file-contract"></i>
+            <span>Agreements</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" data-view="payments">
             <i class="fa-solid fa-credit-card"></i>
             <span>Payments</span>
@@ -1108,6 +1114,436 @@
                   <button type="submit" class="btn btn-primary" id="proposal-builder-save-send-btn">Save & Send Proposal</button>
                 </div>
               </form>
+            </div>
+          </div>
+        </section>
+        
+        <!-- AGREEMENTS & CONTRACTS VIEW -->
+        <section class="view-pane" id="view-agreements">
+          <!-- Sub-Navigation Header Bar -->
+          <div class="glass-card" style="margin-bottom: 20px; padding: 14px 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+              <div class="filter-tabs" id="agreements-sub-tabs" style="margin: 0;">
+                <button class="filter-tab active" data-tab="history" id="agr-tab-history">
+                  <i class="fa-solid fa-list-check" style="margin-right: 6px;"></i> Agreement History
+                </button>
+                <button class="filter-tab" data-tab="editor" id="agr-tab-editor">
+                  <i class="fa-solid fa-pen-nib" style="margin-right: 6px;"></i> Visual Agreement Editor
+                </button>
+                <button class="filter-tab" data-tab="templates" id="agr-tab-templates">
+                  <i class="fa-solid fa-folder-open" style="margin-right: 6px;"></i> Reusable Templates
+                </button>
+              </div>
+
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <button class="btn btn-primary" id="create-agreement-trigger">
+                  <i class="fa-solid fa-plus"></i> <span>Create Agreement</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1. AGREEMENT HISTORY PANEL -->
+          <div id="agreements-history-panel">
+            <div class="filter-bar">
+              <ul class="filter-tabs" id="agreement-status-filters">
+                <li class="filter-tab active" data-filter="all">All</li>
+                <li class="filter-tab" data-filter="draft">Draft</li>
+                <li class="filter-tab" data-filter="sent">Sent</li>
+                <li class="filter-tab" data-filter="viewed">Viewed</li>
+                <li class="filter-tab" data-filter="signed">Signed</li>
+                <li class="filter-tab" data-filter="completed">Completed</li>
+                <li class="filter-tab" data-filter="declined">Declined</li>
+                <li class="filter-tab" data-filter="expired">Expired</li>
+              </ul>
+              
+              <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                <div class="search-input-wrapper">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input type="text" class="form-input" id="agreement-search" placeholder="Search agreements by number, client, title...">
+                </div>
+              </div>
+            </div>
+
+            <div class="table-container glass-card">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Agreement #</th>
+                    <th>Title & Client</th>
+                    <th>Financials (Total / Adv / Bal)</th>
+                    <th>Status</th>
+                    <th>Start / End Date</th>
+                    <th style="text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="agreements-list-body">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 2. VISUAL AGREEMENT EDITOR PANEL -->
+          <div id="agreements-editor-panel" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <button class="btn btn-secondary" id="agr-editor-back-btn">
+                  <i class="fa-solid fa-arrow-left"></i> Back to History
+                </button>
+                <h2 id="agr-editor-header-title" style="font-size: 20px; font-weight: 700; color: #fff;">Create New Agreement</h2>
+              </div>
+              
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary" id="agr-btn-save-draft">
+                  <i class="fa-regular fa-floppy-disk"></i> Save Draft
+                </button>
+                <button type="button" class="btn btn-secondary" id="agr-btn-preview-signing">
+                  <i class="fa-solid fa-file-signature"></i> Preview Client Signing View
+                </button>
+                <button type="button" class="btn btn-secondary" id="agr-btn-copy-signing-url">
+                  <i class="fa-solid fa-link"></i> Copy Signing Link
+                </button>
+                <button type="button" class="btn btn-secondary" id="agr-btn-download-pdf">
+                  <i class="fa-solid fa-file-pdf"></i> Download PDF
+                </button>
+                <button type="button" class="btn btn-primary" id="agr-btn-save-send">
+                  <i class="fa-solid fa-paper-plane"></i> Save & Send Agreement
+                </button>
+              </div>
+            </div>
+
+            <!-- Split Screen Editor Layout -->
+            <div class="agreement-editor-split">
+              <!-- Left Column: Form Controls -->
+              <div class="agreement-form-pane">
+                <form id="form-agreement-editor">
+                  <input type="hidden" id="agr-editor-id">
+                  <input type="hidden" id="agr-editor-proposal-id">
+
+                  <!-- Proposal Linked Banner if created from proposal -->
+                  <div id="agr-editor-proposal-banner" style="display: none; background: hsla(255, 75%, 65%, 0.15); border: 1px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin-bottom: 20px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                      <div style="display: flex; align-items: center; gap: 10px; color: var(--accent); font-weight: 600;">
+                        <i class="fa-solid fa-circle-check"></i>
+                        <span>Imported from Proposal <strong id="agr-editor-proposal-number">#PROP-501</strong></span>
+                      </div>
+                      <span style="font-size: 11px; background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 12px; font-weight: 600;">Linked</span>
+                    </div>
+                  </div>
+
+                  <!-- 1. Preset & Client Selector -->
+                  <div class="glass-card" style="margin-bottom: 20px;">
+                    <h3 style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px;">
+                      <i class="fa-solid fa-sliders" style="color: var(--accent);"></i> Agreement Setup
+                    </h3>
+
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="agr-template-select">Load Template Preset</label>
+                        <select class="form-select" id="agr-template-select">
+                          <option value="">-- Blank Custom Agreement --</option>
+                          <!-- Populated dynamically -->
+                        </select>
+                      </div>
+
+                      <div class="form-group">
+                        <label class="form-label" for="agr-client-select">Select Client *</label>
+                        <select class="form-select" id="agr-client-select" required>
+                          <option value="">-- Choose Existing Client --</option>
+                          <!-- Populated dynamically -->
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 2. Basic Information -->
+                  <div class="glass-card" style="margin-bottom: 20px;">
+                    <h3 style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px;">
+                      <i class="fa-solid fa-file-lines" style="color: var(--accent);"></i> Agreement Parameters
+                    </h3>
+
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="agr-number">Agreement Number *</label>
+                        <input type="text" class="form-input" id="agr-number" required placeholder="AGR-301">
+                      </div>
+
+                      <div class="form-group">
+                        <label class="form-label" for="agr-currency">Currency</label>
+                        <select class="form-select" id="agr-currency">
+                          <option value="AED">AED - UAE Dirham</option>
+                          <option value="USD">USD - US Dollar</option>
+                          <option value="EUR">EUR - Euro</option>
+                          <option value="GBP">GBP - British Pound</option>
+                          <option value="SAR">SAR - Saudi Riyal</option>
+                          <option value="INR">INR - Indian Rupee</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="agr-title">Agreement Title / Subject *</label>
+                      <input type="text" class="form-input" id="agr-title" required placeholder="e.g. Master Digital Marketing Service Agreement">
+                    </div>
+
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="agr-start-date">Effective Start Date *</label>
+                        <input type="date" class="form-input" id="agr-start-date" required>
+                      </div>
+
+                      <div class="form-group">
+                        <label class="form-label" for="agr-end-date">Completion / End Date *</label>
+                        <input type="date" class="form-input" id="agr-end-date" required>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 3. Services & Deliverables Editor -->
+                  <div class="glass-card" style="margin-bottom: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); margin-bottom: 16px;">
+                      <h3 style="font-size: 15px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-boxes-stacked" style="color: var(--accent);"></i> Services & Scope Items
+                      </h3>
+                      <button type="button" class="btn btn-secondary" id="agr-btn-add-service" style="padding: 6px 12px; font-size: 12px;">
+                        <i class="fa-solid fa-plus"></i> Add Service Line
+                      </button>
+                    </div>
+
+                    <div style="overflow-x: auto;">
+                      <table class="data-table" style="font-size: 13px;">
+                        <thead>
+                          <tr>
+                            <th style="min-width: 180px;">Service / Item</th>
+                            <th>Description</th>
+                            <th style="width: 100px;">Amount</th>
+                            <th style="width: 50px; text-align: center;">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody id="agr-services-tbody">
+                          <!-- Dynamic service lines -->
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <!-- 4. Financial Terms & Payment Schedule -->
+                  <div class="glass-card" style="margin-bottom: 20px;">
+                    <h3 style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px;">
+                      <i class="fa-solid fa-calculator" style="color: var(--accent);"></i> Financial Terms & Payment Split
+                    </h3>
+
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="form-label" for="agr-total-amount">Total Contract Value *</label>
+                        <input type="number" step="any" class="form-input" id="agr-total-amount" required value="0.00">
+                      </div>
+
+                      <div class="form-group">
+                        <label class="form-label" for="agr-advance-amount">Advance Deposit Amount</label>
+                        <input type="number" step="any" class="form-input" id="agr-advance-amount" value="0.00">
+                      </div>
+
+                      <div class="form-group">
+                        <label class="form-label" for="agr-balance-amount">Remaining Balance Amount</label>
+                        <input type="number" step="any" class="form-input" id="agr-balance-amount" readonly value="0.00" style="background: rgba(0,0,0,0.2); color: var(--accent); font-weight: 700;">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 5. Dynamic Variable Assistant -->
+                  <div class="glass-card" style="margin-bottom: 20px;">
+                    <h3 style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                      <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent);"></i> Dynamic Variables Quick-Inserter
+                    </h3>
+                    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">Click any variable tag below to insert it into the contract text area. The real-time preview will automatically replace it with live values.</p>
+                    
+                    <div class="variable-chips-container" id="agr-variable-chips">
+                      <button type="button" class="var-chip" data-var="{CLIENT_NAME}"><code>{CLIENT_NAME}</code></button>
+                      <button type="button" class="var-chip" data-var="{COMPANY_NAME}"><code>{COMPANY_NAME}</code></button>
+                      <button type="button" class="var-chip" data-var="{START_DATE}"><code>{START_DATE}</code></button>
+                      <button type="button" class="var-chip" data-var="{END_DATE}"><code>{END_DATE}</code></button>
+                      <button type="button" class="var-chip" data-var="{SERVICES}"><code>{SERVICES}</code></button>
+                      <button type="button" class="var-chip" data-var="{TOTAL_AMOUNT}"><code>{TOTAL_AMOUNT}</code></button>
+                      <button type="button" class="var-chip" data-var="{ADVANCE_AMOUNT}"><code>{ADVANCE_AMOUNT}</code></button>
+                      <button type="button" class="var-chip" data-var="{BALANCE_AMOUNT}"><code>{BALANCE_AMOUNT}</code></button>
+                    </div>
+                  </div>
+
+                  <!-- 6. Contract Clauses & Body Text -->
+                  <div class="glass-card" style="margin-bottom: 20px;">
+                    <h3 style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px;">
+                      <i class="fa-solid fa-paragraph" style="color: var(--accent);"></i> Agreement Clauses & Terms Body
+                    </h3>
+
+                    <div class="form-group">
+                      <textarea class="form-textarea" id="agr-content" rows="16" placeholder="Enter terms, scope details, and legal clauses here... You can use HTML formatting or plain text." style="font-family: var(--font-sans); font-size: 13px; line-height: 1.6;"></textarea>
+                    </div>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Right Column: Real-Time Document Preview Pane -->
+              <div class="agreement-preview-pane">
+                <div class="glass-card" style="padding: 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+                  <div style="font-weight: 600; font-size: 14px; color: #fff; display: flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-eye" style="color: var(--accent);"></i> Real-Time Document Live Preview
+                  </div>
+                  <span class="badge badge-info" style="font-size: 11px;">Live Sync Active</span>
+                </div>
+
+                <!-- Live Document Page Container -->
+                <div class="agreement-document-paper" id="agr-live-preview-document">
+                  <!-- Rendered dynamically -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. REUSABLE TEMPLATES PANEL -->
+          <div id="agreements-templates-panel" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+              <div>
+                <h3 style="font-size: 18px; font-weight: 700; color: #fff;">Reusable Contract Templates</h3>
+                <p style="font-size: 13px; color: var(--text-muted);">Standardize your client contracts with reusable master templates and dynamic variable placeholders.</p>
+              </div>
+
+              <button class="btn btn-primary" id="btn-create-template-trigger">
+                <i class="fa-solid fa-plus"></i> Add Custom Template
+              </button>
+            </div>
+
+            <div class="template-cards-grid" id="agreements-templates-grid">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- STANDALONE CLIENT E-SIGNING VIEW -->
+        <section class="view-pane" id="view-client-signing">
+          <div style="max-width: 960px; margin: 0 auto; width: 100%; padding-bottom: 40px;">
+            <!-- Header bar -->
+            <div class="glass-card" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+              <div style="display: flex; align-items: center; gap: 16px;">
+                <div class="brand-logo-container" style="width: 44px; height: 44px;">
+                  <i class="fa-solid fa-file-signature"></i>
+                </div>
+                <div>
+                  <h2 style="font-size: 20px; font-weight: 700; color: #fff;" id="cs-agency-name">Novarae Nexus Agency</h2>
+                  <span style="font-size: 12px; color: var(--accent); font-weight: 600;">Secure Client E-Signing Portal</span>
+                </div>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span id="cs-status-badge" class="badge badge-warning">Pending Signature</span>
+                <button class="btn btn-secondary" id="cs-btn-download-pdf" style="display: none;">
+                  <i class="fa-solid fa-download"></i> Download Signed PDF
+                </button>
+              </div>
+            </div>
+
+            <!-- Main Document Review Container -->
+            <div class="glass-card" style="margin-bottom: 24px; padding: 0; overflow: hidden;">
+              <div style="background: rgba(255,255,255,0.03); padding: 16px 24px; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="font-size: 16px; font-weight: 600; color: #fff;" id="cs-doc-title">Agreement Review</h3>
+                <span style="font-size: 13px; color: var(--text-muted);" id="cs-doc-number">AGR-301</span>
+              </div>
+
+              <div style="padding: 24px; max-height: 520px; overflow-y: auto;" id="cs-doc-scroll-area">
+                <div class="agreement-document-paper" id="cs-document-body" style="box-shadow: none; margin: 0; max-width: 100%;">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+            </div>
+
+            <!-- E-Signature Capture Form -->
+            <div class="glass-card" id="cs-signing-action-box">
+              <h3 style="font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 8px; display: flex; align-items: center; gap: 10px;">
+                <i class="fa-solid fa-file-signature" style="color: var(--accent);"></i> Electronic Signature Authorization
+              </h3>
+              <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">By signing below, you acknowledge and accept all terms, scope of work, and financial schedules outlined in this agreement.</p>
+
+              <!-- Signature Mode Selector -->
+              <div style="display: flex; gap: 12px; margin-bottom: 20px;">
+                <button type="button" class="filter-tab active" id="cs-mode-draw" style="padding: 8px 16px;">
+                  <i class="fa-solid fa-paintbrush" style="margin-right: 6px;"></i> Draw Signature
+                </button>
+                <button type="button" class="filter-tab" id="cs-mode-type" style="padding: 8px 16px;">
+                  <i class="fa-solid fa-keyboard" style="margin-right: 6px;"></i> Type Signature
+                </button>
+              </div>
+
+              <!-- Draw Mode Canvas -->
+              <div id="cs-signature-draw-area" style="margin-bottom: 20px;">
+                <div style="position: relative; background: #ffffff; border: 2px dashed var(--border-focus); border-radius: 12px; overflow: hidden; width: 100%; height: 180px; box-shadow: inset 0 2px 6px rgba(0,0,0,0.1);">
+                  <canvas id="cs-signature-canvas" style="width: 100%; height: 100%; cursor: crosshair; display: block; touch-action: none;"></canvas>
+                  <div style="position: absolute; bottom: 10px; right: 10px; display: flex; gap: 8px;">
+                    <button type="button" class="btn btn-secondary" id="cs-btn-clear-canvas" style="padding: 6px 12px; font-size: 12px; background: #f3f4f6; color: #374151; border: 1px solid #d1d5db;">
+                      <i class="fa-solid fa-eraser"></i> Clear Canvas
+                    </button>
+                  </div>
+                </div>
+                <span style="font-size: 12px; color: var(--text-muted); margin-top: 6px; display: block;">Draw your signature using your mouse, stylus, or touchscreen inside the box.</span>
+              </div>
+
+              <!-- Type Mode Input -->
+              <div id="cs-signature-type-area" style="display: none; margin-bottom: 20px;">
+                <div class="form-group" style="margin-bottom: 12px;">
+                  <label class="form-label" for="cs-typed-name">Type Your Legal Full Name</label>
+                  <input type="text" class="form-input" id="cs-typed-name" placeholder="e.g. Alexander Vance">
+                </div>
+                <div style="background: #ffffff; border: 1px solid var(--border-light); border-radius: 12px; padding: 20px; text-align: center;">
+                  <span style="font-size: 13px; color: #6b7280; display: block; margin-bottom: 6px;">Generated Script Signature Preview:</span>
+                  <div id="cs-typed-signature-preview" style="font-family: 'Caveat', 'Brush Script MT', cursive, sans-serif; font-size: 38px; color: #1e1b4b; font-weight: 700; line-height: 1.2; min-height: 50px;">
+                    Alexander Vance
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row" style="margin-bottom: 20px;">
+                <div class="form-group">
+                  <label class="form-label" for="cs-signer-name">Signer Full Name *</label>
+                  <input type="text" class="form-input" id="cs-signer-name" required placeholder="Full Name of Authorized Representative">
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="cs-signer-date">Signing Date</label>
+                  <input type="date" class="form-input" id="cs-signer-date" readonly style="background: rgba(0,0,0,0.2);">
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 24px;">
+                <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 13px; color: var(--text-secondary); line-height: 1.5;">
+                  <input type="checkbox" id="cs-consent-checkbox" required style="width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent);">
+                  <span>I state under penalty of perjury that I am authorized to bind the client entity, and I accept this legally binding electronic signature for this agreement.</span>
+                </label>
+              </div>
+
+              <div style="display: flex; justify-content: flex-end; gap: 12px;">
+                <button type="button" class="btn btn-danger-outline" id="cs-btn-decline">
+                  <i class="fa-solid fa-xmark"></i> Decline Agreement
+                </button>
+                <button type="button" class="btn btn-primary" id="cs-btn-submit-signature" style="padding: 12px 28px; font-size: 15px; font-weight: 600;">
+                  <i class="fa-solid fa-signature"></i> Confirm & E-Sign Document
+                </button>
+              </div>
+            </div>
+
+            <!-- Confirmation Card when Signed -->
+            <div class="glass-card" id="cs-success-confirmation" style="display: none; text-align: center; padding: 40px 24px;">
+              <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--success-bg); color: var(--success); display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 20px auto;">
+                <i class="fa-solid fa-circle-check"></i>
+              </div>
+              <h2 style="font-size: 24px; font-weight: 700; color: #fff; margin-bottom: 8px;">Agreement Successfully Signed!</h2>
+              <p style="font-size: 14px; color: var(--text-secondary); max-width: 500px; margin: 0 auto 24px auto;">
+                Thank you for completing the agreement. A copy of the signed contract has been logged and the agency has been notified.
+              </p>
+              <div style="display: flex; justify-content: center; gap: 12px;">
+                <button class="btn btn-primary" id="cs-btn-download-signed-pdf-final">
+                  <i class="fa-solid fa-file-pdf"></i> Download Final Signed PDF
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -2529,6 +2965,67 @@
       </div>
     </div>
   </div>
+
+  <!-- AGREEMENT TEMPLATE MODAL (ADD / EDIT) -->
+  <div class="modal-overlay" id="modal-agreement-template">
+    <div class="modal-wrapper modal-lg">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-agr-template-title">Create Agreement Template</h3>
+        <button class="modal-close" onclick="closeModal('modal-agreement-template')">&times;</button>
+      </div>
+      <form id="modal-agr-template-form">
+        <div class="modal-body">
+          <input type="hidden" id="modal-agr-template-id">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="modal-agr-template-name">Template Name *</label>
+              <input type="text" class="form-input" id="modal-agr-template-name" required placeholder="e.g. Master Services Agreement">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-agr-template-category">Category</label>
+              <select class="form-select" id="modal-agr-template-category">
+                <option value="General">General Services</option>
+                <option value="Retainer">Retainer Agreement</option>
+                <option value="Development">Web & App Development</option>
+                <option value="NDA">NDA & Confidentiality</option>
+                <option value="Marketing">Social Media & Marketing</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="modal-agr-template-desc">Description</label>
+            <input type="text" class="form-input" id="modal-agr-template-desc" placeholder="Brief summary of when to use this contract template...">
+          </div>
+
+          <!-- Variable inserter chips -->
+          <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
+            <label style="font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; display: block; margin-bottom: 8px;">Click variable tag to insert into template body:</label>
+            <div class="variable-chips-container" id="modal-tpl-var-chips">
+              <button type="button" class="var-chip" data-var="{CLIENT_NAME}"><code>{CLIENT_NAME}</code></button>
+              <button type="button" class="var-chip" data-var="{COMPANY_NAME}"><code>{COMPANY_NAME}</code></button>
+              <button type="button" class="var-chip" data-var="{START_DATE}"><code>{START_DATE}</code></button>
+              <button type="button" class="var-chip" data-var="{END_DATE}"><code>{END_DATE}</code></button>
+              <button type="button" class="var-chip" data-var="{SERVICES}"><code>{SERVICES}</code></button>
+              <button type="button" class="var-chip" data-var="{TOTAL_AMOUNT}"><code>{TOTAL_AMOUNT}</code></button>
+              <button type="button" class="var-chip" data-var="{ADVANCE_AMOUNT}"><code>{ADVANCE_AMOUNT}</code></button>
+              <button type="button" class="var-chip" data-var="{BALANCE_AMOUNT}"><code>{BALANCE_AMOUNT}</code></button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="modal-agr-template-content">Contract Body & Terms *</label>
+            <textarea class="form-textarea" id="modal-agr-template-content" rows="14" required placeholder="Enter standard legal clauses, terms of service, and dynamic variable tokens..." style="font-family: var(--font-sans); line-height: 1.6;"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-agreement-template')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="modal-agr-template-submit-btn">Save Template</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   
   <!-- EMAIL PREVIEW MODAL -->
   <div class="modal-overlay" id="modal-email-preview">
