@@ -12309,20 +12309,35 @@ function createInvoiceFromAgreement(agreementId) {
 }
 
 // 12. Client E-Signing Portal View
+function renderClientSigningView() {
+  const agr = window.activeSigningAgreement || (state.agreements && state.agreements[0]);
+  if (!agr) return;
+  populateClientSigningView(agr);
+}
+
 function openClientSigningView(tokenOrId) {
-  const agr = state.agreements.find(a => a.id === tokenOrId || a.signingToken === tokenOrId) || state.agreements[0];
+  const agr = (state.agreements || []).find(a => a.id === tokenOrId || a.signingToken === tokenOrId) || state.agreements[0];
   if (!agr) {
     showToast("Agreement not found for signing.", "error");
     return;
   }
 
   window.activeSigningAgreement = agr;
-
   switchView('client-signing');
+  populateClientSigningView(agr);
+}
 
-  document.getElementById('cs-agency-name').textContent = state.settings.companyName || 'Novarae Nexus Agency';
-  document.getElementById('cs-doc-title').textContent = agr.title;
-  document.getElementById('cs-doc-number').textContent = agr.number;
+function populateClientSigningView(agr) {
+  if (!agr) return;
+
+  const agencyNameEl = document.getElementById('cs-agency-name');
+  if (agencyNameEl) agencyNameEl.textContent = state.settings.companyName || 'Novarae Nexus Agency';
+
+  const docTitleEl = document.getElementById('cs-doc-title');
+  if (docTitleEl) docTitleEl.textContent = agr.title || 'Agreement';
+
+  const docNumberEl = document.getElementById('cs-doc-number');
+  if (docNumberEl) docNumberEl.textContent = agr.number || 'AGR';
 
   const badge = document.getElementById('cs-status-badge');
   if (badge) {
@@ -12334,7 +12349,7 @@ function openClientSigningView(tokenOrId) {
   if (signerNameInput) signerNameInput.value = agr.signerName || agr.clientName || '';
 
   const signerDateInput = document.getElementById('cs-signer-date');
-  if (signerDateInput) signerDateInput.value = agr.signedAt ? agr.signedAt.split(' ')[0] : new Date().toISOString().split('T')[0];
+  if (signerDateInput) signerDateInput.value = (agr.clientSignedAt || agr.signedAt) ? (agr.clientSignedAt || agr.signedAt).substring(0, 10) : new Date().toISOString().split('T')[0];
 
   // Render Full Paper Document in Signing Review Area
   const docContainer = document.getElementById('cs-document-body');
@@ -13001,8 +13016,43 @@ function checkUrlForSigningToken() {
 // 21. Action helpers for direct inline onclick events
 function previewAgreementSigning() {
   const id = document.getElementById('agr-editor-id')?.value;
-  if (id) openClientSigningView(id);
-  else showToast("Please save agreement first to preview signing portal.", "info");
+  if (id) {
+    const existing = (state.agreements || []).find(a => a.id === id);
+    if (existing) {
+      openClientSigningView(id);
+      return;
+    }
+  }
+
+  // Synthesize draft preview from current form values so user can preview without having to save first
+  const clientId = document.getElementById('agr-client-id')?.value;
+  const client = (state.clients || []).find(c => c.id === clientId);
+  const tempAgr = {
+    id: id || 'agr_draft_preview',
+    number: document.getElementById('agr-number')?.value || 'AGR-PREVIEW',
+    title: document.getElementById('agr-title')?.value || 'Service Agreement',
+    type: document.getElementById('agr-type')?.value || 'Service Agreement',
+    clientId: client ? client.id : '',
+    clientName: client ? client.name : 'Client Representative',
+    companyName: client ? (client.company || client.name) : 'Client Company',
+    clientEmail: client ? client.email : '',
+    currency: document.getElementById('agr-currency')?.value || state.settings?.defaultCurrency || 'USD',
+    totalAmount: parseFloat(document.getElementById('agr-total-amount')?.value || 0),
+    advanceAmount: parseFloat(document.getElementById('agr-advance-amount')?.value || 0),
+    balanceAmount: parseFloat(document.getElementById('agr-balance-amount')?.value || 0),
+    status: 'Draft',
+    startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().substring(0, 10),
+    endDate: document.getElementById('agr-end-date')?.value || '',
+    content: document.getElementById('agr-content')?.value || '',
+    services: typeof getAgreementServicesFromTable === 'function' ? getAgreementServicesFromTable() : [],
+    templateId: document.getElementById('agr-template-select')?.value || '',
+    signingToken: 'draft-preview',
+    signerName: client ? client.name : 'Client Representative'
+  };
+
+  window.activeSigningAgreement = tempAgr;
+  switchView('client-signing');
+  populateClientSigningView(tempAgr);
 }
 
 function copyCurrentAgreementSigningUrl() {
@@ -13113,6 +13163,8 @@ window.removeAgreementServiceRow = removeAgreementServiceRow;
 window.recalculateAgreementTotalsFromServices = recalculateAgreementTotalsFromServices;
 window.renderAgreementLivePreview = renderAgreementLivePreview;
 window.deleteAgreement = deleteAgreement;
+window.renderClientSigningView = renderClientSigningView;
+window.populateClientSigningView = populateClientSigningView;
 window.openClientSigningView = openClientSigningView;
 window.copyAgreementSigningLink = copyAgreementSigningLink;
 window.downloadAgreementPDF = downloadAgreementPDF;
