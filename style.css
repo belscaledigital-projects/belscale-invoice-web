@@ -3468,23 +3468,21 @@ pre, code {
   border-bottom: none;
 }
 
-/* Actions Dropdown Menu */
+/* Actions Dropdown Menu & Body-Level Floating Portal */
 .agr-actions-dropdown {
   position: relative;
   display: inline-block;
 }
 
 .agr-actions-dropdown-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
+  position: fixed;
   background-color: hsl(225, 20%, 14%);
   border: 1px solid var(--border-light);
   border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 1px 1px hsla(225, 20%, 30%, 0.3);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 1px 1px hsla(225, 20%, 30%, 0.4);
   padding: 6px;
-  min-width: 190px;
-  z-index: 120;
+  min-width: 195px;
+  z-index: 99999;
   display: none;
   flex-direction: column;
   gap: 2px;
@@ -3497,8 +3495,6 @@ pre, code {
 }
 
 .agr-actions-dropdown-menu.drop-up {
-  top: auto;
-  bottom: calc(100% + 4px);
   animation: agrDropdownFadeUp 0.15s ease-out;
 }
 

@@ -11565,7 +11565,7 @@ function renderAgreementsHistory() {
           ${a.signedAt ? `<div style="font-size: 10px; color: var(--success); margin-top: 3px; display: flex; align-items: center; gap: 4px;"><i class="fa-solid fa-check-double"></i> Signed ${escapeHtml(a.signedAt)}</div>` : ''}
         </td>
 
-        <!-- 6. Actions (12%) - Primary action icons + compact dropdown -->
+        <!-- 6. Actions (12%) - Primary action icons + floating portal dropdown -->
         <td style="vertical-align: middle; text-align: right;">
           <div style="display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end;">
             <button type="button" class="btn btn-icon btn-sm" onclick="openAgreementEditor('${a.id}')" title="Edit / View Agreement" style="width: 32px; height: 32px;">
@@ -11574,32 +11574,9 @@ function renderAgreementsHistory() {
             <button type="button" class="btn btn-icon btn-sm" onclick="copyAgreementSigningLink('${a.id}')" title="Copy Client Signing Link" style="width: 32px; height: 32px;">
               <i class="fa-solid fa-link"></i>
             </button>
-            
-            <div class="agr-actions-dropdown" style="position: relative; display: inline-block;">
-              <button type="button" class="btn btn-icon btn-sm" onclick="toggleAgreementActionsDropdown(event, '${a.id}')" title="More Actions" style="width: 32px; height: 32px;">
-                <i class="fa-solid fa-ellipsis-vertical"></i>
-              </button>
-              <div class="agr-actions-dropdown-menu" id="agr-dropdown-${a.id}">
-                <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); openClientSigningView('${a.id}')">
-                  <i class="fa-solid fa-eye"></i> <span>Preview Client View</span>
-                </button>
-                <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); downloadAgreementPDF('${a.id}')">
-                  <i class="fa-solid fa-file-pdf"></i> <span>Download PDF</span>
-                </button>
-                <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); duplicateAgreement('${a.id}')">
-                  <i class="fa-solid fa-copy"></i> <span>Duplicate Agreement</span>
-                </button>
-                ${(a.status === 'Signed' || a.status === 'Completed') ? `
-                  <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); createInvoiceFromAgreement('${a.id}')" style="color: var(--success);">
-                    <i class="fa-solid fa-file-invoice-dollar" style="color: var(--success);"></i> <span>Create Invoice</span>
-                  </button>
-                ` : ''}
-                <div class="agr-dropdown-divider"></div>
-                <button type="button" class="agr-dropdown-item danger" onclick="closeAllAgreementDropdowns(); deleteAgreement('${a.id}')">
-                  <i class="fa-solid fa-trash"></i> <span>Delete Agreement</span>
-                </button>
-              </div>
-            </div>
+            <button type="button" class="btn btn-icon btn-sm agr-more-btn" onclick="toggleAgreementActionsDropdown(event, '${a.id}')" title="More Actions" style="width: 32px; height: 32px;">
+              <i class="fa-solid fa-ellipsis-vertical"></i>
+            </button>
           </div>
         </td>
       </tr>
@@ -12099,31 +12076,96 @@ function duplicateAgreement(id) {
   renderAgreementsHistory();
 }
 
-// 9c. Agreement Dropdown Menu Controllers
+// 9c. Agreement Dropdown Menu Floating Portal Controller (Fixed Position, No Overflow Clipping)
 function toggleAgreementActionsDropdown(event, agrId) {
-  if (event) event.stopPropagation();
-  const menu = document.getElementById(`agr-dropdown-${agrId}`);
-  if (!menu) return;
-
-  const wasOpen = menu.classList.contains('show');
-  closeAllAgreementDropdowns();
-  
-  if (!wasOpen) {
-    if (event && event.currentTarget) {
-      const btnRect = event.currentTarget.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - btnRect.bottom;
-      if (spaceBelow < 220) {
-        menu.classList.add('drop-up');
-      } else {
-        menu.classList.remove('drop-up');
-      }
-    }
-    menu.classList.add('show');
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
   }
+  
+  const agr = (state.agreements || []).find(a => a.id === agrId);
+  if (!agr) return;
+
+  let menu = document.getElementById('agr-floating-actions-dropdown');
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.id = 'agr-floating-actions-dropdown';
+    menu.className = 'agr-actions-dropdown-menu agr-floating-dropdown';
+    document.body.appendChild(menu);
+  }
+
+  // If already open for this exact agreement, toggle closed
+  if (menu.classList.contains('show') && menu.getAttribute('data-active-agr-id') === agrId) {
+    closeAllAgreementDropdowns();
+    return;
+  }
+
+  menu.setAttribute('data-active-agr-id', agrId);
+
+  // Populate dynamic dropdown options
+  const isCompletedOrSigned = (agr.status === 'Signed' || agr.status === 'Completed');
+  menu.innerHTML = `
+    <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); openClientSigningView('${agr.id}')">
+      <i class="fa-solid fa-eye"></i> <span>Preview Client View</span>
+    </button>
+    <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); downloadAgreementPDF('${agr.id}')">
+      <i class="fa-solid fa-file-pdf"></i> <span>Download PDF</span>
+    </button>
+    <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); duplicateAgreement('${agr.id}')">
+      <i class="fa-solid fa-copy"></i> <span>Duplicate Agreement</span>
+    </button>
+    ${isCompletedOrSigned ? `
+      <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); createInvoiceFromAgreement('${agr.id}')" style="color: var(--success);">
+        <i class="fa-solid fa-file-invoice-dollar" style="color: var(--success);"></i> <span>Create Invoice</span>
+      </button>
+    ` : ''}
+    <div class="agr-dropdown-divider"></div>
+    <button type="button" class="agr-dropdown-item danger" onclick="closeAllAgreementDropdowns(); deleteAgreement('${agr.id}')">
+      <i class="fa-solid fa-trash"></i> <span>Delete Agreement</span>
+    </button>
+  `;
+
+  // Display menu offscreen to measure dimensions
+  menu.style.display = 'flex';
+  menu.style.visibility = 'hidden';
+  menu.classList.remove('show', 'drop-up');
+
+  const btn = event.currentTarget;
+  const btnRect = btn.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  const menuWidth = menuRect.width || 195;
+  const menuHeight = menuRect.height || 180;
+
+  // Horizontal position: align right edge of dropdown with right edge of button
+  let left = btnRect.right - menuWidth;
+  if (left < 10) left = 10;
+  if (left + menuWidth > window.innerWidth - 10) {
+    left = window.innerWidth - menuWidth - 10;
+  }
+
+  // Vertical position: drop down if space permits, else drop up
+  const spaceBelow = window.innerHeight - btnRect.bottom;
+  let top = 0;
+  if (spaceBelow >= menuHeight + 8 || spaceBelow >= 160) {
+    top = btnRect.bottom + 4;
+  } else {
+    top = Math.max(10, btnRect.top - menuHeight - 4);
+    menu.classList.add('drop-up');
+  }
+
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+  menu.style.visibility = 'visible';
+  menu.classList.add('show');
 }
 
 function closeAllAgreementDropdowns() {
-  document.querySelectorAll('.agr-actions-dropdown-menu.show').forEach(el => el.classList.remove('show'));
+  const menu = document.getElementById('agr-floating-actions-dropdown');
+  if (menu) {
+    menu.style.display = 'none';
+    menu.classList.remove('show');
+    menu.removeAttribute('data-active-agr-id');
+  }
 }
 
 // 10. Create Agreement directly from Accepted Proposal
@@ -13026,11 +13068,16 @@ window.duplicateAgreement = duplicateAgreement;
 window.toggleAgreementActionsDropdown = toggleAgreementActionsDropdown;
 window.closeAllAgreementDropdowns = closeAllAgreementDropdowns;
 
-// Close dropdown menus when clicking outside
+// Close dropdown menus when clicking outside, scrolling, or pressing Escape
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('.agr-actions-dropdown')) {
+  if (!e.target.closest('#agr-floating-actions-dropdown') && !e.target.closest('.agr-more-btn')) {
     closeAllAgreementDropdowns();
   }
+});
+window.addEventListener('scroll', closeAllAgreementDropdowns, { passive: true, capture: true });
+window.addEventListener('resize', closeAllAgreementDropdowns, { passive: true });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAllAgreementDropdowns();
 });
 
 // Register initialization hook
