@@ -12930,13 +12930,274 @@ function openClientSigningPreviewTab(agrId) {
  * Legacy router bridge for openClientSigningView
  */
 function openClientSigningView(tokenOrId) {
-  openPublicSigningPortal(tokenOrId, false);
+  let agr = (state.agreements || []).find(a => a.id === tokenOrId || a.signingToken === tokenOrId || a.number === tokenOrId) || (state.agreements && state.agreements[0]);
+  if (!agr) {
+    showToast("Agreement not found for signing.", "error");
+    return;
+  }
+
+  window.activeSigningAgreement = agr;
+  switchView('client-signing');
+  populateClientSigningView(agr);
 }
 
 function renderClientSigningView() {
   const agr = window.activeSigningAgreement || (state.agreements && state.agreements[0]);
   if (!agr) return;
-  openPublicSigningPortal(agr.id || agr.signingToken, false);
+  populateClientSigningView(agr);
+}
+
+function populateClientSigningView(agr) {
+  if (!agr) return;
+
+  const agencyNameEl = document.getElementById('cs-agency-name');
+  if (agencyNameEl) agencyNameEl.textContent = state.settings?.companyName || 'Novarae Nexus Agency';
+
+  const docTitleEl = document.getElementById('cs-doc-title');
+  if (docTitleEl) docTitleEl.textContent = agr.title || 'Agreement';
+
+  const docNumberEl = document.getElementById('cs-doc-number');
+  if (docNumberEl) docNumberEl.textContent = agr.number || 'AGR';
+
+  const badge = document.getElementById('cs-status-badge');
+  if (badge) {
+    badge.textContent = agr.status || 'Draft';
+    badge.className = `badge badge-status-${(agr.status || 'Draft').toLowerCase()}`;
+  }
+
+  const csDownloadBtn = document.getElementById('cs-btn-download-pdf');
+  if (csDownloadBtn) {
+    const isSigned = (agr.status === 'Signed' || agr.status === 'Completed' || !!agr.clientSignedAt || !!agr.signedAt || !!agr.client_signed_at);
+    csDownloadBtn.style.display = isSigned ? 'inline-flex' : 'none';
+    csDownloadBtn.onclick = () => downloadAgreementPDF(agr.id);
+  }
+
+  const signerNameInput = document.getElementById('cs-signer-name');
+  if (signerNameInput) signerNameInput.value = agr.signerName || agr.client_signed_name || agr.clientName || '';
+
+  const signerDateInput = document.getElementById('cs-signer-date');
+  if (signerDateInput) signerDateInput.value = (agr.clientSignedAt || agr.signedAt || agr.client_signed_at) ? (agr.clientSignedAt || agr.signedAt || agr.client_signed_at).substring(0, 10) : new Date().toISOString().split('T')[0];
+
+  // Render Full Paper Document in Signing Review Area
+  const docContainer = document.getElementById('cs-document-body');
+  if (docContainer) {
+    const processedBody = processAgreementVariables(agr.content || '', agr);
+    const curr = agr.currency || state.settings?.defaultCurrency || 'AED';
+
+    const sigData = agr.client_signature || agr.signatureData || '';
+    const sigDate = agr.client_signed_at || agr.clientSignedAt || agr.signedAt;
+
+    docContainer.innerHTML = `
+      <div class="agr-doc-header">
+        <div class="agr-doc-brand">
+          <h2>${escapeHtml(state.settings?.companyName || 'Novarae Nexus Agency')}</h2>
+          <p>${escapeHtml(state.settings?.companyEmail || 'billing@novaraenexus.com')}</p>
+        </div>
+        <div class="agr-doc-meta">
+          <div class="doc-num">${escapeHtml(agr.number || '')}</div>
+          <div class="doc-date">Effective: <strong>${escapeHtml(agr.startDate || '')}</strong></div>
+        </div>
+      </div>
+
+      <div class="agr-doc-parties">
+        <div class="agr-party-col">
+          <h4>CLIENT RECIPIENT</h4>
+          <div class="party-name">${escapeHtml(agr.clientName || 'Client')}</div>
+          <div class="party-sub">${escapeHtml(agr.companyName || '')} (${escapeHtml(agr.clientEmail || '')})</div>
+        </div>
+      </div>
+
+      <div style="font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 16px;">
+        ${escapeHtml(agr.title || '')}
+      </div>
+
+      <div class="agr-doc-body">
+        ${processedBody}
+      </div>
+
+      <div class="agr-financial-box">
+        <div class="agr-fin-row total-row">
+          <span>Total Agreed Value:</span>
+          <span style="color: #4f46e5;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.totalAmount || 0, curr)}</span></span>
+        </div>
+      </div>
+
+      <div class="agr-signatures-box">
+        <div class="agr-sig-block">
+          <h5>SERVICE PROVIDER AUTHORIZATION</h5>
+          <div class="agr-sig-space">
+            <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">
+              ${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}
+            </span>
+          </div>
+          <div class="agr-sig-name">Authorized Representative</div>
+          <div class="agr-sig-date">Date: ${escapeHtml(agr.startDate || '')}</div>
+        </div>
+
+        <div class="agr-sig-block">
+          <h5>CLIENT ELECTRONIC SIGNATURE</h5>
+          <div class="agr-sig-space" style="${sigData ? '' : 'justify-content: center; align-items: center; background: #f9fafb; border-radius: 6px;'}">
+            ${(sigData && sigData.startsWith('data:image')) ? `<img src="${sigData}" class="agr-sig-img" alt="Client Signature">` : 
+              (sigData && sigData.startsWith('typed:')) ? `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">${escapeHtml(sigData.replace('typed:', ''))}</span>` :
+              `<span style="font-size: 11px; color: #9ca3af; font-style: italic;">[ Pending Client Signature ]</span>`}
+          </div>
+          <div class="agr-sig-name">${escapeHtml(agr.signerName || agr.client_signed_name || agr.clientName || 'Client Representative')}</div>
+          <div class="agr-sig-date">${sigDate ? `Date: <strong>${escapeHtml(sigDate.substring(0, 10))}</strong>` : `<span style="color: #9ca3af; font-style: italic;">Date: Pending Signature</span>`}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Toggle Signing Action Box vs Confirmation Box if already signed
+  const actionBox = document.getElementById('cs-signing-action-box');
+  const confirmBox = document.getElementById('cs-success-confirmation');
+
+  if (agr.status === 'Signed' || agr.status === 'Completed') {
+    setElStyle(actionBox, 'display', 'none');
+    setElStyle(confirmBox, 'display', 'block');
+  } else {
+    setElStyle(actionBox, 'display', 'block');
+    setElStyle(confirmBox, 'display', 'none');
+    initSignatureCanvas();
+  }
+}
+
+// 13. HTML5 Canvas Signature Pad Logic (Internal)
+function initSignatureCanvas() {
+  const canvas = document.getElementById('cs-signature-canvas');
+  if (!canvas) return;
+
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width || 600;
+  canvas.height = 180;
+
+  signatureCanvasContext = canvas.getContext('2d');
+  if (!signatureCanvasContext) return;
+  signatureCanvasContext.strokeStyle = '#1e1b4b';
+  signatureCanvasContext.lineWidth = 3;
+  signatureCanvasContext.lineCap = 'round';
+  signatureCanvasContext.lineJoin = 'round';
+
+  const clearCanvas = () => {
+    if (signatureCanvasContext && canvas) {
+      signatureCanvasContext.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  };
+
+  const getPos = (e) => {
+    const cRect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: clientX - cRect.left,
+      y: clientY - cRect.top
+    };
+  };
+
+  const startDraw = (e) => {
+    isDrawingSignature = true;
+    const pos = getPos(e);
+    if (signatureCanvasContext) {
+      signatureCanvasContext.beginPath();
+      signatureCanvasContext.moveTo(pos.x, pos.y);
+    }
+  };
+
+  const draw = (e) => {
+    if (!isDrawingSignature || !signatureCanvasContext) return;
+    if (e.cancelable) e.preventDefault();
+    const pos = getPos(e);
+    signatureCanvasContext.lineTo(pos.x, pos.y);
+    signatureCanvasContext.stroke();
+  };
+
+  const stopDraw = () => {
+    isDrawingSignature = false;
+  };
+
+  canvas.onmousedown = startDraw;
+  canvas.onmousemove = draw;
+  canvas.onmouseup = stopDraw;
+  canvas.onmouseleave = stopDraw;
+
+  canvas.ontouchstart = startDraw;
+  canvas.ontouchmove = draw;
+  canvas.ontouchend = stopDraw;
+
+  const clearBtn = document.getElementById('cs-btn-clear-canvas');
+  if (clearBtn) clearBtn.onclick = clearCanvas;
+}
+
+// 14. Submit Client E-Signature (Internal)
+async function submitClientSignature() {
+  const agr = window.activeSigningAgreement;
+  if (!agr) {
+    showToast("No active agreement loaded for signing.", "error");
+    return;
+  }
+
+  const signerName = document.getElementById('cs-signer-name')?.value || '';
+  const consentChecked = document.getElementById('cs-consent-checkbox')?.checked;
+
+  if (!signerName.trim()) {
+    showToast("Please enter Signer Full Name.", "error");
+    return;
+  }
+
+  if (!consentChecked) {
+    showToast("Please check the authorization consent checkbox to complete signature.", "error");
+    return;
+  }
+
+  let sigDataUrl = '';
+
+  if (activeSignatureMode === 'draw') {
+    const canvas = document.getElementById('cs-signature-canvas');
+    if (canvas) {
+      sigDataUrl = canvas.toDataURL('image/png');
+    }
+  } else {
+    const typedName = document.getElementById('cs-typed-name')?.value || signerName;
+    sigDataUrl = `typed:${typedName}`;
+  }
+
+  const isoStamp = new Date().toISOString();
+  const nowStr = isoStamp.replace('T', ' ').substring(0, 16);
+
+  // Update Agreement Record State across all schemas
+  agr.status = 'Signed';
+  agr.signatureData = sigDataUrl;
+  agr.signerName = signerName;
+  agr.signedAt = nowStr;
+  agr.clientSignedAt = isoStamp;
+  agr.client_signature = sigDataUrl;
+  agr.client_signed_name = signerName;
+  agr.client_signed_at = isoStamp;
+
+  saveState();
+  logActivity('agreement', `Agreement ${agr.number} was legally e-signed by ${signerName}`);
+
+  // Generate Signed PDF
+  try {
+    const pdfBlob = await downloadAgreementPDF(agr.id, true);
+    if (pdfBlob) {
+      agr.signedPdfUrl = URL.createObjectURL(pdfBlob);
+    }
+  } catch (err) {
+    console.warn("PDF generation error post-signing:", err);
+  }
+
+  // Display Confirmation UI
+  setElStyle('cs-signing-action-box', 'display', 'none');
+  setElStyle('cs-success-confirmation', 'display', 'block');
+
+  const badge = document.getElementById('cs-status-badge');
+  if (badge) {
+    badge.textContent = 'Signed';
+    badge.className = 'badge badge-status-signed';
+  }
+
+  showToast(`Agreement ${agr.number} successfully signed! Notification sent to agency.`, "success");
 }
 
 // 15. Headless / Dynamic Agreement PDF Generator
@@ -13779,6 +14040,8 @@ window.openClientSigningPreviewTab = openClientSigningPreviewTab;
 window.duplicateAgreement = duplicateAgreement;
 window.toggleAgreementActionsDropdown = toggleAgreementActionsDropdown;
 window.closeAllAgreementDropdowns = closeAllAgreementDropdowns;
+window.submitClientSignature = submitClientSignature;
+window.initSignatureCanvas = initSignatureCanvas;
 
 // Close dropdown menus when clicking outside, scrolling, or pressing Escape
 document.addEventListener('click', (e) => {
