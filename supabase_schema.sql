@@ -416,15 +416,21 @@ ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signed_at TEXT DEF
 -- Public policies for zero-auth public client signing
 DROP POLICY IF EXISTS "Allow public access for signing via token" ON public.agreements;
 DROP POLICY IF EXISTS "Allow public read agreements" ON public.agreements;
-CREATE POLICY "Allow public read agreements" ON public.agreements 
-  FOR SELECT TO anon, authenticated 
-  USING (true);
+DROP POLICY IF EXISTS "Allow public read access for client signing" ON public.agreements;
+CREATE POLICY "Allow public read access for client signing"
+ON public.agreements
+FOR SELECT
+TO anon, authenticated
+USING (true);
 
 DROP POLICY IF EXISTS "Allow public sign agreement" ON public.agreements;
-CREATE POLICY "Allow public sign agreement" ON public.agreements 
-  FOR UPDATE TO anon, authenticated 
-  USING (true) 
-  WITH CHECK (status IN ('Signed', 'Declined'));
+DROP POLICY IF EXISTS "Allow public update for client e-signature" ON public.agreements;
+CREATE POLICY "Allow public update for client e-signature"
+ON public.agreements
+FOR UPDATE
+TO anon, authenticated
+USING (true)
+WITH CHECK (true);
 
 CREATE INDEX IF NOT EXISTS idx_agreements_user_id ON public.agreements(user_id);
 CREATE INDEX IF NOT EXISTS idx_agreements_client_id ON public.agreements(client_id);

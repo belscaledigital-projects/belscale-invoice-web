@@ -9973,6 +9973,10 @@ async function syncStateToSupabase() {
                 delete cleaned.proof_uploaded_at;
               } else if (tableName === 'work_logs') {
                 delete cleaned.assignment_type;
+              } else if (tableName === 'agreements') {
+                delete cleaned.client_signature;
+                delete cleaned.client_signed_name;
+                delete cleaned.client_signed_at;
               }
               return cleaned;
             });
@@ -12066,6 +12070,16 @@ function saveAgreement(statusOverride = null) {
   }
 
   saveState();
+
+  // Cache agreement in localStorage under dedicated keys for instant cross-tab portal access
+  try {
+    localStorage.setItem(`nexus_agr_cache_${agr.id}`, JSON.stringify(agr));
+    localStorage.setItem(`nexus_agr_cache_${agr.number}`, JSON.stringify(agr));
+    if (agr.signingToken) localStorage.setItem(`nexus_agr_cache_${agr.signingToken}`, JSON.stringify(agr));
+  } catch (e) {
+    console.warn("Could not cache agreement locally:", e);
+  }
+
   showToast(`Agreement ${agr.number} successfully saved!`, "success");
   switchAgreementSubTab('history');
   renderAgreementsHistory();

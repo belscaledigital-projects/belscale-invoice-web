@@ -1168,11 +1168,11 @@
         console.warn('API fetch attempt notice:', err.message);
       }
 
-      // B. Try Supabase PostgREST Directly
+      // B. Try Supabase PostgREST Directly (both case-insensitive and exact)
       if (!agr) {
         try {
-          const encoded = encodeURIComponent(agreementId);
-          const restUrl = `${SUPABASE_URL}/rest/v1/agreements?or=(id.eq.${encoded},number.eq.${encoded},signing_token.eq.${encoded})&select=*&limit=1`;
+          const encoded = encodeURIComponent(agreementId.trim());
+          const restUrl = `${SUPABASE_URL}/rest/v1/agreements?or=(id.ilike.${encoded},number.ilike.${encoded},signing_token.ilike.${encoded},id.eq.${encoded})&select=*&limit=1`;
           const restRes = await fetch(restUrl, {
             headers: {
               'apikey': SUPABASE_ANON_KEY,
@@ -1191,27 +1191,52 @@
         }
       }
 
-      // C. Fallback to localStorage (cached draft or local testing)
+      // C. Fallback to localStorage (cross-tab sync with active dashboard / preview)
       if (!agr) {
         try {
-          const rawState = localStorage.getItem('nexus_invoicing_state') || localStorage.getItem('nexus_state');
+          const rawState = localStorage.getItem('nexus_billing_state') || 
+                           localStorage.getItem('nexus_invoicing_state') || 
+                           localStorage.getItem('nexus_state');
           if (rawState) {
             const parsed = JSON.parse(rawState);
             const list = parsed.agreements || [];
+            const cleanId = agreementId.trim().toLowerCase();
             const found = list.find(a => 
-              (a.id && a.id.toLowerCase() === agreementId.toLowerCase()) ||
-              (a.number && a.number.toLowerCase() === agreementId.toLowerCase()) ||
-              (a.signingToken && a.signingToken.toLowerCase() === agreementId.toLowerCase())
+              (a.id && a.id.trim().toLowerCase() === cleanId) ||
+              (a.number && a.number.trim().toLowerCase() === cleanId) ||
+              (a.signingToken && a.signingToken.trim().toLowerCase() === cleanId)
             );
-            if (found) agr = found;
+            if (found) agr = normalizeAgreementRow(found);
           }
+
+          // Check dedicated agreement cache keys
           if (!agr) {
-            const draft = JSON.parse(localStorage.getItem('nexus_agr_preview_draft') || 'null');
-            if (draft && (draft.id === agreementId || draft.number === agreementId)) {
-              agr = draft;
+            const cachedSingle = localStorage.getItem('nexus_agr_cache_' + agreementId.trim()) ||
+                                 localStorage.getItem('nexus_agr_cache_' + agreementId.trim().toLowerCase());
+            if (cachedSingle) {
+              try {
+                agr = normalizeAgreementRow(JSON.parse(cachedSingle));
+              } catch (_) {}
             }
           }
-        } catch (e) {}
+
+          // Check draft preview cache
+          if (!agr) {
+            const draft = JSON.parse(localStorage.getItem('nexus_agr_preview_draft') || 'null');
+            if (draft) {
+              const cleanId = agreementId.trim().toLowerCase();
+              if (
+                (draft.id && draft.id.trim().toLowerCase() === cleanId) ||
+                (draft.number && draft.number.trim().toLowerCase() === cleanId) ||
+                (draft.signingToken && draft.signingToken.trim().toLowerCase() === cleanId)
+              ) {
+                agr = normalizeAgreementRow(draft);
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Local storage fallback error:', e);
+        }
       }
 
       // D. Seed Fallbacks for standalone demo / testing

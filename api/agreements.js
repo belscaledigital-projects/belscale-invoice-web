@@ -71,9 +71,9 @@ module.exports = async (req, res) => {
 
     // 1. Try Supabase REST API
     try {
-      // Query by id, number, or signing_token
+      // Query by id, number, or signing_token (both case-insensitive and exact)
       const encoded = encodeURIComponent(cleanId);
-      const query = `/rest/v1/agreements?or=(id.eq.${encoded},number.eq.${encoded},signing_token.eq.${encoded})&select=*&limit=1`;
+      const query = `/rest/v1/agreements?or=(id.ilike.${encoded},number.ilike.${encoded},signing_token.ilike.${encoded},id.eq.${encoded})&select=*&limit=1`;
       const rows = await supabaseRestFetch(query);
       if (Array.isArray(rows) && rows.length > 0) {
         return res.status(200).json({ success: true, agreement: rows[0] });
@@ -151,7 +151,7 @@ module.exports = async (req, res) => {
     // 1. Try Supabase REST API
     try {
       const encoded = encodeURIComponent(cleanId);
-      const updatePath = `/rest/v1/agreements?or=(id.eq.${encoded},number.eq.${encoded},signing_token.eq.${encoded})`;
+      const updatePath = `/rest/v1/agreements?or=(id.ilike.${encoded},number.ilike.${encoded},signing_token.ilike.${encoded},id.eq.${encoded})`;
       let updated = null;
       try {
         updated = await supabaseRestFetch(updatePath, {
