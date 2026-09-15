@@ -7,12 +7,12 @@ let currentUser = null;
 // ==========================================
 // NULL-SAFE DOM HELPERS
 // ==========================================
-function setElText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
-function setElHTML(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
-function setElVal(id, val) { const el = document.getElementById(id); if (el) el.value = val; }
-function setElStyle(id, prop, val) { const el = document.getElementById(id); if (el) el.style[prop] = val; }
-function getElVal(id) { const el = document.getElementById(id); return el ? el.value : ''; }
-function getElText(id) { const el = document.getElementById(id); return el ? el.textContent : ''; }
+function setElText(idOrEl, text) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; if (el) el.textContent = text; }
+function setElHTML(idOrEl, html) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; if (el) el.innerHTML = html; }
+function setElVal(idOrEl, val) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; if (el) el.value = val; }
+function setElStyle(idOrEl, prop, val) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; if (el && el.style) el.style[prop] = val; }
+function getElVal(idOrEl) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; return el ? el.value : ''; }
+function getElText(idOrEl) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; return el ? el.textContent : ''; }
 
 // ==========================================
 // SUPABASE CONFIGURATION
@@ -1310,6 +1310,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initCredentialsSettings();
   initStatementFilters();
   initApiIntegrationsEvents();
+  initAgreementsEvents();
+  checkUrlForSigningToken();
 
   if (currentUser) {
     setElStyle('auth-container', "display", 'none');
@@ -11549,6 +11551,15 @@ function renderAgreementTemplatesGrid() {
 
 // 5. Open Visual Agreement Editor
 function openAgreementEditor(agreementOrId) {
+  if (currentView !== 'agreements') {
+    switchView('agreements');
+    const navLinks = document.querySelectorAll('.nav-link');
+    navLinks.forEach(l => {
+      if (l.getAttribute('data-view') === 'agreements') l.classList.add('active');
+      else l.classList.remove('active');
+    });
+  }
+
   let agr = null;
   if (typeof agreementOrId === 'string') {
     agr = state.agreements.find(a => a.id === agreementOrId);
@@ -12463,18 +12474,18 @@ function switchAgreementSubTab(tabName) {
   });
 
   if (tabName === 'history') {
-    setElStyle(historyPanel, 'display', 'block');
-    setElStyle(editorPanel, 'display', 'none');
-    setElStyle(templatesPanel, 'display', 'none');
+    if (historyPanel) historyPanel.style.display = 'block';
+    if (editorPanel) editorPanel.style.display = 'none';
+    if (templatesPanel) templatesPanel.style.display = 'none';
     renderAgreementsHistory();
   } else if (tabName === 'editor') {
-    setElStyle(historyPanel, 'display', 'none');
-    setElStyle(editorPanel, 'display', 'block');
-    setElStyle(templatesPanel, 'display', 'none');
+    if (historyPanel) historyPanel.style.display = 'none';
+    if (editorPanel) editorPanel.style.display = 'block';
+    if (templatesPanel) templatesPanel.style.display = 'none';
   } else if (tabName === 'templates') {
-    setElStyle(historyPanel, 'display', 'none');
-    setElStyle(editorPanel, 'display', 'none');
-    setElStyle(templatesPanel, 'display', 'block');
+    if (historyPanel) historyPanel.style.display = 'none';
+    if (editorPanel) editorPanel.style.display = 'none';
+    if (templatesPanel) templatesPanel.style.display = 'block';
     renderAgreementTemplatesGrid();
   }
 }
@@ -12705,6 +12716,55 @@ function checkUrlForSigningToken() {
   }
 }
 
+// 21. Action helpers for direct inline onclick events
+function previewAgreementSigning() {
+  const id = document.getElementById('agr-editor-id')?.value;
+  if (id) openClientSigningView(id);
+  else showToast("Please save agreement first to preview signing portal.", "info");
+}
+
+function copyCurrentAgreementSigningUrl() {
+  const id = document.getElementById('agr-editor-id')?.value;
+  if (id) copyAgreementSigningLink(id);
+  else showToast("Please save agreement first.", "info");
+}
+
+function downloadCurrentAgreementPDF() {
+  const id = document.getElementById('agr-editor-id')?.value;
+  if (id) downloadAgreementPDF(id);
+  else showToast("Please save agreement first to download PDF.", "info");
+}
+
+function filterAgreementsByStatus(status, el) {
+  activeAgreementStatusFilter = status || 'all';
+  document.querySelectorAll('#agreement-status-filters .filter-tab').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+  renderAgreementsHistory();
+}
+
+// Expose all agreement functions globally on window for inline handlers & integrations
+window.openAgreementEditor = openAgreementEditor;
+window.switchAgreementSubTab = switchAgreementSubTab;
+window.openEditTemplateModal = openEditTemplateModal;
+window.openAgreementEditorWithTemplate = openAgreementEditorWithTemplate;
+window.deleteAgreementTemplate = deleteAgreementTemplate;
+window.saveAgreement = saveAgreement;
+window.addAgreementServiceRow = addAgreementServiceRow;
+window.removeAgreementServiceRow = removeAgreementServiceRow;
+window.recalculateAgreementTotalsFromServices = recalculateAgreementTotalsFromServices;
+window.renderAgreementLivePreview = renderAgreementLivePreview;
+window.deleteAgreement = deleteAgreement;
+window.openClientSigningView = openClientSigningView;
+window.copyAgreementSigningLink = copyAgreementSigningLink;
+window.downloadAgreementPDF = downloadAgreementPDF;
+window.createAgreementFromProposal = createAgreementFromProposal;
+window.previewAgreementSigning = previewAgreementSigning;
+window.copyCurrentAgreementSigningUrl = copyCurrentAgreementSigningUrl;
+window.downloadCurrentAgreementPDF = downloadCurrentAgreementPDF;
+window.filterAgreementsByStatus = filterAgreementsByStatus;
+window.initAgreementsEvents = initAgreementsEvents;
+window.checkUrlForSigningToken = checkUrlForSigningToken;
+
 // Register initialization hook
 document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
@@ -12712,4 +12772,5 @@ document.addEventListener('DOMContentLoaded', () => {
     checkUrlForSigningToken();
   }, 300);
 });
+
 

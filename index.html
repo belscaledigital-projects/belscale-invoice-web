@@ -1124,19 +1124,19 @@
           <div class="glass-card" style="margin-bottom: 20px; padding: 14px 20px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
               <div class="filter-tabs" id="agreements-sub-tabs" style="margin: 0;">
-                <button class="filter-tab active" data-tab="history" id="agr-tab-history">
+                <button class="filter-tab active" data-tab="history" id="agr-tab-history" onclick="switchAgreementSubTab('history')">
                   <i class="fa-solid fa-list-check" style="margin-right: 6px;"></i> Agreement History
                 </button>
-                <button class="filter-tab" data-tab="editor" id="agr-tab-editor">
+                <button class="filter-tab" data-tab="editor" id="agr-tab-editor" onclick="switchAgreementSubTab('editor')">
                   <i class="fa-solid fa-pen-nib" style="margin-right: 6px;"></i> Visual Agreement Editor
                 </button>
-                <button class="filter-tab" data-tab="templates" id="agr-tab-templates">
+                <button class="filter-tab" data-tab="templates" id="agr-tab-templates" onclick="switchAgreementSubTab('templates')">
                   <i class="fa-solid fa-folder-open" style="margin-right: 6px;"></i> Reusable Templates
                 </button>
               </div>
 
               <div style="display: flex; gap: 10px; align-items: center;">
-                <button class="btn btn-primary" id="create-agreement-trigger">
+                <button class="btn btn-primary" id="create-agreement-trigger" onclick="openAgreementEditor(null)">
                   <i class="fa-solid fa-plus"></i> <span>Create Agreement</span>
                 </button>
               </div>
@@ -1147,14 +1147,14 @@
           <div id="agreements-history-panel">
             <div class="filter-bar">
               <ul class="filter-tabs" id="agreement-status-filters">
-                <li class="filter-tab active" data-filter="all">All</li>
-                <li class="filter-tab" data-filter="draft">Draft</li>
-                <li class="filter-tab" data-filter="sent">Sent</li>
-                <li class="filter-tab" data-filter="viewed">Viewed</li>
-                <li class="filter-tab" data-filter="signed">Signed</li>
-                <li class="filter-tab" data-filter="completed">Completed</li>
-                <li class="filter-tab" data-filter="declined">Declined</li>
-                <li class="filter-tab" data-filter="expired">Expired</li>
+                <li class="filter-tab active" data-filter="all" onclick="filterAgreementsByStatus('all', this)">All</li>
+                <li class="filter-tab" data-filter="draft" onclick="filterAgreementsByStatus('draft', this)">Draft</li>
+                <li class="filter-tab" data-filter="sent" onclick="filterAgreementsByStatus('sent', this)">Sent</li>
+                <li class="filter-tab" data-filter="viewed" onclick="filterAgreementsByStatus('viewed', this)">Viewed</li>
+                <li class="filter-tab" data-filter="signed" onclick="filterAgreementsByStatus('signed', this)">Signed</li>
+                <li class="filter-tab" data-filter="completed" onclick="filterAgreementsByStatus('completed', this)">Completed</li>
+                <li class="filter-tab" data-filter="declined" onclick="filterAgreementsByStatus('declined', this)">Declined</li>
+                <li class="filter-tab" data-filter="expired" onclick="filterAgreementsByStatus('expired', this)">Expired</li>
               </ul>
               
               <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
@@ -1188,26 +1188,26 @@
           <div id="agreements-editor-panel" style="display: none;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
               <div style="display: flex; align-items: center; gap: 12px;">
-                <button class="btn btn-secondary" id="agr-editor-back-btn">
+                <button class="btn btn-secondary" id="agr-editor-back-btn" onclick="switchAgreementSubTab('history')">
                   <i class="fa-solid fa-arrow-left"></i> Back to History
                 </button>
                 <h2 id="agr-editor-header-title" style="font-size: 20px; font-weight: 700; color: #fff;">Create New Agreement</h2>
               </div>
               
               <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button type="button" class="btn btn-secondary" id="agr-btn-save-draft">
+                <button type="button" class="btn btn-secondary" id="agr-btn-save-draft" onclick="saveAgreement('Draft')">
                   <i class="fa-regular fa-floppy-disk"></i> Save Draft
                 </button>
-                <button type="button" class="btn btn-secondary" id="agr-btn-preview-signing">
+                <button type="button" class="btn btn-secondary" id="agr-btn-preview-signing" onclick="previewAgreementSigning()">
                   <i class="fa-solid fa-file-signature"></i> Preview Client Signing View
                 </button>
-                <button type="button" class="btn btn-secondary" id="agr-btn-copy-signing-url">
+                <button type="button" class="btn btn-secondary" id="agr-btn-copy-signing-url" onclick="copyCurrentAgreementSigningUrl()">
                   <i class="fa-solid fa-link"></i> Copy Signing Link
                 </button>
-                <button type="button" class="btn btn-secondary" id="agr-btn-download-pdf">
+                <button type="button" class="btn btn-secondary" id="agr-btn-download-pdf" onclick="downloadCurrentAgreementPDF()">
                   <i class="fa-solid fa-file-pdf"></i> Download PDF
                 </button>
-                <button type="button" class="btn btn-primary" id="agr-btn-save-send">
+                <button type="button" class="btn btn-primary" id="agr-btn-save-send" onclick="saveAgreement('Sent')">
                   <i class="fa-solid fa-paper-plane"></i> Save & Send Agreement
                 </button>
               </div>
@@ -1306,7 +1306,7 @@
                       <h3 style="font-size: 15px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 8px;">
                         <i class="fa-solid fa-boxes-stacked" style="color: var(--accent);"></i> Services & Scope Items
                       </h3>
-                      <button type="button" class="btn btn-secondary" id="agr-btn-add-service" style="padding: 6px 12px; font-size: 12px;">
+                      <button type="button" class="btn btn-secondary" id="agr-btn-add-service" onclick="addAgreementServiceRow()" style="padding: 6px 12px; font-size: 12px;">
                         <i class="fa-solid fa-plus"></i> Add Service Line
                       </button>
                     </div>
@@ -1409,7 +1409,7 @@
                 <p style="font-size: 13px; color: var(--text-muted);">Standardize your client contracts with reusable master templates and dynamic variable placeholders.</p>
               </div>
 
-              <button class="btn btn-primary" id="btn-create-template-trigger">
+              <button class="btn btn-primary" id="btn-create-template-trigger" onclick="openEditTemplateModal(null)">
                 <i class="fa-solid fa-plus"></i> Add Custom Template
               </button>
             </div>
@@ -3922,6 +3922,6 @@
 
   <!-- Main JavaScript File -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="app.js?v=1.2.1"></script>
+  <script src="app.js?v=1.3.0"></script>
 </body>
 </html>
