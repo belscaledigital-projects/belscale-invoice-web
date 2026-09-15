@@ -42,9 +42,12 @@
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   
+  <base href="/">
+
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="style.css?v=1.2.3">
+  <link rel="stylesheet" href="/style.css?v=1.2.4">
   
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -2771,6 +2774,199 @@
     </main>
   </div>
   
+  <!-- ==================== STANDALONE PUBLIC CLIENT SIGNING PORTAL ==================== -->
+  <div id="public-client-signing-portal" class="public-signing-portal" style="display: none;">
+    <!-- Admin Preview Notification Banner -->
+    <div id="pub-admin-preview-banner" class="pub-preview-banner" style="display: none;">
+      <div class="pub-preview-banner-inner">
+        <div class="pub-preview-badge">
+          <i class="fa-solid fa-eye"></i>
+          <span><strong>Admin Preview Mode:</strong> You are previewing how your client views and electronically signs this document.</span>
+        </div>
+        <div class="pub-preview-actions">
+          <button type="button" class="pub-banner-btn" onclick="closeAdminPreview()">
+            <i class="fa-solid fa-arrow-left"></i> Return to Dashboard
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pub-portal-container">
+      <!-- Portal Top Header -->
+      <header class="pub-portal-header">
+        <div class="pub-brand-group">
+          <div class="pub-brand-logo">
+            <i class="fa-solid fa-file-signature"></i>
+          </div>
+          <div>
+            <h1 class="pub-brand-name" id="pub-agency-name">Novarae Nexus Agency</h1>
+            <div class="pub-portal-sub">Client Electronic Signature Portal</div>
+          </div>
+        </div>
+
+        <div class="pub-header-badges">
+          <div class="pub-security-badge" title="256-Bit SSL Encrypted & Legal Compliance">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>256-Bit Encrypted & Legally Binding</span>
+          </div>
+          <span id="pub-status-badge" class="badge badge-warning">Pending Signature</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="pub-btn-header-pdf" style="display: none;" onclick="downloadPublicSignedPdf()">
+            <i class="fa-solid fa-download"></i> Download PDF
+          </button>
+        </div>
+      </header>
+
+      <!-- Agreement Quick Overview Pill -->
+      <div class="pub-summary-card">
+        <div class="pub-summary-item">
+          <span class="pub-summary-label">Agreement #</span>
+          <span class="pub-summary-val" id="pub-meta-number">AGR-301</span>
+        </div>
+        <div class="pub-summary-item">
+          <span class="pub-summary-label">Client Entity</span>
+          <span class="pub-summary-val" id="pub-meta-client">Client Representative</span>
+        </div>
+        <div class="pub-summary-item">
+          <span class="pub-summary-label">Effective Date</span>
+          <span class="pub-summary-val" id="pub-meta-date">2026-06-01</span>
+        </div>
+        <div class="pub-summary-item">
+          <span class="pub-summary-label">Total Agreed Value</span>
+          <span class="pub-summary-val pub-val-highlight" id="pub-meta-amount">$0.00</span>
+        </div>
+      </div>
+
+      <!-- Agreement Document Card -->
+      <div class="pub-document-wrapper">
+        <div class="pub-doc-card-header">
+          <div class="pub-doc-title-group">
+            <h2 id="pub-doc-title">Agreement & Statement of Work</h2>
+            <span class="pub-doc-tag">Review all sections before signing</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="printPublicAgreement()">
+            <i class="fa-solid fa-print"></i> Print Document
+          </button>
+        </div>
+
+        <div class="pub-paper-scroll-area">
+          <div class="pub-paper-canvas agreement-document-paper" id="pub-document-canvas">
+            <!-- Dynamic Agreement Document Injected Here -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Electronic Signature Capture Box -->
+      <div class="pub-signing-card" id="pub-signing-action-box">
+        <div class="pub-signing-header">
+          <div class="pub-sig-icon">
+            <i class="fa-solid fa-signature"></i>
+          </div>
+          <div>
+            <h3>Sign & Execute Agreement</h3>
+            <p>Please complete your electronic signature to legally execute this contract.</p>
+          </div>
+        </div>
+
+        <!-- Signature Mode Tabs -->
+        <div class="pub-mode-tabs">
+          <button type="button" class="pub-mode-tab active" id="pub-mode-draw" onclick="switchPublicSigMode('draw')">
+            <i class="fa-solid fa-pen-nib"></i> Draw Signature
+          </button>
+          <button type="button" class="pub-mode-tab" id="pub-mode-type" onclick="switchPublicSigMode('type')">
+            <i class="fa-solid fa-keyboard"></i> Type Signature
+          </button>
+        </div>
+
+        <!-- Draw Mode Pad -->
+        <div id="pub-sig-draw-area" class="pub-sig-input-block">
+          <div class="pub-canvas-wrapper">
+            <canvas id="pub-signature-canvas"></canvas>
+            <button type="button" class="pub-clear-btn" id="pub-btn-clear-canvas" title="Clear Canvas">
+              <i class="fa-solid fa-eraser"></i> Clear
+            </button>
+          </div>
+          <span class="pub-input-hint">Draw your legal signature inside the box above with your mouse, finger, or stylus.</span>
+        </div>
+
+        <!-- Type Mode Pad -->
+        <div id="pub-sig-type-area" class="pub-sig-input-block" style="display: none;">
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label class="form-label" for="pub-typed-name">Type Full Legal Name</label>
+            <input type="text" class="form-input pub-form-control" id="pub-typed-name" placeholder="e.g. Alexander Vance">
+          </div>
+          <div class="pub-typed-preview-card">
+            <span class="pub-typed-preview-sub">Generated Cursive Signature Preview:</span>
+            <div id="pub-typed-signature-preview" class="pub-script-font">Alexander Vance</div>
+          </div>
+        </div>
+
+        <!-- Signer Details Form Fields -->
+        <div class="pub-form-grid">
+          <div class="form-group">
+            <label class="form-label" for="pub-signer-name">Signer Full Name <span style="color: #ef4444;">*</span></label>
+            <input type="text" class="form-input pub-form-control" id="pub-signer-name" required placeholder="e.g. Johnathan Smith">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pub-signer-title">Job Title / Company <span style="color: #ef4444;">*</span></label>
+            <input type="text" class="form-input pub-form-control" id="pub-signer-title" required placeholder="e.g. Managing Director / Acme Corp">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pub-signer-date">Signing Date</label>
+            <input type="text" class="form-input pub-form-control" id="pub-signer-date" readonly>
+          </div>
+        </div>
+
+        <!-- Legal Consent Agreement Checkbox -->
+        <div class="pub-consent-wrapper">
+          <label class="pub-consent-label">
+            <input type="checkbox" id="pub-consent-checkbox" required class="pub-checkbox">
+            <span>I confirm that I am authorized to sign and agree to the terms outlined above.</span>
+          </label>
+        </div>
+
+        <!-- Readonly Warning for Admin Preview Mode -->
+        <div id="pub-preview-readonly-notice" style="display: none; background: rgba(217, 119, 6, 0.15); border: 1px solid #d97706; color: #fef3c7; padding: 12px 18px; border-radius: 8px; margin-bottom: 20px; font-size: 13px;">
+          <i class="fa-solid fa-shield-halved" style="color: #f59e0b; margin-right: 8px;"></i>
+          <strong>Admin Preview Mode:</strong> This is a read-only preview of the client portal. Signature execution is disabled.
+        </div>
+
+        <!-- Submission Actions -->
+        <div class="pub-action-footer">
+          <button type="button" class="btn btn-secondary pub-btn-decline" id="pub-btn-decline" onclick="declinePublicAgreement()">
+            <i class="fa-solid fa-xmark"></i> Decline Agreement
+          </button>
+          <button type="button" class="btn btn-primary pub-btn-submit" id="pub-btn-submit-signature" onclick="submitPublicClientSignature()">
+            <i class="fa-solid fa-file-signature"></i> Sign & Complete Agreement
+          </button>
+        </div>
+      </div>
+
+      <!-- Success Confirmation Card (Shown when signed) -->
+      <div class="pub-success-card" id="pub-success-confirmation" style="display: none;">
+        <div class="pub-success-icon-wrap">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <h2>Thank you! The agreement has been successfully executed.</h2>
+        <p>Your electronic signature has been timestamped and recorded. Both parties have received digital confirmation.</p>
+        
+        <div class="pub-success-details" id="pub-success-meta">
+          <!-- Stamped details injected here -->
+        </div>
+
+        <div class="pub-success-actions">
+          <button type="button" class="btn btn-primary pub-btn-lg" id="pub-btn-download-signed-pdf" onclick="downloadPublicSignedPdf()">
+            <i class="fa-solid fa-file-pdf"></i> Download Signed Agreement (PDF)
+          </button>
+        </div>
+      </div>
+
+      <!-- Simple Public Portal Footer -->
+      <footer class="pub-portal-footer">
+        <p>Powered by <strong>Novarae Nexus</strong> &bull; Secure Digital Contracts & Billing Infrastructure</p>
+      </footer>
+    </div>
+  </div>
+  
   <!-- ==================== MODALS ==================== -->
   
   <!-- CLIENT MODAL (ADD / EDIT) -->
@@ -4028,6 +4224,6 @@
 
   <!-- Main JavaScript File -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="app.js?v=1.9.2"></script>
+  <script src="/app.js?v=1.9.3"></script>
 </body>
 </html>

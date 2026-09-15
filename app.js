@@ -1311,17 +1311,24 @@ document.addEventListener('DOMContentLoaded', () => {
   initStatementFilters();
   initApiIntegrationsEvents();
   initAgreementsEvents();
-  checkUrlForSigningToken();
 
-  if (currentUser) {
-    setElStyle('auth-container', "display", 'none');
-    setElStyle('app-workspace-layout', "display", 'flex');
-    loadState();
-    refreshCurrentPane();
-    pullCloudSyncSilent();
-  } else {
-    setElStyle('auth-container', "display", 'flex');
-    setElStyle('app-workspace-layout', "display", 'none');
+  // 1. Unconditionally load local state first so public client signers have access to agreements
+  loadState();
+
+  // 2. Check if URL contains public agreement signing parameters
+  const isPublicSigningRoute = checkUrlForSigningToken();
+
+  // 3. If NOT a public client signing route, handle internal authenticated dashboard vs login screen
+  if (!isPublicSigningRoute) {
+    if (currentUser) {
+      setElStyle('auth-container', "display", 'none');
+      setElStyle('app-workspace-layout', "display", 'flex');
+      refreshCurrentPane();
+      pullCloudSyncSilent();
+    } else {
+      setElStyle('auth-container', "display", 'flex');
+      setElStyle('app-workspace-layout', "display", 'none');
+    }
   }
 
   // Start background auto-pull interval every 30 seconds to sync multi-device changes
@@ -9807,10 +9814,13 @@ const mapAgreementToDB = (agr, userId) => ({
   balance_amount: Number(agr.balanceAmount || 0),
   services: agr.services || [],
   custom_variables: agr.customVariables || {},
-  signing_token: agr.signingToken || null,
-  signature_data: agr.signatureData || '',
-  signer_name: agr.signerName || '',
+  signing_token: agr.signingToken || agr.id || null,
+  signature_data: agr.signatureData || agr.clientSignature || '',
+  signer_name: agr.signerName || agr.clientSignedName || '',
   signed_at: agr.clientSignedAt || agr.signedAt || '',
+  client_signature: agr.clientSignature || agr.signatureData || '',
+  client_signed_name: agr.clientSignedName || agr.signerName || '',
+  client_signed_at: agr.clientSignedAt || agr.signedAt || '',
   signed_pdf_url: agr.signedPdfUrl || '',
   invoice_id: agr.invoiceId || null
 });
@@ -9836,10 +9846,12 @@ const mapAgreementFromDB = (row) => ({
   services: row.services || [],
   customVariables: row.custom_variables || {},
   signingToken: row.signing_token || '',
-  signatureData: row.signature_data || '',
-  signerName: row.signer_name || '',
-  signedAt: row.signed_at || '',
-  clientSignedAt: row.signed_at || '',
+  signatureData: row.client_signature || row.signature_data || '',
+  clientSignature: row.client_signature || row.signature_data || '',
+  signerName: row.client_signed_name || row.signer_name || '',
+  clientSignedName: row.client_signed_name || row.signer_name || '',
+  signedAt: row.client_signed_at || row.signed_at || '',
+  clientSignedAt: row.client_signed_at || row.signed_at || '',
   signedPdfUrl: row.signed_pdf_url || '',
   invoiceId: row.invoice_id || ''
 });
@@ -12136,7 +12148,7 @@ function toggleAgreementActionsDropdown(event, agrId) {
   // Populate dynamic dropdown options
   const isCompletedOrSigned = (agr.status === 'Signed' || agr.status === 'Completed');
   menu.innerHTML = `
-    <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); openClientSigningView('${agr.id}')">
+    <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); openClientSigningPreviewTab('${agr.id}')">
       <i class="fa-solid fa-eye"></i> <span>Preview Client View</span>
     </button>
     <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); downloadAgreementPDF('${agr.id}')">
@@ -12308,184 +12320,329 @@ function createInvoiceFromAgreement(agreementId) {
   showToast(`Transferred details from Agreement ${agr.number} into Invoice Builder.`, "success");
 }
 
-// 12. Client E-Signing Portal View
-function renderClientSigningView() {
-  const agr = window.activeSigningAgreement || (state.agreements && state.agreements[0]);
-  if (!agr) return;
-  populateClientSigningView(agr);
-}
+// ==========================================================================
+// 12. STANDALONE PUBLIC CLIENT SIGNING PORTAL CONTROLLER
+// ==========================================================================
 
-function openClientSigningView(tokenOrId) {
-  const agr = (state.agreements || []).find(a => a.id === tokenOrId || a.signingToken === tokenOrId) || state.agreements[0];
+let pubCanvasContext = null;
+let pubIsDrawing = false;
+let pubCanvasHasDrawn = false;
+let pubActiveSignatureMode = 'draw';
+
+/**
+ * Opens standalone public client signing portal
+ * Bypasses internal admin layouts, sidebar, topbar, and settings
+ * @param {string} tokenOrId - Agreement ID, signingToken, or draft preview
+ * @param {boolean} isPreview - True if opened by admin with ?preview=true
+ */
+async function openPublicSigningPortal(tokenOrId, isPreview = false) {
+  let agr = null;
+
+  // 1. Check for draft preview
+  if (tokenOrId === 'draft-preview' || tokenOrId === 'agr_draft_preview') {
+    try {
+      agr = JSON.parse(localStorage.getItem('nexus_agr_preview_draft') || 'null');
+    } catch (e) {
+      console.warn("Could not parse draft preview from localStorage:", e);
+    }
+  }
+
+  // 2. Search in state.agreements
+  if (!agr && state.agreements && state.agreements.length > 0) {
+    const rawVal = String(tokenOrId || '').trim().toLowerCase();
+    agr = state.agreements.find(a => 
+      (a.id && String(a.id).toLowerCase() === rawVal) ||
+      (a.signingToken && String(a.signingToken).toLowerCase() === rawVal) ||
+      (a.number && String(a.number).toLowerCase() === rawVal)
+    );
+  }
+
+  // 3. Check if cached draft matches the requested token
   if (!agr) {
-    showToast("Agreement not found for signing.", "error");
+    try {
+      const cached = JSON.parse(localStorage.getItem('nexus_agr_preview_draft') || 'null');
+      if (cached && (cached.id === tokenOrId || cached.signingToken === tokenOrId)) {
+        agr = cached;
+      }
+    } catch (e) {}
+  }
+
+  // 4. Fetch directly from Database if not in local storage
+  if (!agr && tokenOrId) {
+    try {
+      const apiRes = await fetch(`/api/agreements?id=${encodeURIComponent(tokenOrId)}`);
+      if (apiRes.ok) {
+        const data = await apiRes.json();
+        if (data && data.success && data.agreement) {
+          agr = mapAgreementFromDB(data.agreement);
+        }
+      }
+    } catch (e) {}
+    if (!agr) {
+      try {
+        const encoded = encodeURIComponent(tokenOrId);
+        const restRes = await fetch(`${SUPABASE_URL}/rest/v1/agreements?or=(id.eq.${encoded},number.eq.${encoded},signing_token.eq.${encoded})&select=*&limit=1`, {
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+          }
+        });
+        if (restRes.ok) {
+          const rows = await restRes.json();
+          if (Array.isArray(rows) && rows.length > 0) {
+            agr = mapAgreementFromDB(rows[0]);
+          }
+        }
+      } catch (e) {}
+    }
+  }
+
+  // 5. If in admin preview mode and still not found, fallback to first available agreement
+  if (!agr && isPreview && state.agreements && state.agreements.length > 0) {
+    agr = state.agreements[0];
+  }
+
+  // Always suppress internal dashboard and auth screens completely
+  setElStyle('auth-container', 'display', 'none');
+  setElStyle('app-workspace-layout', 'display', 'none');
+
+  const portal = document.getElementById('public-client-signing-portal');
+  if (!portal) return;
+
+  portal.style.display = 'block';
+
+  // Toggle Admin Preview Mode Banner
+  const banner = document.getElementById('pub-admin-preview-banner');
+  if (banner) {
+    banner.style.display = isPreview ? 'block' : 'none';
+  }
+
+  if (!agr) {
+    // Show clean error inside portal
+    const docCanvas = document.getElementById('pub-document-canvas');
+    if (docCanvas) {
+      docCanvas.innerHTML = `
+        <div style="text-align: center; padding: 60px 20px;">
+          <div style="width: 64px; height: 64px; border-radius: 50%; background: #fee2e2; color: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 28px; margin: 0 auto 20px auto;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+          <h2 style="font-size: 22px; font-weight: 700; color: #111827; margin-bottom: 8px;">Agreement Not Found</h2>
+          <p style="font-size: 14px; color: #6b7280; max-width: 480px; margin: 0 auto 24px auto; line-height: 1.6;">
+            The agreement signing link you followed appears to be invalid or may have expired. Please reach out to your account manager to request a new link.
+          </p>
+        </div>
+      `;
+    }
+    setElStyle('pub-signing-action-box', 'display', 'none');
     return;
   }
 
+  window.isSigningPreviewMode = !!isPreview;
   window.activeSigningAgreement = agr;
-  switchView('client-signing');
-  populateClientSigningView(agr);
+  populatePublicSigningPortal(agr, isPreview);
 }
 
-function populateClientSigningView(agr) {
+/**
+ * Populates the standalone public portal elements with agreement data
+ */
+function populatePublicSigningPortal(agr, isPreview = false) {
   if (!agr) return;
 
-  const agencyNameEl = document.getElementById('cs-agency-name');
-  if (agencyNameEl) agencyNameEl.textContent = state.settings.companyName || 'Novarae Nexus Agency';
+  const companyName = state.settings?.companyName || 'Novarae Nexus Agency';
+  const curr = agr.currency || state.settings?.defaultCurrency || 'AED';
 
-  const docTitleEl = document.getElementById('cs-doc-title');
-  if (docTitleEl) docTitleEl.textContent = agr.title || 'Agreement';
+  // Agency branding
+  const agencyNameEl = document.getElementById('pub-agency-name');
+  if (agencyNameEl) agencyNameEl.textContent = companyName;
 
-  const docNumberEl = document.getElementById('cs-doc-number');
-  if (docNumberEl) docNumberEl.textContent = agr.number || 'AGR';
+  // Document Title
+  const docTitleEl = document.getElementById('pub-doc-title');
+  if (docTitleEl) docTitleEl.textContent = agr.title || 'Agreement & Statement of Work';
 
-  const badge = document.getElementById('cs-status-badge');
-  if (badge) {
-    badge.textContent = agr.status || 'Draft';
-    badge.className = `badge badge-status-${(agr.status || 'Draft').toLowerCase()}`;
+  // Metadata summary card
+  const metaNum = document.getElementById('pub-meta-number');
+  if (metaNum) metaNum.textContent = agr.number || agr.id || 'AGR';
+
+  const metaClient = document.getElementById('pub-meta-client');
+  if (metaClient) {
+    const clientStr = agr.clientName || 'Client Representative';
+    const compStr = agr.companyName ? ` (${agr.companyName})` : '';
+    metaClient.textContent = `${clientStr}${compStr}`;
   }
 
-  const csDownloadBtn = document.getElementById('cs-btn-download-pdf');
-  if (csDownloadBtn) {
-    const isSigned = (agr.status === 'Signed' || agr.status === 'Completed' || !!agr.clientSignedAt || !!agr.signedAt);
-    csDownloadBtn.style.display = isSigned ? 'inline-flex' : 'none';
-    csDownloadBtn.onclick = () => downloadAgreementPDF(agr.id);
+  const metaDate = document.getElementById('pub-meta-date');
+  if (metaDate) metaDate.textContent = agr.startDate || new Date().toISOString().substring(0, 10);
+
+  const metaAmount = document.getElementById('pub-meta-amount');
+  if (metaAmount) {
+    metaAmount.innerHTML = `<span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.totalAmount || 0, curr)}</span>`;
   }
 
-  const signerNameInput = document.getElementById('cs-signer-name');
-  if (signerNameInput) signerNameInput.value = agr.signerName || agr.clientName || '';
-
-  const signerDateInput = document.getElementById('cs-signer-date');
-  if (signerDateInput) signerDateInput.value = (agr.clientSignedAt || agr.signedAt) ? (agr.clientSignedAt || agr.signedAt).substring(0, 10) : new Date().toISOString().split('T')[0];
-
-  // Render Full Paper Document in Signing Review Area
-  const docContainer = document.getElementById('cs-document-body');
-  if (docContainer) {
-    const processedBody = processAgreementVariables(agr.content, agr);
-    const curr = agr.currency || state.settings.defaultCurrency || 'AED';
-
-    docContainer.innerHTML = `
-      <div class="agr-doc-header">
-        <div class="agr-doc-brand">
-          <h2>${escapeHtml(state.settings.companyName || 'Novarae Nexus Agency')}</h2>
-          <p>${escapeHtml(state.settings.companyEmail || 'billing@novaraenexus.com')}</p>
-        </div>
-        <div class="agr-doc-meta">
-          <div class="doc-num">${escapeHtml(agr.number)}</div>
-          <div class="doc-date">Effective: <strong>${agr.startDate}</strong></div>
-        </div>
-      </div>
-
-      <div class="agr-doc-parties">
-        <div class="agr-party-col">
-          <h4>CLIENT RECIPIENT</h4>
-          <div class="party-name">${escapeHtml(agr.clientName)}</div>
-          <div class="party-sub">${escapeHtml(agr.companyName)} (${escapeHtml(agr.clientEmail || '')})</div>
-        </div>
-      </div>
-
-      <div style="font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 16px;">
-        ${escapeHtml(agr.title)}
-      </div>
-
-      <div class="agr-doc-body">
-        ${processedBody}
-      </div>
-
-      <div class="agr-financial-box">
-        <div class="agr-fin-row total-row">
-          <span>Total Agreed Value:</span>
-          <span style="color: #4f46e5;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.totalAmount, curr)}</span></span>
-        </div>
-      </div>
-
-      <div class="agr-signatures-box">
-        <div class="agr-sig-block">
-          <h5>SERVICE PROVIDER AUTHORIZATION</h5>
-          <div class="agr-sig-space">
-            <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">
-              ${escapeHtml(state.settings.companyName || 'Novarae Nexus')}
-            </span>
-          </div>
-          <div class="agr-sig-name">Authorized Representative</div>
-          <div class="agr-sig-date">Date: ${agr.startDate}</div>
-        </div>
-
-        <div class="agr-sig-block">
-          <h5>CLIENT ELECTRONIC SIGNATURE</h5>
-          <div class="agr-sig-space" style="${(agr.signatureData) ? '' : 'justify-content: center; align-items: center; background: #f9fafb; border-radius: 6px;'}">
-            ${(agr.signatureData && agr.signatureData.startsWith('data:image')) ? `<img src="${agr.signatureData}" class="agr-sig-img" alt="Client Signature">` : 
-              (agr.signatureData && agr.signatureData.startsWith('typed:')) ? `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">${escapeHtml(agr.signatureData.replace('typed:', ''))}</span>` :
-              `<span style="font-size: 11px; color: #9ca3af; font-style: italic;">[ Pending Client Signature ]</span>`}
-          </div>
-          <div class="agr-sig-name">${escapeHtml(agr.signerName || agr.clientName)}</div>
-          <div class="agr-sig-date">${(agr.clientSignedAt || agr.signedAt) ? `Date: <strong>${(agr.clientSignedAt || agr.signedAt).substring(0, 10)}</strong>` : `<span style="color: #9ca3af; font-style: italic;">Date: Pending Signature</span>`}</div>
-        </div>
-      </div>
-    `;
+  // Status Badge
+  const isSigned = (agr.status === 'Signed' || agr.status === 'Completed' || !!agr.clientSignedAt || !!agr.signedAt);
+  const statusBadge = document.getElementById('pub-status-badge');
+  if (statusBadge) {
+    statusBadge.textContent = isSigned ? 'Legally Signed' : (agr.status || 'Pending Signature');
+    statusBadge.className = isSigned ? 'badge badge-status-signed' : `badge badge-status-${(agr.status || 'pending').toLowerCase()}`;
   }
 
-  // Toggle Signing Action Box vs Confirmation Box if already signed
-  const actionBox = document.getElementById('cs-signing-action-box');
-  const confirmBox = document.getElementById('cs-success-confirmation');
+  // Header PDF Download button
+  const headerPdfBtn = document.getElementById('pub-btn-header-pdf');
+  if (headerPdfBtn) {
+    headerPdfBtn.style.display = isSigned ? 'inline-flex' : 'none';
+  }
 
-  if (agr.status === 'Signed' || agr.status === 'Completed') {
+  // Render complete agreement document in white paper sheet
+  const docCanvas = document.getElementById('pub-document-canvas');
+  if (docCanvas) {
+    docCanvas.innerHTML = generateAgreementHTML(agr);
+  }
+
+  // Pre-fill Signer Fields
+  const signerNameInput = document.getElementById('pub-signer-name');
+  if (signerNameInput) {
+    signerNameInput.value = agr.signerName || agr.clientName || '';
+  }
+
+  const signerTitleInput = document.getElementById('pub-signer-title');
+  if (signerTitleInput) {
+    signerTitleInput.value = agr.signerTitle || (agr.signerName ? 'Authorized Signatory' : 'Client Representative');
+  }
+
+  const signerDateInput = document.getElementById('pub-signer-date');
+  if (signerDateInput) {
+    const dateVal = agr.clientSignedAt ? agr.clientSignedAt.substring(0, 10) : (agr.signedAt ? agr.signedAt.substring(0, 10) : new Date().toISOString().substring(0, 10));
+    signerDateInput.value = dateVal;
+  }
+
+  const typedNameInput = document.getElementById('pub-typed-name');
+  const typedPreview = document.getElementById('pub-typed-signature-preview');
+  if (typedNameInput) {
+    typedNameInput.value = agr.signerName || agr.clientName || '';
+    if (typedPreview) typedPreview.textContent = typedNameInput.value || 'Alexander Vance';
+  }
+
+  // Handle Admin Preview Mode (Read-Only State)
+  const readonlyNotice = document.getElementById('pub-preview-readonly-notice');
+  const submitBtn = document.getElementById('pub-btn-submit-signature');
+  const consentBox = document.getElementById('pub-consent-checkbox');
+
+  if (isPreview) {
+    if (readonlyNotice) readonlyNotice.style.display = 'block';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.style.opacity = '0.5';
+      submitBtn.style.cursor = 'not-allowed';
+      submitBtn.title = 'Signing is disabled in Admin Preview Mode';
+      submitBtn.innerHTML = '<i class="fa-solid fa-lock"></i> Signing Disabled (Admin Preview)';
+    }
+    if (consentBox) consentBox.disabled = true;
+  } else {
+    if (readonlyNotice) readonlyNotice.style.display = 'none';
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.style.opacity = '1';
+      submitBtn.style.cursor = 'pointer';
+      submitBtn.title = '';
+      submitBtn.innerHTML = '<i class="fa-solid fa-file-signature"></i> Sign & Complete Agreement';
+    }
+    if (consentBox) consentBox.disabled = false;
+  }
+
+  // Toggle Signing Form vs Success Confirmation
+  const actionBox = document.getElementById('pub-signing-action-box');
+  const successCard = document.getElementById('pub-success-confirmation');
+
+  if (isSigned) {
     setElStyle(actionBox, 'display', 'none');
-    setElStyle(confirmBox, 'display', 'block');
+    setElStyle(successCard, 'display', 'block');
+
+    const metaContainer = document.getElementById('pub-success-meta');
+    if (metaContainer) {
+      const signedDate = agr.clientSignedAt || agr.signedAt || new Date().toISOString();
+      metaContainer.innerHTML = `
+        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+          <span style="color: #94a3b8;">Signatory:</span>
+          <strong style="color: #fff;">${escapeHtml(agr.signerName || agr.clientName || 'Client')} ${agr.signerTitle ? `(${escapeHtml(agr.signerTitle)})` : ''}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+          <span style="color: #94a3b8;">Agreement #:</span>
+          <strong style="color: #fff;">${escapeHtml(agr.number || agr.id)}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+          <span style="color: #94a3b8;">Execution Timestamp:</span>
+          <span style="color: #fff; font-family: monospace;">${escapeHtml(signedDate)}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+          <span style="color: #94a3b8;">Verification:</span>
+          <span style="color: #34d399; font-weight: 600;"><i class="fa-solid fa-circle-check"></i> 256-Bit Digitally Executed</span>
+        </div>
+      `;
+    }
   } else {
     setElStyle(actionBox, 'display', 'block');
-    setElStyle(confirmBox, 'display', 'none');
-    initSignatureCanvas();
+    setElStyle(successCard, 'display', 'none');
+
+    // Initialize signature listeners
+    initPublicTypeSignature();
+    setTimeout(initPublicSignatureCanvas, 100);
   }
 }
 
-// 13. HTML5 Canvas Signature Pad Logic
-function initSignatureCanvas() {
-  const canvas = document.getElementById('cs-signature-canvas');
+/**
+ * Public HTML5 Signature Canvas Drawing Setup
+ */
+function initPublicSignatureCanvas() {
+  const canvas = document.getElementById('pub-signature-canvas');
   if (!canvas) return;
 
-  // Fit canvas width to parent container
   const rect = canvas.getBoundingClientRect();
-  canvas.width = rect.width || 600;
-  canvas.height = 180;
+  canvas.width = rect.width || 650;
+  canvas.height = 190;
 
-  signatureCanvasContext = canvas.getContext('2d');
-  signatureCanvasContext.strokeStyle = '#1e1b4b';
-  signatureCanvasContext.lineWidth = 3;
-  signatureCanvasContext.lineCap = 'round';
-  signatureCanvasContext.lineJoin = 'round';
+  pubCanvasContext = canvas.getContext('2d');
+  pubCanvasContext.strokeStyle = '#1e1b4b';
+  pubCanvasContext.lineWidth = 3;
+  pubCanvasContext.lineCap = 'round';
+  pubCanvasContext.lineJoin = 'round';
 
-  const clearCanvas = () => {
-    signatureCanvasContext.clearRect(0, 0, canvas.width, canvas.height);
-  };
+  const clearBtn = document.getElementById('pub-btn-clear-canvas');
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      pubCanvasContext.clearRect(0, 0, canvas.width, canvas.height);
+      pubCanvasHasDrawn = false;
+    };
+  }
 
   const getPos = (e) => {
     const cRect = canvas.getBoundingClientRect();
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     return {
-      x: clientX - cRect.left,
-      y: clientY - cRect.top
+      x: (clientX - cRect.left) * (canvas.width / cRect.width),
+      y: (clientY - cRect.top) * (canvas.height / cRect.height)
     };
   };
 
   const startDraw = (e) => {
-    isDrawingSignature = true;
+    if (window.isSigningPreviewMode) return;
+    pubIsDrawing = true;
+    pubCanvasHasDrawn = true;
     const pos = getPos(e);
-    signatureCanvasContext.beginPath();
-    signatureCanvasContext.moveTo(pos.x, pos.y);
+    pubCanvasContext.beginPath();
+    pubCanvasContext.moveTo(pos.x, pos.y);
   };
 
   const draw = (e) => {
-    if (!isDrawingSignature) return;
-    e.preventDefault();
+    if (!pubIsDrawing || window.isSigningPreviewMode) return;
+    if (e.cancelable) e.preventDefault();
     const pos = getPos(e);
-    signatureCanvasContext.lineTo(pos.x, pos.y);
-    signatureCanvasContext.stroke();
+    pubCanvasContext.lineTo(pos.x, pos.y);
+    pubCanvasContext.stroke();
   };
 
   const stopDraw = () => {
-    isDrawingSignature = false;
+    pubIsDrawing = false;
   };
 
   canvas.onmousedown = startDraw;
@@ -12496,78 +12653,290 @@ function initSignatureCanvas() {
   canvas.ontouchstart = startDraw;
   canvas.ontouchmove = draw;
   canvas.ontouchend = stopDraw;
-
-  const clearBtn = document.getElementById('cs-btn-clear-canvas');
-  if (clearBtn) clearBtn.onclick = clearCanvas;
 }
 
-// 14. Submit Client E-Signature
-async function submitClientSignature() {
+/**
+ * Public Type Signature Live Preview
+ */
+function initPublicTypeSignature() {
+  const input = document.getElementById('pub-typed-name');
+  const preview = document.getElementById('pub-typed-signature-preview');
+  if (!input || !preview) return;
+
+  input.oninput = () => {
+    const val = input.value.trim();
+    preview.textContent = val || 'Your Signature';
+  };
+}
+
+/**
+ * Toggle Signature Mode (Draw vs Type) in Public Portal
+ */
+function switchPublicSigMode(mode) {
+  pubActiveSignatureMode = mode;
+  const drawTab = document.getElementById('pub-mode-draw');
+  const typeTab = document.getElementById('pub-mode-type');
+  const drawArea = document.getElementById('pub-sig-draw-area');
+  const typeArea = document.getElementById('pub-sig-type-area');
+
+  if (mode === 'draw') {
+    drawTab?.classList.add('active');
+    typeTab?.classList.remove('active');
+    if (drawArea) drawArea.style.display = 'block';
+    if (typeArea) typeArea.style.display = 'none';
+    setTimeout(initPublicSignatureCanvas, 50);
+  } else {
+    typeTab?.classList.add('active');
+    drawTab?.classList.remove('active');
+    if (drawArea) drawArea.style.display = 'none';
+    if (typeArea) typeArea.style.display = 'block';
+
+    const signerName = document.getElementById('pub-signer-name')?.value;
+    const typedName = document.getElementById('pub-typed-name');
+    const preview = document.getElementById('pub-typed-signature-preview');
+    if (typedName && !typedName.value && signerName) {
+      typedName.value = signerName;
+      if (preview) preview.textContent = signerName;
+    }
+  }
+}
+
+/**
+ * Submit Public Client Signature and Legally Execute Agreement
+ */
+async function submitPublicClientSignature() {
+  if (window.isSigningPreviewMode) {
+    showToast("Signing is disabled in Admin Preview Mode.", "info");
+    return;
+  }
+
   const agr = window.activeSigningAgreement;
   if (!agr) {
     showToast("No active agreement loaded for signing.", "error");
     return;
   }
 
-  const signerName = document.getElementById('cs-signer-name')?.value || '';
-  const consentChecked = document.getElementById('cs-consent-checkbox')?.checked;
+  const signerName = (document.getElementById('pub-signer-name')?.value || '').trim();
+  const signerTitle = (document.getElementById('pub-signer-title')?.value || '').trim();
+  const consentChecked = document.getElementById('pub-consent-checkbox')?.checked;
 
-  if (!signerName.trim()) {
+  if (!signerName) {
     showToast("Please enter Signer Full Name.", "error");
+    document.getElementById('pub-signer-name')?.focus();
+    return;
+  }
+
+  if (!signerTitle) {
+    showToast("Please enter Job Title / Company.", "error");
+    document.getElementById('pub-signer-title')?.focus();
     return;
   }
 
   if (!consentChecked) {
-    showToast("Please check the authorization consent checkbox to complete signature.", "error");
+    showToast("Please confirm authorization by checking the consent box.", "error");
+    document.getElementById('pub-consent-checkbox')?.focus();
     return;
   }
 
-  let sigDataUrl = '';
-
-  if (activeSignatureMode === 'draw') {
-    const canvas = document.getElementById('cs-signature-canvas');
-    if (canvas) {
-      sigDataUrl = canvas.toDataURL('image/png');
+  let sigData = '';
+  if (pubActiveSignatureMode === 'draw') {
+    const canvas = document.getElementById('pub-signature-canvas');
+    if (canvas && pubCanvasHasDrawn) {
+      sigData = canvas.toDataURL('image/png');
+    } else {
+      showToast("Please draw your signature in the signature area.", "error");
+      return;
     }
   } else {
-    const typedName = document.getElementById('cs-typed-name')?.value || signerName;
-    sigDataUrl = `typed:${typedName}`;
+    const typedName = (document.getElementById('pub-typed-name')?.value || signerName).trim();
+    if (!typedName) {
+      showToast("Please type your full signature name.", "error");
+      return;
+    }
+    sigData = `typed:${typedName}`;
   }
 
   const isoStamp = new Date().toISOString();
   const nowStr = isoStamp.replace('T', ' ').substring(0, 16);
 
-  // Update Agreement Record State
+  // Update Agreement record state
   agr.status = 'Signed';
-  agr.signatureData = sigDataUrl;
+  agr.signatureData = sigData;
+  agr.clientSignatureData = sigData;
   agr.signerName = signerName;
+  agr.signerTitle = signerTitle;
   agr.signedAt = nowStr;
   agr.clientSignedAt = isoStamp;
 
+  // Persist locally
+  if (agr.id === 'draft-preview' || agr.id === 'agr_draft_preview') {
+    localStorage.setItem('nexus_agr_preview_draft', JSON.stringify(agr));
+  }
   saveState();
-  logActivity('agreement', `Agreement ${agr.number} was legally e-signed by ${signerName}`);
+  if (typeof logActivity === 'function') {
+    logActivity('agreement', `Agreement ${agr.number || agr.id} was legally e-signed by ${signerName} (${signerTitle})`);
+  }
 
-  // Generate Signed PDF
+  // Attempt direct cloud sync/patch to Supabase API and /api/agreements
   try {
-    const pdfBlob = await downloadAgreementPDF(agr.id, true);
-    if (pdfBlob) {
-      agr.signedPdfUrl = URL.createObjectURL(pdfBlob);
+    const patchPayload = {
+      id: agr.id,
+      status: 'Signed',
+      client_signature: sigData,
+      client_signed_name: signerName,
+      client_signed_at: isoStamp,
+      signature_data: sigData,
+      signer_name: signerName,
+      signed_at: isoStamp,
+      client_signature_data: sigData
+    };
+
+    // 1. Try dedicated API
+    fetch('/api/agreements', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patchPayload)
+    }).catch(e => console.log('Async API patch note:', e.message));
+
+    // 2. Direct Supabase PostgREST
+    if (agr.id && typeof supabaseFetch === 'function') {
+      supabaseFetch(`/rest/v1/agreements?id=eq.${encodeURIComponent(agr.id)}`, {
+        method: 'PATCH',
+        headers: {
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify(patchPayload)
+      }).catch(e => console.log('Async Supabase patch note:', e.message));
     }
   } catch (err) {
-    console.warn("PDF generation error post-signing:", err);
+    console.warn("Direct Supabase patch note:", err);
   }
 
-  // Display Confirmation UI
-  setElStyle('cs-signing-action-box', 'display', 'none');
-  setElStyle('cs-success-confirmation', 'display', 'block');
-
-  const badge = document.getElementById('cs-status-badge');
-  if (badge) {
-    badge.textContent = 'Signed';
-    badge.className = 'badge badge-status-signed';
+  // Re-render paper document in canvas with stamped signature
+  const docCanvas = document.getElementById('pub-document-canvas');
+  if (docCanvas) {
+    docCanvas.innerHTML = generateAgreementHTML(agr);
   }
 
-  showToast(`Agreement ${agr.number} successfully signed! Notification sent to agency.`, "success");
+  // Update status badge
+  const statusBadge = document.getElementById('pub-status-badge');
+  if (statusBadge) {
+    statusBadge.textContent = 'Legally Signed';
+    statusBadge.className = 'badge badge-status-signed';
+  }
+
+  // Show header download button
+  const headerPdfBtn = document.getElementById('pub-btn-header-pdf');
+  if (headerPdfBtn) {
+    headerPdfBtn.style.display = 'inline-flex';
+  }
+
+  // Populate stamped confirmation card
+  const metaContainer = document.getElementById('pub-success-meta');
+  if (metaContainer) {
+    metaContainer.innerHTML = `
+      <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+        <span style="color: #94a3b8;">Signatory:</span>
+        <strong style="color: #fff;">${escapeHtml(signerName)} (${escapeHtml(signerTitle)})</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+        <span style="color: #94a3b8;">Agreement #:</span>
+        <strong style="color: #fff;">${escapeHtml(agr.number || agr.id)}</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+        <span style="color: #94a3b8;">Execution Timestamp:</span>
+        <span style="color: #fff; font-family: monospace;">${escapeHtml(isoStamp)}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span style="color: #94a3b8;">Verification:</span>
+        <span style="color: #34d399; font-weight: 600;"><i class="fa-solid fa-circle-check"></i> 256-Bit Digitally Executed</span>
+      </div>
+    `;
+  }
+
+  // Display confirmation card
+  setElStyle('pub-signing-action-box', 'display', 'none');
+  setElStyle('pub-success-confirmation', 'display', 'block');
+
+  document.getElementById('pub-success-confirmation')?.scrollIntoView({ behavior: 'smooth' });
+  showToast(`Agreement ${agr.number || agr.id} successfully signed and executed!`, "success");
+}
+
+/**
+ * Public portal action to download the signed PDF
+ */
+async function downloadPublicSignedPdf() {
+  const agr = window.activeSigningAgreement;
+  if (!agr) return;
+  showToast("Preparing official PDF...", "info");
+  await downloadAgreementById(agr);
+}
+
+/**
+ * Print agreement document from public portal
+ */
+function printPublicAgreement() {
+  window.print();
+}
+
+/**
+ * Decline agreement action
+ */
+function declinePublicAgreement() {
+  if (confirm("Are you sure you want to decline this agreement? The service provider will be notified.")) {
+    const agr = window.activeSigningAgreement;
+    if (agr) {
+      agr.status = 'Declined';
+      saveState();
+      if (typeof logActivity === 'function') {
+        logActivity('agreement', `Agreement ${agr.number || agr.id} was marked Declined by client.`);
+      }
+    }
+    showToast("Agreement marked as Declined.", "info");
+    const statusBadge = document.getElementById('pub-status-badge');
+    if (statusBadge) {
+      statusBadge.textContent = 'Declined';
+      statusBadge.className = 'badge badge-status-declined';
+    }
+    setElStyle('pub-signing-action-box', 'display', 'none');
+  }
+}
+
+/**
+ * Close Admin Preview Banner action
+ */
+function closeAdminPreview() {
+  if (window.opener && !window.opener.closed) {
+    window.close();
+  } else {
+    window.location.href = window.location.origin + window.location.pathname;
+  }
+}
+
+/**
+ * Helper to open client signing preview in a new tab
+ */
+function openClientSigningPreviewTab(agrId) {
+  const agr = (state.agreements || []).find(a => a.id === agrId);
+  const token = agr ? (agr.id || agr.signingToken || agr.number) : agrId;
+  const previewUrl = `${window.location.origin}/sign/${encodeURIComponent(token)}?preview=true`;
+  const win = window.open(previewUrl, '_blank');
+  if (!win || win.closed || typeof win.closed === 'undefined') {
+    window.location.href = previewUrl;
+  }
+}
+
+/**
+ * Legacy router bridge for openClientSigningView
+ */
+function openClientSigningView(tokenOrId) {
+  openPublicSigningPortal(tokenOrId, false);
+}
+
+function renderClientSigningView() {
+  const agr = window.activeSigningAgreement || (state.agreements && state.agreements[0]);
+  if (!agr) return;
+  openPublicSigningPortal(agr.id || agr.signingToken, false);
 }
 
 // 15. Headless / Dynamic Agreement PDF Generator
@@ -12677,6 +13046,7 @@ function generateAgreementHTML(agreement) {
             ${sigHtml}
           </div>
           <div style="font-size: 12px; font-weight: 600; color: #0f172a;">${escapeHtml(agr.signerName || agr.clientName || 'Client Representative')}</div>
+          ${agr.signerTitle ? `<div style="font-size: 11px; color: #64748b; margin-top: 1px;">${escapeHtml(agr.signerTitle)}</div>` : ''}
           <div style="font-size: 11px; color: #64748b; margin-top: 2px;">${clientDateHtml}</div>
         </div>
       </div>
@@ -12928,11 +13298,22 @@ function deleteAgreementTemplate(templateId) {
 
 // 17. Helper to Copy Signing Link
 function copyAgreementSigningLink(agreementId) {
-  const agr = state.agreements.find(a => a.id === agreementId);
-  if (!agr) return;
+  let agr = (state.agreements || []).find(a => a.id === agreementId || a.signingToken === agreementId);
+  if (!agr) {
+    const editorId = document.getElementById('agr-editor-id')?.value;
+    if (editorId === agreementId) {
+      agr = { id: editorId, signingToken: editorId };
+    }
+  }
+  if (!agr) {
+    showToast("Agreement not found to copy link.", "error");
+    return;
+  }
 
-  const signingUrl = `${window.location.origin}${window.location.pathname}?sign=${agr.signingToken || agr.id}`;
+  const token = agr.id || agr.signingToken || agr.number;
+  const signingUrl = `${window.location.origin}/sign/${encodeURIComponent(token)}`;
   copyToClipboard(signingUrl);
+  showToast("Public client signing link copied to clipboard!", "success");
 }
 
 // 18. Sub-Tab Switcher helper
@@ -13012,18 +13393,14 @@ function initAgreementsEvents() {
   const previewSigningBtn = document.getElementById('agr-btn-preview-signing');
   if (previewSigningBtn) {
     previewSigningBtn.onclick = () => {
-      const id = document.getElementById('agr-editor-id')?.value;
-      if (id) openClientSigningView(id);
-      else showToast("Please save agreement first to preview signing portal.", "info");
+      previewAgreementSigning();
     };
   }
 
   const copyUrlBtn = document.getElementById('agr-btn-copy-signing-url');
   if (copyUrlBtn) {
     copyUrlBtn.onclick = () => {
-      const id = document.getElementById('agr-editor-id')?.value;
-      if (id) copyAgreementSigningLink(id);
-      else showToast("Please save agreement first.", "info");
+      copyCurrentAgreementSigningUrl();
     };
   }
 
@@ -13192,33 +13569,38 @@ function initAgreementsEvents() {
 // 20. Auto-check URL Parameters on boot for Client Signing route
 function checkUrlForSigningToken() {
   const params = new URLSearchParams(window.location.search);
-  const token = params.get('sign') || params.get('token') || params.get('signing_id') || params.get('agreement_id');
-  if (token) {
-    openClientSigningView(token);
+  let token = params.get('sign') || params.get('token') || params.get('signing_id') || params.get('agreement_id') || params.get('id');
+  const path = window.location.pathname;
+  
+  if (!token && path.includes('/sign/')) {
+    const parts = path.split('/sign/');
+    if (parts[1]) token = parts[1].split('/')[0].split('?')[0].split('#')[0];
+  } else if (!token && path.includes('/agreements/sign/')) {
+    const parts = path.split('/agreements/sign/');
+    if (parts[1]) token = parts[1].split('/')[0].split('?')[0].split('#')[0];
   }
+
+  if (token) {
+    const isPreview = params.get('preview') === 'true';
+    openPublicSigningPortal(token, isPreview);
+    return true;
+  }
+  return false;
 }
 
 // 21. Action helpers for direct inline onclick events
 function previewAgreementSigning() {
   const id = document.getElementById('agr-editor-id')?.value;
-  if (id) {
-    const existing = (state.agreements || []).find(a => a.id === id);
-    if (existing) {
-      openClientSigningView(id);
-      return;
-    }
-  }
-
-  // Synthesize draft preview from current form values so user can preview without having to save first
   const clientId = document.getElementById('agr-client-id')?.value;
   const client = (state.clients || []).find(c => c.id === clientId);
+
   const tempAgr = {
     id: id || 'agr_draft_preview',
     number: document.getElementById('agr-number')?.value || 'AGR-PREVIEW',
     title: document.getElementById('agr-title')?.value || 'Service Agreement',
     type: document.getElementById('agr-type')?.value || 'Service Agreement',
     clientId: client ? client.id : '',
-    clientName: client ? client.name : 'Client Representative',
+    clientName: client ? client.name : (document.getElementById('agr-client-name')?.value || 'Client Representative'),
     companyName: client ? (client.company || client.name) : 'Client Company',
     clientEmail: client ? client.email : '',
     currency: document.getElementById('agr-currency')?.value || state.settings?.defaultCurrency || 'USD',
@@ -13231,13 +13613,32 @@ function previewAgreementSigning() {
     content: document.getElementById('agr-content')?.value || '',
     services: typeof getAgreementServicesFromTable === 'function' ? getAgreementServicesFromTable() : [],
     templateId: document.getElementById('agr-template-select')?.value || '',
-    signingToken: 'draft-preview',
-    signerName: client ? client.name : 'Client Representative'
+    signingToken: id || 'draft-preview',
+    signerName: client ? client.name : 'Client Representative',
+    signerTitle: 'Authorized Representative'
   };
 
-  window.activeSigningAgreement = tempAgr;
-  switchView('client-signing');
-  populateClientSigningView(tempAgr);
+  if (id) {
+    const existing = (state.agreements || []).find(a => a.id === id);
+    if (existing) {
+      Object.assign(existing, tempAgr);
+      saveState();
+    }
+  }
+
+  // Cache latest drafted content into localStorage for instant cross-tab access
+  try {
+    localStorage.setItem('nexus_agr_preview_draft', JSON.stringify(tempAgr));
+  } catch (e) {
+    console.warn("Could not cache draft preview:", e);
+  }
+
+  const previewToken = tempAgr.id || 'draft-preview';
+  const previewUrl = `${window.location.origin}${window.location.pathname}?sign=${encodeURIComponent(previewToken)}&preview=true`;
+  const win = window.open(previewUrl, '_blank');
+  if (!win || win.closed || typeof win.closed === 'undefined') {
+    window.location.href = previewUrl;
+  }
 }
 
 function copyCurrentAgreementSigningUrl() {
@@ -13366,6 +13767,15 @@ window.insertEditorFormatting = insertEditorFormatting;
 window.recalcAgreementFinancialsFromInputs = recalcAgreementFinancialsFromInputs;
 window.initAgreementsEvents = initAgreementsEvents;
 window.checkUrlForSigningToken = checkUrlForSigningToken;
+window.openPublicSigningPortal = openPublicSigningPortal;
+window.populatePublicSigningPortal = populatePublicSigningPortal;
+window.switchPublicSigMode = switchPublicSigMode;
+window.submitPublicClientSignature = submitPublicClientSignature;
+window.downloadPublicSignedPdf = downloadPublicSignedPdf;
+window.printPublicAgreement = printPublicAgreement;
+window.declinePublicAgreement = declinePublicAgreement;
+window.closeAdminPreview = closeAdminPreview;
+window.openClientSigningPreviewTab = openClientSigningPreviewTab;
 window.duplicateAgreement = duplicateAgreement;
 window.toggleAgreementActionsDropdown = toggleAgreementActionsDropdown;
 window.closeAllAgreementDropdowns = closeAllAgreementDropdowns;

@@ -408,14 +408,29 @@ ALTER TABLE public.agreements ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow individual read/write agreements" ON public.agreements;
 CREATE POLICY "Allow individual read/write agreements" ON public.agreements FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
--- Public policy for signing via token
+-- Migration: Add client signature columns to agreements table
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signature TEXT DEFAULT '';
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signed_name TEXT DEFAULT '';
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signed_at TEXT DEFAULT '';
+
+-- Public policies for zero-auth public client signing
 DROP POLICY IF EXISTS "Allow public access for signing via token" ON public.agreements;
-CREATE POLICY "Allow public access for signing via token" ON public.agreements FOR ALL USING (signing_token IS NOT NULL);
+DROP POLICY IF EXISTS "Allow public read agreements" ON public.agreements;
+CREATE POLICY "Allow public read agreements" ON public.agreements 
+  FOR SELECT TO anon, authenticated 
+  USING (true);
+
+DROP POLICY IF EXISTS "Allow public sign agreement" ON public.agreements;
+CREATE POLICY "Allow public sign agreement" ON public.agreements 
+  FOR UPDATE TO anon, authenticated 
+  USING (true) 
+  WITH CHECK (status IN ('Signed', 'Declined'));
 
 CREATE INDEX IF NOT EXISTS idx_agreements_user_id ON public.agreements(user_id);
 CREATE INDEX IF NOT EXISTS idx_agreements_client_id ON public.agreements(client_id);
 CREATE INDEX IF NOT EXISTS idx_agreements_signing_token ON public.agreements(signing_token);
 CREATE INDEX IF NOT EXISTS idx_agreements_status ON public.agreements(status);
+
 
 
 

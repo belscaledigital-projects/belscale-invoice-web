@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/sign/:path*", "destination": "/sign.html" },
+    { "source": "/sign", "destination": "/sign.html" },
+    { "source": "/agreements/sign/:path*", "destination": "/sign.html" }
+  ]
+}

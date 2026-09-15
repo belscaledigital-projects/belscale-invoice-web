@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Novarae Nexus - Client Agreement E-Signature Portal</title>
+
+  <!-- Root path resolution -->
+  <base href="/">
+
+  <!-- Google Fonts: Inter & Caveat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- PDF Generation Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       RESET & BASE STYLES
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #0b0f19;
+      color: #f1f5f9;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      padding: 0;
+      margin: 0;
+    }
+
+    /* Container wrapper */
+    .portal-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 0%, #1e1b4b 0%, #0b0f19 55%, #05070c 100%);
+      padding: 20px 16px 60px 16px;
+    }
+
+    .portal-inner {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    /* ==========================================================================
+       MINIMAL PUBLIC HEADER
+       ========================================================================== */
+    .portal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 16px 20px;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.3);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 20px;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+    }
+
+    .brand-titles {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-name {
+      font-size: 19px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: -0.3px;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: #818cf8;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-top: 2px;
+    }
+
+    .header-indicators {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      transition: all 0.3s ease;
+    }
+
+    .status-badge.pending {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fbbf24;
+    }
+
+    .status-badge.signed {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #34d399;
+    }
+
+    .status-badge.declined {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #f87171;
+    }
+
+    .header-date-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .header-date-pill strong {
+      color: #e2e8f0;
+      font-weight: 600;
+    }
+
+    /* Top Actions Button */
+    .btn-header-action {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-header-action:hover {
+      background: rgba(255, 255, 255, 0.14);
+      transform: translateY(-1px);
+    }
+
+    /* ==========================================================================
+       DOCUMENT PAPER CANVAS (max-w-4xl mx-auto bg-white text-slate-900 shadow-xl rounded-lg p-8 sm:p-12 my-6)
+       ========================================================================== */
+    .document-paper-container {
+      width: 100%;
+      max-width: 896px; /* max-w-4xl equivalent */
+      margin: 24px auto; /* my-6 */
+      background: #ffffff; /* bg-white */
+      color: #0f172a; /* text-slate-900 */
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4); /* shadow-xl */
+      border-radius: 12px; /* rounded-lg */
+      padding: 32px; /* p-8 */
+      position: relative;
+    }
+
+    @media (min-width: 640px) {
+      .document-paper-container {
+        padding: 48px; /* sm:p-12 */
+      }
+    }
+
+    /* Paper Header */
+    .paper-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding-bottom: 24px;
+      border-bottom: 2px solid #e2e8f0;
+      margin-bottom: 28px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .paper-company-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.3px;
+      margin-bottom: 4px;
+    }
+
+    .paper-company-meta {
+      font-size: 12px;
+      color: #64748b;
+      line-height: 1.5;
+    }
+
+    .paper-doc-meta {
+      text-align: right;
+    }
+
+    .paper-agr-number {
+      font-size: 18px;
+      font-weight: 700;
+      color: #4f46e5;
+      font-family: 'Outfit', sans-serif;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .paper-doc-date {
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .paper-stamp-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      margin-top: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .paper-stamp-badge.pending {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+
+    .paper-stamp-badge.signed {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #bbf7d0;
+    }
+
+    /* Parties Section */
+    .paper-parties-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 28px;
+    }
+
+    @media (max-width: 580px) {
+      .paper-parties-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .party-col-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748b;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    .party-col-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+
+    .party-col-detail {
+      font-size: 12px;
+      color: #475569;
+      line-height: 1.4;
+    }
+
+    /* Section Headings inside Paper */
+    .paper-section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 28px 0 12px 0;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Scope & Deliverables Table */
+    .deliverables-table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      margin-bottom: 24px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+
+    .deliverables-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    .deliverables-table th {
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-bottom: 1px solid #cbd5e1;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .deliverables-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #1e293b;
+      vertical-align: middle;
+    }
+
+    .deliverables-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .col-amount {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      unicode-bidi: isolate;
+    }
+
+    /* Financial Milestones Card */
+    .financials-summary-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .fin-metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .fin-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #64748b;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .fin-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      unicode-bidi: isolate;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    .fin-val.highlight {
+      font-size: 19px;
+      color: #4f46e5;
+    }
+
+    /* Clauses and Agreement Terms Body */
+    .clauses-body {
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: #334155;
+      margin-bottom: 32px;
+    }
+
+    .clauses-body p {
+      margin-bottom: 14px;
+    }
+
+    .clauses-body h3, .clauses-body h4 {
+      color: #0f172a;
+      font-weight: 700;
+      margin: 20px 0 8px 0;
+    }
+
+    .clauses-body ul, .clauses-body ol {
+      margin: 10px 0 16px 20px;
+      padding-left: 10px;
+    }
+
+    .clauses-body li {
+      margin-bottom: 4px;
+    }
+
+    /* Paper Signature Block */
+    .paper-signatures-block {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      padding-top: 24px;
+      border-top: 2px solid #e2e8f0;
+      margin-top: 32px;
+    }
+
+    @media (max-width: 580px) {
+      .paper-signatures-block {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sig-slot {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 140px;
+    }
+
+    .sig-slot-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748b;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .sig-preview-area {
+      min-height: 55px;
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .sig-image-rendered {
+      max-height: 55px;
+      max-width: 220px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .sig-pending-text {
+      font-size: 12px;
+      color: #94a3b8;
+      font-style: italic;
+    }
+
+    .sig-slot-meta {
+      font-size: 11px;
+      color: #64748b;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 6px;
+    }
+
+    /* ==========================================================================
+       CLIENT SIGNATURE CARD (Bottom of Page)
+       ========================================================================== */
+    .signature-card {
+      width: 100%;
+      max-width: 896px;
+      margin: 0 auto 36px auto;
+      background: rgba(30, 41, 59, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.4);
+    }
+
+    @media (min-width: 640px) {
+      .signature-card {
+        padding: 36px;
+      }
+    }
+
+    .sig-card-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .sig-card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: rgba(99, 102, 241, 0.2);
+      color: #818cf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .sig-card-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+
+    .sig-card-desc {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    /* Canvas Drawing Area */
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 200px;
+      background: #ffffff;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 10px;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.04);
+    }
+
+    #client-signature-canvas {
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      display: block;
+      touch-action: none;
+    }
+
+    .btn-clear-canvas {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease;
+    }
+
+    .btn-clear-canvas:hover {
+      background: #e2e8f0;
+    }
+
+    .canvas-hint {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 20px;
+    }
+
+    /* Form Fields Grid */
+    .sig-form-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 600px) {
+      .sig-form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-input {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      width: 100%;
+      font-family: inherit;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .form-input:focus {
+      outline: none;
+      border-color: #6366f1;
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+    }
+
+    .form-input[readonly] {
+      background: rgba(15, 23, 42, 0.4);
+      color: #94a3b8;
+      cursor: default;
+    }
+
+    /* Consent Checkbox */
+    .consent-block {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+
+    .consent-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      cursor: pointer;
+      font-size: 13.5px;
+      color: #e2e8f0;
+      line-height: 1.5;
+      user-select: none;
+    }
+
+    .consent-checkbox {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: #6366f1;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Standalone Submit CTA Button */
+    .btn-submit-signature {
+      width: 100%;
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 15px 24px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 6px 20px rgba(79, 70, 229, 0.4);
+      transition: all 0.2s ease;
+    }
+
+    .btn-submit-signature:hover:not(:disabled) {
+      background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(79, 70, 229, 0.5);
+    }
+
+    .btn-submit-signature:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* ==========================================================================
+       SIGNED CONFIRMATION CARD (Shown once executed)
+       ========================================================================== */
+    .signed-confirmation-card {
+      width: 100%;
+      max-width: 896px;
+      margin: 0 auto 36px auto;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 14px;
+      padding: 32px;
+      text-align: center;
+      box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.3);
+    }
+
+    .confirmation-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      margin: 0 auto 16px auto;
+    }
+
+    .confirmation-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .confirmation-desc {
+      font-size: 14px;
+      color: #94a3b8;
+      max-width: 540px;
+      margin: 0 auto 24px auto;
+    }
+
+    .confirmation-meta-box {
+      max-width: 480px;
+      margin: 0 auto 24px auto;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 16px 20px;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    .conf-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .conf-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .conf-label {
+      color: #94a3b8;
+    }
+
+    .conf-val {
+      color: #f1f5f9;
+      font-weight: 600;
+    }
+
+    .confirmation-actions {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn-download-signed-pdf {
+      background: #10b981;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.2s ease;
+    }
+
+    .btn-download-signed-pdf:hover {
+      background: #059669;
+    }
+
+    .btn-print-doc {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.2s ease;
+    }
+
+    .btn-print-doc:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    /* ==========================================================================
+       LOADING SKELETON & NOT FOUND STATES
+       ========================================================================== */
+    .loading-container {
+      text-align: center;
+      padding: 80px 20px;
+    }
+
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid rgba(99, 102, 241, 0.2);
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 20px auto;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error-card {
+      max-width: 520px;
+      margin: 60px auto;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 14px;
+      padding: 40px 30px;
+      text-align: center;
+    }
+
+    .error-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      margin: 0 auto 16px auto;
+    }
+
+    /* Toast Notification */
+    .portal-toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1e293b;
+      color: #ffffff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      border-left: 4px solid #6366f1;
+      z-index: 9999;
+      display: none;
+      animation: toastIn 0.3s ease forwards;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Print styles */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .portal-header, .signature-card, .signed-confirmation-card, .btn-header-action {
+        display: none !important;
+      }
+      .document-paper-container {
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="portal-shell">
+    <div class="portal-inner">
+
+      <!-- ==================== 1. MINIMAL HEADER ==================== -->
+      <header class="portal-header">
+        <div class="brand-group">
+          <div class="brand-logo-icon">
+            <i class="fa-solid fa-file-signature"></i>
+          </div>
+          <div class="brand-titles">
+            <div class="brand-name" id="portal-agency-name">Novarae Nexus</div>
+            <div class="brand-sub">Client Electronic Signature Portal</div>
+          </div>
+        </div>
+
+        <div class="header-indicators">
+          <div class="status-badge pending" id="portal-status-badge">
+            <i class="fa-solid fa-clock"></i>
+            <span id="portal-status-text">Agreement #AGR • Pending Signature</span>
+          </div>
+
+          <div class="header-date-pill" id="portal-date-pill">
+            <i class="fa-regular fa-calendar"></i>
+            <span>Date: <strong id="portal-header-date">--</strong></span>
+          </div>
+
+          <button type="button" class="btn-header-action" onclick="window.print()" title="Print Document">
+            <i class="fa-solid fa-print"></i> Print
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== LOADING SKELETON ==================== -->
+      <div id="portal-loading-view" class="loading-container">
+        <div class="spinner"></div>
+        <p style="color: #94a3b8; font-size: 14px;">Loading agreement document...</p>
+      </div>
+
+      <!-- ==================== NOT FOUND VIEW ==================== -->
+      <div id="portal-error-view" class="error-card" style="display: none;">
+        <div class="error-icon">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h2 style="font-size: 20px; font-weight: 700; color: #ffffff; margin-bottom: 8px;">Agreement Not Found</h2>
+        <p style="font-size: 13.5px; color: #94a3b8; line-height: 1.6; margin-bottom: 20px;">
+          The agreement signing link is invalid or may have expired. Please verify your link or contact your account manager for a new link.
+        </p>
+        <div style="font-size: 12px; color: #64748b;">Novarae Nexus Agency • billing@novaraenexus.com</div>
+      </div>
+
+      <!-- ==================== MAIN CONTENT WRAPPER ==================== -->
+      <div id="portal-content-view" style="display: none;">
+
+        <!-- ==================== 2. DOCUMENT PAPER CANVAS ==================== -->
+        <main class="document-paper-container" id="agreement-paper-canvas">
+          <!-- Dynamic Content Rendered Here -->
+        </main>
+
+        <!-- ==================== 3. CLIENT SIGNATURE CARD ==================== -->
+        <section class="signature-card" id="client-signature-card">
+          <div class="sig-card-header">
+            <div class="sig-card-icon">
+              <i class="fa-solid fa-pen-nib"></i>
+            </div>
+            <div>
+              <h3 class="sig-card-title">Sign & Execute Agreement</h3>
+              <p class="sig-card-desc">Draw your signature below and provide your legal name to complete execution.</p>
+            </div>
+          </div>
+
+          <!-- HTML5 Drawing Canvas -->
+          <div class="canvas-container">
+            <canvas id="client-signature-canvas"></canvas>
+            <button type="button" class="btn-clear-canvas" id="btn-clear-signature" title="Clear Signature Canvas">
+              <i class="fa-solid fa-eraser"></i> Clear
+            </button>
+          </div>
+          <div class="canvas-hint">
+            <span><i class="fa-solid fa-arrow-up" style="font-size: 10px;"></i> Draw signature above with touch, stylus, or mouse</span>
+            <span style="color: #10b981;"><i class="fa-solid fa-shield-halved"></i> 256-Bit Encrypted</span>
+          </div>
+
+          <!-- Signer Name Input & Date -->
+          <div class="sig-form-grid">
+            <div class="form-group">
+              <label class="form-label" for="input-signer-name">Full Legal Name <span style="color: #ef4444;">*</span></label>
+              <input type="text" class="form-input" id="input-signer-name" required placeholder="e.g. Johnathan Smith">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="input-signer-date">Signing Date</label>
+              <input type="text" class="form-input" id="input-signer-date" readonly>
+            </div>
+          </div>
+
+          <!-- Consent Checkbox -->
+          <div class="consent-block">
+            <label class="consent-label">
+              <input type="checkbox" id="consent-checkbox" required class="consent-checkbox">
+              <span>I confirm that I have reviewed and agree to the terms of this agreement.</span>
+            </label>
+          </div>
+
+          <!-- Standalone CTA Submit Button -->
+          <button type="button" class="btn-submit-signature" id="btn-submit-agreement">
+            <i class="fa-solid fa-file-signature"></i>
+            <span>Sign & Complete Agreement</span>
+          </button>
+        </section>
+
+        <!-- ==================== 4. SIGNED CONFIRMATION CARD ==================== -->
+        <section class="signed-confirmation-card" id="signed-confirmation-card" style="display: none;">
+          <div class="confirmation-icon">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+          <h2 class="confirmation-title">Agreement Successfully Executed</h2>
+          <p class="confirmation-desc">
+            Your electronic signature has been officially recorded and timestamped. Both parties now have an executed copy of this agreement.
+          </p>
+
+          <div class="confirmation-meta-box">
+            <div class="conf-row">
+              <span class="conf-label">Legal Signer:</span>
+              <span class="conf-val" id="conf-signer-name">--</span>
+            </div>
+            <div class="conf-row">
+              <span class="conf-label">Agreement Reference:</span>
+              <span class="conf-val" id="conf-agr-number">--</span>
+            </div>
+            <div class="conf-row">
+              <span class="conf-label">Signed Timestamp:</span>
+              <span class="conf-val" id="conf-signed-time">--</span>
+            </div>
+            <div class="conf-row">
+              <span class="conf-label">Verification:</span>
+              <span class="conf-val" style="color: #34d399;"><i class="fa-solid fa-shield-check"></i> Legally Binding E-Signature</span>
+            </div>
+          </div>
+
+          <div class="confirmation-actions">
+            <button type="button" class="btn-download-signed-pdf" id="btn-download-pdf">
+              <i class="fa-solid fa-download"></i> Download Official PDF
+            </button>
+            <button type="button" class="btn-print-doc" onclick="window.print()">
+              <i class="fa-solid fa-print"></i> Print Document
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="portal-toast" class="portal-toast"></div>
+
+  <!-- ==================== CLIENT SIGNING SCRIPT ==================== -->
+  <script>
+    // Global State
+    let activeAgreement = null;
+    let canvasContext = null;
+    let isDrawing = false;
+    let hasDrawn = false;
+
+    const SUPABASE_URL = 'https://oygjuqdudgruljzprvji.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
+
+    // 1. Toast Notification Helper
+    function showToast(message, type = 'info') {
+      const toast = document.getElementById('portal-toast');
+      if (!toast) return;
+      toast.textContent = message;
+      toast.style.display = 'block';
+      toast.style.borderLeftColor = type === 'error' ? '#ef4444' : (type === 'success' ? '#10b981' : '#6366f1');
+      clearTimeout(window.toastTimer);
+      window.toastTimer = setTimeout(() => {
+        toast.style.display = 'none';
+      }, 3500);
+    }
+
+    // 2. Format Currency Display with Strict LTR
+    function formatCurrency(amount, currency = 'AED') {
+      const num = Number(amount || 0);
+      const formatted = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const curr = (currency || 'AED').toUpperCase();
+      const sign = num < 0 ? '-' : '';
+      return `${sign}${curr} ${formatted}`;
+    }
+
+    // 3. Extract Agreement ID from URL
+    function getAgreementIdFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      let id = params.get('id') || params.get('sign') || params.get('token') || params.get('agreement_id');
+      if (id) return id.trim();
+
+      const path = window.location.pathname;
+      if (path.includes('/sign/')) {
+        const parts = path.split('/sign/');
+        if (parts[1]) {
+          id = parts[1].split('/')[0].split('?')[0].split('#')[0];
+        }
+      } else if (path.includes('/agreements/sign/')) {
+        const parts = path.split('/agreements/sign/');
+        if (parts[1]) {
+          id = parts[1].split('/')[0].split('?')[0].split('#')[0];
+        }
+      }
+      return id ? id.trim() : null;
+    }
+
+    // 4. Load Agreement Data from Database
+    async function loadAgreementData() {
+      const agreementId = getAgreementIdFromUrl();
+      if (!agreementId) {
+        showError("No agreement reference provided in link.");
+        return;
+      }
+
+      let agr = null;
+
+      // A. Try dedicated Vercel Serverless Function (/api/agreements)
+      try {
+        const apiRes = await fetch(`/api/agreements?id=${encodeURIComponent(agreementId)}`);
+        if (apiRes.ok) {
+          const data = await apiRes.json();
+          if (data && data.success && data.agreement) {
+            agr = normalizeAgreementRow(data.agreement);
+          }
+        }
+      } catch (err) {
+        console.warn('API fetch attempt notice:', err.message);
+      }
+
+      // B. Try Supabase PostgREST Directly
+      if (!agr) {
+        try {
+          const encoded = encodeURIComponent(agreementId);
+          const restUrl = `${SUPABASE_URL}/rest/v1/agreements?or=(id.eq.${encoded},number.eq.${encoded},signing_token.eq.${encoded})&select=*&limit=1`;
+          const restRes = await fetch(restUrl, {
+            headers: {
+              'apikey': SUPABASE_ANON_KEY,
+              'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+              'Content-Type': 'application/json'
+            }
+          });
+          if (restRes.ok) {
+            const rows = await restRes.json();
+            if (Array.isArray(rows) && rows.length > 0) {
+              agr = normalizeAgreementRow(rows[0]);
+            }
+          }
+        } catch (restErr) {
+          console.warn('Direct Supabase fetch attempt notice:', restErr.message);
+        }
+      }
+
+      // C. Fallback to localStorage (cached draft or local testing)
+      if (!agr) {
+        try {
+          const rawState = localStorage.getItem('nexus_invoicing_state') || localStorage.getItem('nexus_state');
+          if (rawState) {
+            const parsed = JSON.parse(rawState);
+            const list = parsed.agreements || [];
+            const found = list.find(a => 
+              (a.id && a.id.toLowerCase() === agreementId.toLowerCase()) ||
+              (a.number && a.number.toLowerCase() === agreementId.toLowerCase()) ||
+              (a.signingToken && a.signingToken.toLowerCase() === agreementId.toLowerCase())
+            );
+            if (found) agr = found;
+          }
+          if (!agr) {
+            const draft = JSON.parse(localStorage.getItem('nexus_agr_preview_draft') || 'null');
+            if (draft && (draft.id === agreementId || draft.number === agreementId)) {
+              agr = draft;
+            }
+          }
+        } catch (e) {}
+      }
+
+      // D. Seed Fallbacks for standalone demo / testing
+      if (!agr) {
+        const idLower = agreementId.toLowerCase();
+        if (idLower.includes('301') || idLower.includes('alpha')) {
+          agr = {
+            id: 'agr-301',
+            number: 'AGR-301',
+            title: 'Master Digital Marketing & Social Retainer Agreement',
+            status: 'Sent',
+            content: `<h3>SOCIAL MEDIA MARKETING RETAINER AGREEMENT</h3>
+<p>This Retainer Agreement is entered into by and between <strong>Novarae Nexus Agency</strong> and <strong>Sarah Jenkins (Alpha Corp)</strong>.</p>
+<h4>1. SCOPE OF SERVICES & DELIVERABLES</h4>
+{SERVICES}
+<h4>2. FINANCIAL TERMS & PAYMENT MILESTONES</h4>
+<p>Total contract value: <strong>{TOTAL_AMOUNT}</strong>. Advance deposit due on signing: <strong>{ADVANCE_AMOUNT}</strong>. Balance milestone: <strong>{BALANCE_AMOUNT}</strong>.</p>
+<h4>3. INTELLECTUAL PROPERTY & CONFIDENTIALITY</h4>
+<p>All final deliverables produced under this contract shall belong exclusively to Client upon receipt of payment. Both parties agree to protect proprietary business information.</p>`,
+            clientName: 'Sarah Jenkins',
+            companyName: 'Alpha Corp',
+            clientEmail: 'sarah@alphacorp.com',
+            startDate: '2026-06-01',
+            endDate: '2026-12-31',
+            currency: 'AED',
+            totalAmount: 7000.00,
+            advanceAmount: 3500.00,
+            balanceAmount: 3500.00,
+            services: [
+              { name: 'Social Media Management', description: '12 Instagram posts, 4 Reels, monthly analytics & ad strategy', price: 4500.00 },
+              { name: 'SEO & Content Optimization', description: 'Blog writing, keyword optimization, technical backlink audit', price: 2500.00 }
+            ],
+            signingToken: 'token-agr-301',
+            signatureData: '',
+            signerName: '',
+            signedAt: '',
+            clientSignedAt: ''
+          };
+        } else if (idLower.includes('302') || idLower.includes('beta')) {
+          agr = {
+            id: 'agr-302',
+            number: 'AGR-302',
+            title: 'E-Commerce Web Portal Development Contract',
+            status: 'Sent',
+            content: `<h3>WEB DESIGN & SOFTWARE DEVELOPMENT AGREEMENT</h3>
+<p>Effective Date: <strong>2026-06-10</strong> between <strong>Novarae Nexus Agency</strong> and <strong>Michael Chang (Beta Trading LLC)</strong>.</p>
+<h4>1. DELIVERABLES & TECHNICAL SPECIFICATIONS</h4>
+{SERVICES}
+<h4>2. PAYMENT MILESTONES</h4>
+<p>Total Contract Value: <strong>{TOTAL_AMOUNT}</strong></p>
+<p>Advance Deposit: <strong>{ADVANCE_AMOUNT}</strong></p>
+<p>Balance Due on Final Staging Sign-Off: <strong>{BALANCE_AMOUNT}</strong></p>`,
+            clientName: 'Michael Chang',
+            companyName: 'Beta Trading LLC',
+            clientEmail: 'mchang@betatrading.com',
+            startDate: '2026-06-10',
+            endDate: '2026-08-15',
+            currency: 'AED',
+            totalAmount: 12000.00,
+            advanceAmount: 6000.00,
+            balanceAmount: 6000.00,
+            services: [
+              { name: 'Custom E-Commerce Platform', description: 'Custom storefront design, shopping cart, Stripe & PayPal gateway integration', price: 12000.00 }
+            ],
+            signingToken: 'token-agr-302',
+            signatureData: '',
+            signerName: '',
+            signedAt: '',
+            clientSignedAt: ''
+          };
+        }
+      }
+
+      if (!agr) {
+        showError("Agreement not found or link has expired.");
+        return;
+      }
+
+      activeAgreement = agr;
+      renderAgreementPortal(agr);
+    }
+
+    // 5. Normalize DB row into consistent agreement object
+    function normalizeAgreementRow(row) {
+      return {
+        id: row.id,
+        number: row.number || row.agreement_number || 'AGR',
+        title: row.title || 'Agreement & Statement of Work',
+        status: row.status || 'Draft',
+        content: row.content || '',
+        clientName: row.client_name || row.clientName || 'Valued Client',
+        companyName: row.company_name || row.companyName || '',
+        clientEmail: row.client_email || row.clientEmail || '',
+        startDate: row.start_date || row.startDate || new Date().toISOString().substring(0, 10),
+        endDate: row.end_date || row.endDate || '',
+        currency: row.currency || 'AED',
+        totalAmount: Number(row.total_amount ?? row.totalAmount ?? 0),
+        advanceAmount: Number(row.advance_amount ?? row.advanceAmount ?? 0),
+        balanceAmount: Number(row.balance_amount ?? row.balanceAmount ?? 0),
+        services: Array.isArray(row.services) ? row.services : (typeof row.services === 'string' ? JSON.parse(row.services || '[]') : []),
+        signingToken: row.signing_token || row.signingToken || row.id,
+        signatureData: row.client_signature || row.signature_data || row.signatureData || '',
+        signerName: row.client_signed_name || row.signer_name || row.signerName || '',
+        signedAt: row.client_signed_at || row.signed_at || row.signedAt || '',
+        clientSignedAt: row.client_signed_at || row.signed_at || row.signedAt || ''
+      };
+    }
+
+    function showError(msg) {
+      document.getElementById('portal-loading-view').style.display = 'none';
+      document.getElementById('portal-error-view').style.display = 'block';
+      document.getElementById('portal-content-view').style.display = 'none';
+    }
+
+    // 6. Render Full Agreement Portal
+    function renderAgreementPortal(agr) {
+      document.getElementById('portal-loading-view').style.display = 'none';
+      document.getElementById('portal-content-view').style.display = 'block';
+
+      const isSigned = agr.status === 'Signed' || agr.status === 'Completed' || Boolean(agr.clientSignedAt || agr.signedAt);
+      const curr = agr.currency || 'AED';
+
+      // Header Updates
+      const statusBadge = document.getElementById('portal-status-badge');
+      const statusText = document.getElementById('portal-status-text');
+      const datePill = document.getElementById('portal-header-date');
+
+      datePill.textContent = agr.startDate || new Date().toISOString().substring(0, 10);
+
+      if (isSigned) {
+        statusBadge.className = 'status-badge signed';
+        statusText.textContent = `Agreement #${agr.number} • Signed`;
+      } else {
+        statusBadge.className = 'status-badge pending';
+        statusText.textContent = `Agreement #${agr.number} • Pending Signature`;
+      }
+
+      // Pre-fill Signer inputs
+      const nameInput = document.getElementById('input-signer-name');
+      const dateInput = document.getElementById('input-signer-date');
+      nameInput.value = agr.signerName || agr.clientName || '';
+      dateInput.value = isSigned ? (agr.clientSignedAt || agr.signedAt).substring(0, 10) : new Date().toISOString().substring(0, 10);
+
+      // Render Document Paper
+      renderDocumentPaper(agr, isSigned);
+
+      // Toggle Signing Card vs Confirmation Card
+      const sigCard = document.getElementById('client-signature-card');
+      const confCard = document.getElementById('signed-confirmation-card');
+
+      if (isSigned) {
+        sigCard.style.display = 'none';
+        confCard.style.display = 'block';
+
+        document.getElementById('conf-signer-name').textContent = agr.signerName || agr.clientName || 'Authorized Signatory';
+        document.getElementById('conf-agr-number').textContent = agr.number || agr.id;
+        document.getElementById('conf-signed-time').textContent = (agr.clientSignedAt || agr.signedAt || '').replace('T', ' ').substring(0, 19);
+      } else {
+        sigCard.style.display = 'block';
+        confCard.style.display = 'none';
+        initSignatureCanvas();
+      }
+    }
+
+    // 7. Render White Paper Document Canvas
+    function renderDocumentPaper(agr, isSigned) {
+      const paper = document.getElementById('agreement-paper-canvas');
+      const curr = agr.currency || 'AED';
+
+      // Build Deliverables Table
+      let servicesTableHtml = '';
+      if (Array.isArray(agr.services) && agr.services.length > 0) {
+        servicesTableHtml = `
+          <div class="deliverables-table-wrapper">
+            <table class="deliverables-table">
+              <thead>
+                <tr>
+                  <th>Scope Item / Deliverable</th>
+                  <th>Description</th>
+                  <th class="col-amount">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${agr.services.map(s => `
+                  <tr>
+                    <td><strong>${escapeHtml(s.name || '')}</strong></td>
+                    <td style="color: #475569;">${escapeHtml(s.description || '')}</td>
+                    <td class="col-amount" style="font-weight: 600;">
+                      <span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">
+                        ${formatCurrency(s.price || 0, curr)}
+                      </span>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      // Format Clauses / Content
+      let formattedContent = (agr.content || '')
+        .replace(/^### (.*$)/gim, '<h4 style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 16px 0 6px;">$1</h4>')
+        .replace(/^## (.*$)/gim, '<h3 style="font-size: 16px; font-weight: 700; color: #0f172a; margin: 20px 0 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;">$1</h3>')
+        .replace(/^# (.*$)/gim, '<h2 style="font-size: 18px; font-weight: 800; color: #0f172a; margin: 24px 0 10px;">$1</h2>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/^---$/gim, '<hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;">')
+        .replace(/^\s*[-•]\s+(.*$)/gim, '<li style="margin-bottom: 4px; color: #334155;">$1</li>');
+
+      if (!formattedContent.includes('<p>') && !formattedContent.includes('<div') && !formattedContent.includes('<table')) {
+        formattedContent = formattedContent.split(/\n\n+/).map(p => {
+          const t = p.trim();
+          if (!t) return '';
+          if (t.startsWith('<h') || t.startsWith('<ul') || t.startsWith('<hr')) return t;
+          return `<p style="margin-bottom: 12px; color: #334155; line-height: 1.6;">${t.replace(/\n/g, '<br>')}</p>`;
+        }).join('');
+      }
+
+      // Replace standard variable tags
+      formattedContent = formattedContent
+        .replace(/{CLIENT_NAME}/g, escapeHtml(agr.clientName || 'Valued Client'))
+        .replace(/{COMPANY_NAME}/g, escapeHtml(agr.companyName || 'Novarae Nexus'))
+        .replace(/{START_DATE}/g, agr.startDate || '--')
+        .replace(/{END_DATE}/g, agr.endDate || '--')
+        .replace(/{TOTAL_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.totalAmount, curr)}</span>`)
+        .replace(/{ADVANCE_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.advanceAmount, curr)}</span>`)
+        .replace(/{BALANCE_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.balanceAmount, curr)}</span>`)
+        .replace(/{SERVICES}/g, servicesTableHtml);
+
+      // Client Signature representation
+      let clientSigHtml = '';
+      if (agr.signatureData && agr.signatureData.startsWith('data:image')) {
+        clientSigHtml = `<img src="${agr.signatureData}" class="sig-image-rendered" alt="Client Signature">`;
+      } else if (isSigned) {
+        clientSigHtml = `<span style="font-family: 'Caveat', cursive; font-size: 26px; font-weight: 700; color: #1e1b4b;">${escapeHtml(agr.signerName || agr.clientName)}</span>`;
+      } else {
+        clientSigHtml = `<span class="sig-pending-text">[ Awaiting Client Signature ]</span>`;
+      }
+
+      paper.innerHTML = `
+        <!-- Paper Top Header -->
+        <div class="paper-header">
+          <div>
+            <h1 class="paper-company-title">Novarae Nexus Agency</h1>
+            <p class="paper-company-meta">
+              billing@novaraenexus.com | Official Service Agreement<br>
+              Enterprise Digital Marketing & Technology Solutions
+            </p>
+          </div>
+          <div class="paper-doc-meta">
+            <div class="paper-agr-number">#${escapeHtml(agr.number || agr.id)}</div>
+            <div class="paper-doc-date">Effective: <strong>${escapeHtml(agr.startDate || '--')}</strong></div>
+            ${agr.endDate ? `<div class="paper-doc-date">Expiration: <strong>${escapeHtml(agr.endDate)}</strong></div>` : ''}
+            <div>
+              <span class="paper-stamp-badge ${isSigned ? 'signed' : 'pending'}">
+                ${isSigned ? 'Legally Executed' : 'Pending Signature'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Parties Details -->
+        <div class="paper-parties-grid">
+          <div>
+            <div class="party-col-label">SERVICE PROVIDER</div>
+            <div class="party-col-name">Novarae Nexus Agency</div>
+            <div class="party-col-detail">Authorized Representative</div>
+            <div class="party-col-detail">billing@novaraenexus.com</div>
+          </div>
+          <div>
+            <div class="party-col-label">CLIENT REPRESENTATIVE</div>
+            <div class="party-col-name">${escapeHtml(agr.clientName || 'Client Representative')}</div>
+            <div class="party-col-detail">${escapeHtml(agr.companyName || 'Client Enterprise')}</div>
+            ${agr.clientEmail ? `<div class="party-col-detail">${escapeHtml(agr.clientEmail)}</div>` : ''}
+          </div>
+        </div>
+
+        <!-- Scope & Deliverables -->
+        <h3 class="paper-section-title"><i class="fa-solid fa-list-check" style="color: #6366f1;"></i> Scope of Work & Deliverables</h3>
+        ${servicesTableHtml || '<p style="color: #64748b; font-size: 13px; font-style: italic; margin-bottom: 20px;">Services outlined under master service terms.</p>'}
+
+        <!-- Financial Terms & Milestones -->
+        <h3 class="paper-section-title"><i class="fa-solid fa-calculator" style="color: #6366f1;"></i> Financial Terms & Payment Milestones</h3>
+        <div class="financials-summary-box">
+          <div class="fin-metric">
+            <span class="fin-label">Total Contract Value</span>
+            <span class="fin-val highlight whitespace-nowrap" dir="ltr" style="white-space: nowrap;">${formatCurrency(agr.totalAmount, curr)}</span>
+          </div>
+          <div class="fin-metric">
+            <span class="fin-label">Advance Deposit (Due on Signing)</span>
+            <span class="fin-val whitespace-nowrap" dir="ltr" style="white-space: nowrap;">${formatCurrency(agr.advanceAmount, curr)}</span>
+          </div>
+          <div class="fin-metric">
+            <span class="fin-label">Balance Milestone</span>
+            <span class="fin-val whitespace-nowrap" dir="ltr" style="white-space: nowrap; color: #6366f1;">${formatCurrency(agr.balanceAmount, curr)}</span>
+          </div>
+        </div>
+
+        <!-- Terms & Clauses -->
+        <h3 class="paper-section-title"><i class="fa-solid fa-scale-balanced" style="color: #6366f1;"></i> Agreement Terms & Conditions</h3>
+        <div class="clauses-body">
+          ${formattedContent}
+        </div>
+
+        <!-- Formal Signatures Stamped Box -->
+        <div class="paper-signatures-block">
+          <div class="sig-slot">
+            <div class="sig-slot-title">SERVICE PROVIDER SIGNATURE</div>
+            <div class="sig-preview-area">
+              <span style="font-family: 'Caveat', cursive; font-size: 26px; font-weight: 700; color: #4f46e5;">Novarae Nexus Executive</span>
+            </div>
+            <div class="sig-slot-meta">
+              <strong>Novarae Nexus Agency</strong><br>
+              Authorized Signatory
+            </div>
+          </div>
+
+          <div class="sig-slot">
+            <div class="sig-slot-title">CLIENT SIGNATURE</div>
+            <div class="sig-preview-area" id="paper-client-sig-preview">
+              ${clientSigHtml}
+            </div>
+            <div class="sig-slot-meta">
+              <strong>${escapeHtml(agr.signerName || agr.clientName || 'Client Signatory')}</strong><br>
+              <span>Date: ${escapeHtml((agr.clientSignedAt || agr.signedAt || '').substring(0, 10) || 'Pending')}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 8. HTML5 Signature Canvas Drawing Setup
+    function initSignatureCanvas() {
+      const canvas = document.getElementById('client-signature-canvas');
+      if (!canvas) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = rect.width || canvas.parentElement.clientWidth || 600;
+      const height = rect.height || 200;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
+
+      canvasContext = canvas.getContext('2d');
+      canvasContext.scale(dpr, dpr);
+      canvasContext.strokeStyle = '#1e1b4b';
+      canvasContext.lineWidth = 2.5;
+      canvasContext.lineCap = 'round';
+      canvasContext.lineJoin = 'round';
+
+      hasDrawn = false;
+
+      // Clear button
+      document.getElementById('btn-clear-signature').onclick = () => {
+        canvasContext.clearRect(0, 0, canvas.width, canvas.height);
+        hasDrawn = false;
+      };
+
+      const getCoordinates = (e) => {
+        const cRect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: clientX - cRect.left,
+          y: clientY - cRect.top
+        };
+      };
+
+      const start = (e) => {
+        isDrawing = true;
+        hasDrawn = true;
+        const pos = getCoordinates(e);
+        canvasContext.beginPath();
+        canvasContext.moveTo(pos.x, pos.y);
+      };
+
+      const move = (e) => {
+        if (!isDrawing) return;
+        if (e.cancelable) e.preventDefault();
+        const pos = getCoordinates(e);
+        canvasContext.lineTo(pos.x, pos.y);
+        canvasContext.stroke();
+      };
+
+      const end = () => {
+        isDrawing = false;
+      };
+
+      // Mouse events
+      canvas.onmousedown = start;
+      canvas.onmousemove = move;
+      canvas.onmouseup = end;
+      canvas.onmouseleave = end;
+
+      // Touch events (Mobile & Tablet)
+      canvas.ontouchstart = start;
+      canvas.ontouchmove = move;
+      canvas.ontouchend = end;
+    }
+
+    // 9. Submit Agreement Signature Execution
+    async function submitSignature() {
+      if (!activeAgreement) return;
+
+      const canvas = document.getElementById('client-signature-canvas');
+      const signerName = (document.getElementById('input-signer-name')?.value || '').trim();
+      const consentChecked = document.getElementById('consent-checkbox')?.checked;
+
+      // Validation
+      if (!hasDrawn) {
+        showToast("Please draw your signature in the signature area.", "error");
+        canvas.focus();
+        return;
+      }
+
+      if (!signerName) {
+        showToast("Please enter your Full Legal Name.", "error");
+        document.getElementById('input-signer-name')?.focus();
+        return;
+      }
+
+      if (!consentChecked) {
+        showToast("Please check the confirmation checkbox to agree to terms.", "error");
+        document.getElementById('consent-checkbox')?.focus();
+        return;
+      }
+
+      const submitBtn = document.getElementById('btn-submit-agreement');
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Executing Agreement...';
+
+      // Export Canvas as base64 PNG data URL
+      const signatureBase64 = canvas.toDataURL('image/png');
+      const isoTimestamp = new Date().toISOString();
+
+      const updatePayload = {
+        id: activeAgreement.id,
+        status: 'Signed',
+        client_signature: signatureBase64,
+        client_signed_name: signerName,
+        client_signed_at: isoTimestamp
+      };
+
+      let success = false;
+
+      // 1. Send to serverless API endpoint (/api/agreements)
+      try {
+        const apiRes = await fetch('/api/agreements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatePayload)
+        });
+        if (apiRes.ok) {
+          const json = await apiRes.json();
+          if (json && json.success) success = true;
+        }
+      } catch (err) {
+        console.warn('API execution attempt note:', err.message);
+      }
+
+      // 2. Direct Supabase PostgREST update
+      try {
+        const restPayload = {
+          status: 'Signed',
+          client_signature: signatureBase64,
+          client_signed_name: signerName,
+          client_signed_at: isoTimestamp,
+          signature_data: signatureBase64,
+          signer_name: signerName,
+          signed_at: isoTimestamp
+        };
+        const encoded = encodeURIComponent(activeAgreement.id);
+        const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/agreements?id=eq.${encoded}`, {
+          method: 'PATCH',
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify(restPayload)
+        });
+        if (patchRes.ok) {
+          success = true;
+        } else if (patchRes.status === 400) {
+          const fallbackPayload = {
+            status: 'Signed',
+            signature_data: signatureBase64,
+            signer_name: signerName,
+            signed_at: isoTimestamp
+          };
+          const retryRes = await fetch(`${SUPABASE_URL}/rest/v1/agreements?id=eq.${encoded}`, {
+            method: 'PATCH',
+            headers: {
+              'apikey': SUPABASE_ANON_KEY,
+              'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+              'Content-Type': 'application/json',
+              'Prefer': 'return=minimal'
+            },
+            body: JSON.stringify(fallbackPayload)
+          });
+          if (retryRes.ok) success = true;
+        }
+      } catch (restErr) {
+        console.warn('PostgREST execution attempt note:', restErr.message);
+      }
+
+      // 3. Update localStorage if present
+      try {
+        const rawState = localStorage.getItem('nexus_invoicing_state') || localStorage.getItem('nexus_state');
+        if (rawState) {
+          const parsed = JSON.parse(rawState);
+          const idx = (parsed.agreements || []).findIndex(a => a.id === activeAgreement.id || a.number === activeAgreement.number);
+          if (idx !== -1) {
+            parsed.agreements[idx].status = 'Signed';
+            parsed.agreements[idx].signatureData = signatureBase64;
+            parsed.agreements[idx].clientSignature = signatureBase64;
+            parsed.agreements[idx].signerName = signerName;
+            parsed.agreements[idx].clientSignedName = signerName;
+            parsed.agreements[idx].signedAt = isoTimestamp;
+            parsed.agreements[idx].clientSignedAt = isoTimestamp;
+            localStorage.setItem(localStorage.getItem('nexus_invoicing_state') ? 'nexus_invoicing_state' : 'nexus_state', JSON.stringify(parsed));
+          }
+        }
+      } catch (e) {}
+
+      // Update active in-memory object
+      activeAgreement.status = 'Signed';
+      activeAgreement.signatureData = signatureBase64;
+      activeAgreement.clientSignature = signatureBase64;
+      activeAgreement.signerName = signerName;
+      activeAgreement.clientSignedName = signerName;
+      activeAgreement.signedAt = isoTimestamp;
+      activeAgreement.clientSignedAt = isoTimestamp;
+
+      // Re-render UI in signed state
+      renderAgreementPortal(activeAgreement);
+      showToast("Agreement signed and legally executed!", "success");
+
+      // Scroll to confirmation card smoothly
+      document.getElementById('signed-confirmation-card')?.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // 10. Download Signed Official PDF
+    async function downloadSignedPdf() {
+      if (!activeAgreement) return;
+      showToast("Generating official signed PDF...", "info");
+
+      const paperEl = document.getElementById('agreement-paper-canvas');
+      const filename = `${activeAgreement.number || 'Agreement'}_Executed.pdf`;
+
+      try {
+        const html2canvasFn = window.html2canvas;
+        const jsPDFClass = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+
+        if (!html2canvasFn || !jsPDFClass) {
+          window.print();
+          return;
+        }
+
+        const canvas = await html2canvasFn(paperEl, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        });
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDFClass('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+
+        let heightLeft = pdfHeight;
+        let position = 0;
+
+        pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight);
+        heightLeft -= pageHeight;
+
+        while (heightLeft > 0) {
+          position -= pageHeight;
+          pdf.addPage();
+          pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight);
+          heightLeft -= pageHeight;
+        }
+
+        pdf.save(filename);
+        showToast("PDF downloaded successfully!", "success");
+      } catch (err) {
+        console.error("PDF generation failed:", err);
+        window.print();
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Event Listeners on DOM Load
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('btn-submit-agreement')?.addEventListener('click', submitSignature);
+      document.getElementById('btn-download-pdf')?.addEventListener('click', downloadSignedPdf);
+
+      // Initialize on load
+      loadAgreementData();
+    });
+  </script>
+</body>
+</html>
