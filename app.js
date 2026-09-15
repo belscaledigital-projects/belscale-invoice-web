@@ -11345,6 +11345,36 @@ let activeSignatureMode = 'draw';
 let signatureCanvasContext = null;
 let isDrawingSignature = false;
 
+// Formats Markdown syntax into clean HTML for agreement paper preview
+function formatAgreementContentMarkdown(text) {
+  if (!text) return '';
+  let md = text;
+  // Headings
+  md = md.replace(/^### (.*$)/gim, '<h4 style="font-size: 14px; font-weight: 700; color: #111827; margin: 16px 0 6px;">$1</h4>');
+  md = md.replace(/^## (.*$)/gim, '<h3 style="font-size: 16px; font-weight: 700; color: #111827; margin: 20px 0 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px;">$1</h3>');
+  md = md.replace(/^# (.*$)/gim, '<h2 style="font-size: 18px; font-weight: 800; color: #111827; margin: 24px 0 10px;">$1</h2>');
+  // Bold & Italic
+  md = md.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  md = md.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  // Divider
+  md = md.replace(/^---$/gim, '<hr style="border: 0; border-top: 1px solid #e5e7eb; margin: 20px 0;">');
+  // Bullet lists
+  md = md.replace(/^\s*[-•]\s+(.*$)/gim, '<li style="margin-bottom: 4px; color: #374151;">$1</li>');
+  md = md.replace(/(<li style="margin-bottom: 4px; color: #374151;">.*?<\/li>\s*)+/gs, '<ul style="margin: 10px 0 14px 20px; padding-left: 10px;">$&</ul>');
+
+  // Paragraphs for double newlines if no block HTML tags exist
+  if (!md.includes('<p>') && !md.includes('<div') && !md.includes('<table')) {
+    md = md.split(/\n\n+/).map(p => {
+      const trimmed = p.trim();
+      if (!trimmed) return '';
+      if (trimmed.startsWith('<h') || trimmed.startsWith('<ul') || trimmed.startsWith('<hr')) return trimmed;
+      return `<p style="margin-bottom: 12px; color: #374151; line-height: 1.6;">${trimmed.replace(/\n/g, '<br>')}</p>`;
+    }).join('');
+  }
+
+  return md;
+}
+
 // 1. Process Dynamic Variables in Agreement Content
 function processAgreementVariables(content, data = {}) {
   if (!content) return '';
@@ -11400,6 +11430,9 @@ function processAgreementVariables(content, data = {}) {
       result = result.replace(reg, escapeHtml(data.customVariables[key]));
     });
   }
+
+  // Parse markdown formatting for headings, bold, italic, lists, and dividers
+  result = formatAgreementContentMarkdown(result);
 
   return result;
 }
@@ -11636,6 +11669,18 @@ function openAgreementEditor(agreementOrId) {
 
     setElStyle('agr-editor-proposal-banner', 'display', 'none');
   }
+
+  // Set status badge in sticky header
+  const statusBadge = document.getElementById('agr-editor-status-badge');
+  if (statusBadge) {
+    const status = agr ? (agr.status || 'Draft') : 'Draft';
+    statusBadge.textContent = status;
+    statusBadge.className = `badge badge-status-${status.toLowerCase()}`;
+  }
+
+  // Reset form tab to general & reset zoom level to 100%
+  switchAgreementFormTab('general');
+  resetAgreementPreviewZoom();
 
   // Trigger live document preview re-render
   renderAgreementLivePreview();
@@ -12460,6 +12505,7 @@ function copyAgreementSigningLink(agreementId) {
 function switchAgreementSubTab(tabName) {
   activeAgreementSubTab = tabName;
 
+  const subNavBar = document.getElementById('agreements-sub-nav-bar');
   const historyPanel = document.getElementById('agreements-history-panel');
   const editorPanel = document.getElementById('agreements-editor-panel');
   const templatesPanel = document.getElementById('agreements-templates-panel');
@@ -12474,15 +12520,18 @@ function switchAgreementSubTab(tabName) {
   });
 
   if (tabName === 'history') {
+    if (subNavBar) subNavBar.style.display = 'block';
     if (historyPanel) historyPanel.style.display = 'block';
     if (editorPanel) editorPanel.style.display = 'none';
     if (templatesPanel) templatesPanel.style.display = 'none';
     renderAgreementsHistory();
   } else if (tabName === 'editor') {
+    if (subNavBar) subNavBar.style.display = 'none';
     if (historyPanel) historyPanel.style.display = 'none';
     if (editorPanel) editorPanel.style.display = 'block';
     if (templatesPanel) templatesPanel.style.display = 'none';
   } else if (tabName === 'templates') {
+    if (subNavBar) subNavBar.style.display = 'block';
     if (historyPanel) historyPanel.style.display = 'none';
     if (editorPanel) editorPanel.style.display = 'none';
     if (templatesPanel) templatesPanel.style.display = 'block';
@@ -12742,6 +12791,80 @@ function filterAgreementsByStatus(status, el) {
   renderAgreementsHistory();
 }
 
+// 22. Form Segmented Sub-Tab Switcher
+function switchAgreementFormTab(tabName) {
+  const tabs = ['general', 'services', 'terms'];
+  tabs.forEach(t => {
+    const pane = document.getElementById(`agr-form-pane-${t}`);
+    const btn = document.getElementById(`btn-tab-${t}`);
+    if (pane) pane.style.display = (t === tabName) ? 'block' : 'none';
+    if (btn) {
+      if (t === tabName) btn.classList.add('active');
+      else btn.classList.remove('active');
+    }
+  });
+}
+
+// 23. Real-Time Document Preview Zoom Controls
+let currentAgreementPreviewZoom = 1.0;
+
+function zoomAgreementPreview(delta) {
+  currentAgreementPreviewZoom = Math.min(1.5, Math.max(0.6, Math.round((currentAgreementPreviewZoom + delta) * 10) / 10));
+  applyAgreementPreviewZoom();
+}
+
+function resetAgreementPreviewZoom() {
+  currentAgreementPreviewZoom = 1.0;
+  applyAgreementPreviewZoom();
+}
+
+function applyAgreementPreviewZoom() {
+  const doc = document.getElementById('agr-live-preview-document');
+  const levelEl = document.getElementById('agr-preview-zoom-level');
+  if (levelEl) {
+    levelEl.textContent = `${Math.round(currentAgreementPreviewZoom * 100)}%`;
+  }
+  if (doc) {
+    doc.style.transform = `scale(${currentAgreementPreviewZoom})`;
+  }
+}
+
+// 24. Markdown Formatting & Syntax Inserter
+function insertEditorFormatting(prefix, suffix = '') {
+  const textarea = document.getElementById('agr-content');
+  if (!textarea) return;
+
+  const start = textarea.selectionStart || 0;
+  const end = textarea.selectionEnd || 0;
+  const text = textarea.value;
+  const selected = text.substring(start, end);
+
+  let defaultPlaceholder = 'Text';
+  if (prefix.startsWith('#')) defaultPlaceholder = 'Heading';
+  else if (prefix.startsWith('-')) defaultPlaceholder = 'List Item';
+  else if (prefix.includes('---')) defaultPlaceholder = '';
+
+  const insertion = selected || defaultPlaceholder;
+  const replacement = prefix + insertion + suffix;
+  textarea.value = text.substring(0, start) + replacement + text.substring(end);
+  textarea.focus();
+  textarea.selectionStart = start + prefix.length;
+  textarea.selectionEnd = start + replacement.length - suffix.length;
+
+  renderAgreementLivePreview();
+}
+
+// 25. Dynamic Balance Recalculation from Direct Amount Inputs
+function recalcAgreementFinancialsFromInputs() {
+  const total = parseFloat(document.getElementById('agr-total-amount')?.value || 0);
+  const adv = parseFloat(document.getElementById('agr-advance-amount')?.value || 0);
+  const bal = Math.max(0, total - adv);
+  const balEl = document.getElementById('agr-balance-amount');
+  if (balEl) balEl.value = bal.toFixed(2);
+
+  renderAgreementLivePreview();
+}
+
 // Expose all agreement functions globally on window for inline handlers & integrations
 window.openAgreementEditor = openAgreementEditor;
 window.switchAgreementSubTab = switchAgreementSubTab;
@@ -12762,6 +12885,11 @@ window.previewAgreementSigning = previewAgreementSigning;
 window.copyCurrentAgreementSigningUrl = copyCurrentAgreementSigningUrl;
 window.downloadCurrentAgreementPDF = downloadCurrentAgreementPDF;
 window.filterAgreementsByStatus = filterAgreementsByStatus;
+window.switchAgreementFormTab = switchAgreementFormTab;
+window.zoomAgreementPreview = zoomAgreementPreview;
+window.resetAgreementPreviewZoom = resetAgreementPreviewZoom;
+window.insertEditorFormatting = insertEditorFormatting;
+window.recalcAgreementFinancialsFromInputs = recalcAgreementFinancialsFromInputs;
 window.initAgreementsEvents = initAgreementsEvents;
 window.checkUrlForSigningToken = checkUrlForSigningToken;
 

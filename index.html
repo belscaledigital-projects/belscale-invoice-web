@@ -1121,7 +1121,7 @@
         <!-- AGREEMENTS & CONTRACTS VIEW -->
         <section class="view-pane" id="view-agreements">
           <!-- Sub-Navigation Header Bar -->
-          <div class="glass-card" style="margin-bottom: 20px; padding: 14px 20px;">
+          <div class="glass-card" id="agreements-sub-nav-bar" style="margin-bottom: 20px; padding: 14px 20px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
               <div class="filter-tabs" id="agreements-sub-tabs" style="margin: 0;">
                 <button class="filter-tab active" data-tab="history" id="agr-tab-history" onclick="switchAgreementSubTab('history')">
@@ -1186,43 +1186,65 @@
 
           <!-- 2. VISUAL AGREEMENT EDITOR PANEL -->
           <div id="agreements-editor-panel" style="display: none;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
-              <div style="display: flex; align-items: center; gap: 12px;">
-                <button class="btn btn-secondary" id="agr-editor-back-btn" onclick="switchAgreementSubTab('history')">
-                  <i class="fa-solid fa-arrow-left"></i> Back to History
-                </button>
-                <h2 id="agr-editor-header-title" style="font-size: 20px; font-weight: 700; color: #fff;">Create New Agreement</h2>
-              </div>
-              
-              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button type="button" class="btn btn-secondary" id="agr-btn-save-draft" onclick="saveAgreement('Draft')">
-                  <i class="fa-regular fa-floppy-disk"></i> Save Draft
-                </button>
-                <button type="button" class="btn btn-secondary" id="agr-btn-preview-signing" onclick="previewAgreementSigning()">
-                  <i class="fa-solid fa-file-signature"></i> Preview Client Signing View
-                </button>
-                <button type="button" class="btn btn-secondary" id="agr-btn-copy-signing-url" onclick="copyCurrentAgreementSigningUrl()">
-                  <i class="fa-solid fa-link"></i> Copy Signing Link
-                </button>
-                <button type="button" class="btn btn-secondary" id="agr-btn-download-pdf" onclick="downloadCurrentAgreementPDF()">
-                  <i class="fa-solid fa-file-pdf"></i> Download PDF
-                </button>
-                <button type="button" class="btn btn-primary" id="agr-btn-save-send" onclick="saveAgreement('Sent')">
-                  <i class="fa-solid fa-paper-plane"></i> Save & Send Agreement
-                </button>
+            <!-- Unified Sticky Action Toolbar -->
+            <div class="agr-editor-sticky-toolbar">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <!-- Left: Back button + Title + Status Badge -->
+                <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                  <button class="btn btn-secondary" id="agr-editor-back-btn" onclick="switchAgreementSubTab('history')" style="padding: 7px 14px; font-size: 13px;">
+                    <i class="fa-solid fa-arrow-left"></i> Back to History
+                  </button>
+                  <div style="height: 22px; width: 1px; background: var(--border-light);"></div>
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <h2 id="agr-editor-header-title" style="font-size: 17px; font-weight: 700; color: #fff; margin: 0;">Create New Agreement</h2>
+                    <span id="agr-editor-status-badge" class="badge badge-warning" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Draft</span>
+                  </div>
+                </div>
+
+                <!-- Right: Action Buttons with Clear Hierarchy -->
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-secondary" id="agr-btn-save-draft" onclick="saveAgreement('Draft')" style="padding: 7px 14px; font-size: 13px;">
+                    <i class="fa-regular fa-floppy-disk"></i> <span>Save Draft</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary" id="agr-btn-preview-signing" onclick="previewAgreementSigning()" style="padding: 7px 14px; font-size: 13px;">
+                    <i class="fa-solid fa-file-signature"></i> <span>Preview Signing</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary" id="agr-btn-copy-signing-url" onclick="copyCurrentAgreementSigningUrl()" style="padding: 7px 14px; font-size: 13px;">
+                    <i class="fa-solid fa-link"></i> <span>Copy Link</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary" id="agr-btn-download-pdf" onclick="downloadCurrentAgreementPDF()" style="padding: 7px 14px; font-size: 13px;">
+                    <i class="fa-solid fa-file-pdf"></i> <span>PDF</span>
+                  </button>
+                  <button type="button" class="btn btn-primary" id="agr-btn-save-send" onclick="saveAgreement('Sent')" style="padding: 7px 18px; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px var(--accent-glow);">
+                    <i class="fa-solid fa-paper-plane"></i> <span>Save & Send Agreement</span>
+                  </button>
+                </div>
               </div>
             </div>
 
             <!-- Split Screen Editor Layout -->
             <div class="agreement-editor-split">
-              <!-- Left Column: Form Controls -->
+              <!-- Left Column: Form Controls (3-Step Segmented Layout) -->
               <div class="agreement-form-pane">
-                <form id="form-agreement-editor">
+                <!-- Segmented Tabs Navigation -->
+                <div class="agr-form-tabs">
+                  <button type="button" class="agr-form-tab-btn active" id="btn-tab-general" onclick="switchAgreementFormTab('general')">
+                    <i class="fa-solid fa-user-gear"></i> <span>1. General & Client</span>
+                  </button>
+                  <button type="button" class="agr-form-tab-btn" id="btn-tab-services" onclick="switchAgreementFormTab('services')">
+                    <i class="fa-solid fa-calculator"></i> <span>2. Services & Pricing</span>
+                  </button>
+                  <button type="button" class="agr-form-tab-btn" id="btn-tab-terms" onclick="switchAgreementFormTab('terms')">
+                    <i class="fa-solid fa-file-contract"></i> <span>3. Terms & Variables</span>
+                  </button>
+                </div>
+
+                <form id="form-agreement-editor" onsubmit="event.preventDefault();">
                   <input type="hidden" id="agr-editor-id">
                   <input type="hidden" id="agr-editor-proposal-id">
 
                   <!-- Proposal Linked Banner if created from proposal -->
-                  <div id="agr-editor-proposal-banner" style="display: none; background: hsla(255, 75%, 65%, 0.15); border: 1px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin-bottom: 20px;">
+                  <div id="agr-editor-proposal-banner" style="display: none; background: hsla(255, 75%, 65%, 0.15); border: 1px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin-bottom: 18px;">
                     <div style="display: flex; align-items: center; justify-content: space-between;">
                       <div style="display: flex; align-items: center; gap: 10px; color: var(--accent); font-weight: 600;">
                         <i class="fa-solid fa-circle-check"></i>
@@ -1232,170 +1254,238 @@
                     </div>
                   </div>
 
-                  <!-- 1. Preset & Client Selector -->
-                  <div class="glass-card" style="margin-bottom: 20px;">
-                    <h3 style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px;">
-                      <i class="fa-solid fa-sliders" style="color: var(--accent);"></i> Agreement Setup
-                    </h3>
-
-                    <div class="form-row">
-                      <div class="form-group">
-                        <label class="form-label" for="agr-template-select">Load Template Preset</label>
-                        <select class="form-select" id="agr-template-select">
-                          <option value="">-- Blank Custom Agreement --</option>
-                          <!-- Populated dynamically -->
-                        </select>
-                      </div>
-
-                      <div class="form-group">
-                        <label class="form-label" for="agr-client-select">Select Client *</label>
-                        <select class="form-select" id="agr-client-select" required>
-                          <option value="">-- Choose Existing Client --</option>
-                          <!-- Populated dynamically -->
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- 2. Basic Information -->
-                  <div class="glass-card" style="margin-bottom: 20px;">
-                    <h3 style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px;">
-                      <i class="fa-solid fa-file-lines" style="color: var(--accent);"></i> Agreement Parameters
-                    </h3>
-
-                    <div class="form-row">
-                      <div class="form-group">
-                        <label class="form-label" for="agr-number">Agreement Number *</label>
-                        <input type="text" class="form-input" id="agr-number" required placeholder="AGR-301">
-                      </div>
-
-                      <div class="form-group">
-                        <label class="form-label" for="agr-currency">Currency</label>
-                        <select class="form-select" id="agr-currency">
-                          <option value="AED">AED - UAE Dirham</option>
-                          <option value="USD">USD - US Dollar</option>
-                          <option value="EUR">EUR - Euro</option>
-                          <option value="GBP">GBP - British Pound</option>
-                          <option value="SAR">SAR - Saudi Riyal</option>
-                          <option value="INR">INR - Indian Rupee</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div class="form-group">
-                      <label class="form-label" for="agr-title">Agreement Title / Subject *</label>
-                      <input type="text" class="form-input" id="agr-title" required placeholder="e.g. Master Digital Marketing Service Agreement">
-                    </div>
-
-                    <div class="form-row">
-                      <div class="form-group">
-                        <label class="form-label" for="agr-start-date">Effective Start Date *</label>
-                        <input type="date" class="form-input" id="agr-start-date" required>
-                      </div>
-
-                      <div class="form-group">
-                        <label class="form-label" for="agr-end-date">Completion / End Date *</label>
-                        <input type="date" class="form-input" id="agr-end-date" required>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- 3. Services & Deliverables Editor -->
-                  <div class="glass-card" style="margin-bottom: 20px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); margin-bottom: 16px;">
-                      <h3 style="font-size: 15px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 8px;">
-                        <i class="fa-solid fa-boxes-stacked" style="color: var(--accent);"></i> Services & Scope Items
+                  <!-- TAB PANE 1: GENERAL & CLIENT -->
+                  <div id="agr-form-pane-general" class="agr-form-pane-card">
+                    <div class="glass-card" style="padding: 22px;">
+                      <h3 style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-user-gear" style="color: var(--accent);"></i> Client Information & Agreement Parameters
                       </h3>
-                      <button type="button" class="btn btn-secondary" id="agr-btn-add-service" onclick="addAgreementServiceRow()" style="padding: 6px 12px; font-size: 12px;">
-                        <i class="fa-solid fa-plus"></i> Add Service Line
-                      </button>
-                    </div>
 
-                    <div style="overflow-x: auto;">
-                      <table class="data-table" style="font-size: 13px;">
-                        <thead>
-                          <tr>
-                            <th style="min-width: 180px;">Service / Item</th>
-                            <th>Description</th>
-                            <th style="width: 100px;">Amount</th>
-                            <th style="width: 50px; text-align: center;">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody id="agr-services-tbody">
-                          <!-- Dynamic service lines -->
-                        </tbody>
-                      </table>
+                      <div class="form-row" style="margin-bottom: 16px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                          <label class="form-label" for="agr-client-select">Select Client *</label>
+                          <select class="form-select" id="agr-client-select" required>
+                            <option value="">-- Choose Existing Client --</option>
+                          </select>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                          <label class="form-label" for="agr-template-select">Load Template Preset</label>
+                          <select class="form-select" id="agr-template-select">
+                            <option value="">-- Blank Custom Agreement --</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div class="form-row" style="margin-bottom: 16px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                          <label class="form-label" for="agr-number">Agreement Number *</label>
+                          <input type="text" class="form-input" id="agr-number" required placeholder="AGR-301">
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                          <label class="form-label" for="agr-currency">Billing Currency</label>
+                          <select class="form-select" id="agr-currency">
+                            <option value="AED">AED - UAE Dirham</option>
+                            <option value="USD">USD - US Dollar</option>
+                            <option value="EUR">EUR - Euro</option>
+                            <option value="GBP">GBP - British Pound</option>
+                            <option value="SAR">SAR - Saudi Riyal</option>
+                            <option value="INR">INR - Indian Rupee</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div class="form-group" style="margin-bottom: 16px;">
+                        <label class="form-label" for="agr-title">Agreement Title / Subject *</label>
+                        <input type="text" class="form-input" id="agr-title" required placeholder="e.g. Master Digital Marketing Service Agreement">
+                      </div>
+
+                      <div class="form-row" style="margin-bottom: 20px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                          <label class="form-label" for="agr-start-date">Effective Start Date *</label>
+                          <input type="date" class="form-input" id="agr-start-date" required>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                          <label class="form-label" for="agr-end-date">Completion / Expiration Date *</label>
+                          <input type="date" class="form-input" id="agr-end-date" required>
+                        </div>
+                      </div>
+
+                      <div style="display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid var(--border-light);">
+                        <button type="button" class="btn btn-primary" onclick="switchAgreementFormTab('services')" style="padding: 8px 18px; font-size: 13px;">
+                          <span>Next: Services & Pricing</span> <i class="fa-solid fa-arrow-right" style="margin-left: 6px;"></i>
+                        </button>
+                      </div>
                     </div>
                   </div>
 
-                  <!-- 4. Financial Terms & Payment Schedule -->
-                  <div class="glass-card" style="margin-bottom: 20px;">
-                    <h3 style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px;">
-                      <i class="fa-solid fa-calculator" style="color: var(--accent);"></i> Financial Terms & Payment Split
-                    </h3>
-
-                    <div class="form-row">
-                      <div class="form-group">
-                        <label class="form-label" for="agr-total-amount">Total Contract Value *</label>
-                        <input type="number" step="any" class="form-input" id="agr-total-amount" required value="0.00">
+                  <!-- TAB PANE 2: SERVICES & PRICING -->
+                  <div id="agr-form-pane-services" class="agr-form-pane-card" style="display: none;">
+                    <!-- Services & Scope Table Card -->
+                    <div class="glass-card" style="padding: 22px; margin-bottom: 20px;">
+                      <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border-light); margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+                        <div>
+                          <h3 style="font-size: 15px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 8px; margin: 0 0 4px 0;">
+                            <i class="fa-solid fa-boxes-stacked" style="color: var(--accent);"></i> Services & Scope Items
+                          </h3>
+                          <p style="font-size: 12px; color: var(--text-muted); margin: 0;">Specify deliverables with descriptions and rates.</p>
+                        </div>
+                        <button type="button" class="btn btn-secondary" id="agr-btn-add-service" onclick="addAgreementServiceRow()" style="padding: 6px 14px; font-size: 12px;">
+                          <i class="fa-solid fa-plus"></i> Add Service Line
+                        </button>
                       </div>
 
-                      <div class="form-group">
-                        <label class="form-label" for="agr-advance-amount">Advance Deposit Amount</label>
-                        <input type="number" step="any" class="form-input" id="agr-advance-amount" value="0.00">
+                      <div style="overflow-x: auto; margin-bottom: 14px;">
+                        <table class="data-table agr-services-edit-table" style="width: 100%; font-size: 13px;">
+                          <thead>
+                            <tr>
+                              <th style="min-width: 170px;">Service / Item</th>
+                              <th style="min-width: 220px; white-space: nowrap;">Scope Description</th>
+                              <th style="width: 110px; white-space: nowrap; text-align: right;">Amount</th>
+                              <th style="width: 45px; text-align: center;"></th>
+                            </tr>
+                          </thead>
+                          <tbody id="agr-services-tbody">
+                            <!-- Dynamic service lines -->
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <!-- Financial Terms & Payment Split Card -->
+                    <div class="glass-card" style="padding: 22px;">
+                      <h3 style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-calculator" style="color: var(--accent);"></i> Financial Terms & Payment Split
+                      </h3>
+
+                      <div class="form-row" style="margin-bottom: 12px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                          <label class="form-label" for="agr-total-amount">Total Contract Value *</label>
+                          <input type="number" step="any" class="form-input" id="agr-total-amount" required value="0.00" oninput="recalcAgreementFinancialsFromInputs()">
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                          <label class="form-label" for="agr-advance-amount">Advance Deposit Amount</label>
+                          <input type="number" step="any" class="form-input" id="agr-advance-amount" value="0.00" oninput="recalcAgreementFinancialsFromInputs()">
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                          <label class="form-label" for="agr-balance-amount">Remaining Balance</label>
+                          <input type="number" step="any" class="form-input" id="agr-balance-amount" readonly disabled value="0.00" style="background: rgba(0,0,0,0.25); color: var(--accent); font-weight: 700; cursor: not-allowed;">
+                        </div>
                       </div>
 
-                      <div class="form-group">
-                        <label class="form-label" for="agr-balance-amount">Remaining Balance Amount</label>
-                        <input type="number" step="any" class="form-input" id="agr-balance-amount" readonly value="0.00" style="background: rgba(0,0,0,0.2); color: var(--accent); font-weight: 700;">
+                      <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 20px 0;">
+                        <i class="fa-solid fa-circle-info" style="color: var(--accent); margin-right: 4px;"></i>
+                        The remaining balance is calculated automatically: <em>Total Contract Value − Advance Deposit</em>.
+                      </p>
+
+                      <div style="display: flex; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--border-light);">
+                        <button type="button" class="btn btn-secondary" onclick="switchAgreementFormTab('general')" style="padding: 8px 16px; font-size: 13px;">
+                          <i class="fa-solid fa-arrow-left" style="margin-right: 6px;"></i> Previous: General
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="switchAgreementFormTab('terms')" style="padding: 8px 18px; font-size: 13px;">
+                          <span>Next: Terms & Variables</span> <i class="fa-solid fa-arrow-right" style="margin-left: 6px;"></i>
+                        </button>
                       </div>
                     </div>
                   </div>
 
-                  <!-- 5. Dynamic Variable Assistant -->
-                  <div class="glass-card" style="margin-bottom: 20px;">
-                    <h3 style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
-                      <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent);"></i> Dynamic Variables Quick-Inserter
-                    </h3>
-                    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">Click any variable tag below to insert it into the contract text area. The real-time preview will automatically replace it with live values.</p>
-                    
-                    <div class="variable-chips-container" id="agr-variable-chips">
-                      <button type="button" class="var-chip" data-var="{CLIENT_NAME}"><code>{CLIENT_NAME}</code></button>
-                      <button type="button" class="var-chip" data-var="{COMPANY_NAME}"><code>{COMPANY_NAME}</code></button>
-                      <button type="button" class="var-chip" data-var="{START_DATE}"><code>{START_DATE}</code></button>
-                      <button type="button" class="var-chip" data-var="{END_DATE}"><code>{END_DATE}</code></button>
-                      <button type="button" class="var-chip" data-var="{SERVICES}"><code>{SERVICES}</code></button>
-                      <button type="button" class="var-chip" data-var="{TOTAL_AMOUNT}"><code>{TOTAL_AMOUNT}</code></button>
-                      <button type="button" class="var-chip" data-var="{ADVANCE_AMOUNT}"><code>{ADVANCE_AMOUNT}</code></button>
-                      <button type="button" class="var-chip" data-var="{BALANCE_AMOUNT}"><code>{BALANCE_AMOUNT}</code></button>
-                    </div>
-                  </div>
+                  <!-- TAB PANE 3: TERMS & VARIABLES -->
+                  <div id="agr-form-pane-terms" class="agr-form-pane-card" style="display: none;">
+                    <div class="glass-card" style="padding: 22px;">
+                      <!-- Pinned Dynamic Variables Assistant Bar -->
+                      <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                          <span style="font-size: 12px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 6px;">
+                            <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent);"></i> Dynamic Variables
+                          </span>
+                          <span style="font-size: 11px; color: var(--text-muted);">Click variable chip to insert at cursor</span>
+                        </div>
+                        <div class="variable-chips-container" id="agr-variable-chips">
+                          <button type="button" class="var-chip" data-var="{CLIENT_NAME}"><code>{CLIENT_NAME}</code></button>
+                          <button type="button" class="var-chip" data-var="{COMPANY_NAME}"><code>{COMPANY_NAME}</code></button>
+                          <button type="button" class="var-chip" data-var="{START_DATE}"><code>{START_DATE}</code></button>
+                          <button type="button" class="var-chip" data-var="{END_DATE}"><code>{END_DATE}</code></button>
+                          <button type="button" class="var-chip" data-var="{SERVICES}"><code>{SERVICES}</code></button>
+                          <button type="button" class="var-chip" data-var="{TOTAL_AMOUNT}"><code>{TOTAL_AMOUNT}</code></button>
+                          <button type="button" class="var-chip" data-var="{ADVANCE_AMOUNT}"><code>{ADVANCE_AMOUNT}</code></button>
+                          <button type="button" class="var-chip" data-var="{BALANCE_AMOUNT}"><code>{BALANCE_AMOUNT}</code></button>
+                        </div>
+                      </div>
 
-                  <!-- 6. Contract Clauses & Body Text -->
-                  <div class="glass-card" style="margin-bottom: 20px;">
-                    <h3 style="font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px;">
-                      <i class="fa-solid fa-paragraph" style="color: var(--accent);"></i> Agreement Clauses & Terms Body
-                    </h3>
+                      <!-- Formatting Toolbar -->
+                      <div class="agr-formatting-toolbar">
+                        <button type="button" class="agr-format-btn" onclick="insertEditorFormatting('**', '**')" title="Bold">
+                          <i class="fa-solid fa-bold"></i> <span>Bold</span>
+                        </button>
+                        <button type="button" class="agr-format-btn" onclick="insertEditorFormatting('*', '*')" title="Italic">
+                          <i class="fa-solid fa-italic"></i> <span>Italic</span>
+                        </button>
+                        <button type="button" class="agr-format-btn" onclick="insertEditorFormatting('## ', '')" title="Heading 2">
+                          <i class="fa-solid fa-heading"></i> <span>H2</span>
+                        </button>
+                        <button type="button" class="agr-format-btn" onclick="insertEditorFormatting('### ', '')" title="Heading 3">
+                          <i class="fa-solid fa-heading" style="font-size: 10px;"></i> <span>H3</span>
+                        </button>
+                        <button type="button" class="agr-format-btn" onclick="insertEditorFormatting('- ', '')" title="Bullet List">
+                          <i class="fa-solid fa-list-ul"></i> <span>List</span>
+                        </button>
+                        <button type="button" class="agr-format-btn" onclick="insertEditorFormatting('\n---\n', '')" title="Divider">
+                          <i class="fa-solid fa-minus"></i> <span>Divider</span>
+                        </button>
+                        <div style="flex: 1;"></div>
+                        <span style="font-size: 11px; color: var(--text-muted);">Markdown & HTML Supported</span>
+                      </div>
 
-                    <div class="form-group">
-                      <textarea class="form-textarea" id="agr-content" rows="16" placeholder="Enter terms, scope details, and legal clauses here... You can use HTML formatting or plain text." style="font-family: var(--font-sans); font-size: 13px; line-height: 1.6;"></textarea>
+                      <!-- Formatted Clauses & Terms Editor -->
+                      <div class="form-group" style="margin-bottom: 20px;">
+                        <textarea class="form-textarea agr-content-editor" id="agr-content" rows="18" placeholder="Enter terms, scope details, and legal clauses here... You can write Markdown (# heading, **bold**, - list) or plain text." style="resize: vertical;"></textarea>
+                      </div>
+
+                      <div style="display: flex; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--border-light);">
+                        <button type="button" class="btn btn-secondary" onclick="switchAgreementFormTab('services')" style="padding: 8px 16px; font-size: 13px;">
+                          <i class="fa-solid fa-arrow-left" style="margin-right: 6px;"></i> Previous: Services
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="saveAgreement('Sent')" style="padding: 8px 20px; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px var(--accent-glow);">
+                          <i class="fa-solid fa-paper-plane" style="margin-right: 6px;"></i> Finalize & Send Agreement
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </form>
               </div>
 
-              <!-- Right Column: Real-Time Document Preview Pane -->
+              <!-- Right Column: Real-Time Document Preview Pane with Independent Scroll & Zoom -->
               <div class="agreement-preview-pane">
-                <div class="glass-card" style="padding: 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
-                  <div style="font-weight: 600; font-size: 14px; color: #fff; display: flex; align-items: center; gap: 8px;">
-                    <i class="fa-solid fa-eye" style="color: var(--accent);"></i> Real-Time Document Live Preview
+                <div class="glass-card agr-preview-header">
+                  <div style="font-weight: 600; font-size: 13px; color: #fff; display: flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-eye" style="color: var(--accent);"></i> Real-Time Live Preview
                   </div>
-                  <span class="badge badge-info" style="font-size: 11px;">Live Sync Active</span>
+
+                  <!-- Zoom Controls -->
+                  <div class="agr-zoom-widget">
+                    <button type="button" class="btn btn-icon btn-sm" onclick="zoomAgreementPreview(-0.1)" title="Zoom Out" style="width: 24px; height: 24px; font-size: 10px;">
+                      <i class="fa-solid fa-minus"></i>
+                    </button>
+                    <span id="agr-preview-zoom-level" style="font-size: 11px; font-weight: 600; color: #fff; min-width: 38px; text-align: center;">100%</span>
+                    <button type="button" class="btn btn-icon btn-sm" onclick="zoomAgreementPreview(0.1)" title="Zoom In" style="width: 24px; height: 24px; font-size: 10px;">
+                      <i class="fa-solid fa-plus"></i>
+                    </button>
+                    <div style="width: 1px; height: 12px; background: var(--border-light); margin: 0 2px;"></div>
+                    <button type="button" class="btn btn-icon btn-sm" onclick="resetAgreementPreviewZoom()" title="Reset to 100%" style="width: 24px; height: 24px; font-size: 10px;">
+                      <i class="fa-solid fa-expand"></i>
+                    </button>
+                  </div>
                 </div>
 
-                <!-- Live Document Page Container -->
-                <div class="agreement-document-paper" id="agr-live-preview-document">
-                  <!-- Rendered dynamically -->
+                <!-- Independent Scroll Wrapper -->
+                <div class="agreement-preview-scroll-wrapper">
+                  <div class="agreement-document-paper" id="agr-live-preview-document">
+                    <!-- Rendered dynamically -->
+                  </div>
                 </div>
               </div>
             </div>
@@ -3922,6 +4012,6 @@
 
   <!-- Main JavaScript File -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="app.js?v=1.3.0"></script>
+  <script src="app.js?v=1.4.0"></script>
 </body>
 </html>
