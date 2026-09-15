@@ -9810,7 +9810,7 @@ const mapAgreementToDB = (agr, userId) => ({
   signing_token: agr.signingToken || null,
   signature_data: agr.signatureData || '',
   signer_name: agr.signerName || '',
-  signed_at: agr.signedAt || '',
+  signed_at: agr.clientSignedAt || agr.signedAt || '',
   signed_pdf_url: agr.signedPdfUrl || '',
   invoice_id: agr.invoiceId || null
 });
@@ -9839,6 +9839,7 @@ const mapAgreementFromDB = (row) => ({
   signatureData: row.signature_data || '',
   signerName: row.signer_name || '',
   signedAt: row.signed_at || '',
+  clientSignedAt: row.signed_at || '',
   signedPdfUrl: row.signed_pdf_url || '',
   invoiceId: row.invoice_id || ''
 });
@@ -11381,9 +11382,9 @@ function processAgreementVariables(content, data = {}) {
   
   let result = content;
 
-  // Format currency values
-  const curr = data.currency || state.settings.defaultCurrency || 'AED';
-  const formatVal = (val) => formatCurr(Number(val || 0), curr);
+  // Format currency values with strict LTR isolation and whitespace-nowrap
+  const curr = data.currency || state.settings?.defaultCurrency || 'AED';
+  const formatVal = (val) => `<span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(Number(val || 0), curr)}</span>`;
 
   // Services HTML table builder if {SERVICES} tag is used
   let servicesHtml = '';
@@ -11394,7 +11395,7 @@ function processAgreementVariables(content, data = {}) {
           <tr>
             <th>Service / Scope Item</th>
             <th>Description</th>
-            <th style="text-align: right;">Amount</th>
+            <th class="col-amount" style="text-align: right; white-space: nowrap; min-width: 110px; font-variant-numeric: tabular-nums;">Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -11402,7 +11403,9 @@ function processAgreementVariables(content, data = {}) {
             <tr>
               <td><strong>${escapeHtml(s.name || '')}</strong></td>
               <td>${escapeHtml(s.description || '')}</td>
-              <td style="text-align: right; font-weight: 600;">${formatVal(s.price || 0)}</td>
+              <td class="col-amount" style="text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 110px;">
+                <span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(s.price || 0, curr)}</span>
+              </td>
             </tr>
           `).join('')}
         </tbody>
@@ -11868,7 +11871,34 @@ function renderAgreementLivePreview() {
 
   const curr = agrData.currency;
 
-  previewDoc.innerHTML = `
+    const existingId = document.getElementById('agr-editor-id')?.value;
+    const existingAgr = (state.agreements || []).find(a => a.id === existingId) || {};
+    const isSigned = (existingAgr.status === 'Signed' || existingAgr.status === 'Completed' || !!existingAgr.clientSignedAt || !!existingAgr.signedAt);
+    const clientSignedDate = existingAgr.clientSignedAt ? existingAgr.clientSignedAt.substring(0, 10) : (existingAgr.signedAt ? existingAgr.signedAt.substring(0, 10) : '');
+
+    let clientSigSpaceHtml = '';
+    if (isSigned && existingAgr.signatureData) {
+      if (existingAgr.signatureData.startsWith('data:image')) {
+        clientSigSpaceHtml = `<img src="${existingAgr.signatureData}" class="agr-sig-img" alt="Client Signature">`;
+      } else if (existingAgr.signatureData.startsWith('typed:')) {
+        const val = existingAgr.signatureData.replace('typed:', '');
+        clientSigSpaceHtml = `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 26px; color: #1e1b4b; font-weight: 700;">${escapeHtml(val)}</span>`;
+      } else {
+        clientSigSpaceHtml = `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">${escapeHtml(existingAgr.signerName || agrData.clientName)}</span>`;
+      }
+    } else {
+      clientSigSpaceHtml = `
+        <div style="width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; background: #f9fafb; border-radius: 6px;">
+          <span style="font-size: 11px; color: #9ca3af; font-style: italic;">[ Pending Client Signature ]</span>
+        </div>
+      `;
+    }
+
+    const clientDateHtml = isSigned && clientSignedDate ?
+      `<span>Date: <strong>${escapeHtml(clientSignedDate)}</strong></span>` :
+      `<span style="color: #9ca3af; font-style: italic;">Date: Pending Signature</span>`;
+
+    previewDoc.innerHTML = `
     <div class="agr-doc-header">
       <div class="agr-doc-brand">
         <h2>${escapeHtml(state.settings.companyName || 'Novarae Nexus Agency')}</h2>
@@ -11880,7 +11910,7 @@ function renderAgreementLivePreview() {
         <div class="doc-num">${escapeHtml(agrData.number)}</div>
         <div class="doc-date">Effective: <strong>${agrData.startDate}</strong></div>
         <div class="doc-date">Expiration: <strong>${agrData.endDate}</strong></div>
-        <span class="badge badge-status-draft" style="margin-top: 8px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">DRAFT PREVIEW</span>
+        <span class="badge badge-status-draft" style="margin-top: 8px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">${isSigned ? 'SIGNED AGREEMENT' : 'DRAFT PREVIEW'}</span>
       </div>
     </div>
 
@@ -11908,15 +11938,15 @@ function renderAgreementLivePreview() {
     <div class="agr-financial-box">
       <div class="agr-fin-row">
         <span>Total Contract Amount:</span>
-        <strong style="color: #0f172a;">${formatCurr(totalAmt, curr)}</strong>
+        <strong style="color: #0f172a;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(totalAmt, curr)}</span></strong>
       </div>
       <div class="agr-fin-row">
         <span>Initial Deposit / Advance Required:</span>
-        <span>${formatCurr(advAmt, curr)}</span>
+        <span><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(advAmt, curr)}</span></span>
       </div>
       <div class="agr-fin-row total-row">
         <span>Remaining Milestone Balance:</span>
-        <span style="color: #4f46e5;">${formatCurr(balAmt, curr)}</span>
+        <span style="color: #4f46e5;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(balAmt, curr)}</span></span>
       </div>
     </div>
 
@@ -11934,11 +11964,11 @@ function renderAgreementLivePreview() {
 
       <div class="agr-sig-block">
         <h5>CLIENT ELECTRONIC SIGNATURE</h5>
-        <div class="agr-sig-space" style="justify-content: center; align-items: center; background: #f9fafb; border-radius: 6px;">
-          <span style="font-size: 11px; color: #9ca3af; font-style: italic;">[ Pending Client Signature ]</span>
+        <div class="agr-sig-space">
+          ${clientSigSpaceHtml}
         </div>
-        <div class="agr-sig-name">${escapeHtml(agrData.clientName)}</div>
-        <div class="agr-sig-date">Date: Pending Signature</div>
+        <div class="agr-sig-name">${escapeHtml(existingAgr.signerName || agrData.clientName)}</div>
+        <div class="agr-sig-date">${clientDateHtml}</div>
       </div>
     </div>
   `;
@@ -12003,6 +12033,7 @@ function saveAgreement(statusOverride = null) {
     signatureData: existingAgr.signatureData || '',
     signerName: existingAgr.signerName || '',
     signedAt: existingAgr.signedAt || '',
+    clientSignedAt: existingAgr.clientSignedAt || existingAgr.signedAt || '',
     signedPdfUrl: existingAgr.signedPdfUrl || '',
     invoiceId: existingAgr.invoiceId || ''
   };
@@ -12342,7 +12373,31 @@ function openClientSigningView(tokenOrId) {
       <div class="agr-financial-box">
         <div class="agr-fin-row total-row">
           <span>Total Agreed Value:</span>
-          <span style="color: #4f46e5;">${formatCurr(agr.totalAmount, curr)}</span>
+          <span style="color: #4f46e5;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.totalAmount, curr)}</span></span>
+        </div>
+      </div>
+
+      <div class="agr-signatures-box">
+        <div class="agr-sig-block">
+          <h5>SERVICE PROVIDER AUTHORIZATION</h5>
+          <div class="agr-sig-space">
+            <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">
+              ${escapeHtml(state.settings.companyName || 'Novarae Nexus')}
+            </span>
+          </div>
+          <div class="agr-sig-name">Authorized Representative</div>
+          <div class="agr-sig-date">Date: ${agr.startDate}</div>
+        </div>
+
+        <div class="agr-sig-block">
+          <h5>CLIENT ELECTRONIC SIGNATURE</h5>
+          <div class="agr-sig-space" style="${(agr.signatureData) ? '' : 'justify-content: center; align-items: center; background: #f9fafb; border-radius: 6px;'}">
+            ${(agr.signatureData && agr.signatureData.startsWith('data:image')) ? `<img src="${agr.signatureData}" class="agr-sig-img" alt="Client Signature">` : 
+              (agr.signatureData && agr.signatureData.startsWith('typed:')) ? `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">${escapeHtml(agr.signatureData.replace('typed:', ''))}</span>` :
+              `<span style="font-size: 11px; color: #9ca3af; font-style: italic;">[ Pending Client Signature ]</span>`}
+          </div>
+          <div class="agr-sig-name">${escapeHtml(agr.signerName || agr.clientName)}</div>
+          <div class="agr-sig-date">${(agr.clientSignedAt || agr.signedAt) ? `Date: <strong>${(agr.clientSignedAt || agr.signedAt).substring(0, 10)}</strong>` : `<span style="color: #9ca3af; font-style: italic;">Date: Pending Signature</span>`}</div>
         </div>
       </div>
     `;
@@ -12457,13 +12512,15 @@ async function submitClientSignature() {
     sigDataUrl = `typed:${typedName}`;
   }
 
-  const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 16);
+  const isoStamp = new Date().toISOString();
+  const nowStr = isoStamp.replace('T', ' ').substring(0, 16);
 
   // Update Agreement Record State
   agr.status = 'Signed';
   agr.signatureData = sigDataUrl;
   agr.signerName = signerName;
   agr.signedAt = nowStr;
+  agr.clientSignedAt = isoStamp;
 
   saveState();
   logActivity('agreement', `Agreement ${agr.number} was legally e-signed by ${signerName}`);
@@ -12516,6 +12573,12 @@ async function downloadAgreementPDF(agreementId, returnBlob = false) {
     sigHtml = `<span style="font-size: 11px; color: #9ca3af;">[ Signed Electronically ]</span>`;
   }
 
+  const isSigned = (agr.status === 'Signed' || agr.status === 'Completed' || !!agr.clientSignedAt || !!agr.signedAt);
+  const clientSignedDate = agr.clientSignedAt ? agr.clientSignedAt.substring(0, 10) : (agr.signedAt ? agr.signedAt.substring(0, 10) : '');
+  const clientDateHtml = isSigned && clientSignedDate ?
+    `<span>Date: <strong>${escapeHtml(clientSignedDate)}</strong></span>` :
+    `<span style="color: #9ca3af; font-style: italic;">Date: Pending Signature</span>`;
+
   tempContainer.innerHTML = `
     <div class="agreement-document-paper" style="box-shadow: none; border: 1px solid #e5e7eb; padding: 40px;">
       <div class="agr-doc-header">
@@ -12546,7 +12609,7 @@ async function downloadAgreementPDF(agreementId, returnBlob = false) {
       <div class="agr-financial-box">
         <div class="agr-fin-row total-row">
           <span>Total Amount:</span>
-          <span style="color: #4f46e5;">${formatCurr(agr.totalAmount, curr)}</span>
+          <span style="color: #4f46e5;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.totalAmount, curr)}</span></span>
         </div>
       </div>
 
@@ -12559,6 +12622,7 @@ async function downloadAgreementPDF(agreementId, returnBlob = false) {
             </span>
           </div>
           <div class="agr-sig-name">Authorized Representative</div>
+          <div class="agr-sig-date">Date: ${agr.startDate}</div>
         </div>
 
         <div class="agr-sig-block">
@@ -12567,7 +12631,7 @@ async function downloadAgreementPDF(agreementId, returnBlob = false) {
             ${sigHtml}
           </div>
           <div class="agr-sig-name">${escapeHtml(agr.signerName || agr.clientName)}</div>
-          <div class="agr-sig-date">Signed: ${agr.signedAt || 'Pending'}</div>
+          <div class="agr-sig-date">${clientDateHtml}</div>
         </div>
       </div>
     </div>

@@ -3215,6 +3215,22 @@ pre, code {
   font-size: 12px;
 }
 
+.agr-services-table th.col-amount,
+.agr-services-table td.col-amount {
+  text-align: right !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+  min-width: 120px !important;
+}
+
+.agr-currency-text {
+  display: inline-block !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+  unicode-bidi: isolate !important;
+  direction: ltr !important;
+}
+
 .agr-financial-box {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
