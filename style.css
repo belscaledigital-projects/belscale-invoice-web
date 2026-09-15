@@ -3053,12 +3053,12 @@ pre, code {
 
 /* Real-Time Document Preview Paper Sheet — Color Isolated */
 .agreement-document-paper {
-  background: #ffffff;
-  color: #1f2937;
+  background: #ffffff !important;
+  color: #1f2937 !important;
   border-radius: 8px;
   padding: 40px 36px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.15);
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 13px;
   line-height: 1.6;
   position: relative;
@@ -3069,12 +3069,9 @@ pre, code {
   border: 1px solid rgba(229, 231, 235, 0.8);
 }
 
-/* Force ALL children inside the paper to use light-mode colors — prevents dark-theme inheritance */
-.agreement-document-paper,
-.agreement-document-paper *,
-.agreement-document-paper *::before,
-.agreement-document-paper *::after {
-  color: inherit;
+/* Force children inside the paper to light-mode text colors — prevents dark-theme white text inheritance */
+.agreement-document-paper *:not(.badge):not(.btn) {
+  color: #374151;
 }
 
 .agreement-document-paper h2,
@@ -3082,7 +3079,7 @@ pre, code {
 .agreement-document-paper h4,
 .agreement-document-paper h5,
 .agreement-document-paper strong {
-  color: #111827;
+  color: #111827 !important;
 }
 
 .agreement-document-paper p,
@@ -3090,21 +3087,136 @@ pre, code {
 .agreement-document-paper span,
 .agreement-document-paper td,
 .agreement-document-paper div {
-  color: #374151;
+  color: #374151 !important;
 }
 
 .agreement-document-paper table {
-  background: #ffffff;
+  background: #ffffff !important;
   border-collapse: collapse;
 }
 
 .agreement-document-paper th {
-  background: #f3f4f6;
-  color: #374151;
+  background: #f3f4f6 !important;
+  color: #374151 !important;
 }
 
 .agreement-document-paper hr {
-  border-color: #e5e7eb;
+  border-color: #e5e7eb !important;
+}
+
+/* Dedicated Agreement Printable / PDF Capture Container */
+#agreement-printable-area {
+  display: none;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 794px;
+  min-height: 1123px;
+  background: #ffffff !important;
+  color: #111827 !important;
+  z-index: -9999;
+  opacity: 1;
+  pointer-events: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow: visible;
+}
+
+#agreement-printable-area .agreement-document-paper {
+  max-width: 100% !important;
+  width: 100% !important;
+  box-shadow: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: #ffffff !important;
+  color: #111827 !important;
+  padding: 40px 48px !important;
+  min-height: auto !important;
+}
+
+#agreement-printable-area * {
+  box-sizing: border-box;
+}
+
+#agreement-printable-area h1,
+#agreement-printable-area h2,
+#agreement-printable-area h3,
+#agreement-printable-area h4,
+#agreement-printable-area h5,
+#agreement-printable-area strong {
+  color: #111827 !important;
+}
+
+#agreement-printable-area p,
+#agreement-printable-area li,
+#agreement-printable-area td,
+#agreement-printable-area div,
+#agreement-printable-area span {
+  color: #374151 !important;
+}
+
+#agreement-printable-area .agr-doc-brand h2 {
+  color: #111827 !important;
+}
+
+#agreement-printable-area .agr-doc-brand p,
+#agreement-printable-area .agr-doc-meta .doc-date {
+  color: #6b7280 !important;
+}
+
+#agreement-printable-area .agr-doc-meta .doc-num {
+  color: #4f46e5 !important;
+}
+
+#agreement-printable-area .agr-party-col h4 {
+  color: #6b7280 !important;
+}
+
+#agreement-printable-area .agr-party-col .party-name {
+  color: #111827 !important;
+}
+
+#agreement-printable-area .agr-party-col .party-sub {
+  color: #4b5563 !important;
+}
+
+#agreement-printable-area .agr-services-table th {
+  background: #f3f4f6 !important;
+  color: #374151 !important;
+  border-bottom: 2px solid #e5e7eb !important;
+}
+
+#agreement-printable-area .agr-services-table td {
+  border-bottom: 1px solid #f3f4f6 !important;
+  color: #1f2937 !important;
+}
+
+#agreement-printable-area .agr-financial-box {
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+#agreement-printable-area .agr-fin-row {
+  color: #475569 !important;
+}
+
+#agreement-printable-area .agr-fin-row.total-row {
+  color: #0f172a !important;
+  border-top: 1px solid #cbd5e1 !important;
+}
+
+#agreement-printable-area .agr-sig-block h5 {
+  color: #6b7280 !important;
+}
+
+#agreement-printable-area .agr-sig-space {
+  border-bottom: 1px solid #9ca3af !important;
+}
+
+#agreement-printable-area .agr-sig-name {
+  color: #111827 !important;
 }
 
 .agr-doc-header {

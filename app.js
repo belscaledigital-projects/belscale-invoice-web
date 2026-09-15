@@ -12345,6 +12345,13 @@ function populateClientSigningView(agr) {
     badge.className = `badge badge-status-${(agr.status || 'Draft').toLowerCase()}`;
   }
 
+  const csDownloadBtn = document.getElementById('cs-btn-download-pdf');
+  if (csDownloadBtn) {
+    const isSigned = (agr.status === 'Signed' || agr.status === 'Completed' || !!agr.clientSignedAt || !!agr.signedAt);
+    csDownloadBtn.style.display = isSigned ? 'inline-flex' : 'none';
+    csDownloadBtn.onclick = () => downloadAgreementPDF(agr.id);
+  }
+
   const signerNameInput = document.getElementById('cs-signer-name');
   if (signerNameInput) signerNameInput.value = agr.signerName || agr.clientName || '';
 
@@ -12565,27 +12572,68 @@ async function submitClientSignature() {
 
 // 15. Download / Export Agreement PDF
 async function downloadAgreementPDF(agreementId, returnBlob = false) {
-  const agr = state.agreements.find(a => a.id === agreementId) || window.activeSigningAgreement;
-  if (!agr) return;
+  // 1. Resolve agreement data
+  let agr = (state.agreements || []).find(a => a.id === agreementId) || window.activeSigningAgreement;
 
-  // Create temporary container for PDF rendering
-  const tempContainer = document.createElement('div');
-  tempContainer.style.position = 'absolute';
-  tempContainer.style.left = '-9999px';
-  tempContainer.style.top = '-9999px';
-  tempContainer.style.width = '800px';
+  // Fallback: Check if currently in editor and synthesize from active form inputs
+  if (!agr) {
+    const editorId = document.getElementById('agr-editor-id')?.value;
+    const clientId = document.getElementById('agr-client-id')?.value || document.getElementById('agr-client-select')?.value;
+    const client = (state.clients || []).find(c => c.id === clientId);
+    if (editorId || document.getElementById('agr-title')?.value) {
+      agr = {
+        id: editorId || 'agr_current',
+        number: document.getElementById('agr-number')?.value || 'AGR-301',
+        title: document.getElementById('agr-title')?.value || 'Service Agreement',
+        type: document.getElementById('agr-type')?.value || 'Service Agreement',
+        clientId: client ? client.id : '',
+        clientName: client ? client.name : 'Client Representative',
+        companyName: client ? (client.company || client.name) : 'Client Company',
+        clientEmail: client ? client.email : '',
+        currency: document.getElementById('agr-currency')?.value || state.settings?.defaultCurrency || 'USD',
+        totalAmount: parseFloat(document.getElementById('agr-total-amount')?.value || 0),
+        advanceAmount: parseFloat(document.getElementById('agr-advance-amount')?.value || 0),
+        balanceAmount: parseFloat(document.getElementById('agr-balance-amount')?.value || 0),
+        status: 'Draft',
+        startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().substring(0, 10),
+        endDate: document.getElementById('agr-end-date')?.value || '',
+        content: document.getElementById('agr-content')?.value || '',
+        services: typeof getAgreementServicesFromTable === 'function' ? getAgreementServicesFromTable() : [],
+        templateId: document.getElementById('agr-template-select')?.value || '',
+        signingToken: 'draft-preview',
+        signerName: client ? client.name : 'Client Representative'
+      };
+    }
+  }
 
-  const processedBody = processAgreementVariables(agr.content, agr);
-  const curr = agr.currency || state.settings.defaultCurrency || 'AED';
+  if (!agr) {
+    showToast("Agreement not found for PDF export.", "error");
+    return null;
+  }
+
+  // 2. Target dedicated printable container
+  let printElement = document.getElementById('agreement-printable-area');
+  if (!printElement) {
+    printElement = document.createElement('div');
+    printElement.id = 'agreement-printable-area';
+    printElement.className = 'agreement-printable-container';
+    document.body.appendChild(printElement);
+  }
+
+  // 3. Process dynamic variables and signature markup
+  const processedBody = processAgreementVariables(agr.content || '', agr);
+  const curr = agr.currency || state.settings?.defaultCurrency || 'AED';
 
   let sigHtml = '';
   if (agr.signatureData && agr.signatureData.startsWith('data:image')) {
-    sigHtml = `<img src="${agr.signatureData}" class="agr-sig-img" alt="Client Signature">`;
+    sigHtml = `<img src="${agr.signatureData}" class="agr-sig-img" style="max-height: 55px; max-width: 220px; object-fit: contain; display: block;" alt="Client Signature">`;
   } else if (agr.signatureData && agr.signatureData.startsWith('typed:')) {
     const typedVal = agr.signatureData.replace('typed:', '');
-    sigHtml = `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 28px; color: #1e1b4b; font-weight: 700;">${escapeHtml(typedVal)}</span>`;
+    sigHtml = `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 26px; color: #1e1b4b; font-weight: 700; display: block; line-height: 1;">${escapeHtml(typedVal)}</span>`;
+  } else if (agr.status === 'Signed' || agr.status === 'Completed' || agr.clientSignedAt || agr.signedAt) {
+    sigHtml = `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">${escapeHtml(agr.signerName || agr.clientName || 'Authorized Signer')}</span>`;
   } else {
-    sigHtml = `<span style="font-size: 11px; color: #9ca3af;">[ Signed Electronically ]</span>`;
+    sigHtml = `<span style="font-size: 11px; color: #9ca3af; font-style: italic;">[ Pending Client Signature ]</span>`;
   }
 
   const isSigned = (agr.status === 'Signed' || agr.status === 'Completed' || !!agr.clientSignedAt || !!agr.signedAt);
@@ -12594,87 +12642,182 @@ async function downloadAgreementPDF(agreementId, returnBlob = false) {
     `<span>Date: <strong>${escapeHtml(clientSignedDate)}</strong></span>` :
     `<span style="color: #9ca3af; font-style: italic;">Date: Pending Signature</span>`;
 
-  tempContainer.innerHTML = `
-    <div class="agreement-document-paper" style="box-shadow: none; border: 1px solid #e5e7eb; padding: 40px;">
-      <div class="agr-doc-header">
+  // 4. Render high-fidelity light-mode document layout
+  printElement.innerHTML = `
+    <div class="agreement-document-paper" style="background: #ffffff !important; color: #111827 !important; box-shadow: none !important; border: none !important; padding: 40px 48px !important; max-width: 100% !important; width: 100% !important; min-height: auto !important;">
+      <div class="agr-doc-header" style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 20px; border-bottom: 2px solid #e5e7eb; margin-bottom: 24px;">
         <div class="agr-doc-brand">
-          <h2 style="color: #111827; margin: 0;">${escapeHtml(state.settings.companyName || 'Novarae Nexus Agency')}</h2>
-          <p style="color: #6b7280; font-size: 12px; margin: 4px 0 0 0;">${escapeHtml(state.settings.companyEmail || '')}</p>
+          <h2 style="font-size: 22px; font-weight: 700; color: #111827; margin: 0 0 4px 0;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus Agency')}</h2>
+          <p style="font-size: 12px; color: #6b7280; margin: 0;">${escapeHtml(state.settings?.companyEmail || 'billing@novaraenexus.com')}${state.settings?.companyPhone ? ` | ${escapeHtml(state.settings.companyPhone)}` : ''}</p>
+          ${state.settings?.companyAddress ? `<p style="font-size: 11px; color: #9ca3af; margin: 4px 0 0 0; white-space: pre-line;">${escapeHtml(state.settings.companyAddress)}</p>` : ''}
         </div>
         <div class="agr-doc-meta" style="text-align: right;">
-          <div style="font-size: 18px; font-weight: 700; color: #4f46e5;">${escapeHtml(agr.number)}</div>
-          <div style="font-size: 11px; color: #6b7280;">Date: ${agr.startDate}</div>
+          <div class="doc-num" style="font-size: 18px; font-weight: 700; color: #4f46e5; margin-bottom: 4px;">${escapeHtml(agr.number || 'AGR')}</div>
+          <div class="doc-date" style="font-size: 12px; color: #6b7280;">Effective: <strong>${escapeHtml(agr.startDate || new Date().toISOString().substring(0, 10))}</strong></div>
+          ${agr.endDate ? `<div class="doc-date" style="font-size: 11px; color: #6b7280;">Expiration: <strong>${escapeHtml(agr.endDate)}</strong></div>` : ''}
+          <div style="margin-top: 6px;">
+            <span style="display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; ${isSigned ? 'background: #dcfce7; color: #166534; border: 1px solid #bbf7d0;' : 'background: #fef3c7; color: #92400e; border: 1px solid #fde68a;'}">
+              ${isSigned ? 'SIGNED AGREEMENT' : 'DRAFT AGREEMENT'}
+            </span>
+          </div>
         </div>
       </div>
 
-      <div class="agr-doc-parties">
-        <div class="agr-party-col">
-          <h4>CLIENT RECIPIENT</h4>
-          <div class="party-name">${escapeHtml(agr.clientName)}</div>
-          <div class="party-sub">${escapeHtml(agr.companyName)}</div>
+      <div class="agr-doc-parties" style="display: flex; gap: 24px; background: #f9fafb; border: 1px solid #f3f4f6; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
+        <div class="agr-party-col" style="flex: 1;">
+          <h4 style="font-size: 11px; text-transform: uppercase; color: #6b7280; letter-spacing: 0.5px; font-weight: 700; margin: 0 0 6px 0;">SERVICE PROVIDER</h4>
+          <div class="party-name" style="font-size: 14px; font-weight: 700; color: #111827;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus Agency')}</div>
+          <div class="party-sub" style="font-size: 12px; color: #4b5563;">${escapeHtml(state.settings?.companyEmail || '')}</div>
+        </div>
+        <div class="agr-party-col" style="flex: 1;">
+          <h4 style="font-size: 11px; text-transform: uppercase; color: #6b7280; letter-spacing: 0.5px; font-weight: 700; margin: 0 0 6px 0;">CLIENT RECIPIENT</h4>
+          <div class="party-name" style="font-size: 14px; font-weight: 700; color: #111827;">${escapeHtml(agr.clientName || 'Client')}</div>
+          <div class="party-sub" style="font-size: 12px; color: #4b5563;">${escapeHtml(agr.companyName || '')}${agr.clientEmail ? ` (${escapeHtml(agr.clientEmail)})` : ''}</div>
         </div>
       </div>
 
-      <h3 style="font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 16px;">${escapeHtml(agr.title)}</h3>
+      <div style="font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 18px; border-bottom: 1px solid #f3f4f6; padding-bottom: 8px;">
+        ${escapeHtml(agr.title || 'Agreement')}
+      </div>
 
-      <div class="agr-doc-body">
+      <div class="agr-doc-body" style="color: #374151; font-size: 13px; line-height: 1.7; margin-bottom: 28px;">
         ${processedBody}
       </div>
 
-      <div class="agr-financial-box">
-        <div class="agr-fin-row total-row">
-          <span>Total Amount:</span>
-          <span style="color: #4f46e5;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.totalAmount, curr)}</span></span>
+      <div class="agr-financial-box" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 20px; margin-top: 20px; margin-bottom: 28px;">
+        <div class="agr-fin-row" style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #475569;">
+          <span>Total Contract Amount:</span>
+          <strong style="color: #0f172a;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.totalAmount || 0, curr)}</span></strong>
+        </div>
+        <div class="agr-fin-row" style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #475569;">
+          <span>Initial Deposit / Advance Required:</span>
+          <span><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.advanceAmount || 0, curr)}</span></span>
+        </div>
+        <div class="agr-fin-row total-row" style="display: flex; justify-content: space-between; border-top: 1px solid #cbd5e1; margin-top: 8px; padding-top: 10px; font-size: 16px; font-weight: 700; color: #0f172a;">
+          <span>Remaining Milestone Balance:</span>
+          <span style="color: #4f46e5;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.balanceAmount || 0, curr)}</span></span>
         </div>
       </div>
 
-      <div class="agr-signatures-box">
-        <div class="agr-sig-block">
-          <h5>SERVICE PROVIDER AUTHORIZATION</h5>
-          <div class="agr-sig-space">
-            <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">
-              ${escapeHtml(state.settings.companyName || 'Novarae Nexus')}
+      <div class="agr-signatures-box" style="display: flex; gap: 32px; margin-top: 36px; padding-top: 24px; border-top: 2px dashed #e5e7eb;">
+        <div class="agr-sig-block" style="flex: 1;">
+          <h5 style="font-size: 11px; text-transform: uppercase; color: #6b7280; font-weight: 700; margin: 0 0 12px 0;">SERVICE PROVIDER AUTHORIZATION</h5>
+          <div class="agr-sig-space" style="height: 65px; border-bottom: 1px solid #9ca3af; display: flex; align-items: flex-end; padding-bottom: 6px; margin-bottom: 6px;">
+            <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 26px; color: #1e1b4b; font-weight: 700; line-height: 1;">
+              ${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}
             </span>
           </div>
-          <div class="agr-sig-name">Authorized Representative</div>
-          <div class="agr-sig-date">Date: ${agr.startDate}</div>
+          <div class="agr-sig-name" style="font-size: 12px; font-weight: 600; color: #111827;">Authorized Representative</div>
+          <div class="agr-sig-date" style="font-size: 11px; color: #6b7280; margin-top: 2px;">Date: ${escapeHtml(agr.startDate || new Date().toISOString().substring(0, 10))}</div>
         </div>
 
-        <div class="agr-sig-block">
-          <h5>CLIENT ELECTRONIC SIGNATURE</h5>
-          <div class="agr-sig-space">
+        <div class="agr-sig-block" style="flex: 1;">
+          <h5 style="font-size: 11px; text-transform: uppercase; color: #6b7280; font-weight: 700; margin: 0 0 12px 0;">CLIENT ELECTRONIC SIGNATURE</h5>
+          <div class="agr-sig-space" style="height: 65px; border-bottom: 1px solid #9ca3af; display: flex; align-items: flex-end; padding-bottom: 6px; margin-bottom: 6px;">
             ${sigHtml}
           </div>
-          <div class="agr-sig-name">${escapeHtml(agr.signerName || agr.clientName)}</div>
-          <div class="agr-sig-date">${clientDateHtml}</div>
+          <div class="agr-sig-name" style="font-size: 12px; font-weight: 600; color: #111827;">${escapeHtml(agr.signerName || agr.clientName || 'Client Representative')}</div>
+          <div class="agr-sig-date" style="font-size: 11px; color: #6b7280; margin-top: 2px;">${clientDateHtml}</div>
         </div>
       </div>
     </div>
   `;
 
-  document.body.appendChild(tempContainer);
+  // 5. Position dedicated container properly for canvas capture
+  printElement.style.display = 'block';
+  printElement.style.position = 'fixed';
+  printElement.style.left = '0';
+  printElement.style.top = '0';
+  printElement.style.width = '794px';
+  printElement.style.zIndex = '-9999';
+  printElement.style.opacity = '1';
+  printElement.style.visibility = 'visible';
+  printElement.style.background = '#ffffff';
+  printElement.style.color = '#111827';
+  printElement.style.transform = 'none';
+  printElement.style.zoom = '1';
 
+  // 6. Preload & verify fonts and images
+  if (document.fonts && document.fonts.ready) {
+    try {
+      await document.fonts.ready;
+    } catch (e) {
+      console.warn("PDF fonts ready check error:", e);
+    }
+  }
+
+  const imgs = Array.from(printElement.querySelectorAll('img'));
+  if (imgs.length > 0) {
+    await Promise.all(imgs.map(img => {
+      if (img.complete && img.naturalHeight > 0) return Promise.resolve();
+      return new Promise(resolve => {
+        img.onload = resolve;
+        img.onerror = resolve;
+        setTimeout(resolve, 800);
+      });
+    }));
+  }
+
+  // Double-frame delay to ensure layout reflow and font painting
+  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 150)));
+
+  // 7. Setup html2pdf configuration
   const opt = {
-    margin: 10,
-    filename: `${agr.number}_Signed_Agreement.pdf`,
+    margin: [10, 12, 10, 12],
+    filename: `${agr.number || 'AGR'}_Signed_Agreement.pdf`,
     image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2, useCORS: true },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    html2canvas: {
+      scale: 2,
+      useCORS: true,
+      logging: false,
+      backgroundColor: '#ffffff',
+      scrollX: 0,
+      scrollY: 0,
+      windowWidth: 794
+    },
+    jsPDF: {
+      unit: 'mm',
+      format: 'a4',
+      orientation: 'portrait'
+    },
+    pagebreak: {
+      mode: ['css', 'legacy'],
+      avoid: [
+        '.agr-doc-header',
+        '.agr-doc-parties',
+        '.agr-financial-box',
+        '.agr-signatures-box',
+        '.agr-sig-block',
+        'tr',
+        'tbody tr'
+      ]
+    }
   };
 
-  if (window.html2pdf) {
-    if (returnBlob) {
-      const pdfBlob = await window.html2pdf().set(opt).from(tempContainer).output('blob');
-      document.body.removeChild(tempContainer);
-      return pdfBlob;
-    } else {
-      await window.html2pdf().set(opt).from(tempContainer).save();
-      document.body.removeChild(tempContainer);
-      showToast(`Downloaded ${agr.number} PDF.`);
+  try {
+    if (!window.html2pdf) {
+      showToast("PDF generator loading, please wait...", "warning");
+      window.print();
+      return null;
     }
-  } else {
-    window.print();
-    document.body.removeChild(tempContainer);
+
+    showToast(`Generating ${agr.number} PDF...`, "info");
+    const pdfBlob = await window.html2pdf().set(opt).from(printElement).output('blob');
+
+    if (returnBlob) {
+      return pdfBlob;
+    }
+
+    await saveFileWithDialog(pdfBlob, opt.filename);
+    showToast(`Agreement ${agr.number} PDF downloaded successfully!`, "success");
+    return pdfBlob;
+  } catch (err) {
+    console.error("PDF generation failed:", err);
+    showToast(`Failed to generate PDF: ${err.message || 'Unknown error'}`, "error");
+    return null;
+  } finally {
+    printElement.style.display = 'none';
+    printElement.innerHTML = '';
   }
 }
 
@@ -12845,8 +12988,7 @@ function initAgreementsEvents() {
   if (downloadPdfBtn) {
     downloadPdfBtn.onclick = () => {
       const id = document.getElementById('agr-editor-id')?.value;
-      if (id) downloadAgreementPDF(id);
-      else showToast("Please save agreement first to download PDF.", "info");
+      downloadAgreementPDF(id || 'agr_draft_preview');
     };
   }
 
@@ -13063,8 +13205,7 @@ function copyCurrentAgreementSigningUrl() {
 
 function downloadCurrentAgreementPDF() {
   const id = document.getElementById('agr-editor-id')?.value;
-  if (id) downloadAgreementPDF(id);
-  else showToast("Please save agreement first to download PDF.", "info");
+  downloadAgreementPDF(id || 'agr_draft_preview');
 }
 
 function filterAgreementsByStatus(status, el) {
