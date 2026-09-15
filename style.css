@@ -3104,6 +3104,17 @@ pre, code {
   border-color: #e5e7eb !important;
 }
 
+/* Sandbox for Headless Universal PDF Generation */
+#pdf-render-sandbox {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  box-sizing: border-box !important;
+}
+
+#pdf-render-sandbox * {
+  box-sizing: border-box !important;
+}
+
 /* Dedicated Agreement Printable / PDF Capture Container */
 #agreement-printable-area {
   display: none;
