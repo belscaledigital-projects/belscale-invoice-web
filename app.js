@@ -11460,14 +11460,28 @@ function renderAgreements() {
   renderAgreementTemplatesGrid();
 }
 
+// Helpers for agreement currency & number formatting with strict LTR isolation
+function formatAgreementCurrencyDisplay(amount, currency = 'AED') {
+  const num = Number(amount || 0);
+  const formatted = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const currCode = (currency || state.settings?.defaultCurrency || 'AED').toUpperCase();
+  const sign = num < 0 ? '-' : '';
+  return `${sign}${currCode} ${formatted}`;
+}
+
+function formatAgreementAmountNumber(amount) {
+  const num = Number(amount || 0);
+  return Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
 // 3. Render Agreement History Table
 function renderAgreementsHistory() {
   const tbody = document.getElementById('agreements-list-body');
   if (!tbody) return;
 
-  const search = (document.getElementById('agreement-search')?.value || '').toLowerCase();
+  const search = (document.getElementById('agreement-search')?.value || '').toLowerCase().trim();
   
-  let filtered = state.agreements.filter(a => {
+  let filtered = (state.agreements || []).filter(a => {
     // Status filter
     if (activeAgreementStatusFilter !== 'all' && (a.status || 'Draft').toLowerCase() !== activeAgreementStatusFilter) {
       return false;
@@ -11483,57 +11497,109 @@ function renderAgreementsHistory() {
   });
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">No agreements found. Click "Create Agreement" to generate one.</td></tr>`;
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" style="text-align: center; padding: 48px 20px; color: var(--text-muted);">
+          <div style="font-size: 28px; margin-bottom: 10px; opacity: 0.4;">
+            <i class="fa-solid fa-folder-open"></i>
+          </div>
+          <div style="font-size: 14px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px;">No agreements found</div>
+          <div style="font-size: 12px; color: var(--text-muted);">Try adjusting your filter or search, or click "Create Agreement" to start a new contract.</div>
+        </td>
+      </tr>
+    `;
     return;
   }
 
   tbody.innerHTML = filtered.map(a => {
-    const statusClass = `badge-status-${(a.status || 'Draft').toLowerCase()}`;
+    const statusKey = (a.status || 'Draft').toLowerCase();
     const curr = a.currency || state.settings.defaultCurrency || 'AED';
 
     return `
       <tr>
-        <td>
-          <span style="font-weight: 700; color: var(--accent); font-family: monospace;">${escapeHtml(a.number)}</span>
-          ${a.proposalId ? `<span style="font-size: 10px; display: block; color: var(--text-muted);"><i class="fa-solid fa-link"></i> Proposal</span>` : ''}
+        <!-- 1. Agreement # (12%) -->
+        <td style="vertical-align: middle;">
+          <span style="font-weight: 700; color: var(--accent); font-family: 'Fira Code', monospace; font-size: 13px; letter-spacing: 0.5px;">#${escapeHtml(a.number)}</span>
+          ${a.proposalId ? `<span style="font-size: 10px; display: block; color: var(--text-muted); margin-top: 2px;"><i class="fa-solid fa-link" style="font-size: 9px;"></i> Proposal</span>` : ''}
         </td>
-        <td>
-          <div style="font-weight: 600; color: #fff;">${escapeHtml(a.title)}</div>
-          <div style="font-size: 12px; color: var(--text-muted);"><i class="fa-solid fa-user-tag"></i> ${escapeHtml(a.clientName || 'Unassigned')} ${a.companyName ? '(' + escapeHtml(a.companyName) + ')' : ''}</div>
+
+        <!-- 2. Title & Client (28%) -->
+        <td style="vertical-align: middle; max-width: 0; overflow: hidden;">
+          <div style="font-weight: 600; color: #fff; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(a.title)}">
+            ${escapeHtml(a.title)}
+          </div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            <i class="fa-solid fa-user-tag" style="margin-right: 4px; font-size: 10px; color: var(--text-secondary);"></i>
+            ${escapeHtml(a.clientName || 'Unassigned')}
+            ${a.companyName ? `<span style="color: var(--text-secondary);">(${escapeHtml(a.companyName)})</span>` : ''}
+          </div>
         </td>
-        <td>
-          <div style="font-weight: 700; color: #fff;">${formatCurr(a.totalAmount || 0, curr)}</div>
-          <div style="font-size: 11px; color: var(--text-muted);">Adv: ${formatCurr(a.advanceAmount || 0, curr)} | Bal: <strong style="color: var(--accent);">${formatCurr(a.balanceAmount || 0, curr)}</strong></div>
+
+        <!-- 3. Financials (22%) - Isolated LTR currency display -->
+        <td style="vertical-align: middle;">
+          <div style="font-weight: 700; color: #fff; font-size: 13.5px; line-height: 1.2;">
+            <span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap; font-family: 'Outfit', sans-serif;">
+              ${formatAgreementCurrencyDisplay(a.totalAmount || 0, curr)}
+            </span>
+          </div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;">
+            <span>Adv: <strong dir="ltr" style="unicode-bidi: isolate; color: var(--text-secondary); font-weight: 600;">${formatAgreementAmountNumber(a.advanceAmount || 0)}</strong></span>
+            <span style="color: var(--border-light);">|</span>
+            <span>Bal: <strong dir="ltr" style="unicode-bidi: isolate; color: var(--accent); font-weight: 600;">${formatAgreementAmountNumber(a.balanceAmount || 0)}</strong></span>
+          </div>
         </td>
-        <td>
-          <span class="badge ${statusClass}">${escapeHtml(a.status || 'Draft')}</span>
+
+        <!-- 4. Status (10%) - Single-line rounded badge -->
+        <td style="vertical-align: middle; text-align: center;">
+          <span class="badge badge-status badge-status-${statusKey}">
+            ${escapeHtml(a.status || 'Draft')}
+          </span>
         </td>
-        <td>
-          <div style="font-size: 12px; color: var(--text-secondary);">${a.startDate || '--'} to ${a.endDate || '--'}</div>
-          ${a.signedAt ? `<div style="font-size: 10px; color: var(--success);"><i class="fa-solid fa-check-double"></i> Signed ${a.signedAt}</div>` : ''}
+
+        <!-- 5. Dates (16%) - Stacked format -->
+        <td style="vertical-align: middle;">
+          <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.4;">
+            <div><span style="color: var(--text-muted); font-size: 11px;">Start:</span> ${escapeHtml(a.startDate || '--')}</div>
+            <div><span style="color: var(--text-muted); font-size: 11px;">End:</span> ${escapeHtml(a.endDate || '--')}</div>
+          </div>
+          ${a.signedAt ? `<div style="font-size: 10px; color: var(--success); margin-top: 3px; display: flex; align-items: center; gap: 4px;"><i class="fa-solid fa-check-double"></i> Signed ${escapeHtml(a.signedAt)}</div>` : ''}
         </td>
-        <td style="text-align: right;">
-          <div style="display: flex; gap: 6px; justify-content: flex-end;">
-            <button class="btn btn-icon" onclick="openAgreementEditor('${a.id}')" title="Edit / View Agreement">
+
+        <!-- 6. Actions (12%) - Primary action icons + compact dropdown -->
+        <td style="vertical-align: middle; text-align: right;">
+          <div style="display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end;">
+            <button type="button" class="btn btn-icon btn-sm" onclick="openAgreementEditor('${a.id}')" title="Edit / View Agreement" style="width: 32px; height: 32px;">
               <i class="fa-solid fa-pen-to-square"></i>
             </button>
-            <button class="btn btn-icon" onclick="openClientSigningView('${a.id}')" title="Open E-Signing Portal">
-              <i class="fa-solid fa-signature" style="color: var(--accent);"></i>
-            </button>
-            <button class="btn btn-icon" onclick="copyAgreementSigningLink('${a.id}')" title="Copy Client Signing Link">
+            <button type="button" class="btn btn-icon btn-sm" onclick="copyAgreementSigningLink('${a.id}')" title="Copy Client Signing Link" style="width: 32px; height: 32px;">
               <i class="fa-solid fa-link"></i>
             </button>
-            <button class="btn btn-icon" onclick="downloadAgreementPDF('${a.id}')" title="Download PDF Document">
-              <i class="fa-solid fa-file-pdf"></i>
-            </button>
-            ${(a.status === 'Signed' || a.status === 'Completed') ? `
-              <button class="btn btn-icon" onclick="createInvoiceFromAgreement('${a.id}')" title="Create Invoice from Agreement" style="color: var(--success);">
-                <i class="fa-solid fa-file-invoice-dollar"></i>
+            
+            <div class="agr-actions-dropdown" style="position: relative; display: inline-block;">
+              <button type="button" class="btn btn-icon btn-sm" onclick="toggleAgreementActionsDropdown(event, '${a.id}')" title="More Actions" style="width: 32px; height: 32px;">
+                <i class="fa-solid fa-ellipsis-vertical"></i>
               </button>
-            ` : ''}
-            <button class="btn btn-icon btn-danger-outline" onclick="deleteAgreement('${a.id}')" title="Delete Agreement" style="padding: 6px;">
-              <i class="fa-solid fa-trash"></i>
-            </button>
+              <div class="agr-actions-dropdown-menu" id="agr-dropdown-${a.id}">
+                <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); openClientSigningView('${a.id}')">
+                  <i class="fa-solid fa-eye"></i> <span>Preview Client View</span>
+                </button>
+                <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); downloadAgreementPDF('${a.id}')">
+                  <i class="fa-solid fa-file-pdf"></i> <span>Download PDF</span>
+                </button>
+                <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); duplicateAgreement('${a.id}')">
+                  <i class="fa-solid fa-copy"></i> <span>Duplicate Agreement</span>
+                </button>
+                ${(a.status === 'Signed' || a.status === 'Completed') ? `
+                  <button type="button" class="agr-dropdown-item" onclick="closeAllAgreementDropdowns(); createInvoiceFromAgreement('${a.id}')" style="color: var(--success);">
+                    <i class="fa-solid fa-file-invoice-dollar" style="color: var(--success);"></i> <span>Create Invoice</span>
+                  </button>
+                ` : ''}
+                <div class="agr-dropdown-divider"></div>
+                <button type="button" class="agr-dropdown-item danger" onclick="closeAllAgreementDropdowns(); deleteAgreement('${a.id}')">
+                  <i class="fa-solid fa-trash"></i> <span>Delete Agreement</span>
+                </button>
+              </div>
+            </div>
           </div>
         </td>
       </tr>
@@ -11997,6 +12063,67 @@ function deleteAgreement(id) {
     renderAgreementsHistory();
     showToast(`Agreement ${agr.number} deleted.`);
   }
+}
+
+// 9b. Duplicate Agreement
+function duplicateAgreement(id) {
+  const orig = (state.agreements || []).find(a => a.id === id);
+  if (!orig) {
+    showToast("Agreement not found for duplication.", "error");
+    return;
+  }
+
+  const prefix = 'AGR-';
+  const nextNum = state.settings.nextAgreementNumber || (Math.floor(100 + Math.random() * 900));
+  const num = `${prefix}${nextNum}`;
+
+  const clone = JSON.parse(JSON.stringify(orig));
+  clone.id = makeId('agr');
+  clone.number = num;
+  clone.title = `${orig.title || 'Agreement'} (Copy)`;
+  clone.status = 'Draft';
+  clone.startDate = new Date().toISOString().split('T')[0];
+  clone.signingToken = `token-${clone.id}`;
+  clone.signatureData = '';
+  clone.signerName = '';
+  clone.signedAt = '';
+  clone.signedPdfUrl = '';
+  clone.invoiceId = '';
+
+  state.settings.nextAgreementNumber = nextNum + 1;
+  state.agreements.unshift(clone);
+  saveState();
+
+  logActivity('agreement', `Duplicated agreement ${orig.number} into new draft ${num}`);
+  showToast(`Agreement duplicated as draft ${num}.`, "success");
+  renderAgreementsHistory();
+}
+
+// 9c. Agreement Dropdown Menu Controllers
+function toggleAgreementActionsDropdown(event, agrId) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById(`agr-dropdown-${agrId}`);
+  if (!menu) return;
+
+  const wasOpen = menu.classList.contains('show');
+  closeAllAgreementDropdowns();
+  
+  if (!wasOpen) {
+    if (event && event.currentTarget) {
+      const btnRect = event.currentTarget.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - btnRect.bottom;
+      if (spaceBelow < 220) {
+        menu.classList.add('drop-up');
+      } else {
+        menu.classList.remove('drop-up');
+      }
+    }
+    menu.classList.add('show');
+  }
+}
+
+function closeAllAgreementDropdowns() {
+  document.querySelectorAll('.agr-actions-dropdown-menu.show').forEach(el => el.classList.remove('show'));
 }
 
 // 10. Create Agreement directly from Accepted Proposal
@@ -12895,6 +13022,16 @@ window.insertEditorFormatting = insertEditorFormatting;
 window.recalcAgreementFinancialsFromInputs = recalcAgreementFinancialsFromInputs;
 window.initAgreementsEvents = initAgreementsEvents;
 window.checkUrlForSigningToken = checkUrlForSigningToken;
+window.duplicateAgreement = duplicateAgreement;
+window.toggleAgreementActionsDropdown = toggleAgreementActionsDropdown;
+window.closeAllAgreementDropdowns = closeAllAgreementDropdowns;
+
+// Close dropdown menus when clicking outside
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.agr-actions-dropdown')) {
+    closeAllAgreementDropdowns();
+  }
+});
 
 // Register initialization hook
 document.addEventListener('DOMContentLoaded', () => {

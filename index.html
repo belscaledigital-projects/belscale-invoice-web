@@ -1145,42 +1145,52 @@
 
           <!-- 1. AGREEMENT HISTORY PANEL -->
           <div id="agreements-history-panel">
-            <div class="filter-bar">
-              <ul class="filter-tabs" id="agreement-status-filters">
-                <li class="filter-tab active" data-filter="all" onclick="filterAgreementsByStatus('all', this)">All</li>
-                <li class="filter-tab" data-filter="draft" onclick="filterAgreementsByStatus('draft', this)">Draft</li>
-                <li class="filter-tab" data-filter="sent" onclick="filterAgreementsByStatus('sent', this)">Sent</li>
-                <li class="filter-tab" data-filter="viewed" onclick="filterAgreementsByStatus('viewed', this)">Viewed</li>
-                <li class="filter-tab" data-filter="signed" onclick="filterAgreementsByStatus('signed', this)">Signed</li>
-                <li class="filter-tab" data-filter="completed" onclick="filterAgreementsByStatus('completed', this)">Completed</li>
-                <li class="filter-tab" data-filter="declined" onclick="filterAgreementsByStatus('declined', this)">Declined</li>
-                <li class="filter-tab" data-filter="expired" onclick="filterAgreementsByStatus('expired', this)">Expired</li>
-              </ul>
+            <div class="filter-bar agr-history-filter-bar">
+              <div class="agr-filter-tabs-scroll-wrap">
+                <ul class="filter-tabs" id="agreement-status-filters">
+                  <li class="filter-tab active" data-filter="all" onclick="filterAgreementsByStatus('all', this)">All</li>
+                  <li class="filter-tab" data-filter="draft" onclick="filterAgreementsByStatus('draft', this)">Draft</li>
+                  <li class="filter-tab" data-filter="sent" onclick="filterAgreementsByStatus('sent', this)">Sent</li>
+                  <li class="filter-tab" data-filter="viewed" onclick="filterAgreementsByStatus('viewed', this)">Viewed</li>
+                  <li class="filter-tab" data-filter="signed" onclick="filterAgreementsByStatus('signed', this)">Signed</li>
+                  <li class="filter-tab" data-filter="completed" onclick="filterAgreementsByStatus('completed', this)">Completed</li>
+                  <li class="filter-tab" data-filter="declined" onclick="filterAgreementsByStatus('declined', this)">Declined</li>
+                  <li class="filter-tab" data-filter="expired" onclick="filterAgreementsByStatus('expired', this)">Expired</li>
+                </ul>
+              </div>
               
-              <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-                <div class="search-input-wrapper">
-                  <i class="fa-solid fa-magnifying-glass"></i>
-                  <input type="text" class="form-input" id="agreement-search" placeholder="Search agreements by number, client, title...">
-                </div>
+              <div class="search-input-wrapper agr-search-wrapper">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" class="form-input" id="agreement-search" placeholder="Search agreements by number, client, title...">
               </div>
             </div>
 
-            <div class="table-container glass-card">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Agreement #</th>
-                    <th>Title & Client</th>
-                    <th>Financials (Total / Adv / Bal)</th>
-                    <th>Status</th>
-                    <th>Start / End Date</th>
-                    <th style="text-align: right;">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="agreements-list-body">
-                  <!-- Populated dynamically -->
-                </tbody>
-              </table>
+            <div class="table-container glass-card agr-history-table-container">
+              <div style="overflow-x: auto; border-radius: 16px;">
+                <table class="custom-table agr-history-table">
+                  <colgroup>
+                    <col style="width: 12%;">
+                    <col style="width: 28%;">
+                    <col style="width: 22%;">
+                    <col style="width: 10%;">
+                    <col style="width: 16%;">
+                    <col style="width: 12%;">
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th style="width: 12%;">Agreement #</th>
+                      <th style="width: 28%;">Title & Client</th>
+                      <th style="width: 22%;">Financials</th>
+                      <th style="width: 10%; text-align: center;">Status</th>
+                      <th style="width: 16%;">Dates</th>
+                      <th style="width: 12%; text-align: right;">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="agreements-list-body">
+                    <!-- Populated dynamically -->
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
 
@@ -4012,6 +4022,6 @@
 
   <!-- Main JavaScript File -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="app.js?v=1.5.0"></script>
+  <script src="app.js?v=1.6.0"></script>
 </body>
 </html>
