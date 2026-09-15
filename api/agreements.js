@@ -116,35 +116,42 @@ module.exports = async (req, res) => {
     }
     const {
       id,
+      client_signature_data,
       client_signature,
+      signature_data,
       client_signed_name,
+      signer_name,
       client_signed_at,
+      signed_at,
       status
     } = body || {};
 
-    if (!id || String(id).trim() === '') {
+    const cleanId = id ? String(id).trim() : '';
+    const sigData = client_signature_data || client_signature || signature_data;
+    const signer = (client_signed_name || signer_name || '').trim();
+    const timestamp = client_signed_at || signed_at || new Date().toISOString();
+    const newStatus = status || 'Signed';
+
+    if (!cleanId) {
       return res.status(400).json({ success: false, message: 'Agreement ID is required.' });
     }
 
-    if (!client_signature || !String(client_signature).startsWith('data:image/')) {
+    if (!sigData || !String(sigData).startsWith('data:image/')) {
       return res.status(400).json({ success: false, message: 'Valid electronic signature image is required.' });
     }
 
-    if (!client_signed_name || String(client_signed_name).trim() === '') {
+    if (!signer) {
       return res.status(400).json({ success: false, message: 'Signer full legal name is required.' });
     }
 
-    const timestamp = client_signed_at || new Date().toISOString();
-    const newStatus = status || 'Signed';
-    const cleanId = String(id).trim();
-
     const patchPayload = {
       status: newStatus,
-      client_signature: client_signature,
-      client_signed_name: client_signed_name.trim(),
+      client_signature_data: sigData,
+      client_signature: sigData,
+      client_signed_name: signer,
       client_signed_at: timestamp,
-      signature_data: client_signature,
-      signer_name: client_signed_name.trim(),
+      signature_data: sigData,
+      signer_name: signer,
       signed_at: timestamp
     };
 
@@ -161,18 +168,36 @@ module.exports = async (req, res) => {
         });
       } catch (colErr) {
         if (colErr.message && (colErr.message.includes('client_signature') || colErr.message.includes('PGRST204'))) {
-          // Fallback to existing columns in DB schema
-          const fallbackPayload = {
-            status: newStatus,
-            signature_data: client_signature,
-            signer_name: client_signed_name.trim(),
-            signed_at: timestamp
-          };
-          updated = await supabaseRestFetch(updatePath, {
-            method: 'PATCH',
-            headers: { 'Prefer': 'return=representation' },
-            body: JSON.stringify(fallbackPayload)
-          });
+          // Fallback 1: try without client_signature_data
+          try {
+            const fallbackPayload1 = {
+              status: newStatus,
+              client_signature: sigData,
+              client_signed_name: signer,
+              client_signed_at: timestamp,
+              signature_data: sigData,
+              signer_name: signer,
+              signed_at: timestamp
+            };
+            updated = await supabaseRestFetch(updatePath, {
+              method: 'PATCH',
+              headers: { 'Prefer': 'return=representation' },
+              body: JSON.stringify(fallbackPayload1)
+            });
+          } catch (colErr2) {
+            // Fallback 2: use core table columns (signature_data, signer_name, signed_at)
+            const fallbackPayload2 = {
+              status: newStatus,
+              signature_data: sigData,
+              signer_name: signer,
+              signed_at: timestamp
+            };
+            updated = await supabaseRestFetch(updatePath, {
+              method: 'PATCH',
+              headers: { 'Prefer': 'return=representation' },
+              body: JSON.stringify(fallbackPayload2)
+            });
+          }
         } else {
           throw colErr;
         }
@@ -194,29 +219,51 @@ module.exports = async (req, res) => {
     if (pgClient) {
       try {
         await pgClient.connect();
-        const sql = `
-          UPDATE public.agreements
-          SET 
-            status = $1,
-            client_signature = $2,
-            client_signed_name = $3,
-            client_signed_at = $4,
-            signature_data = $2,
-            signer_name = $3,
-            signed_at = $4
-          WHERE id = $5 OR LOWER(number) = LOWER($5) OR signing_token = $5
-          RETURNING *;
-        `;
-        const result = await pgClient.query(sql, [
-          newStatus,
-          client_signature,
-          client_signed_name.trim(),
-          timestamp,
-          cleanId
-        ]);
+        let result = null;
+        try {
+          const sql = `
+            UPDATE public.agreements
+            SET 
+              status = $1,
+              client_signature_data = $2,
+              client_signature = $2,
+              client_signed_name = $3,
+              client_signed_at = $4,
+              signature_data = $2,
+              signer_name = $3,
+              signed_at = $4
+            WHERE id = $5 OR LOWER(number) = LOWER($5) OR signing_token = $5
+            RETURNING *;
+          `;
+          result = await pgClient.query(sql, [
+            newStatus,
+            sigData,
+            signer,
+            timestamp,
+            cleanId
+          ]);
+        } catch (pgColErr) {
+          const fallbackSql = `
+            UPDATE public.agreements
+            SET 
+              status = $1,
+              signature_data = $2,
+              signer_name = $3,
+              signed_at = $4
+            WHERE id = $5 OR LOWER(number) = LOWER($5) OR signing_token = $5
+            RETURNING *;
+          `;
+          result = await pgClient.query(fallbackSql, [
+            newStatus,
+            sigData,
+            signer,
+            timestamp,
+            cleanId
+          ]);
+        }
         await pgClient.end();
 
-        if (result.rows.length > 0) {
+        if (result && result.rows.length > 0) {
           return res.status(200).json({
             success: true,
             message: 'Agreement legally signed and executed successfully.',

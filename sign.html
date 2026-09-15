@@ -1319,13 +1319,38 @@
       renderAgreementPortal(agr);
     }
 
+    // Format timestamp nicely, e.g. "March 30, 2026 at 2:45 PM"
+    function formatExecutionTimestamp(isoString) {
+      if (!isoString) return '';
+      try {
+        const d = new Date(isoString);
+        if (isNaN(d.getTime())) return String(isoString);
+        return d.toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        }) + ' at ' + d.toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true
+        });
+      } catch (e) {
+        return String(isoString).replace('T', ' ').substring(0, 19);
+      }
+    }
+
     // 5. Normalize DB row into consistent agreement object
     function normalizeAgreementRow(row) {
+      const rawSig = row.client_signature_data || row.client_signature || row.signature_data || row.signatureData || row.clientSignature || '';
+      const rawName = row.client_signed_name || row.signer_name || row.signerName || row.clientSignedName || '';
+      const rawDate = row.client_signed_at || row.signed_at || row.signedAt || row.clientSignedAt || '';
+      const isSigned = (row.status === 'Signed' || row.status === 'SIGNED' || row.status === 'Completed' || Boolean(rawDate) || Boolean(rawSig));
+
       return {
         id: row.id,
         number: row.number || row.agreement_number || 'AGR',
         title: row.title || 'Agreement & Statement of Work',
-        status: row.status || 'Draft',
+        status: isSigned ? 'Signed' : (row.status || 'Draft'),
         content: row.content || '',
         clientName: row.client_name || row.clientName || 'Valued Client',
         companyName: row.company_name || row.companyName || '',
@@ -1338,10 +1363,14 @@
         balanceAmount: Number(row.balance_amount ?? row.balanceAmount ?? 0),
         services: Array.isArray(row.services) ? row.services : (typeof row.services === 'string' ? JSON.parse(row.services || '[]') : []),
         signingToken: row.signing_token || row.signingToken || row.id,
-        signatureData: row.client_signature || row.signature_data || row.signatureData || '',
-        signerName: row.client_signed_name || row.signer_name || row.signerName || '',
-        signedAt: row.client_signed_at || row.signed_at || row.signedAt || '',
-        clientSignedAt: row.client_signed_at || row.signed_at || row.signedAt || ''
+        signatureData: rawSig,
+        clientSignature: rawSig,
+        client_signature: rawSig,
+        client_signature_data: rawSig,
+        signerName: rawName,
+        clientSignedName: rawName,
+        signedAt: rawDate,
+        clientSignedAt: rawDate
       };
     }
 
@@ -1356,7 +1385,7 @@
       document.getElementById('portal-loading-view').style.display = 'none';
       document.getElementById('portal-content-view').style.display = 'block';
 
-      const isSigned = agr.status === 'Signed' || agr.status === 'Completed' || Boolean(agr.clientSignedAt || agr.signedAt);
+      const isSigned = agr.status === 'Signed' || agr.status === 'Completed' || Boolean(agr.clientSignedAt || agr.signedAt || agr.signatureData);
       const curr = agr.currency || 'AED';
 
       // Header Updates
@@ -1368,17 +1397,17 @@
 
       if (isSigned) {
         statusBadge.className = 'status-badge signed';
-        statusText.textContent = `Agreement #${agr.number} • Signed`;
+        statusText.innerHTML = `<i class="fa-solid fa-circle-check"></i> Agreement #${escapeHtml(agr.number)} • Signed`;
       } else {
         statusBadge.className = 'status-badge pending';
-        statusText.textContent = `Agreement #${agr.number} • Pending Signature`;
+        statusText.innerHTML = `<i class="fa-solid fa-clock"></i> Agreement #${escapeHtml(agr.number)} • Pending Signature`;
       }
 
       // Pre-fill Signer inputs
       const nameInput = document.getElementById('input-signer-name');
       const dateInput = document.getElementById('input-signer-date');
       nameInput.value = agr.signerName || agr.clientName || '';
-      dateInput.value = isSigned ? (agr.clientSignedAt || agr.signedAt).substring(0, 10) : new Date().toISOString().substring(0, 10);
+      dateInput.value = (agr.clientSignedAt || agr.signedAt || new Date().toISOString()).substring(0, 10);
 
       // Render Document Paper
       renderDocumentPaper(agr, isSigned);
@@ -1393,7 +1422,8 @@
 
         document.getElementById('conf-signer-name').textContent = agr.signerName || agr.clientName || 'Authorized Signatory';
         document.getElementById('conf-agr-number').textContent = agr.number || agr.id;
-        document.getElementById('conf-signed-time').textContent = (agr.clientSignedAt || agr.signedAt || '').replace('T', ' ').substring(0, 19);
+        const formattedStamp = formatExecutionTimestamp(agr.clientSignedAt || agr.signedAt);
+        document.getElementById('conf-signed-time').textContent = formattedStamp || 'Executed';
       } else {
         sigCard.style.display = 'block';
         confCard.style.display = 'none';
@@ -1470,9 +1500,23 @@
       // Client Signature representation
       let clientSigHtml = '';
       if (agr.signatureData && agr.signatureData.startsWith('data:image')) {
-        clientSigHtml = `<img src="${agr.signatureData}" class="sig-image-rendered" alt="Client Signature">`;
+        clientSigHtml = `
+          <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+            <img src="${agr.signatureData}" class="sig-image-rendered" alt="Client Signature">
+            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+              <i class="fa-solid fa-circle-check"></i> Legally Verified E-Signature
+            </div>
+          </div>
+        `;
       } else if (isSigned) {
-        clientSigHtml = `<span style="font-family: 'Caveat', cursive; font-size: 26px; font-weight: 700; color: #1e1b4b;">${escapeHtml(agr.signerName || agr.clientName)}</span>`;
+        clientSigHtml = `
+          <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+            <span style="font-family: 'Caveat', cursive; font-size: 26px; font-weight: 700; color: #1e1b4b; line-height: 1;">${escapeHtml(agr.signerName || agr.clientName)}</span>
+            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+              <i class="fa-solid fa-circle-check"></i> Legally Verified E-Signature
+            </div>
+          </div>
+        `;
       } else {
         clientSigHtml = `<span class="sig-pending-text">[ Awaiting Client Signature ]</span>`;
       }
@@ -1493,6 +1537,7 @@
             ${agr.endDate ? `<div class="paper-doc-date">Expiration: <strong>${escapeHtml(agr.endDate)}</strong></div>` : ''}
             <div>
               <span class="paper-stamp-badge ${isSigned ? 'signed' : 'pending'}">
+                <i class="fa-solid ${isSigned ? 'fa-circle-check' : 'fa-clock'}"></i>
                 ${isSigned ? 'Legally Executed' : 'Pending Signature'}
               </span>
             </div>
@@ -1555,14 +1600,14 @@
             </div>
           </div>
 
-          <div class="sig-slot">
+          <div class="sig-slot ${isSigned ? 'signed' : ''}">
             <div class="sig-slot-title">CLIENT SIGNATURE</div>
             <div class="sig-preview-area" id="paper-client-sig-preview">
               ${clientSigHtml}
             </div>
             <div class="sig-slot-meta">
-              <strong>${escapeHtml(agr.signerName || agr.clientName || 'Client Signatory')}</strong><br>
-              <span>Date: ${escapeHtml((agr.clientSignedAt || agr.signedAt || '').substring(0, 10) || 'Pending')}</span>
+              <strong style="color: #0f172a; font-size: 12px;">${escapeHtml(agr.signerName || agr.clientName || 'Client Signatory')}</strong><br>
+              <span style="color: #64748b; font-size: 11px;">${isSigned ? ('Executed: ' + escapeHtml(formatExecutionTimestamp(agr.clientSignedAt || agr.signedAt))) : 'Date: Pending Signature'}</span>
             </div>
           </div>
         </div>
@@ -1670,7 +1715,7 @@
 
       const submitBtn = document.getElementById('btn-submit-agreement');
       submitBtn.disabled = true;
-      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Executing Agreement...';
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Stamping & Executing Document...';
 
       // Export Canvas as base64 PNG data URL
       const signatureBase64 = canvas.toDataURL('image/png');
@@ -1679,9 +1724,13 @@
       const updatePayload = {
         id: activeAgreement.id,
         status: 'Signed',
+        client_signature_data: signatureBase64,
         client_signature: signatureBase64,
+        signature_data: signatureBase64,
         client_signed_name: signerName,
-        client_signed_at: isoTimestamp
+        signer_name: signerName,
+        client_signed_at: isoTimestamp,
+        signed_at: isoTimestamp
       };
 
       let success = false;
@@ -1705,6 +1754,7 @@
       try {
         const restPayload = {
           status: 'Signed',
+          client_signature_data: signatureBase64,
           client_signature: signatureBase64,
           client_signed_name: signerName,
           client_signed_at: isoTimestamp,
@@ -1726,13 +1776,16 @@
         if (patchRes.ok) {
           success = true;
         } else if (patchRes.status === 400) {
-          const fallbackPayload = {
+          const fallbackPayload1 = {
             status: 'Signed',
+            client_signature: signatureBase64,
+            client_signed_name: signerName,
+            client_signed_at: isoTimestamp,
             signature_data: signatureBase64,
             signer_name: signerName,
             signed_at: isoTimestamp
           };
-          const retryRes = await fetch(`${SUPABASE_URL}/rest/v1/agreements?id=eq.${encoded}`, {
+          const retryRes1 = await fetch(`${SUPABASE_URL}/rest/v1/agreements?id=eq.${encoded}`, {
             method: 'PATCH',
             headers: {
               'apikey': SUPABASE_ANON_KEY,
@@ -1740,43 +1793,112 @@
               'Content-Type': 'application/json',
               'Prefer': 'return=minimal'
             },
-            body: JSON.stringify(fallbackPayload)
+            body: JSON.stringify(fallbackPayload1)
           });
-          if (retryRes.ok) success = true;
+          if (retryRes1.ok) {
+            success = true;
+          } else if (retryRes1.status === 400) {
+            const fallbackPayload2 = {
+              status: 'Signed',
+              signature_data: signatureBase64,
+              signer_name: signerName,
+              signed_at: isoTimestamp
+            };
+            const retryRes2 = await fetch(`${SUPABASE_URL}/rest/v1/agreements?id=eq.${encoded}`, {
+              method: 'PATCH',
+              headers: {
+                'apikey': SUPABASE_ANON_KEY,
+                'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=minimal'
+              },
+              body: JSON.stringify(fallbackPayload2)
+            });
+            if (retryRes2.ok) success = true;
+          }
         }
       } catch (restErr) {
         console.warn('PostgREST execution attempt note:', restErr.message);
       }
 
-      // 3. Update localStorage if present
+      // 3. Update localStorage across all state stores (nexus_billing_state, nexus_invoicing_state, nexus_state)
       try {
-        const rawState = localStorage.getItem('nexus_invoicing_state') || localStorage.getItem('nexus_state');
-        if (rawState) {
-          const parsed = JSON.parse(rawState);
-          const idx = (parsed.agreements || []).findIndex(a => a.id === activeAgreement.id || a.number === activeAgreement.number);
-          if (idx !== -1) {
-            parsed.agreements[idx].status = 'Signed';
-            parsed.agreements[idx].signatureData = signatureBase64;
-            parsed.agreements[idx].clientSignature = signatureBase64;
-            parsed.agreements[idx].signerName = signerName;
-            parsed.agreements[idx].clientSignedName = signerName;
-            parsed.agreements[idx].signedAt = isoTimestamp;
-            parsed.agreements[idx].clientSignedAt = isoTimestamp;
-            localStorage.setItem(localStorage.getItem('nexus_invoicing_state') ? 'nexus_invoicing_state' : 'nexus_state', JSON.stringify(parsed));
+        const stateKeys = ['nexus_billing_state', 'nexus_invoicing_state', 'nexus_state'];
+        for (const k of stateKeys) {
+          const rawState = localStorage.getItem(k);
+          if (rawState) {
+            const parsed = JSON.parse(rawState);
+            if (Array.isArray(parsed.agreements)) {
+              const cleanId = String(activeAgreement.id).trim().toLowerCase();
+              const cleanNum = String(activeAgreement.number || '').trim().toLowerCase();
+              const cleanTok = String(activeAgreement.signingToken || '').trim().toLowerCase();
+              const idx = parsed.agreements.findIndex(a => 
+                (a.id && String(a.id).trim().toLowerCase() === cleanId) ||
+                (a.number && String(a.number).trim().toLowerCase() === cleanNum) ||
+                (a.signingToken && String(a.signingToken).trim().toLowerCase() === cleanTok)
+              );
+              if (idx !== -1) {
+                parsed.agreements[idx].status = 'Signed';
+                parsed.agreements[idx].signatureData = signatureBase64;
+                parsed.agreements[idx].client_signature_data = signatureBase64;
+                parsed.agreements[idx].client_signature = signatureBase64;
+                parsed.agreements[idx].clientSignature = signatureBase64;
+                parsed.agreements[idx].signerName = signerName;
+                parsed.agreements[idx].client_signed_name = signerName;
+                parsed.agreements[idx].clientSignedName = signerName;
+                parsed.agreements[idx].signedAt = isoTimestamp;
+                parsed.agreements[idx].client_signed_at = isoTimestamp;
+                parsed.agreements[idx].clientSignedAt = isoTimestamp;
+                localStorage.setItem(k, JSON.stringify(parsed));
+              }
+            }
           }
         }
-      } catch (e) {}
+
+        // Update dedicated agreement cache keys for instant offline access
+        const cacheObj = {
+          ...activeAgreement,
+          status: 'Signed',
+          signatureData: signatureBase64,
+          client_signature_data: signatureBase64,
+          client_signature: signatureBase64,
+          clientSignature: signatureBase64,
+          signerName: signerName,
+          client_signed_name: signerName,
+          clientSignedName: signerName,
+          signedAt: isoTimestamp,
+          client_signed_at: isoTimestamp,
+          clientSignedAt: isoTimestamp
+        };
+        localStorage.setItem('nexus_agr_cache_' + activeAgreement.id, JSON.stringify(cacheObj));
+        if (activeAgreement.number) localStorage.setItem('nexus_agr_cache_' + activeAgreement.number, JSON.stringify(cacheObj));
+        if (activeAgreement.signingToken) localStorage.setItem('nexus_agr_cache_' + activeAgreement.signingToken, JSON.stringify(cacheObj));
+
+        // Signal cross-tab sync to admin dashboard
+        localStorage.setItem('nexus_last_signed_agreement', JSON.stringify({
+          id: activeAgreement.id,
+          number: activeAgreement.number,
+          signerName: signerName,
+          timestamp: Date.now()
+        }));
+      } catch (e) {
+        console.warn('Local storage sync notice:', e);
+      }
 
       // Update active in-memory object
       activeAgreement.status = 'Signed';
       activeAgreement.signatureData = signatureBase64;
+      activeAgreement.client_signature_data = signatureBase64;
+      activeAgreement.client_signature = signatureBase64;
       activeAgreement.clientSignature = signatureBase64;
       activeAgreement.signerName = signerName;
+      activeAgreement.client_signed_name = signerName;
       activeAgreement.clientSignedName = signerName;
       activeAgreement.signedAt = isoTimestamp;
+      activeAgreement.client_signed_at = isoTimestamp;
       activeAgreement.clientSignedAt = isoTimestamp;
 
-      // Re-render UI in signed state
+      // Re-render UI immediately in signed state
       renderAgreementPortal(activeAgreement);
       showToast("Agreement signed and legally executed!", "success");
 

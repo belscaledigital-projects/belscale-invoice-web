@@ -9815,10 +9815,11 @@ const mapAgreementToDB = (agr, userId) => ({
   services: agr.services || [],
   custom_variables: agr.customVariables || {},
   signing_token: agr.signingToken || agr.id || null,
-  signature_data: agr.signatureData || agr.clientSignature || '',
+  signature_data: agr.signatureData || agr.clientSignatureData || agr.clientSignature || '',
   signer_name: agr.signerName || agr.clientSignedName || '',
   signed_at: agr.clientSignedAt || agr.signedAt || '',
-  client_signature: agr.clientSignature || agr.signatureData || '',
+  client_signature: agr.clientSignature || agr.clientSignatureData || agr.signatureData || '',
+  client_signature_data: agr.clientSignatureData || agr.clientSignature || agr.signatureData || '',
   client_signed_name: agr.clientSignedName || agr.signerName || '',
   client_signed_at: agr.clientSignedAt || agr.signedAt || '',
   signed_pdf_url: agr.signedPdfUrl || '',
@@ -9846,8 +9847,9 @@ const mapAgreementFromDB = (row) => ({
   services: row.services || [],
   customVariables: row.custom_variables || {},
   signingToken: row.signing_token || '',
-  signatureData: row.client_signature || row.signature_data || '',
-  clientSignature: row.client_signature || row.signature_data || '',
+  signatureData: row.client_signature_data || row.client_signature || row.signature_data || '',
+  clientSignature: row.client_signature_data || row.client_signature || row.signature_data || '',
+  clientSignatureData: row.client_signature_data || row.client_signature || row.signature_data || '',
   signerName: row.client_signed_name || row.signer_name || '',
   clientSignedName: row.client_signed_name || row.signer_name || '',
   signedAt: row.client_signed_at || row.signed_at || '',
@@ -9975,6 +9977,7 @@ async function syncStateToSupabase() {
                 delete cleaned.assignment_type;
               } else if (tableName === 'agreements') {
                 delete cleaned.client_signature;
+                delete cleaned.client_signature_data;
                 delete cleaned.client_signed_name;
                 delete cleaned.client_signed_at;
               }
@@ -11889,18 +11892,42 @@ function renderAgreementLivePreview() {
 
     const existingId = document.getElementById('agr-editor-id')?.value;
     const existingAgr = (state.agreements || []).find(a => a.id === existingId) || {};
-    const isSigned = (existingAgr.status === 'Signed' || existingAgr.status === 'Completed' || !!existingAgr.clientSignedAt || !!existingAgr.signedAt);
-    const clientSignedDate = existingAgr.clientSignedAt ? existingAgr.clientSignedAt.substring(0, 10) : (existingAgr.signedAt ? existingAgr.signedAt.substring(0, 10) : '');
+    const activeSig = existingAgr.client_signature_data || existingAgr.client_signature || existingAgr.signatureData || existingAgr.clientSignature || '';
+    const activeSigner = existingAgr.client_signed_name || existingAgr.signerName || existingAgr.clientSignedName || agrData.clientName || '';
+    const activeSignedDate = existingAgr.client_signed_at || existingAgr.signedAt || existingAgr.clientSignedAt || '';
+    const isSigned = (existingAgr.status === 'Signed' || existingAgr.status === 'Completed' || Boolean(activeSignedDate) || Boolean(activeSig));
+    const clientSignedDate = activeSignedDate ? activeSignedDate.substring(0, 10) : '';
 
     let clientSigSpaceHtml = '';
-    if (isSigned && existingAgr.signatureData) {
-      if (existingAgr.signatureData.startsWith('data:image')) {
-        clientSigSpaceHtml = `<img src="${existingAgr.signatureData}" class="agr-sig-img" alt="Client Signature">`;
-      } else if (existingAgr.signatureData.startsWith('typed:')) {
-        const val = existingAgr.signatureData.replace('typed:', '');
-        clientSigSpaceHtml = `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 26px; color: #1e1b4b; font-weight: 700;">${escapeHtml(val)}</span>`;
+    if (isSigned && activeSig) {
+      if (activeSig.startsWith('data:image')) {
+        clientSigSpaceHtml = `
+          <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+            <img src="${activeSig}" class="agr-sig-img" alt="Client Signature">
+            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+              ✓ Verified E-Signature
+            </div>
+          </div>
+        `;
+      } else if (activeSig.startsWith('typed:')) {
+        const val = activeSig.replace('typed:', '');
+        clientSigSpaceHtml = `
+          <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+            <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 26px; color: #1e1b4b; font-weight: 700;">${escapeHtml(val)}</span>
+            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+              ✓ Verified E-Signature
+            </div>
+          </div>
+        `;
       } else {
-        clientSigSpaceHtml = `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">${escapeHtml(existingAgr.signerName || agrData.clientName)}</span>`;
+        clientSigSpaceHtml = `
+          <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+            <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">${escapeHtml(activeSigner)}</span>
+            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+              ✓ Verified E-Signature
+            </div>
+          </div>
+        `;
       }
     } else {
       clientSigSpaceHtml = `
@@ -13229,20 +13256,45 @@ function generateAgreementHTML(agreement) {
   const processedBody = processAgreementVariables(bodyContent, agr);
   const curr = agr.currency || state.settings?.defaultCurrency || 'AED';
 
+  const clientSig = agr.client_signature_data || agr.client_signature || agr.signatureData || agr.clientSignature || '';
+  const signerName = agr.client_signed_name || agr.signerName || agr.clientSignedName || agr.clientName || 'Authorized Signer';
+  const signedDate = agr.client_signed_at || agr.signedAt || agr.clientSignedAt || '';
+  const isSigned = (agr.status === 'Signed' || agr.status === 'Completed' || Boolean(signedDate) || Boolean(clientSig));
+
   let sigHtml = '';
-  if (agr.signatureData && (agr.signatureData.startsWith('data:image') || agr.signatureData.startsWith('data:image/svg+xml'))) {
-    sigHtml = `<img src="${agr.signatureData}" class="agr-sig-img" style="max-height: 55px; max-width: 220px; object-fit: contain; display: block;" alt="Client Signature">`;
-  } else if (agr.signatureData && agr.signatureData.startsWith('typed:')) {
-    const typedVal = agr.signatureData.replace('typed:', '');
-    sigHtml = `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 26px; color: #1e1b4b; font-weight: 700; display: block; line-height: 1;">${escapeHtml(typedVal)}</span>`;
-  } else if (agr.status === 'Signed' || agr.status === 'Completed' || agr.clientSignedAt || agr.signedAt) {
-    sigHtml = `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">${escapeHtml(agr.signerName || agr.clientName || 'Authorized Signer')}</span>`;
+  if (clientSig && (clientSig.startsWith('data:image') || clientSig.startsWith('data:image/svg+xml'))) {
+    sigHtml = `
+      <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+        <img src="${clientSig}" class="agr-sig-img" style="max-height: 55px; max-width: 220px; object-fit: contain; display: block;" alt="Client Signature">
+        <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+          ✓ Legally Verified E-Signature
+        </div>
+      </div>
+    `;
+  } else if (clientSig && clientSig.startsWith('typed:')) {
+    const typedVal = clientSig.replace('typed:', '');
+    sigHtml = `
+      <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+        <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 26px; color: #1e1b4b; font-weight: 700; display: block; line-height: 1;">${escapeHtml(typedVal)}</span>
+        <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+          ✓ Legally Verified E-Signature
+        </div>
+      </div>
+    `;
+  } else if (isSigned) {
+    sigHtml = `
+      <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+        <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">${escapeHtml(signerName)}</span>
+        <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+          ✓ Legally Verified E-Signature
+        </div>
+      </div>
+    `;
   } else {
     sigHtml = `<span style="font-size: 11px; color: #94a3b8; font-style: italic;">[ Pending Client Signature ]</span>`;
   }
 
-  const isSigned = (agr.status === 'Signed' || agr.status === 'Completed' || !!agr.clientSignedAt || !!agr.signedAt);
-  const clientSignedDate = agr.clientSignedAt ? agr.clientSignedAt.substring(0, 10) : (agr.signedAt ? agr.signedAt.substring(0, 10) : '');
+  const clientSignedDate = signedDate ? signedDate.substring(0, 10) : '';
   const clientDateHtml = isSigned && clientSignedDate ?
     `<span>Date: <strong>${escapeHtml(clientSignedDate)}</strong></span>` :
     `<span style="color: #94a3b8; font-style: italic;">Date: Pending Signature</span>`;
@@ -14067,6 +14119,29 @@ window.addEventListener('scroll', closeAllAgreementDropdowns, { passive: true, c
 window.addEventListener('resize', closeAllAgreementDropdowns, { passive: true });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeAllAgreementDropdowns();
+});
+
+// Real-time cross-tab sync when agreement is signed in public portal
+window.addEventListener('storage', (event) => {
+  if (event.key === 'nexus_last_signed_agreement' || event.key === 'nexus_billing_state') {
+    try {
+      const raw = localStorage.getItem('nexus_billing_state');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.agreements)) {
+          state.agreements = parsed.agreements;
+          if (typeof renderAgreementsHistory === 'function') {
+            renderAgreementsHistory();
+          }
+          if (typeof renderAgreementLivePreview === 'function') {
+            renderAgreementLivePreview();
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Agreement cross-tab storage sync error:', err);
+    }
+  }
 });
 
 // Register initialization hook

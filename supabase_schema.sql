@@ -410,6 +410,7 @@ CREATE POLICY "Allow individual read/write agreements" ON public.agreements FOR 
 
 -- Migration: Add client signature columns to agreements table
 ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signature TEXT DEFAULT '';
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signature_data TEXT DEFAULT '';
 ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signed_name TEXT DEFAULT '';
 ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signed_at TEXT DEFAULT '';
 
