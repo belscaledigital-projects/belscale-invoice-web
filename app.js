@@ -171,8 +171,8 @@ let state = {
   clientSocialAccounts: [],
   transactions: [],
   settings: {
-    companyName: 'Novarae Nexus Agency',
-    companyEmail: 'billing@novaraenexus.com',
+    companyName: 'Novarae Nexus',
+    companyEmail: 'novaraenexus@gmail.com',
     companyPhone: '+1 (555) 123-4567',
     companyAddress: '456 Innovation Way, Suite 300\nSan Francisco, CA 94107\nUnited States',
     companyTaxId: 'US-987654321',
@@ -225,7 +225,7 @@ const SEED_AGREEMENT_TEMPLATES = [
     category: 'General',
     isDefault: true,
     content: `<h3>MASTER SERVICES AGREEMENT</h3>
-<p>This Master Services Agreement ("Agreement") is entered into as of <strong>{START_DATE}</strong> by and between <strong>Novarae Nexus Agency</strong> ("Service Provider") and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong> ("Client").</p>
+<p>This Master Services Agreement ("Agreement") is entered into as of <strong>{START_DATE}</strong> by and between <strong>Novarae Nexus</strong> ("Service Provider") and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong> ("Client").</p>
 
 <h4>1. SCOPE OF SERVICES</h4>
 <p>Service Provider agrees to perform the services and deliver items detailed below during the contract period ending on <strong>{END_DATE}</strong>:</p>
@@ -254,7 +254,7 @@ const SEED_AGREEMENT_TEMPLATES = [
     category: 'Marketing',
     isDefault: true,
     content: `<h3>SOCIAL MEDIA MARKETING RETAINER AGREEMENT</h3>
-<p>This Retainer Contract is made effective as of <strong>{START_DATE}</strong> between <strong>Novarae Nexus Agency</strong> and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong>.</p>
+<p>This Retainer Contract is made effective as of <strong>{START_DATE}</strong> between <strong>Novarae Nexus</strong> and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong>.</p>
 
 <h4>1. MONTHLY RETAINER DELIVERABLES</h4>
 <p>Service Provider will deliver monthly social media and marketing services for <strong>{COMPANY_NAME}</strong> as specified below:</p>
@@ -299,7 +299,7 @@ const SEED_AGREEMENT_TEMPLATES = [
     category: 'NDA',
     isDefault: true,
     content: `<h3>MUTUAL NON-DISCLOSURE & CONFIDENTIALITY AGREEMENT</h3>
-<p>This Non-Disclosure Agreement is executed on <strong>{START_DATE}</strong> between <strong>Novarae Nexus Agency</strong> and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong>.</p>
+<p>This Non-Disclosure Agreement is executed on <strong>{START_DATE}</strong> between <strong>Novarae Nexus</strong> and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong>.</p>
 
 <h4>1. DEFINITION OF CONFIDENTIAL INFORMATION</h4>
 <p>Confidential Information includes all trade secrets, financial records, client databases, software code, marketing plans, and operational procedures shared between the parties.</p>
@@ -322,7 +322,7 @@ const SEED_AGREEMENTS = [
     title: 'Master Digital Marketing & Social Retainer Agreement',
     status: 'Signed',
     content: `<h3>SOCIAL MEDIA MARKETING RETAINER AGREEMENT</h3>
-<p>This Retainer Contract is made effective as of <strong>2026-06-01</strong> between <strong>Novarae Nexus Agency</strong> and <strong>Sarah Jenkins (Alpha Corp)</strong>.</p>
+<p>This Retainer Contract is made effective as of <strong>2026-06-01</strong> between <strong>Novarae Nexus</strong> and <strong>Sarah Jenkins (Alpha Corp)</strong>.</p>
 
 <h4>1. MONTHLY RETAINER DELIVERABLES</h4>
 <p>Service Provider will deliver monthly social media and marketing services for <strong>Alpha Corp</strong> as specified below:</p>
@@ -6617,7 +6617,7 @@ function updateReportContent(client, periodValue) {
           Your account manager is scheduled for a weekly sync every Thursday at 2:00 PM (GST).
         </p>
         <div style="display: flex; gap: 8px;">
-          <a class="btn btn-primary" href="mailto:support@novaraenexus.com" style="background: var(--accent); border: none; font-size: 12px; padding: 6px 12px;">
+          <a class="btn btn-primary" href="mailto:novaraenexus@gmail.com" style="background: var(--accent); border: none; font-size: 12px; padding: 6px 12px;">
             <i class="fa-solid fa-calendar-check"></i> Reschedule Sync
           </a>
           <span style="font-size: 12px; color: var(--text-muted); align-self: center;">Priority Slack channel is active for daily chat.</span>
@@ -9210,7 +9210,7 @@ function initAuth() {
           calendarPosts: [], expenses: [], pendingExpenses: [], workLogs: [],
           clientSocialAccounts: [], transactions: [],
           settings: {
-            companyName: 'Novarae Nexus Agency', companyEmail: '', companyPhone: '', companyAddress: '',
+            companyName: 'Novarae Nexus', companyEmail: '', companyPhone: '', companyAddress: '',
             companyTaxId: '', invoicePrefix: 'INV-', nextInvoiceNumber: 1001,
             proposalPrefix: 'PROP-', nextProposalNumber: 501, defaultTaxRate: 10.0, defaultCurrency: 'AED',
             emailTemplateInvoice: '', emailTemplateProposal: '', emailTemplateReminder: '',
@@ -11944,8 +11944,8 @@ function renderAgreementLivePreview() {
     previewDoc.innerHTML = `
     <div class="agr-doc-header">
       <div class="agr-doc-brand">
-        <h2>${escapeHtml(state.settings.companyName || 'Novarae Nexus Agency')}</h2>
-        <p>${escapeHtml(state.settings.companyEmail || 'billing@novaraenexus.com')} | ${escapeHtml(state.settings.companyPhone || '')}</p>
+        <h2>${escapeHtml(state.settings.companyName || 'Novarae Nexus')}</h2>
+        <p>${escapeHtml(state.settings.companyEmail || 'novaraenexus@gmail.com')} | ${escapeHtml(state.settings.companyPhone || '')}</p>
         <p style="font-size: 11px; color: #9ca3af; white-space: pre-line; margin-top: 4px;">${escapeHtml(state.settings.companyAddress || '')}</p>
       </div>
 
@@ -11960,7 +11960,7 @@ function renderAgreementLivePreview() {
     <div class="agr-doc-parties">
       <div class="agr-party-col">
         <h4>SERVICE PROVIDER</h4>
-        <div class="party-name">${escapeHtml(state.settings.companyName || 'Novarae Nexus Agency')}</div>
+        <div class="party-name">${escapeHtml(state.settings.companyName || 'Novarae Nexus')}</div>
         <div class="party-sub">${escapeHtml(state.settings.companyEmail || '')}</div>
       </div>
       <div class="agr-party-col">
@@ -12489,7 +12489,7 @@ async function openPublicSigningPortal(tokenOrId, isPreview = false) {
 function populatePublicSigningPortal(agr, isPreview = false) {
   if (!agr) return;
 
-  const companyName = state.settings?.companyName || 'Novarae Nexus Agency';
+  const companyName = state.settings?.companyName || 'Novarae Nexus';
   const curr = agr.currency || state.settings?.defaultCurrency || 'AED';
 
   // Agency branding
@@ -12992,7 +12992,7 @@ function populateClientSigningView(agr) {
   if (!agr) return;
 
   const agencyNameEl = document.getElementById('cs-agency-name');
-  if (agencyNameEl) agencyNameEl.textContent = state.settings?.companyName || 'Novarae Nexus Agency';
+  if (agencyNameEl) agencyNameEl.textContent = state.settings?.companyName || 'Novarae Nexus';
 
   const docTitleEl = document.getElementById('cs-doc-title');
   if (docTitleEl) docTitleEl.textContent = agr.title || 'Agreement';
@@ -13031,8 +13031,8 @@ function populateClientSigningView(agr) {
     docContainer.innerHTML = `
       <div class="agr-doc-header">
         <div class="agr-doc-brand">
-          <h2>${escapeHtml(state.settings?.companyName || 'Novarae Nexus Agency')}</h2>
-          <p>${escapeHtml(state.settings?.companyEmail || 'billing@novaraenexus.com')}</p>
+          <h2>${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}</h2>
+          <p>${escapeHtml(state.settings?.companyEmail || 'novaraenexus@gmail.com')}</p>
         </div>
         <div class="agr-doc-meta">
           <div class="doc-num">${escapeHtml(agr.number || '')}</div>
@@ -13303,8 +13303,8 @@ function generateAgreementHTML(agreement) {
     <div style="background: #ffffff !important; color: #0f172a !important; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 1.6; box-sizing: border-box; width: 100%;">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 20px; border-bottom: 2px solid #e2e8f0; margin-bottom: 24px;">
         <div>
-          <h2 style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 0 0 4px 0;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus Agency')}</h2>
-          <p style="font-size: 12px; color: #64748b; margin: 0;">${escapeHtml(state.settings?.companyEmail || 'billing@novaraenexus.com')}${state.settings?.companyPhone ? ` | ${escapeHtml(state.settings.companyPhone)}` : ''}</p>
+          <h2 style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 0 0 4px 0;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}</h2>
+          <p style="font-size: 12px; color: #64748b; margin: 0;">${escapeHtml(state.settings?.companyEmail || 'novaraenexus@gmail.com')}${state.settings?.companyPhone ? ` | ${escapeHtml(state.settings.companyPhone)}` : ''}</p>
           ${state.settings?.companyAddress ? `<p style="font-size: 11px; color: #94a3b8; margin: 4px 0 0 0; white-space: pre-line;">${escapeHtml(state.settings.companyAddress)}</p>` : ''}
         </div>
         <div style="text-align: right;">
@@ -13322,7 +13322,7 @@ function generateAgreementHTML(agreement) {
       <div style="display: flex; gap: 24px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
         <div style="flex: 1;">
           <h4 style="font-size: 11px; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; font-weight: 700; margin: 0 0 6px 0;">SERVICE PROVIDER</h4>
-          <div style="font-size: 14px; font-weight: 700; color: #0f172a;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus Agency')}</div>
+          <div style="font-size: 14px; font-weight: 700; color: #0f172a;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}</div>
           <div style="font-size: 12px; color: #475569;">${escapeHtml(state.settings?.companyEmail || '')}</div>
         </div>
         <div style="flex: 1;">
