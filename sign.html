@@ -30,6 +30,12 @@
       padding: 0;
     }
 
+    html, body {
+      overflow-x: hidden;
+      max-width: 100vw;
+      width: 100%;
+    }
+
     body {
       background-color: #0b0f19;
       color: #f1f5f9;
@@ -48,92 +54,182 @@
       display: flex;
       flex-direction: column;
       background: radial-gradient(circle at 50% 0%, #1e1b4b 0%, #0b0f19 55%, #05070c 100%);
-      padding: 20px 16px 60px 16px;
+      padding: 14px 12px 48px 12px;
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
+
+    @media (min-width: 640px) {
+      .portal-shell {
+        padding: 24px 20px 60px 20px;
+      }
     }
 
     .portal-inner {
       width: 100%;
       max-width: 960px;
       margin: 0 auto;
+      box-sizing: border-box;
+    }
+
+    /* Utility responsive flex classes */
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .items-start { align-items: flex-start; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-3 { gap: 12px; }
+    .p-4 { padding: 16px; }
+
+    @media (min-width: 640px) {
+      .sm\:flex-row { flex-direction: row; }
+      .sm\:items-center { align-items: center; }
     }
 
     /* ==========================================================================
-       MINIMAL PUBLIC HEADER
+       MINIMAL PUBLIC HEADER (Mobile-Responsive Flex Wrapping Layout)
        ========================================================================== */
     .portal-header {
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: flex-start;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 16px;
-      padding: 16px 20px;
-      background: rgba(15, 23, 42, 0.75);
+      gap: 14px;
+      padding: 16px;
+      background: rgba(15, 23, 42, 0.8);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 14px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
       box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    @media (min-width: 640px) {
+      .portal-header {
+        flex-direction: row;
+        align-items: center;
+        gap: 16px;
+        padding: 16px 20px;
+        margin-bottom: 24px;
+      }
     }
 
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .brand-group {
+        width: auto;
+      }
     }
 
     .brand-logo-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
       background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
-      font-size: 20px;
+      font-size: 18px;
       box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 640px) {
+      .brand-logo-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        font-size: 20px;
+      }
     }
 
     .brand-titles {
       display: flex;
       flex-direction: column;
+      min-width: 0;
     }
 
     .brand-name {
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 700;
       color: #ffffff;
       letter-spacing: -0.3px;
       line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (min-width: 640px) {
+      .brand-name {
+        font-size: 19px;
+      }
     }
 
     .brand-sub {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       color: #818cf8;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
+      letter-spacing: 0.6px;
       margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (min-width: 640px) {
+      .brand-sub {
+        font-size: 11px;
+        letter-spacing: 0.8px;
+      }
     }
 
     .header-indicators {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 8px 10px;
       flex-wrap: wrap;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .header-indicators {
+        width: auto;
+        justify-content: flex-end;
+      }
     }
 
     .status-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 14px;
+      padding: 6px 12px;
       border-radius: 20px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       letter-spacing: 0.2px;
       transition: all 0.3s ease;
+      white-space: nowrap;
+    }
+
+    @media (min-width: 640px) {
+      .status-badge {
+        padding: 6px 14px;
+        font-size: 12px;
+      }
     }
 
     .status-badge.pending {
@@ -160,10 +256,18 @@
       gap: 6px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 6px 12px;
+      padding: 6px 10px;
       border-radius: 8px;
-      font-size: 12px;
+      font-size: 11.5px;
       color: #94a3b8;
+      white-space: nowrap;
+    }
+
+    @media (min-width: 640px) {
+      .header-date-pill {
+        padding: 6px 12px;
+        font-size: 12px;
+      }
     }
 
     .header-date-pill strong {
@@ -176,7 +280,7 @@
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.15);
       color: #ffffff;
-      padding: 7px 14px;
+      padding: 6px 12px;
       border-radius: 8px;
       font-size: 12px;
       font-weight: 600;
@@ -185,6 +289,15 @@
       align-items: center;
       gap: 6px;
       transition: all 0.2s ease;
+      white-space: nowrap;
+      margin-left: auto;
+    }
+
+    @media (min-width: 640px) {
+      .btn-header-action {
+        margin-left: 0;
+        padding: 7px 14px;
+      }
     }
 
     .btn-header-action:hover {
@@ -193,58 +306,95 @@
     }
 
     /* ==========================================================================
-       DOCUMENT PAPER CANVAS (max-w-4xl mx-auto bg-white text-slate-900 shadow-xl rounded-lg p-8 sm:p-12 my-6)
+       DOCUMENT PAPER CANVAS (max-w-4xl mx-auto bg-white text-slate-900 shadow-xl rounded-lg)
        ========================================================================== */
     .document-paper-container {
       width: 100%;
-      max-width: 896px; /* max-w-4xl equivalent */
-      margin: 24px auto; /* my-6 */
-      background: #ffffff; /* bg-white */
-      color: #0f172a; /* text-slate-900 */
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4); /* shadow-xl */
-      border-radius: 12px; /* rounded-lg */
-      padding: 32px; /* p-8 */
+      max-width: 896px;
+      margin: 16px auto 24px auto;
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 15px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+      border-radius: 12px;
+      padding: 20px 16px;
       position: relative;
+      box-sizing: border-box;
+      overflow-wrap: break-word;
+      word-break: break-word;
     }
 
     @media (min-width: 640px) {
       .document-paper-container {
-        padding: 48px; /* sm:p-12 */
+        padding: 36px 32px;
+        margin: 24px auto 30px auto;
+      }
+    }
+
+    @media (min-width: 768px) {
+      .document-paper-container {
+        padding: 48px;
       }
     }
 
     /* Paper Header */
     .paper-header {
       display: flex;
-      justify-content: space-between;
+      flex-direction: column;
       align-items: flex-start;
-      padding-bottom: 24px;
+      padding-bottom: 18px;
       border-bottom: 2px solid #e2e8f0;
-      margin-bottom: 28px;
-      gap: 16px;
-      flex-wrap: wrap;
+      margin-bottom: 22px;
+      gap: 14px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    @media (min-width: 640px) {
+      .paper-header {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding-bottom: 24px;
+        margin-bottom: 28px;
+        gap: 16px;
+      }
     }
 
     .paper-company-title {
-      font-size: 22px;
+      font-size: clamp(18px, 4vw, 22px);
       font-weight: 800;
       color: #0f172a;
       letter-spacing: -0.3px;
       margin-bottom: 4px;
+      line-height: 1.25;
     }
 
     .paper-company-meta {
-      font-size: 12px;
+      font-size: 11.5px;
       color: #64748b;
       line-height: 1.5;
     }
 
+    @media (min-width: 640px) {
+      .paper-company-meta {
+        font-size: 12px;
+      }
+    }
+
     .paper-doc-meta {
-      text-align: right;
+      text-align: left;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .paper-doc-meta {
+        text-align: right;
+        width: auto;
+      }
     }
 
     .paper-agr-number {
-      font-size: 18px;
+      font-size: clamp(16px, 3.5vw, 18px);
       font-weight: 700;
       color: #4f46e5;
       font-family: 'Outfit', sans-serif;
@@ -253,8 +403,14 @@
     }
 
     .paper-doc-date {
-      font-size: 12px;
+      font-size: 11.5px;
       color: #64748b;
+    }
+
+    @media (min-width: 640px) {
+      .paper-doc-date {
+        font-size: 12px;
+      }
     }
 
     .paper-stamp-badge {
@@ -283,51 +439,57 @@
     /* Parties Section */
     .paper-parties-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
+      grid-template-columns: 1fr;
+      gap: 14px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 8px;
-      padding: 16px 20px;
-      margin-bottom: 28px;
+      padding: 14px 16px;
+      margin-bottom: 22px;
+      box-sizing: border-box;
     }
 
-    @media (max-width: 580px) {
+    @media (min-width: 640px) {
       .paper-parties-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        padding: 16px 20px;
+        margin-bottom: 28px;
       }
     }
 
     .party-col-label {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       text-transform: uppercase;
       color: #64748b;
       letter-spacing: 0.5px;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
 
     .party-col-name {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 700;
       color: #0f172a;
       margin-bottom: 2px;
+      word-break: break-word;
     }
 
     .party-col-detail {
-      font-size: 12px;
+      font-size: 11.5px;
       color: #475569;
       line-height: 1.4;
+      word-break: break-word;
     }
 
     /* Section Headings inside Paper */
     .paper-section-title {
-      font-size: 15px;
+      font-size: 13.5px;
       font-weight: 700;
       color: #0f172a;
       text-transform: uppercase;
       letter-spacing: 0.5px;
-      margin: 28px 0 12px 0;
+      margin: 22px 0 10px 0;
       padding-bottom: 6px;
       border-bottom: 1px solid #e2e8f0;
       display: flex;
@@ -335,13 +497,22 @@
       gap: 8px;
     }
 
-    /* Scope & Deliverables Table */
+    @media (min-width: 640px) {
+      .paper-section-title {
+        font-size: 15px;
+        margin: 28px 0 12px 0;
+      }
+    }
+
+    /* Scope & Deliverables Table - Mobile Card View & Desktop Table */
     .deliverables-table-wrapper {
       width: 100%;
       overflow-x: auto;
-      margin-bottom: 24px;
+      -webkit-overflow-scrolling: touch;
+      margin-bottom: 22px;
       border: 1px solid #e2e8f0;
       border-radius: 8px;
+      box-sizing: border-box;
     }
 
     .deliverables-table {
@@ -357,16 +528,17 @@
       font-weight: 600;
       padding: 10px 14px;
       border-bottom: 1px solid #cbd5e1;
-      font-size: 11.5px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.3px;
     }
 
     .deliverables-table td {
-      padding: 12px 14px;
+      padding: 10px 14px;
       border-bottom: 1px solid #f1f5f9;
       color: #1e293b;
       vertical-align: middle;
+      font-size: 12.5px;
     }
 
     .deliverables-table tr:last-child td {
@@ -380,28 +552,90 @@
       unicode-bidi: isolate;
     }
 
+    @media (max-width: 640px) {
+      .deliverables-table thead {
+        display: none;
+      }
+      .deliverables-table, .deliverables-table tbody, .deliverables-table tr, .deliverables-table td {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .deliverables-table tr {
+        border-bottom: 1px solid #e2e8f0;
+        padding: 12px 14px;
+      }
+      .deliverables-table tr:last-child {
+        border-bottom: none;
+      }
+      .deliverables-table td {
+        padding: 2px 0;
+        border-bottom: none;
+        font-size: 13px;
+      }
+      .deliverables-table td.col-amount {
+        text-align: left;
+        margin-top: 6px;
+        font-size: 14px;
+        font-weight: 700;
+        color: #4f46e5;
+      }
+    }
+
     /* Financial Milestones Card */
     .financials-summary-box {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 8px;
-      padding: 16px 20px;
-      margin-bottom: 28px;
+      padding: 14px 16px;
+      margin-bottom: 22px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 16px;
+      flex-direction: column;
+      gap: 10px;
+      box-sizing: border-box;
+    }
+
+    @media (min-width: 640px) {
+      .financials-summary-box {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        padding: 16px 20px;
+        margin-bottom: 28px;
+      }
     }
 
     .fin-metric {
       display: flex;
-      flex-direction: column;
-      gap: 2px;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed #e2e8f0;
+      box-sizing: border-box;
+    }
+
+    .fin-metric:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    @media (min-width: 640px) {
+      .fin-metric {
+        flex-direction: column;
+        align-items: flex-start;
+        width: auto;
+        padding-bottom: 0;
+        border-bottom: none;
+        gap: 2px;
+      }
     }
 
     .fin-label {
-      font-size: 11px;
+      font-size: 10.5px;
       text-transform: uppercase;
       color: #64748b;
       font-weight: 600;
@@ -409,7 +643,7 @@
     }
 
     .fin-val {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       color: #0f172a;
       white-space: nowrap;
@@ -418,32 +652,53 @@
       font-family: 'Outfit', sans-serif;
     }
 
+    @media (min-width: 640px) {
+      .fin-val {
+        font-size: 16px;
+      }
+    }
+
     .fin-val.highlight {
-      font-size: 19px;
+      font-size: 17px;
       color: #4f46e5;
+    }
+
+    @media (min-width: 640px) {
+      .fin-val.highlight {
+        font-size: 19px;
+      }
     }
 
     /* Clauses and Agreement Terms Body */
     .clauses-body {
-      font-size: 13.5px;
+      font-size: 13px;
       line-height: 1.65;
       color: #334155;
-      margin-bottom: 32px;
+      margin-bottom: 28px;
+      overflow-wrap: break-word;
+      word-break: break-word;
+    }
+
+    @media (min-width: 640px) {
+      .clauses-body {
+        font-size: 13.5px;
+        margin-bottom: 32px;
+      }
     }
 
     .clauses-body p {
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .clauses-body h3, .clauses-body h4 {
       color: #0f172a;
       font-weight: 700;
-      margin: 20px 0 8px 0;
+      margin: 18px 0 8px 0;
     }
 
     .clauses-body ul, .clauses-body ol {
-      margin: 10px 0 16px 20px;
-      padding-left: 10px;
+      margin: 8px 0 14px 18px;
+      padding-left: 8px;
     }
 
     .clauses-body li {
@@ -453,16 +708,20 @@
     /* Paper Signature Block */
     .paper-signatures-block {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px;
-      padding-top: 24px;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      padding-top: 18px;
       border-top: 2px solid #e2e8f0;
-      margin-top: 32px;
+      margin-top: 24px;
+      box-sizing: border-box;
     }
 
-    @media (max-width: 580px) {
+    @media (min-width: 640px) {
       .paper-signatures-block {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        padding-top: 24px;
+        margin-top: 32px;
       }
     }
 
@@ -470,15 +729,21 @@
       background: #f8fafc;
       border: 1px dashed #cbd5e1;
       border-radius: 8px;
-      padding: 16px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: 140px;
+      min-height: 120px;
+      box-sizing: border-box;
+    }
+
+    .sig-slot.signed {
+      border: 1px solid #86efac;
+      background: #f0fdf4;
     }
 
     .sig-slot-title {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       text-transform: uppercase;
       color: #64748b;
@@ -487,7 +752,7 @@
     }
 
     .sig-preview-area {
-      min-height: 55px;
+      min-height: 50px;
       display: flex;
       align-items: center;
       margin-bottom: 8px;
@@ -495,7 +760,7 @@
 
     .sig-image-rendered {
       max-height: 55px;
-      max-width: 220px;
+      max-width: 100%;
       object-fit: contain;
       display: block;
     }
@@ -511,6 +776,7 @@
       color: #64748b;
       border-top: 1px solid #e2e8f0;
       padding-top: 6px;
+      word-break: break-word;
     }
 
     /* ==========================================================================
@@ -519,65 +785,90 @@
     .signature-card {
       width: 100%;
       max-width: 896px;
-      margin: 0 auto 36px auto;
+      margin: 0 auto 28px auto;
       background: rgba(30, 41, 59, 0.85);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 14px;
-      padding: 28px;
+      padding: 20px 16px;
       box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.4);
+      box-sizing: border-box;
     }
 
     @media (min-width: 640px) {
       .signature-card {
         padding: 36px;
+        margin-bottom: 36px;
       }
     }
 
     .sig-card-header {
       display: flex;
       align-items: center;
-      gap: 14px;
-      margin-bottom: 24px;
+      gap: 12px;
+      margin-bottom: 18px;
     }
 
     .sig-card-icon {
-      width: 44px;
-      height: 44px;
+      width: 38px;
+      height: 38px;
       border-radius: 10px;
       background: rgba(99, 102, 241, 0.2);
       color: #818cf8;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 20px;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 640px) {
+      .sig-card-icon {
+        width: 44px;
+        height: 44px;
+        font-size: 20px;
+      }
     }
 
     .sig-card-title {
-      font-size: 19px;
+      font-size: 17px;
       font-weight: 700;
       color: #ffffff;
-      line-height: 1.2;
+      line-height: 1.25;
+    }
+
+    @media (min-width: 640px) {
+      .sig-card-title {
+        font-size: 19px;
+      }
     }
 
     .sig-card-desc {
-      font-size: 13px;
+      font-size: 12px;
       color: #94a3b8;
       margin-top: 2px;
+      line-height: 1.4;
     }
 
     /* Canvas Drawing Area */
     .canvas-container {
       position: relative;
       width: 100%;
-      height: 200px;
+      height: 180px;
       background: #ffffff;
       border: 2px dashed #cbd5e1;
       border-radius: 12px;
       overflow: hidden;
       margin-bottom: 10px;
       box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.04);
+      touch-action: none;
+    }
+
+    @media (min-width: 640px) {
+      .canvas-container {
+        height: 200px;
+      }
     }
 
     #client-signature-canvas {
@@ -604,6 +895,7 @@
       align-items: center;
       gap: 6px;
       transition: background 0.15s ease;
+      min-height: 36px;
     }
 
     .btn-clear-canvas:hover {
@@ -614,22 +906,26 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 12px;
+      font-size: 11.5px;
       color: #94a3b8;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     /* Form Fields Grid */
     .sig-form-grid {
       display: grid;
-      grid-template-columns: 2fr 1fr;
-      gap: 16px;
-      margin-bottom: 20px;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
     }
 
-    @media (max-width: 600px) {
+    @media (min-width: 640px) {
       .sig-form-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: 2fr 1fr;
+        gap: 16px;
+        margin-bottom: 20px;
       }
     }
 
@@ -640,7 +936,7 @@
     }
 
     .form-label {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       color: #cbd5e1;
       text-transform: uppercase;
@@ -651,11 +947,13 @@
       background: rgba(15, 23, 42, 0.7);
       border: 1px solid rgba(255, 255, 255, 0.14);
       color: #ffffff;
-      padding: 12px 16px;
+      padding: 12px 14px;
       border-radius: 8px;
-      font-size: 14px;
+      font-size: 16px; /* 16px font prevents iOS Safari auto-zoom on input focus */
       width: 100%;
       font-family: inherit;
+      min-height: 46px;
+      box-sizing: border-box;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
@@ -676,25 +974,25 @@
       background: rgba(15, 23, 42, 0.55);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 10px;
-      padding: 16px;
-      margin-bottom: 24px;
+      padding: 14px;
+      margin-bottom: 20px;
     }
 
     .consent-label {
       display: flex;
       align-items: flex-start;
-      gap: 12px;
+      gap: 10px;
       cursor: pointer;
-      font-size: 13.5px;
+      font-size: 13px;
       color: #e2e8f0;
-      line-height: 1.5;
+      line-height: 1.45;
       user-select: none;
     }
 
     .consent-checkbox {
-      width: 18px;
-      height: 18px;
-      margin-top: 2px;
+      width: 20px;
+      height: 20px;
+      margin-top: 1px;
       accent-color: #6366f1;
       cursor: pointer;
       flex-shrink: 0;
@@ -707,7 +1005,7 @@
       color: #ffffff;
       border: none;
       border-radius: 10px;
-      padding: 15px 24px;
+      padding: 14px 20px;
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
@@ -715,8 +1013,10 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
+      min-height: 48px;
       box-shadow: 0 6px 20px rgba(79, 70, 229, 0.4);
       transition: all 0.2s ease;
+      box-sizing: border-box;
     }
 
     .btn-submit-signature:hover:not(:disabled) {
@@ -737,61 +1037,94 @@
     .signed-confirmation-card {
       width: 100%;
       max-width: 896px;
-      margin: 0 auto 36px auto;
+      margin: 0 auto 28px auto;
       background: rgba(16, 185, 129, 0.08);
       border: 1px solid rgba(16, 185, 129, 0.3);
       border-radius: 14px;
-      padding: 32px;
+      padding: 24px 16px;
       text-align: center;
       box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.3);
+      box-sizing: border-box;
+    }
+
+    @media (min-width: 640px) {
+      .signed-confirmation-card {
+        padding: 36px;
+        margin-bottom: 36px;
+      }
     }
 
     .confirmation-icon {
-      width: 60px;
-      height: 60px;
+      width: 52px;
+      height: 52px;
       border-radius: 50%;
       background: rgba(16, 185, 129, 0.18);
       color: #34d399;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 28px;
-      margin: 0 auto 16px auto;
+      font-size: 26px;
+      margin: 0 auto 14px auto;
     }
 
     .confirmation-title {
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 700;
       color: #ffffff;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
+    }
+
+    @media (min-width: 640px) {
+      .confirmation-title {
+        font-size: 20px;
+        margin-bottom: 8px;
+      }
     }
 
     .confirmation-desc {
-      font-size: 14px;
+      font-size: 13px;
       color: #94a3b8;
-      max-width: 540px;
-      margin: 0 auto 24px auto;
+      max-width: 520px;
+      margin: 0 auto 20px auto;
+      line-height: 1.5;
     }
 
     .confirmation-meta-box {
       max-width: 480px;
-      margin: 0 auto 24px auto;
+      margin: 0 auto 20px auto;
       background: rgba(15, 23, 42, 0.6);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 10px;
-      padding: 16px 20px;
+      padding: 14px 16px;
       text-align: left;
-      font-size: 13px;
+      font-size: 12.5px;
+      box-sizing: border-box;
     }
 
     .conf-row {
       display: flex;
-      justify-content: space-between;
-      margin-bottom: 6px;
+      flex-direction: column;
+      gap: 2px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     }
 
     .conf-row:last-child {
       margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    @media (min-width: 480px) {
+      .conf-row {
+        flex-direction: row;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 6px;
+        padding-bottom: 0;
+        border-bottom: none;
+      }
     }
 
     .conf-label {
@@ -801,13 +1134,23 @@
     .conf-val {
       color: #f1f5f9;
       font-weight: 600;
+      word-break: break-word;
     }
 
     .confirmation-actions {
       display: flex;
-      justify-content: center;
-      gap: 14px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    @media (min-width: 480px) {
+      .confirmation-actions {
+        flex-direction: row;
+        justify-content: center;
+        gap: 12px;
+      }
     }
 
     .btn-download-signed-pdf {
@@ -815,14 +1158,25 @@
       color: #ffffff;
       border: none;
       border-radius: 8px;
-      padding: 10px 20px;
+      padding: 12px 18px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 8px;
+      min-height: 44px;
       transition: background 0.2s ease;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    @media (min-width: 480px) {
+      .btn-download-signed-pdf {
+        width: auto;
+        padding: 10px 20px;
+      }
     }
 
     .btn-download-signed-pdf:hover {
@@ -834,14 +1188,25 @@
       border: 1px solid rgba(255, 255, 255, 0.2);
       color: #ffffff;
       border-radius: 8px;
-      padding: 10px 20px;
+      padding: 12px 18px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 8px;
+      min-height: 44px;
       transition: background 0.2s ease;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    @media (min-width: 480px) {
+      .btn-print-doc {
+        width: auto;
+        padding: 10px 20px;
+      }
     }
 
     .btn-print-doc:hover {
@@ -939,7 +1304,7 @@
     <div class="portal-inner">
 
       <!-- ==================== 1. MINIMAL HEADER ==================== -->
-      <header class="portal-header">
+      <header class="portal-header flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4">
         <div class="brand-group">
           <div class="brand-logo-icon">
             <i class="fa-solid fa-file-signature"></i>
@@ -1619,35 +1984,73 @@
       const canvas = document.getElementById('client-signature-canvas');
       if (!canvas) return;
 
-      const dpr = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
-      const width = rect.width || canvas.parentElement.clientWidth || 600;
-      const height = rect.height || 200;
+      const container = canvas.parentElement;
 
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      canvas.style.width = width + 'px';
-      canvas.style.height = height + 'px';
+      function resizeCanvas(preserveContent = true) {
+        let savedData = null;
+        if (preserveContent && hasDrawn && canvasContext) {
+          try {
+            savedData = canvas.toDataURL();
+          } catch (_) {}
+        }
 
-      canvasContext = canvas.getContext('2d');
-      canvasContext.scale(dpr, dpr);
-      canvasContext.strokeStyle = '#1e1b4b';
-      canvasContext.lineWidth = 2.5;
-      canvasContext.lineCap = 'round';
-      canvasContext.lineJoin = 'round';
+        const dpr = window.devicePixelRatio || 1;
+        const rect = container ? container.getBoundingClientRect() : canvas.getBoundingClientRect();
+        const width = Math.floor(rect.width || container?.clientWidth || Math.min(window.innerWidth - 32, 600));
+        const height = Math.floor(rect.height || (window.innerWidth < 640 ? 180 : 200));
 
+        if (width <= 0) return;
+
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+
+        canvasContext = canvas.getContext('2d');
+        canvasContext.scale(dpr, dpr);
+        canvasContext.strokeStyle = '#1e1b4b';
+        canvasContext.lineWidth = 2.5;
+        canvasContext.lineCap = 'round';
+        canvasContext.lineJoin = 'round';
+
+        if (savedData) {
+          const img = new Image();
+          img.onload = () => {
+            if (canvasContext) {
+              canvasContext.drawImage(img, 0, 0, width, height);
+            }
+          };
+          img.src = savedData;
+        }
+      }
+
+      resizeCanvas(false);
       hasDrawn = false;
 
+      // Debounced resize handler for orientation changes and viewport resizing
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          resizeCanvas(true);
+        }, 150);
+      });
+
       // Clear button
-      document.getElementById('btn-clear-signature').onclick = () => {
-        canvasContext.clearRect(0, 0, canvas.width, canvas.height);
-        hasDrawn = false;
-      };
+      const clearBtn = document.getElementById('btn-clear-signature');
+      if (clearBtn) {
+        clearBtn.onclick = () => {
+          if (canvasContext) {
+            canvasContext.clearRect(0, 0, canvas.width, canvas.height);
+          }
+          hasDrawn = false;
+        };
+      }
 
       const getCoordinates = (e) => {
         const cRect = canvas.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const clientX = e.touches && e.touches.length > 0 ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches && e.touches.length > 0 ? e.touches[0].clientY : e.clientY;
         return {
           x: clientX - cRect.left,
           y: clientY - cRect.top
@@ -1655,6 +2058,7 @@
       };
 
       const start = (e) => {
+        if (e.cancelable) e.preventDefault();
         isDrawing = true;
         hasDrawn = true;
         const pos = getCoordinates(e);
@@ -1680,10 +2084,11 @@
       canvas.onmouseup = end;
       canvas.onmouseleave = end;
 
-      // Touch events (Mobile & Tablet)
-      canvas.ontouchstart = start;
-      canvas.ontouchmove = move;
-      canvas.ontouchend = end;
+      // Touch events (Mobile & Tablet) with passive: false to prevent scrolling/pull-to-refresh
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      canvas.addEventListener('touchend', end, { passive: false });
+      canvas.addEventListener('touchcancel', end, { passive: false });
     }
 
     // 9. Submit Agreement Signature Execution
