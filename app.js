@@ -11837,7 +11837,7 @@ function renderAgreementLivePreview() {
         <div class="doc-num">${escapeHtml(agrData.number)}</div>
         <div class="doc-date">Effective: <strong>${agrData.startDate}</strong></div>
         <div class="doc-date">Expiration: <strong>${agrData.endDate}</strong></div>
-        <span class="badge badge-status-draft" style="margin-top: 8px;">DRAFT PREVIEW</span>
+        <span class="badge badge-status-draft" style="margin-top: 8px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">DRAFT PREVIEW</span>
       </div>
     </div>
 
@@ -12825,7 +12825,10 @@ function applyAgreementPreviewZoom() {
     levelEl.textContent = `${Math.round(currentAgreementPreviewZoom * 100)}%`;
   }
   if (doc) {
-    doc.style.transform = `scale(${currentAgreementPreviewZoom})`;
+    // Use CSS zoom (layout-aware) instead of transform: scale() to avoid gap/clipping issues
+    doc.style.zoom = currentAgreementPreviewZoom;
+    // Remove any leftover transform from previous implementation
+    doc.style.transform = '';
   }
 }
 

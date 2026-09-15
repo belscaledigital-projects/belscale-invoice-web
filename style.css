@@ -3018,10 +3018,11 @@ pre, code {
 .agreement-preview-scroll-wrapper {
   flex: 1;
   overflow-y: auto;
-  overflow-x: auto;
-  padding: 6px 12px 24px 6px;
+  overflow-x: hidden;
+  padding: 16px 12px 32px 12px;
   display: flex;
   justify-content: center;
+  align-items: flex-start;
 }
 
 /* Variable Chips Assistant */
@@ -3050,7 +3051,7 @@ pre, code {
   transform: translateY(-1px);
 }
 
-/* Real-Time Document Preview Paper Sheet */
+/* Real-Time Document Preview Paper Sheet — Color Isolated */
 .agreement-document-paper {
   background: #ffffff;
   color: #1f2937;
@@ -3063,9 +3064,47 @@ pre, code {
   position: relative;
   width: 100%;
   max-width: 500px;
-  transform-origin: top center;
-  transition: transform 0.15s ease-out;
+  min-height: 700px;
+  transition: none;
   border: 1px solid rgba(229, 231, 235, 0.8);
+}
+
+/* Force ALL children inside the paper to use light-mode colors — prevents dark-theme inheritance */
+.agreement-document-paper,
+.agreement-document-paper *,
+.agreement-document-paper *::before,
+.agreement-document-paper *::after {
+  color: inherit;
+}
+
+.agreement-document-paper h2,
+.agreement-document-paper h3,
+.agreement-document-paper h4,
+.agreement-document-paper h5,
+.agreement-document-paper strong {
+  color: #111827;
+}
+
+.agreement-document-paper p,
+.agreement-document-paper li,
+.agreement-document-paper span,
+.agreement-document-paper td,
+.agreement-document-paper div {
+  color: #374151;
+}
+
+.agreement-document-paper table {
+  background: #ffffff;
+  border-collapse: collapse;
+}
+
+.agreement-document-paper th {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.agreement-document-paper hr {
+  border-color: #e5e7eb;
 }
 
 .agr-doc-header {
