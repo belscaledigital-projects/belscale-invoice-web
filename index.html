@@ -1516,6 +1516,23 @@
                         <p style="font-size: 12px; color: var(--text-muted); margin: 0;">Configure company details and official authorization for Novarae Nexus.</p>
                       </div>
 
+                      <!-- Reusable Staff Signatory Selection Dropdown -->
+                      <div class="form-group" style="margin-bottom: 16px; background: rgba(99, 102, 241, 0.05); padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.25);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                          <label class="form-label" for="agr-staff-signature-select" style="margin-bottom: 0; color: #818cf8; font-weight: 600;">
+                            <i class="fa-solid fa-signature" style="margin-right: 6px;"></i> Select Staff Signatory Profile
+                          </label>
+                          <a href="javascript:void(0)" onclick="switchAgreementSubTab('templates'); switchTemplatesSubTab('staff');" style="font-size: 11px; color: var(--accent-primary); text-decoration: none; font-weight: 600;">
+                            <i class="fa-solid fa-gear"></i> Manage Profiles
+                          </a>
+                        </div>
+                        <select class="form-select" id="agr-staff-signature-select" onchange="applyStaffSignatureProfileToAgreement(this.value)" style="background: rgba(15, 23, 42, 0.7);">
+                          <option value="">-- Choose a Staff Profile or Custom Signatory --</option>
+                          <!-- Populated dynamically via populateStaffSignatureDropdown() -->
+                        </select>
+                        <p style="font-size: 11px; color: var(--text-muted); margin: 6px 0 0 0;">Selecting a staff member auto-populates their official name, designation, and signature asset.</p>
+                      </div>
+
                       <!-- Provider Details Row -->
                       <div class="form-row" style="margin-bottom: 16px;">
                         <div class="form-group" style="margin-bottom: 0;">
@@ -1527,6 +1544,11 @@
                           <label class="form-label" for="agr-provider-signed-name">Authorized Representative *</label>
                           <input type="text" class="form-input" id="agr-provider-signed-name" required value="Dhamin Mudassir" placeholder="Dhamin Mudassir" oninput="renderAgreementLivePreview()">
                         </div>
+                      </div>
+
+                      <div class="form-group" style="margin-bottom: 16px;">
+                        <label class="form-label" for="agr-provider-designation">Signatory Designation / Job Title</label>
+                        <input type="text" class="form-input" id="agr-provider-designation" value="Authorized Signatory" placeholder="e.g. Founder & Director, CEO" oninput="renderAgreementLivePreview()">
                       </div>
 
                       <!-- Signature Type Toggle -->
@@ -1649,19 +1671,52 @@
 
           <!-- 3. REUSABLE TEMPLATES PANEL -->
           <div id="agreements-templates-panel" style="display: none;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
-              <div>
-                <h3 style="font-size: 18px; font-weight: 700; color: #fff;">Reusable Contract Templates</h3>
-                <p style="font-size: 13px; color: var(--text-muted);">Standardize your client contracts with reusable master templates and dynamic variable placeholders.</p>
-              </div>
-
-              <button class="btn btn-primary" id="btn-create-template-trigger" onclick="openEditTemplateModal(null)">
-                <i class="fa-solid fa-plus"></i> Add Custom Template
-              </button>
+            <!-- Sub-Navigation for Templates & Staff Signatures -->
+            <div class="filter-bar" style="margin-bottom: 20px;">
+              <ul class="filter-tabs" id="templates-type-tabs">
+                <li class="filter-tab active" id="tab-templates-contracts" onclick="switchTemplatesSubTab('contracts')">
+                  <i class="fa-solid fa-file-contract" style="margin-right: 6px;"></i> Contract Templates
+                </li>
+                <li class="filter-tab" id="tab-templates-staff" onclick="switchTemplatesSubTab('staff')">
+                  <i class="fa-solid fa-signature" style="margin-right: 6px;"></i> Staff Signature Profiles
+                </li>
+              </ul>
             </div>
 
-            <div class="template-cards-grid" id="agreements-templates-grid">
-              <!-- Rendered dynamically -->
+            <!-- Subpanel A: Contract Templates -->
+            <div id="subpanel-contract-templates">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+                <div>
+                  <h3 style="font-size: 18px; font-weight: 700; color: #fff;">Reusable Contract Templates</h3>
+                  <p style="font-size: 13px; color: var(--text-muted);">Standardize your client contracts with reusable master templates and dynamic variable placeholders.</p>
+                </div>
+
+                <button class="btn btn-primary" id="btn-create-template-trigger" onclick="openEditTemplateModal(null)">
+                  <i class="fa-solid fa-plus"></i> Add Custom Template
+                </button>
+              </div>
+
+              <div class="template-cards-grid" id="agreements-templates-grid">
+                <!-- Rendered dynamically via renderAgreementTemplatesGrid() -->
+              </div>
+            </div>
+
+            <!-- Subpanel B: Staff Signature Profiles -->
+            <div id="subpanel-staff-signatures" style="display: none;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+                <div>
+                  <h3 style="font-size: 18px; font-weight: 700; color: #fff;">Staff Signature Profiles</h3>
+                  <p style="font-size: 13px; color: var(--text-muted);">Configure authorized signatories, official designations, and reusable signature assets for client agreements.</p>
+                </div>
+
+                <button class="btn btn-primary" id="btn-create-staff-sig" onclick="openStaffSignatureModal(null)">
+                  <i class="fa-solid fa-plus"></i> Add Staff Signature Profile
+                </button>
+              </div>
+
+              <div class="template-cards-grid" id="staff-signatures-grid">
+                <!-- Rendered dynamically via renderStaffSignaturesList() -->
+              </div>
             </div>
           </div>
         </section>
@@ -3465,7 +3520,111 @@
     </div>
   </div>
 
-  
+  <!-- STAFF SIGNATURE PROFILE MODAL (ADD / EDIT) -->
+  <div class="modal-overlay" id="modal-staff-signature">
+    <div class="modal-wrapper modal-md" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-staff-sig-title">
+          <i class="fa-solid fa-signature" style="color: var(--accent-primary); margin-right: 8px;"></i>
+          <span>Add Staff Signature Profile</span>
+        </h3>
+        <button type="button" class="modal-close" onclick="closeStaffSignatureModal()">&times;</button>
+      </div>
+      <form id="modal-staff-sig-form" onsubmit="saveStaffSignatureProfile(event)">
+        <div class="modal-body" style="padding: 20px;">
+          <input type="hidden" id="modal-staff-sig-id">
+
+          <div class="form-group" style="margin-bottom: 16px;">
+            <label class="form-label" for="modal-staff-sig-name">Signatory Full Legal Name *</label>
+            <input type="text" class="form-input" id="modal-staff-sig-name" required placeholder="e.g. Dhamin Mudassir" oninput="updateModalStaffSigFontPreview()">
+          </div>
+
+          <div class="form-group" style="margin-bottom: 16px;">
+            <label class="form-label" for="modal-staff-sig-designation">Official Designation / Job Title *</label>
+            <input type="text" class="form-input" id="modal-staff-sig-designation" required placeholder="e.g. Founder & Director, Chief Executive Officer" value="Authorized Signatory">
+          </div>
+
+          <!-- Signature Type Selector -->
+          <div class="form-group" style="margin-bottom: 16px;">
+            <label class="form-label" style="margin-bottom: 8px;">Signature Type *</label>
+            <div class="agr-sig-mode-selector" style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-secondary agr-sig-mode-btn active" id="btn-modal-sig-draw" onclick="setModalStaffSigMode('draw')">
+                <i class="fa-solid fa-pen-nib"></i> Draw Signature
+              </button>
+              <button type="button" class="btn btn-secondary agr-sig-mode-btn" id="btn-modal-sig-image" onclick="setModalStaffSigMode('image')">
+                <i class="fa-solid fa-upload"></i> Upload Image
+              </button>
+              <button type="button" class="btn btn-secondary agr-sig-mode-btn" id="btn-modal-sig-font" onclick="setModalStaffSigMode('font')">
+                <i class="fa-solid fa-font"></i> Typographic Font
+              </button>
+            </div>
+            <input type="hidden" id="modal-staff-sig-type" value="draw">
+            <input type="hidden" id="modal-staff-sig-data" value="">
+          </div>
+
+          <!-- Mode 1: Draw on Canvas -->
+          <div id="modal-staff-container-draw" style="margin-bottom: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span style="font-size: 12px; color: var(--text-muted);">Draw signature in box below:</span>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="clearModalStaffSignatureCanvas()" style="padding: 3px 8px; font-size: 11px;">
+                <i class="fa-solid fa-eraser"></i> Clear
+              </button>
+            </div>
+            <div class="agr-canvas-container" style="background: #ffffff; border: 2px dashed #cbd5e1; border-radius: 10px; position: relative; overflow: hidden; height: 120px; cursor: crosshair;">
+              <canvas id="modal-staff-sig-canvas" style="width: 100%; height: 100%; display: block; touch-action: none;"></canvas>
+              <div id="modal-staff-canvas-placeholder" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: #94a3b8; font-style: italic; font-size: 12px;">
+                ✍️ Draw signature here
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 2: Upload Image -->
+          <div id="modal-staff-container-image" style="display: none; margin-bottom: 18px;">
+            <div style="border: 2px dashed var(--border-light); border-radius: 10px; padding: 18px; text-align: center; background: rgba(255, 255, 255, 0.01);">
+              <input type="file" id="modal-staff-sig-file" accept="image/png, image/jpeg, image/svg+xml" style="display: none;" onchange="handleModalStaffSignatureUpload(event)">
+              <div id="modal-staff-upload-preview-box" style="display: none; margin-bottom: 10px;">
+                <img id="modal-staff-upload-img" src="" alt="Signature Preview" style="max-height: 55px; max-width: 220px; object-fit: contain; margin: 0 auto; display: block; background: #ffffff; padding: 6px; border-radius: 6px;">
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-staff-sig-file').click()" style="padding: 6px 14px; font-size: 12px;">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Choose Signature Image (PNG, SVG)
+              </button>
+              <p style="font-size: 11px; color: var(--text-muted); margin: 6px 0 0 0;">Transparent background recommended.</p>
+            </div>
+          </div>
+
+          <!-- Mode 3: Typographic Font -->
+          <div id="modal-staff-container-font" style="display: none; margin-bottom: 18px;">
+            <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 16px; text-align: center;">
+              <span id="modal-staff-font-preview" style="font-family: 'Caveat', cursive, serif; font-size: 28px; color: #818cf8; font-weight: 700; line-height: 1; display: block;">
+                Dhamin Mudassir
+              </span>
+              <div style="margin-top: 8px;">
+                <span style="font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 8px; border-radius: 4px; display: inline-block;">
+                  ✓ Verified Digital Stamp
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Default Profile Checkbox -->
+          <div style="display: flex; align-items: center; gap: 10px; padding: 12px; background: rgba(99, 102, 241, 0.06); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: 8px;">
+            <input type="checkbox" id="modal-staff-sig-default" style="width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent-primary);">
+            <label for="modal-staff-sig-default" style="font-size: 13px; color: #fff; cursor: pointer; margin: 0; font-weight: 500;">
+              Set as Default Signatory for new agreements
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-footer" style="padding: 14px 20px;">
+          <button type="button" class="btn btn-secondary" onclick="closeStaffSignatureModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="modal-staff-sig-submit-btn">
+            <i class="fa-solid fa-check"></i> Save Signature Profile
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- EMAIL PREVIEW MODAL -->
   <div class="modal-overlay" id="modal-email-preview">
     <div class="modal-wrapper">

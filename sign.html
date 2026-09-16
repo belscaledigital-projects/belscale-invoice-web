@@ -1821,6 +1821,7 @@
         clientSignedAt: rawDate,
         providerName: row.provider_name || row.providerName || 'Novarae Nexus',
         providerSignedName: row.provider_signed_name || row.providerSignedName || 'Dhamin Mudassir',
+        providerDesignation: row.provider_designation || row.providerDesignation || 'Authorized Signatory',
         providerSignatureData: row.provider_signature_data || row.providerSignatureData || '',
         providerSignedAt: row.provider_signed_at || row.providerSignedAt || row.start_date || row.startDate || ''
       };
@@ -1952,6 +1953,7 @@
       // Provider Authorization representation
       const providerName = agr.providerName || agr.provider_name || 'Novarae Nexus';
       const providerSigner = agr.providerSignedName || agr.provider_signed_name || 'Dhamin Mudassir';
+      const providerDesignation = agr.providerDesignation || agr.provider_designation || 'Authorized Signatory';
       const providerSigData = agr.providerSignatureData || agr.provider_signature_data || '';
       const providerDate = agr.providerSignedAt || agr.provider_signed_at || agr.startDate || new Date().toISOString().substring(0, 10);
 
@@ -2030,7 +2032,7 @@
           <div>
             <div class="party-col-label">SERVICE PROVIDER</div>
             <div class="party-col-name">${escapeHtml(providerName)}</div>
-            <div class="party-col-detail">Authorized Representative: ${escapeHtml(providerSigner)}</div>
+            <div class="party-col-detail">${escapeHtml(providerDesignation)}: ${escapeHtml(providerSigner)}</div>
             <div class="party-col-detail">novaraenexus@gmail.com</div>
           </div>
           <div>
@@ -2083,7 +2085,7 @@
             
             <div>
               <p class="font-bold text-slate-900 text-sm dual-sig-meta-company" style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 2px 0;">${escapeHtml(providerName)}</p>
-              <p class="text-xs text-slate-600 dual-sig-meta-signer" style="font-size: 12px; color: #475569; margin: 0 0 2px 0;">Authorized Signatory: ${escapeHtml(providerSigner)}</p>
+              <p class="text-xs text-slate-600 dual-sig-meta-signer" style="font-size: 12px; color: #475569; margin: 0 0 2px 0;">${escapeHtml(providerDesignation)}: ${escapeHtml(providerSigner)}</p>
               <p class="text-xs text-slate-500 dual-sig-meta-date" style="font-size: 11px; color: #64748b; margin: 0;">Date: ${escapeHtml(providerDate)}</p>
             </div>
           </div>

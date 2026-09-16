@@ -79,6 +79,7 @@ module.exports = async (req, res) => {
         const agr = rows[0];
         agr.provider_name = agr.provider_name || 'Novarae Nexus';
         agr.provider_signed_name = agr.provider_signed_name || 'Dhamin Mudassir';
+        agr.provider_designation = agr.provider_designation || 'Authorized Signatory';
         agr.provider_signature_data = agr.provider_signature_data || '';
         agr.provider_signed_at = agr.provider_signed_at || agr.start_date || agr.created_at || '';
         return res.status(200).json({ success: true, agreement: agr });
@@ -103,6 +104,7 @@ module.exports = async (req, res) => {
           const agr = result.rows[0];
           agr.provider_name = agr.provider_name || 'Novarae Nexus';
           agr.provider_signed_name = agr.provider_signed_name || 'Dhamin Mudassir';
+          agr.provider_designation = agr.provider_designation || 'Authorized Signatory';
           agr.provider_signature_data = agr.provider_signature_data || '';
           agr.provider_signed_at = agr.provider_signed_at || agr.start_date || agr.created_at || '';
           return res.status(200).json({ success: true, agreement: agr });

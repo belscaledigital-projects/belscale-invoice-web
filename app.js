@@ -161,6 +161,7 @@ let state = {
   proposals: [],
   agreements: [],
   agreementTemplates: [],
+  staffSignatures: [],
   payments: [],
   staff: [],
   payroll: [],
@@ -216,6 +217,18 @@ const SEED_ITEMS = [];
 const SEED_INVOICES = [];
 
 const SEED_PROPOSALS = [];
+
+const SEED_STAFF_SIGNATURES = [
+  {
+    id: 'sig-default-dhamin',
+    name: 'Dhamin Mudassir',
+    designation: 'Founder & Director',
+    signatureType: 'font',
+    signatureData: '',
+    isDefault: true,
+    createdAt: new Date().toISOString()
+  }
+];
 
 const SEED_AGREEMENT_TEMPLATES = [
   {
@@ -503,6 +516,7 @@ function loadState() {
       if (!state.pendingExpenses) state.pendingExpenses = [];
       if (!state.workLogs) state.workLogs = [];
       if (!state.transactions) state.transactions = [];
+      if (!state.staffSignatures || state.staffSignatures.length === 0) state.staffSignatures = [...SEED_STAFF_SIGNATURES];
       const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
       
@@ -561,6 +575,7 @@ function seedDummyData() {
   state.invoices = [...SEED_INVOICES];
   state.proposals = [...SEED_PROPOSALS];
   state.agreementTemplates = [...SEED_AGREEMENT_TEMPLATES];
+  state.staffSignatures = [...SEED_STAFF_SIGNATURES];
   state.agreements = [...SEED_AGREEMENTS];
   state.payments = [...SEED_PAYMENTS];
   state.staff = [...SEED_STAFF];
@@ -9965,6 +9980,26 @@ const mapAgreementTemplateFromDB = (row) => ({
   isDefault: Boolean(row.is_default)
 });
 
+const mapStaffSignatureToDB = (sig, userId) => ({
+  id: sig.id,
+  user_id: userId,
+  name: sig.name,
+  designation: sig.designation || 'Authorized Signatory',
+  signature_type: sig.signatureType || sig.signature_type || 'draw',
+  signature_data: sig.signatureData || sig.signature_data || '',
+  is_default: Boolean(sig.isDefault || sig.is_default)
+});
+
+const mapStaffSignatureFromDB = (row) => ({
+  id: row.id,
+  name: row.name,
+  designation: row.designation || 'Authorized Signatory',
+  signatureType: row.signature_type || 'draw',
+  signatureData: row.signature_data || '',
+  isDefault: Boolean(row.is_default),
+  createdAt: row.created_at
+});
+
 const mapAgreementToDB = (agr, userId) => ({
   id: agr.id,
   user_id: userId,
@@ -9996,6 +10031,7 @@ const mapAgreementToDB = (agr, userId) => ({
   client_signed_at: agr.clientSignedAt || agr.signedAt || '',
   provider_name: agr.providerName || state.settings?.companyName || 'Novarae Nexus',
   provider_signed_name: agr.providerSignedName || 'Dhamin Mudassir',
+  provider_designation: agr.providerDesignation || 'Authorized Signatory',
   provider_signature_data: agr.providerSignatureData || '',
   provider_signed_at: agr.providerSignedAt || agr.startDate || new Date().toISOString().substring(0, 10),
   signed_pdf_url: agr.signedPdfUrl || '',
@@ -10032,6 +10068,7 @@ const mapAgreementFromDB = (row) => ({
   clientSignedAt: row.client_signed_at || row.signed_at || '',
   providerName: row.provider_name || 'Novarae Nexus',
   providerSignedName: row.provider_signed_name || 'Dhamin Mudassir',
+  providerDesignation: row.provider_designation || 'Authorized Signatory',
   providerSignatureData: row.provider_signature_data || '',
   providerSignedAt: row.provider_signed_at || '',
   signedPdfUrl: row.signed_pdf_url || '',
@@ -10078,6 +10115,7 @@ async function syncStateToSupabase() {
       ['invoices', 'invoices', mapInvoiceToDB],
       ['proposals', 'proposals', mapProposalToDB],
       ['agreementTemplates', 'agreement_templates', mapAgreementTemplateToDB],
+      ['staffSignatures', 'staff_signatures', mapStaffSignatureToDB],
       ['agreements', 'agreements', mapAgreementToDB],
       ['expenses', 'expenses', mapExpenseToDB],
       ['pendingExpenses', 'pending_expenses', mapPendingExpenseToDB],
@@ -10266,6 +10304,7 @@ async function pullStateFromSupabase() {
       ['invoices', 'invoices', mapInvoiceFromDB],
       ['proposals', 'proposals', mapProposalFromDB],
       ['agreementTemplates', 'agreement_templates', mapAgreementTemplateFromDB],
+      ['staffSignatures', 'staff_signatures', mapStaffSignatureFromDB],
       ['agreements', 'agreements', mapAgreementFromDB],
       ['expenses', 'expenses', mapExpenseFromDB],
       ['pendingExpenses', 'pending_expenses', mapPendingExpenseFromDB],
@@ -10288,6 +10327,13 @@ async function pullStateFromSupabase() {
           console.warn(`Failed to pull ${tableName}: ${err.message}. Preserving local state.`);
           if (!Array.isArray(state[stateKey])) {
             state[stateKey] = stateKey === 'agreementTemplates' ? [...SEED_AGREEMENT_TEMPLATES] : [...SEED_AGREEMENTS];
+          }
+          continue;
+        }
+        if (tableName === 'staff_signatures') {
+          console.warn(`Failed to pull staff_signatures: ${err.message}. Preserving local state.`);
+          if (!Array.isArray(state.staffSignatures) || state.staffSignatures.length === 0) {
+            state.staffSignatures = [...SEED_STAFF_SIGNATURES];
           }
           continue;
         }
@@ -11833,6 +11879,485 @@ function renderAgreementTemplatesGrid() {
   `).join('');
 }
 
+// Switch between Contract Templates and Staff Signatures subpanels
+function switchTemplatesSubTab(subTab) {
+  const tabContracts = document.getElementById('tab-templates-contracts');
+  const tabStaff = document.getElementById('tab-templates-staff');
+  const panelContracts = document.getElementById('subpanel-contract-templates');
+  const panelStaff = document.getElementById('subpanel-staff-signatures');
+
+  if (subTab === 'staff') {
+    if (tabContracts) tabContracts.classList.remove('active');
+    if (tabStaff) tabStaff.classList.add('active');
+    if (panelContracts) panelContracts.style.display = 'none';
+    if (panelStaff) panelStaff.style.display = 'block';
+    renderStaffSignaturesList();
+  } else {
+    if (tabContracts) tabContracts.classList.add('active');
+    if (tabStaff) tabStaff.classList.remove('active');
+    if (panelContracts) panelContracts.style.display = 'block';
+    if (panelStaff) panelStaff.style.display = 'none';
+    renderAgreementTemplatesGrid();
+  }
+}
+
+// Render Staff Signature Profiles List
+function renderStaffSignaturesList() {
+  const container = document.getElementById('staff-signatures-grid');
+  if (!container) return;
+
+  if (!state.staffSignatures || state.staffSignatures.length === 0) {
+    state.staffSignatures = [...SEED_STAFF_SIGNATURES];
+  }
+
+  container.innerHTML = state.staffSignatures.map(sig => {
+    let previewContent = '';
+    if (sig.signatureType === 'image' && sig.signatureData) {
+      previewContent = `<img src="${sig.signatureData}" class="staff-sig-preview-img" alt="${escapeHtml(sig.name)} Signature">`;
+    } else if (sig.signatureType === 'draw' && sig.signatureData) {
+      previewContent = `<img src="${sig.signatureData}" class="staff-sig-preview-img" alt="${escapeHtml(sig.name)} Drawn Signature">`;
+    } else {
+      previewContent = `<span class="staff-sig-preview-font">${escapeHtml(sig.name || 'Dhamin Mudassir')}</span>`;
+    }
+
+    const typeLabel = sig.signatureType === 'image' ? 'Uploaded Image' : (sig.signatureType === 'draw' ? 'Hand-drawn Pad' : 'Typographic Seal');
+
+    return `
+      <div class="staff-sig-card">
+        <div>
+          <div class="staff-sig-card-header">
+            <div>
+              <div class="staff-sig-name">${escapeHtml(sig.name)}</div>
+              <div class="staff-sig-designation">${escapeHtml(sig.designation || 'Authorized Signatory')}</div>
+            </div>
+            ${sig.isDefault ? '<span class="staff-sig-badge-default"><i class="fa-solid fa-star"></i> Default</span>' : ''}
+          </div>
+
+          <div class="staff-sig-preview-box">
+            ${previewContent}
+          </div>
+
+          <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; margin-bottom: 8px;">
+            <i class="fa-solid fa-layer-group" style="color: var(--accent-primary);"></i>
+            <span>Type: <strong>${typeLabel}</strong></span>
+          </div>
+        </div>
+
+        <div class="staff-sig-card-actions">
+          <button class="btn btn-secondary btn-sm" onclick="useStaffSignatureInAgreement('${sig.id}')" style="font-size: 11.5px; padding: 5px 10px;">
+            <i class="fa-solid fa-file-pen"></i> Use in Agreement
+          </button>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            ${!sig.isDefault ? `
+              <button class="btn btn-icon btn-sm" onclick="setDefaultStaffSignatureProfile('${sig.id}')" title="Set as Default Signatory" style="color: #fbbf24;">
+                <i class="fa-regular fa-star"></i>
+              </button>
+            ` : ''}
+            <button class="btn btn-icon btn-sm" onclick="openStaffSignatureModal('${sig.id}')" title="Edit Profile">
+              <i class="fa-solid fa-pen"></i>
+            </button>
+            ${!sig.isDefault ? `
+              <button class="btn btn-icon btn-sm" onclick="deleteStaffSignatureProfile('${sig.id}')" title="Delete Profile" style="color: var(--danger);">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// Modal management for Staff Signatures
+let modalStaffSigCanvasInitialized = false;
+let modalStaffCanvasDrawing = false;
+let modalStaffCanvasCtx = null;
+let modalStaffUploadedData = '';
+
+function setModalStaffSigMode(mode) {
+  const typeInput = document.getElementById('modal-staff-sig-type');
+  if (typeInput) typeInput.value = mode;
+
+  // Toggle button states
+  const btnDraw = document.getElementById('btn-modal-sig-draw');
+  const btnImage = document.getElementById('btn-modal-sig-image');
+  const btnFont = document.getElementById('btn-modal-sig-font');
+  if (btnDraw) btnDraw.classList.toggle('active', mode === 'draw');
+  if (btnImage) btnImage.classList.toggle('active', mode === 'image');
+  if (btnFont) btnFont.classList.toggle('active', mode === 'font');
+
+  // Toggle container display
+  const boxDraw = document.getElementById('modal-staff-container-draw');
+  const boxImage = document.getElementById('modal-staff-container-image');
+  const boxFont = document.getElementById('modal-staff-container-font');
+  if (boxDraw) boxDraw.style.display = mode === 'draw' ? 'block' : 'none';
+  if (boxImage) boxImage.style.display = mode === 'image' ? 'block' : 'none';
+  if (boxFont) boxFont.style.display = mode === 'font' ? 'block' : 'none';
+
+  if (mode === 'draw') {
+    setTimeout(() => {
+      initModalStaffSignatureCanvas();
+      resizeModalStaffSignatureCanvas();
+    }, 60);
+  } else if (mode === 'font') {
+    updateModalStaffSigFontPreview();
+  }
+}
+
+function updateModalStaffSigFontPreview() {
+  const nameInput = document.getElementById('modal-staff-sig-name');
+  const fontPreview = document.getElementById('modal-staff-font-preview');
+  if (fontPreview) {
+    fontPreview.textContent = (nameInput?.value.trim()) || 'Dhamin Mudassir';
+  }
+}
+
+function initModalStaffSignatureCanvas() {
+  const canvas = document.getElementById('modal-staff-sig-canvas');
+  if (!canvas) return;
+  modalStaffCanvasCtx = canvas.getContext('2d');
+
+  if (modalStaffSigCanvasInitialized) return;
+  modalStaffSigCanvasInitialized = true;
+
+  const getPos = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  };
+
+  const startDraw = (e) => {
+    e.preventDefault();
+    modalStaffCanvasDrawing = true;
+    const pos = getPos(e);
+    modalStaffCanvasCtx.beginPath();
+    modalStaffCanvasCtx.moveTo(pos.x, pos.y);
+    const placeholder = document.getElementById('modal-staff-canvas-placeholder');
+    if (placeholder) placeholder.style.display = 'none';
+  };
+
+  const drawMove = (e) => {
+    if (!modalStaffCanvasDrawing) return;
+    e.preventDefault();
+    const pos = getPos(e);
+    modalStaffCanvasCtx.lineTo(pos.x, pos.y);
+    modalStaffCanvasCtx.strokeStyle = '#1e1b4b';
+    modalStaffCanvasCtx.lineWidth = 2.5;
+    modalStaffCanvasCtx.lineCap = 'round';
+    modalStaffCanvasCtx.lineJoin = 'round';
+    modalStaffCanvasCtx.stroke();
+  };
+
+  const stopDraw = (e) => {
+    if (modalStaffCanvasDrawing) {
+      modalStaffCanvasDrawing = false;
+      const dataInput = document.getElementById('modal-staff-sig-data');
+      if (dataInput) dataInput.value = canvas.toDataURL('image/png');
+    }
+  };
+
+  canvas.addEventListener('mousedown', startDraw);
+  canvas.addEventListener('mousemove', drawMove);
+  window.addEventListener('mouseup', stopDraw);
+
+  canvas.addEventListener('touchstart', startDraw, { passive: false });
+  canvas.addEventListener('touchmove', drawMove, { passive: false });
+  window.addEventListener('touchend', stopDraw);
+}
+
+function resizeModalStaffSignatureCanvas() {
+  const canvas = document.getElementById('modal-staff-sig-canvas');
+  if (!canvas) return;
+  const container = canvas.parentElement;
+  if (!container) return;
+
+  const rect = container.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    let savedData = null;
+    const dataInput = document.getElementById('modal-staff-sig-data');
+    if (dataInput && dataInput.value) savedData = dataInput.value;
+
+    canvas.width = rect.width * 2;
+    canvas.height = rect.height * 2;
+    if (modalStaffCanvasCtx) {
+      modalStaffCanvasCtx.scale(1, 1);
+    }
+
+    if (savedData && savedData.startsWith('data:image')) {
+      const img = new Image();
+      img.onload = () => {
+        if (modalStaffCanvasCtx) modalStaffCanvasCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const placeholder = document.getElementById('modal-staff-canvas-placeholder');
+        if (placeholder) placeholder.style.display = 'none';
+      };
+      img.src = savedData;
+    }
+  }
+}
+
+function clearModalStaffSignatureCanvas() {
+  const canvas = document.getElementById('modal-staff-sig-canvas');
+  if (canvas && modalStaffCanvasCtx) {
+    modalStaffCanvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  const dataInput = document.getElementById('modal-staff-sig-data');
+  if (dataInput) dataInput.value = '';
+  const placeholder = document.getElementById('modal-staff-canvas-placeholder');
+  if (placeholder) placeholder.style.display = 'flex';
+}
+
+function handleModalStaffSignatureUpload(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    showToast("Please select a valid image file (PNG, SVG, JPG).", "error");
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    showToast("Signature image size should be under 2MB.", "error");
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    modalStaffUploadedData = e.target.result;
+    const dataInput = document.getElementById('modal-staff-sig-data');
+    if (dataInput) dataInput.value = modalStaffUploadedData;
+
+    const previewBox = document.getElementById('modal-staff-upload-preview-box');
+    const previewImg = document.getElementById('modal-staff-upload-img');
+    if (previewImg) previewImg.src = modalStaffUploadedData;
+    if (previewBox) previewBox.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function openStaffSignatureModal(profileId = null) {
+  const modal = document.getElementById('modal-staff-signature');
+  if (!modal) return;
+
+  const idInput = document.getElementById('modal-staff-sig-id');
+  const nameInput = document.getElementById('modal-staff-sig-name');
+  const desigInput = document.getElementById('modal-staff-sig-designation');
+  const defaultCheck = document.getElementById('modal-staff-sig-default');
+  const titleEl = document.getElementById('modal-staff-sig-title');
+  const dataInput = document.getElementById('modal-staff-sig-data');
+
+  clearModalStaffSignatureCanvas();
+  modalStaffUploadedData = '';
+  const previewBox = document.getElementById('modal-staff-upload-preview-box');
+  if (previewBox) previewBox.style.display = 'none';
+
+  if (profileId) {
+    const sig = state.staffSignatures.find(s => s.id === profileId);
+    if (sig) {
+      if (idInput) idInput.value = sig.id;
+      if (nameInput) nameInput.value = sig.name;
+      if (desigInput) desigInput.value = sig.designation || 'Authorized Signatory';
+      if (defaultCheck) defaultCheck.checked = Boolean(sig.isDefault);
+      if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-signature" style="color: var(--accent-primary); margin-right: 8px;"></i><span>Edit Staff Signature Profile</span>';
+      if (dataInput) dataInput.value = sig.signatureData || '';
+
+      const mode = sig.signatureType || 'draw';
+      setModalStaffSigMode(mode);
+
+      if (mode === 'image' && sig.signatureData) {
+        modalStaffUploadedData = sig.signatureData;
+        const previewImg = document.getElementById('modal-staff-upload-img');
+        if (previewImg) previewImg.src = sig.signatureData;
+        if (previewBox) previewBox.style.display = 'block';
+      } else if (mode === 'draw' && sig.signatureData) {
+        setTimeout(() => resizeModalStaffSignatureCanvas(), 80);
+      }
+    }
+  } else {
+    if (idInput) idInput.value = '';
+    if (nameInput) nameInput.value = '';
+    if (desigInput) desigInput.value = 'Authorized Signatory';
+    if (defaultCheck) defaultCheck.checked = state.staffSignatures.length === 0;
+    if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-signature" style="color: var(--accent-primary); margin-right: 8px;"></i><span>Add Staff Signature Profile</span>';
+    if (dataInput) dataInput.value = '';
+    setModalStaffSigMode('draw');
+  }
+
+  modal.classList.add('active');
+}
+
+function closeStaffSignatureModal() {
+  const modal = document.getElementById('modal-staff-signature');
+  if (modal) modal.classList.remove('active');
+}
+
+async function saveStaffSignatureProfile(e) {
+  if (e) e.preventDefault();
+  const idInput = document.getElementById('modal-staff-sig-id');
+  const nameInput = document.getElementById('modal-staff-sig-name');
+  const desigInput = document.getElementById('modal-staff-sig-designation');
+  const typeInput = document.getElementById('modal-staff-sig-type');
+  const dataInput = document.getElementById('modal-staff-sig-data');
+  const defaultCheck = document.getElementById('modal-staff-sig-default');
+
+  const name = (nameInput?.value || '').trim();
+  const designation = (desigInput?.value || '').trim() || 'Authorized Signatory';
+  const sigType = typeInput?.value || 'draw';
+  const isDefault = Boolean(defaultCheck?.checked);
+  let sigData = dataInput?.value || '';
+
+  if (!name) {
+    showToast("Please enter the Signatory Legal Name.", "error");
+    nameInput?.focus();
+    return;
+  }
+
+  if (sigType === 'draw') {
+    const canvas = document.getElementById('modal-staff-sig-canvas');
+    if (canvas && !sigData) {
+      sigData = canvas.toDataURL('image/png');
+    }
+  } else if (sigType === 'image') {
+    if (!sigData) {
+      showToast("Please upload a signature image file.", "error");
+      return;
+    }
+  }
+
+  if (isDefault) {
+    state.staffSignatures.forEach(s => { s.isDefault = false; });
+  }
+
+  const existingId = idInput?.value;
+  if (existingId) {
+    const idx = state.staffSignatures.findIndex(s => s.id === existingId);
+    if (idx !== -1) {
+      state.staffSignatures[idx] = {
+        ...state.staffSignatures[idx],
+        name,
+        designation,
+        signatureType: sigType,
+        signatureData: sigData,
+        isDefault
+      };
+    }
+  } else {
+    const newProfile = {
+      id: 'sig-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
+      name,
+      designation,
+      signatureType: sigType,
+      signatureData: sigData,
+      isDefault: isDefault || state.staffSignatures.length === 0,
+      createdAt: new Date().toISOString()
+    };
+    state.staffSignatures.push(newProfile);
+  }
+
+  saveState();
+  closeStaffSignatureModal();
+  renderStaffSignaturesList();
+  populateStaffSignatureDropdown();
+  showToast("Staff signature profile saved successfully!", "success");
+}
+
+function deleteStaffSignatureProfile(profileId) {
+  const profile = state.staffSignatures.find(s => s.id === profileId);
+  if (!profile) return;
+  if (profile.isDefault) {
+    showToast("Cannot delete the default signatory profile. Set another profile as default first.", "error");
+    return;
+  }
+
+  if (confirm(`Are you sure you want to delete signature profile for "${profile.name}"?`)) {
+    state.staffSignatures = state.staffSignatures.filter(s => s.id !== profileId);
+    saveState();
+    renderStaffSignaturesList();
+    populateStaffSignatureDropdown();
+    showToast("Signature profile deleted.", "info");
+  }
+}
+
+function setDefaultStaffSignatureProfile(profileId) {
+  state.staffSignatures.forEach(s => {
+    s.isDefault = (s.id === profileId);
+  });
+  saveState();
+  renderStaffSignaturesList();
+  populateStaffSignatureDropdown();
+  showToast("Default signatory profile updated.", "success");
+}
+
+function populateStaffSignatureDropdown(selectedId = null) {
+  const select = document.getElementById('agr-staff-signature-select');
+  if (!select) return;
+
+  if (!state.staffSignatures || state.staffSignatures.length === 0) {
+    state.staffSignatures = [...SEED_STAFF_SIGNATURES];
+  }
+
+  let html = `<option value="">-- Custom / Manual Signatory --</option>`;
+  state.staffSignatures.forEach(s => {
+    const isSel = (selectedId && s.id === selectedId) || (!selectedId && s.isDefault);
+    html += `<option value="${s.id}" ${isSel ? 'selected' : ''}>${escapeHtml(s.name)} - ${escapeHtml(s.designation || 'Authorized Signatory')}${s.isDefault ? ' (Default)' : ''}</option>`;
+  });
+  select.innerHTML = html;
+}
+
+function applyStaffSignatureProfileToAgreement(profileId) {
+  if (!profileId) return;
+  const profile = state.staffSignatures.find(s => s.id === profileId);
+  if (!profile) return;
+
+  const nameInput = document.getElementById('agr-provider-signed-name');
+  const desigInput = document.getElementById('agr-provider-designation');
+  const dataInput = document.getElementById('agr-provider-signature-data');
+  const stampName = document.getElementById('agr-stamp-preview-name');
+
+  if (nameInput) nameInput.value = profile.name;
+  if (desigInput) desigInput.value = profile.designation || 'Authorized Signatory';
+  if (stampName) stampName.textContent = profile.name;
+
+  if (profile.signatureType === 'image' && profile.signatureData) {
+    setProviderSigMode('upload');
+    if (dataInput) dataInput.value = profile.signatureData;
+    const previewBox = document.getElementById('agr-provider-upload-preview-box');
+    const previewImg = document.getElementById('agr-provider-upload-img');
+    if (previewImg) previewImg.src = profile.signatureData;
+    if (previewBox) previewBox.style.display = 'block';
+  } else if (profile.signatureType === 'draw' && profile.signatureData) {
+    setProviderSigMode('draw');
+    if (dataInput) dataInput.value = profile.signatureData;
+    const canvas = document.getElementById('agr-provider-canvas');
+    if (canvas && providerCanvasCtx) {
+      const img = new Image();
+      img.onload = () => {
+        providerCanvasCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const placeholder = document.getElementById('agr-provider-canvas-placeholder');
+        if (placeholder) placeholder.style.display = 'none';
+      };
+      img.src = profile.signatureData;
+    }
+  } else {
+    setProviderSigMode('stamp');
+    if (dataInput) dataInput.value = '';
+  }
+
+  renderAgreementLivePreview();
+  showToast(`Loaded signatory profile: ${profile.name}`, "info");
+}
+
+function useStaffSignatureInAgreement(profileId) {
+  openAgreementEditor(null);
+  setTimeout(() => {
+    switchAgreementFormTab('auth');
+    const select = document.getElementById('agr-staff-signature-select');
+    if (select) select.value = profileId;
+    applyStaffSignatureProfileToAgreement(profileId);
+  }, 100);
+}
+
 // Provider Signature Controller Functions
 let providerSigCanvasInitialized = false;
 let providerCanvasDrawing = false;
@@ -12045,11 +12570,17 @@ function openAgreementEditor(agreementOrId) {
     // Provider Authorization Fields
     const pName = agr.providerName || agr.provider_name || state.settings.companyName || 'Novarae Nexus';
     const pSigner = agr.providerSignedName || agr.provider_signed_name || 'Dhamin Mudassir';
+    const pDesig = agr.providerDesignation || agr.provider_designation || 'Authorized Signatory';
     const pSigData = agr.providerSignatureData || agr.provider_signature_data || '';
     setElVal('agr-provider-name', pName);
     setElVal('agr-provider-signed-name', pSigner);
+    setElVal('agr-provider-designation', pDesig);
     setElVal('agr-provider-signature-data', pSigData);
     setElText('agr-stamp-preview-name', pSigner);
+
+    // Match existing profile if possible, else populate dropdown
+    const matchedProfile = state.staffSignatures ? state.staffSignatures.find(s => s.name.toLowerCase() === pSigner.toLowerCase()) : null;
+    populateStaffSignatureDropdown(matchedProfile ? matchedProfile.id : null);
 
     if (pSigData && pSigData.startsWith('data:image')) {
       setProviderSigMode('upload');
@@ -12101,14 +12632,26 @@ function openAgreementEditor(agreementOrId) {
     document.getElementById('agr-advance-amount').value = 2500;
     document.getElementById('agr-balance-amount').value = 2500;
 
-    // Provider Authorization Defaults
-    setElVal('agr-provider-name', state.settings.companyName || 'Novarae Nexus');
-    setElVal('agr-provider-signed-name', 'Dhamin Mudassir');
+    // Provider Authorization Defaults from Default Staff Profile
+    const defaultStaff = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
+    const pName = state.settings.companyName || 'Novarae Nexus';
+    const pSigner = defaultStaff ? defaultStaff.name : 'Dhamin Mudassir';
+    const pDesig = defaultStaff ? (defaultStaff.designation || 'Authorized Signatory') : 'Authorized Signatory';
+
+    setElVal('agr-provider-name', pName);
+    setElVal('agr-provider-signed-name', pSigner);
+    setElVal('agr-provider-designation', pDesig);
     setElVal('agr-provider-signature-data', '');
-    setElText('agr-stamp-preview-name', 'Dhamin Mudassir');
-    setProviderSigMode('stamp');
-    const previewBox = document.getElementById('agr-provider-upload-preview-box');
-    if (previewBox) previewBox.style.display = 'none';
+    setElText('agr-stamp-preview-name', pSigner);
+    populateStaffSignatureDropdown(defaultStaff ? defaultStaff.id : null);
+
+    if (defaultStaff) {
+      applyStaffSignatureProfileToAgreement(defaultStaff.id);
+    } else {
+      setProviderSigMode('stamp');
+      const previewBox = document.getElementById('agr-provider-upload-preview-box');
+      if (previewBox) previewBox.style.display = 'none';
+    }
 
     // Load default template body
     const defaultTpl = state.agreementTemplates.find(t => t.id === 'tpl-msa') || state.agreementTemplates[0];
@@ -12330,6 +12873,7 @@ function renderAgreementLivePreview() {
 
     const providerName = document.getElementById('agr-provider-name')?.value || existingAgr.providerName || existingAgr.provider_name || state.settings.companyName || 'Novarae Nexus';
     const providerSigner = document.getElementById('agr-provider-signed-name')?.value || existingAgr.providerSignedName || existingAgr.provider_signed_name || 'Dhamin Mudassir';
+    const providerDesignation = document.getElementById('agr-provider-designation')?.value || existingAgr.providerDesignation || existingAgr.provider_designation || 'Authorized Signatory';
     const providerSigData = document.getElementById('agr-provider-signature-data')?.value || existingAgr.providerSignatureData || existingAgr.provider_signature_data || '';
     const providerDate = existingAgr.providerSignedAt || existingAgr.provider_signed_at || agrData.startDate || new Date().toISOString().substring(0, 10);
 
@@ -12422,7 +12966,7 @@ function renderAgreementLivePreview() {
         
         <div>
           <p class="font-bold text-slate-900 text-sm dual-sig-meta-company">${escapeHtml(providerName)}</p>
-          <p class="text-xs text-slate-600 dual-sig-meta-signer">Authorized Signatory: ${escapeHtml(providerSigner)}</p>
+          <p class="text-xs text-slate-600 dual-sig-meta-signer">${escapeHtml(providerDesignation)}: ${escapeHtml(providerSigner)}</p>
           <p class="text-xs text-slate-500 dual-sig-meta-date">Date: ${escapeHtml(providerDate)}</p>
         </div>
       </div>
@@ -12509,6 +13053,7 @@ function saveAgreement(statusOverride = null) {
     clientSignedAt: existingAgr.clientSignedAt || existingAgr.signedAt || '',
     providerName: document.getElementById('agr-provider-name')?.value || existingAgr.providerName || state.settings.companyName || 'Novarae Nexus',
     providerSignedName: document.getElementById('agr-provider-signed-name')?.value || existingAgr.providerSignedName || 'Dhamin Mudassir',
+    providerDesignation: document.getElementById('agr-provider-designation')?.value || existingAgr.providerDesignation || 'Authorized Signatory',
     providerSignatureData: document.getElementById('agr-provider-signature-data')?.value || existingAgr.providerSignatureData || '',
     providerSignedAt: existingAgr.providerSignedAt || document.getElementById('agr-start-date')?.value || new Date().toISOString().substring(0, 10),
     signedPdfUrl: existingAgr.signedPdfUrl || '',
@@ -13746,6 +14291,7 @@ function generateAgreementHTML(agreement) {
 
   const providerName = agr.providerName || agr.provider_name || state.settings?.companyName || 'Novarae Nexus';
   const providerSigner = agr.providerSignedName || agr.provider_signed_name || 'Dhamin Mudassir';
+  const providerDesignation = agr.providerDesignation || agr.provider_designation || 'Authorized Signatory';
   const providerSigData = agr.providerSignatureData || agr.provider_signature_data || '';
   const providerDate = agr.providerSignedAt || agr.provider_signed_at || agr.startDate || new Date().toISOString().substring(0, 10);
 
@@ -13842,7 +14388,7 @@ function generateAgreementHTML(agreement) {
           
           <div>
             <p class="font-bold text-slate-900 text-sm dual-sig-meta-company" style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 2px 0;">${escapeHtml(providerName)}</p>
-            <p class="text-xs text-slate-600 dual-sig-meta-signer" style="font-size: 12px; color: #475569; margin: 0 0 2px 0;">Authorized Signatory: ${escapeHtml(providerSigner)}</p>
+            <p class="text-xs text-slate-600 dual-sig-meta-signer" style="font-size: 12px; color: #475569; margin: 0 0 2px 0;">${escapeHtml(providerDesignation)}: ${escapeHtml(providerSigner)}</p>
             <p class="text-xs text-slate-500 dual-sig-meta-date" style="font-size: 11px; color: #64748b; margin: 0;">Date: ${escapeHtml(providerDate)}</p>
           </div>
         </div>
@@ -14165,6 +14711,7 @@ function switchAgreementSubTab(tabName) {
     if (editorPanel) editorPanel.style.display = 'none';
     if (templatesPanel) templatesPanel.style.display = 'block';
     renderAgreementTemplatesGrid();
+    renderStaffSignaturesList();
   }
 }
 
@@ -14252,6 +14799,20 @@ function initAgreementsEvents() {
   const clientSelect = document.getElementById('agr-client-select');
   if (clientSelect) {
     clientSelect.onchange = renderAgreementLivePreview;
+  }
+
+  // Staff Signature select change in editor
+  const staffSigSelect = document.getElementById('agr-staff-signature-select');
+  if (staffSigSelect) {
+    staffSigSelect.onchange = (e) => {
+      applyStaffSignatureProfileToAgreement(e.target.value);
+    };
+  }
+
+  // Provider Designation input in editor -> auto update preview
+  const providerDesigInput = document.getElementById('agr-provider-designation');
+  if (providerDesigInput) {
+    providerDesigInput.oninput = renderAgreementLivePreview;
   }
 
   // Dynamic Variable Chips Click Handler in Editor
@@ -14429,7 +14990,12 @@ function previewAgreementSigning() {
     templateId: document.getElementById('agr-template-select')?.value || '',
     signingToken: id || 'draft-preview',
     signerName: client ? client.name : 'Client Representative',
-    signerTitle: 'Authorized Representative'
+    signerTitle: 'Authorized Representative',
+    providerName: document.getElementById('agr-provider-name')?.value || state.settings?.companyName || 'Novarae Nexus',
+    providerSignedName: document.getElementById('agr-provider-signed-name')?.value || 'Dhamin Mudassir',
+    providerDesignation: document.getElementById('agr-provider-designation')?.value || 'Authorized Signatory',
+    providerSignatureData: document.getElementById('agr-provider-signature-data')?.value || '',
+    providerSignedAt: document.getElementById('agr-start-date')?.value || new Date().toISOString().substring(0, 10)
   };
 
   if (id) {
@@ -14475,7 +15041,7 @@ function filterAgreementsByStatus(status, el) {
 
 // 22. Form Segmented Sub-Tab Switcher
 function switchAgreementFormTab(tabName) {
-  const tabs = ['general', 'services', 'terms'];
+  const tabs = ['general', 'services', 'terms', 'auth'];
   tabs.forEach(t => {
     const pane = document.getElementById(`agr-form-pane-${t}`);
     const btn = document.getElementById(`btn-tab-${t}`);
@@ -14598,6 +15164,19 @@ window.initSignatureCanvas = initSignatureCanvas;
 window.setProviderSigMode = setProviderSigMode;
 window.clearProviderSignatureCanvas = clearProviderSignatureCanvas;
 window.handleProviderSignatureUpload = handleProviderSignatureUpload;
+window.switchTemplatesSubTab = switchTemplatesSubTab;
+window.renderStaffSignaturesList = renderStaffSignaturesList;
+window.openStaffSignatureModal = openStaffSignatureModal;
+window.closeStaffSignatureModal = closeStaffSignatureModal;
+window.setModalStaffSigMode = setModalStaffSigMode;
+window.clearModalStaffSignatureCanvas = clearModalStaffSignatureCanvas;
+window.handleModalStaffSignatureUpload = handleModalStaffSignatureUpload;
+window.saveStaffSignatureProfile = saveStaffSignatureProfile;
+window.deleteStaffSignatureProfile = deleteStaffSignatureProfile;
+window.setDefaultStaffSignatureProfile = setDefaultStaffSignatureProfile;
+window.populateStaffSignatureDropdown = populateStaffSignatureDropdown;
+window.applyStaffSignatureProfileToAgreement = applyStaffSignatureProfileToAgreement;
+window.useStaffSignatureInAgreement = useStaffSignatureInAgreement;
 
 // Close dropdown menus when clicking outside, scrolling, or pressing Escape
 document.addEventListener('click', (e) => {

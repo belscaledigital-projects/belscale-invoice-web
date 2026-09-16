@@ -444,8 +444,32 @@ CREATE INDEX IF NOT EXISTS idx_agreements_client_id ON public.agreements(client_
 CREATE INDEX IF NOT EXISTS idx_agreements_signing_token ON public.agreements(signing_token);
 CREATE INDEX IF NOT EXISTS idx_agreements_status ON public.agreements(status);
 
+-- Migration: Add provider designation to agreements table
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS provider_designation TEXT DEFAULT 'Authorized Signatory';
 
+-- ==============================================================================
+-- TABLE: staff_signatures (Reusable Staff Signature Profiles)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.staff_signatures (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  designation TEXT DEFAULT 'Authorized Signatory',
+  signature_type TEXT DEFAULT 'draw',  -- 'draw' | 'image' | 'font'
+  signature_data TEXT NOT NULL,
+  is_default BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
 
+-- RLS: allow authenticated users to manage signatures
+ALTER TABLE public.staff_signatures ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Allow authenticated staff signature management" ON public.staff_signatures;
+CREATE POLICY "Allow authenticated staff signature management" 
+  ON public.staff_signatures FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Allow public read of staff signatures for client view" ON public.staff_signatures;
+CREATE POLICY "Allow public read of staff signatures for client view" 
+  ON public.staff_signatures FOR SELECT TO anon USING (true);
 
+CREATE INDEX IF NOT EXISTS idx_staff_signatures_user_id ON public.staff_signatures(user_id);
