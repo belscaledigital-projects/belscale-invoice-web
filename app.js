@@ -9994,6 +9994,10 @@ const mapAgreementToDB = (agr, userId) => ({
   client_signature_data: agr.clientSignatureData || agr.clientSignature || agr.signatureData || '',
   client_signed_name: agr.clientSignedName || agr.signerName || '',
   client_signed_at: agr.clientSignedAt || agr.signedAt || '',
+  provider_name: agr.providerName || state.settings?.companyName || 'Novarae Nexus',
+  provider_signed_name: agr.providerSignedName || 'Dhamin Mudassir',
+  provider_signature_data: agr.providerSignatureData || '',
+  provider_signed_at: agr.providerSignedAt || agr.startDate || new Date().toISOString().substring(0, 10),
   signed_pdf_url: agr.signedPdfUrl || '',
   invoice_id: agr.invoiceId || null
 });
@@ -10026,6 +10030,10 @@ const mapAgreementFromDB = (row) => ({
   clientSignedName: row.client_signed_name || row.signer_name || '',
   signedAt: row.client_signed_at || row.signed_at || '',
   clientSignedAt: row.client_signed_at || row.signed_at || '',
+  providerName: row.provider_name || 'Novarae Nexus',
+  providerSignedName: row.provider_signed_name || 'Dhamin Mudassir',
+  providerSignatureData: row.provider_signature_data || '',
+  providerSignedAt: row.provider_signed_at || '',
   signedPdfUrl: row.signed_pdf_url || '',
   invoiceId: row.invoice_id || ''
 });
@@ -10152,6 +10160,10 @@ async function syncStateToSupabase() {
                 delete cleaned.client_signature_data;
                 delete cleaned.client_signed_name;
                 delete cleaned.client_signed_at;
+                delete cleaned.provider_name;
+                delete cleaned.provider_signed_name;
+                delete cleaned.provider_signature_data;
+                delete cleaned.provider_signed_at;
               }
               return cleaned;
             });
@@ -11821,6 +11833,175 @@ function renderAgreementTemplatesGrid() {
   `).join('');
 }
 
+// Provider Signature Controller Functions
+let providerSigCanvasInitialized = false;
+let providerCanvasDrawing = false;
+let providerCanvasCtx = null;
+
+function setProviderSigMode(mode) {
+  const modeInput = document.getElementById('agr-provider-sig-mode');
+  if (modeInput) modeInput.value = mode;
+
+  // Toggle active button states and containers
+  ['stamp', 'draw', 'upload'].forEach(m => {
+    const btn = document.getElementById(`btn-provider-mode-${m}`);
+    const container = document.getElementById(`agr-provider-container-${m}`);
+    if (btn) {
+      if (m === mode) btn.classList.add('active');
+      else btn.classList.remove('active');
+    }
+    if (container) {
+      container.style.display = (m === mode) ? 'block' : 'none';
+    }
+  });
+
+  if (mode === 'draw') {
+    initProviderSignatureCanvas();
+    setTimeout(resizeProviderSignatureCanvas, 60);
+  } else if (mode === 'stamp') {
+    // In stamp mode, clear custom image data so it uses typographic stamp
+    const sigDataInput = document.getElementById('agr-provider-signature-data');
+    if (sigDataInput && sigDataInput.value.startsWith('data:image')) {
+      sigDataInput.value = '';
+    }
+  }
+
+  renderAgreementLivePreview();
+}
+
+function initProviderSignatureCanvas() {
+  const canvas = document.getElementById('agr-provider-canvas');
+  if (!canvas || providerSigCanvasInitialized) return;
+  providerSigCanvasInitialized = true;
+
+  providerCanvasCtx = canvas.getContext('2d');
+  resizeProviderSignatureCanvas();
+
+  const placeholder = document.getElementById('agr-provider-canvas-placeholder');
+
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  }
+
+  function startDrawing(e) {
+    if (e.touches && e.cancelable) e.preventDefault();
+    providerCanvasDrawing = true;
+    if (placeholder) placeholder.style.display = 'none';
+    const pos = getCanvasPos(e);
+    providerCanvasCtx.beginPath();
+    providerCanvasCtx.moveTo(pos.x, pos.y);
+    providerCanvasCtx.strokeStyle = '#1e1b4b';
+    providerCanvasCtx.lineWidth = 2.5;
+    providerCanvasCtx.lineCap = 'round';
+    providerCanvasCtx.lineJoin = 'round';
+  }
+
+  function draw(e) {
+    if (!providerCanvasDrawing) return;
+    if (e.touches && e.cancelable) e.preventDefault();
+    const pos = getCanvasPos(e);
+    providerCanvasCtx.lineTo(pos.x, pos.y);
+    providerCanvasCtx.stroke();
+  }
+
+  function stopDrawing() {
+    if (!providerCanvasDrawing) return;
+    providerCanvasDrawing = false;
+    providerCanvasCtx.closePath();
+
+    // Save to hidden input and update live preview
+    const dataUrl = canvas.toDataURL('image/png');
+    const sigDataInput = document.getElementById('agr-provider-signature-data');
+    if (sigDataInput) sigDataInput.value = dataUrl;
+    renderAgreementLivePreview();
+  }
+
+  canvas.addEventListener('mousedown', startDrawing);
+  canvas.addEventListener('mousemove', draw);
+  canvas.addEventListener('mouseup', stopDrawing);
+  canvas.addEventListener('mouseleave', stopDrawing);
+
+  canvas.addEventListener('touchstart', startDrawing, { passive: false });
+  canvas.addEventListener('touchmove', draw, { passive: false });
+  canvas.addEventListener('touchend', stopDrawing);
+  canvas.addEventListener('touchcancel', stopDrawing);
+}
+
+function resizeProviderSignatureCanvas() {
+  const canvas = document.getElementById('agr-provider-canvas');
+  if (!canvas) return;
+  const parent = canvas.parentElement;
+  const rect = parent?.getBoundingClientRect();
+  if (!rect || rect.width === 0) return;
+
+  const prevData = canvas.toDataURL();
+  const hasContent = typeof isCanvasBlank === 'function' ? !isCanvasBlank(canvas) : false;
+
+  canvas.width = rect.width * 2;
+  canvas.height = (rect.height || 130) * 2;
+
+  if (providerCanvasCtx) {
+    providerCanvasCtx.scale(1, 1);
+    if (hasContent && prevData) {
+      const img = new Image();
+      img.onload = () => {
+        providerCanvasCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      };
+      img.src = prevData;
+    }
+  }
+}
+
+function clearProviderSignatureCanvas() {
+  const canvas = document.getElementById('agr-provider-canvas');
+  if (canvas && providerCanvasCtx) {
+    providerCanvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  const placeholder = document.getElementById('agr-provider-canvas-placeholder');
+  if (placeholder) placeholder.style.display = 'flex';
+
+  const sigDataInput = document.getElementById('agr-provider-signature-data');
+  if (sigDataInput) sigDataInput.value = '';
+
+  renderAgreementLivePreview();
+}
+
+function handleProviderSignatureUpload(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  if (file.size > 2 * 1024 * 1024) {
+    showToast("Signature file is too large (max 2MB).", "error");
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const dataUrl = e.target?.result;
+    if (!dataUrl) return;
+
+    const sigDataInput = document.getElementById('agr-provider-signature-data');
+    if (sigDataInput) sigDataInput.value = dataUrl;
+
+    const previewBox = document.getElementById('agr-provider-upload-preview-box');
+    const previewImg = document.getElementById('agr-provider-upload-img');
+    if (previewBox && previewImg) {
+      previewImg.src = dataUrl;
+      previewBox.style.display = 'block';
+    }
+
+    renderAgreementLivePreview();
+    showToast("Provider signature uploaded successfully!", "success");
+  };
+  reader.readAsDataURL(file);
+}
+
 // 5. Open Visual Agreement Editor
 function openAgreementEditor(agreementOrId) {
   if (currentView !== 'agreements') {
@@ -11861,6 +12042,29 @@ function openAgreementEditor(agreementOrId) {
     document.getElementById('agr-balance-amount').value = agr.balanceAmount || 0;
     document.getElementById('agr-content').value = agr.content || '';
 
+    // Provider Authorization Fields
+    const pName = agr.providerName || agr.provider_name || state.settings.companyName || 'Novarae Nexus';
+    const pSigner = agr.providerSignedName || agr.provider_signed_name || 'Dhamin Mudassir';
+    const pSigData = agr.providerSignatureData || agr.provider_signature_data || '';
+    setElVal('agr-provider-name', pName);
+    setElVal('agr-provider-signed-name', pSigner);
+    setElVal('agr-provider-signature-data', pSigData);
+    setElText('agr-stamp-preview-name', pSigner);
+
+    if (pSigData && pSigData.startsWith('data:image')) {
+      setProviderSigMode('upload');
+      const previewBox = document.getElementById('agr-provider-upload-preview-box');
+      const previewImg = document.getElementById('agr-provider-upload-img');
+      if (previewBox && previewImg) {
+        previewImg.src = pSigData;
+        previewBox.style.display = 'block';
+      }
+    } else {
+      setProviderSigMode('stamp');
+      const previewBox = document.getElementById('agr-provider-upload-preview-box');
+      if (previewBox) previewBox.style.display = 'none';
+    }
+
     // Services list
     renderEditorServicesRows(agr.services || []);
 
@@ -11896,6 +12100,15 @@ function openAgreementEditor(agreementOrId) {
     document.getElementById('agr-total-amount').value = 5000;
     document.getElementById('agr-advance-amount').value = 2500;
     document.getElementById('agr-balance-amount').value = 2500;
+
+    // Provider Authorization Defaults
+    setElVal('agr-provider-name', state.settings.companyName || 'Novarae Nexus');
+    setElVal('agr-provider-signed-name', 'Dhamin Mudassir');
+    setElVal('agr-provider-signature-data', '');
+    setElText('agr-stamp-preview-name', 'Dhamin Mudassir');
+    setProviderSigMode('stamp');
+    const previewBox = document.getElementById('agr-provider-upload-preview-box');
+    if (previewBox) previewBox.style.display = 'none';
 
     // Load default template body
     const defaultTpl = state.agreementTemplates.find(t => t.id === 'tpl-msa') || state.agreementTemplates[0];
@@ -12115,6 +12328,34 @@ function renderAgreementLivePreview() {
       `<span>Date: <strong>${escapeHtml(clientSignedDate)}</strong></span>` :
       `<span style="color: #9ca3af; font-style: italic;">Date: Pending Signature</span>`;
 
+    const providerName = document.getElementById('agr-provider-name')?.value || existingAgr.providerName || existingAgr.provider_name || state.settings.companyName || 'Novarae Nexus';
+    const providerSigner = document.getElementById('agr-provider-signed-name')?.value || existingAgr.providerSignedName || existingAgr.provider_signed_name || 'Dhamin Mudassir';
+    const providerSigData = document.getElementById('agr-provider-signature-data')?.value || existingAgr.providerSignatureData || existingAgr.provider_signature_data || '';
+    const providerDate = existingAgr.providerSignedAt || existingAgr.provider_signed_at || agrData.startDate || new Date().toISOString().substring(0, 10);
+
+    let providerSigHtml = '';
+    if (providerSigData && providerSigData.startsWith('data:image')) {
+      providerSigHtml = `
+        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+          <img src="${providerSigData}" alt="Provider Signature" class="provider-sig-img" style="max-height: 48px; max-width: 180px; object-fit: contain; display: block;">
+          <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+            ✓ Verified Provider Authorization
+          </div>
+        </div>
+      `;
+    } else {
+      providerSigHtml = `
+        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+          <span class="font-serif text-lg italic text-slate-800" style="font-family: 'Caveat', cursive, Georgia, serif; font-size: 26px; color: #1e1b4b; font-weight: 700; line-height: 1;">
+            ${escapeHtml(providerSigner)}
+          </span>
+          <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+            ✓ Digitally Signed by ${escapeHtml(providerSigner)}
+          </div>
+        </div>
+      `;
+    }
+
     previewDoc.innerHTML = `
     <div class="agr-doc-header">
       <div class="agr-doc-brand">
@@ -12167,25 +12408,40 @@ function renderAgreementLivePreview() {
       </div>
     </div>
 
-    <div class="agr-signatures-box">
-      <div class="agr-sig-block">
-        <h5>SERVICE PROVIDER AUTHORIZATION</h5>
-        <div class="agr-sig-space">
-          <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">
-            ${escapeHtml(state.settings.companyName || 'Novarae Nexus')}
-          </span>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid">
+      <!-- Provider Authorization Column -->
+      <div class="space-y-2 dual-sig-column">
+        <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label">
+          Service Provider Authorization
+        </span>
+        
+        <!-- Signature Line / Canvas Image -->
+        <div class="h-16 flex items-end border-b border-gray-300 pb-2 dual-sig-line">
+          ${providerSigHtml}
         </div>
-        <div class="agr-sig-name">Authorized Representative</div>
-        <div class="agr-sig-date">Date: ${agrData.startDate}</div>
+        
+        <div>
+          <p class="font-bold text-slate-900 text-sm dual-sig-meta-company">${escapeHtml(providerName)}</p>
+          <p class="text-xs text-slate-600 dual-sig-meta-signer">Authorized Signatory: ${escapeHtml(providerSigner)}</p>
+          <p class="text-xs text-slate-500 dual-sig-meta-date">Date: ${escapeHtml(providerDate)}</p>
+        </div>
       </div>
 
-      <div class="agr-sig-block">
-        <h5>CLIENT ELECTRONIC SIGNATURE</h5>
-        <div class="agr-sig-space">
+      <!-- Client Signature Column -->
+      <div class="space-y-2 dual-sig-column">
+        <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label">
+          Client Electronic Signature
+        </span>
+        
+        <div class="h-16 flex items-end border-b border-gray-300 pb-2 dual-sig-line">
           ${clientSigSpaceHtml}
         </div>
-        <div class="agr-sig-name">${escapeHtml(existingAgr.signerName || agrData.clientName)}</div>
-        <div class="agr-sig-date">${clientDateHtml}</div>
+        
+        <div>
+          <p class="font-bold text-slate-900 text-sm dual-sig-meta-company">${escapeHtml(existingAgr.signerName || agrData.clientName)}</p>
+          <p class="text-xs text-slate-600 dual-sig-meta-signer">${escapeHtml(agrData.companyName || 'Client Recipient')}</p>
+          <p class="text-xs text-slate-500 dual-sig-meta-date">${clientDateHtml}</p>
+        </div>
       </div>
     </div>
   `;
@@ -12251,6 +12507,10 @@ function saveAgreement(statusOverride = null) {
     signerName: existingAgr.signerName || '',
     signedAt: existingAgr.signedAt || '',
     clientSignedAt: existingAgr.clientSignedAt || existingAgr.signedAt || '',
+    providerName: document.getElementById('agr-provider-name')?.value || existingAgr.providerName || state.settings.companyName || 'Novarae Nexus',
+    providerSignedName: document.getElementById('agr-provider-signed-name')?.value || existingAgr.providerSignedName || 'Dhamin Mudassir',
+    providerSignatureData: document.getElementById('agr-provider-signature-data')?.value || existingAgr.providerSignatureData || '',
+    providerSignedAt: existingAgr.providerSignedAt || document.getElementById('agr-start-date')?.value || new Date().toISOString().substring(0, 10),
     signedPdfUrl: existingAgr.signedPdfUrl || '',
     invoiceId: existingAgr.invoiceId || ''
   };
@@ -13484,6 +13744,34 @@ function generateAgreementHTML(agreement) {
     `<span>Date: <strong>${escapeHtml(clientSignedDate)}</strong></span>` :
     `<span style="color: #94a3b8; font-style: italic;">Date: Pending Signature</span>`;
 
+  const providerName = agr.providerName || agr.provider_name || state.settings?.companyName || 'Novarae Nexus';
+  const providerSigner = agr.providerSignedName || agr.provider_signed_name || 'Dhamin Mudassir';
+  const providerSigData = agr.providerSignatureData || agr.provider_signature_data || '';
+  const providerDate = agr.providerSignedAt || agr.provider_signed_at || agr.startDate || new Date().toISOString().substring(0, 10);
+
+  let providerSigHtml = '';
+  if (providerSigData && providerSigData.startsWith('data:image')) {
+    providerSigHtml = `
+      <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+        <img src="${providerSigData}" alt="Provider Signature" class="provider-sig-img" style="max-height: 48px; max-width: 180px; object-fit: contain; display: block;">
+        <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+          ✓ Verified Provider Authorization
+        </div>
+      </div>
+    `;
+  } else {
+    providerSigHtml = `
+      <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+        <span class="font-serif text-lg italic text-slate-800" style="font-family: 'Caveat', cursive, Georgia, serif; font-size: 26px; color: #1e1b4b; font-weight: 700; line-height: 1;">
+          ${escapeHtml(providerSigner)}
+        </span>
+        <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+          ✓ Digitally Signed by ${escapeHtml(providerSigner)}
+        </div>
+      </div>
+    `;
+  }
+
   return `
     <div class="agr-preview-paper" style="background: #ffffff !important; color: #0f172a !important; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 1.6; box-sizing: border-box; width: 100%; max-width: 100%; overflow-x: hidden;">
       <div class="agr-doc-header flex flex-col sm:flex-row justify-between items-start" style="padding-bottom: 20px; border-bottom: 2px solid #e2e8f0; margin-bottom: 24px; gap: 16px;">
@@ -13540,26 +13828,40 @@ function generateAgreementHTML(agreement) {
         </div>
       </div>
 
-      <div class="agr-signatures-box flex flex-col sm:flex-row" style="gap: 24px; margin-top: 36px; padding-top: 24px; border-top: 2px dashed #e2e8f0;">
-        <div class="agr-sig-block" style="flex: 1 1 0%;">
-          <h5 style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; margin: 0 0 12px 0;">SERVICE PROVIDER AUTHORIZATION</h5>
-          <div class="agr-sig-space" style="min-height: 65px; border-bottom: 1px solid #94a3b8; display: flex; align-items: flex-end; padding-bottom: 6px; margin-bottom: 6px;">
-            <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 26px; color: #1e1b4b; font-weight: 700; line-height: 1;">
-              ${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}
-            </span>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid agr-signatures-box flex flex-col sm:flex-row" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; padding-top: 24px; margin-top: 36px; border-top: 2px dashed #e2e8f0;">
+        <!-- Provider Authorization Column -->
+        <div class="space-y-2 dual-sig-column" style="display: flex; flex-direction: column; gap: 8px;">
+          <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label" style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
+            Service Provider Authorization
+          </span>
+          
+          <!-- Signature Line / Canvas Image -->
+          <div class="h-16 flex items-end border-b border-gray-300 pb-2 dual-sig-line" style="min-height: 65px; display: flex; align-items: flex-end; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">
+            ${providerSigHtml}
           </div>
-          <div style="font-size: 12px; font-weight: 600; color: #0f172a;">Authorized Representative</div>
-          <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Date: ${escapeHtml(agr.startDate || new Date().toISOString().substring(0, 10))}</div>
+          
+          <div>
+            <p class="font-bold text-slate-900 text-sm dual-sig-meta-company" style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 2px 0;">${escapeHtml(providerName)}</p>
+            <p class="text-xs text-slate-600 dual-sig-meta-signer" style="font-size: 12px; color: #475569; margin: 0 0 2px 0;">Authorized Signatory: ${escapeHtml(providerSigner)}</p>
+            <p class="text-xs text-slate-500 dual-sig-meta-date" style="font-size: 11px; color: #64748b; margin: 0;">Date: ${escapeHtml(providerDate)}</p>
+          </div>
         </div>
 
-        <div class="agr-sig-block" style="flex: 1 1 0%;">
-          <h5 style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; margin: 0 0 12px 0;">CLIENT ELECTRONIC SIGNATURE</h5>
-          <div class="agr-sig-space" style="min-height: 65px; border-bottom: 1px solid #94a3b8; display: flex; align-items: flex-end; padding-bottom: 6px; margin-bottom: 6px;">
+        <!-- Client Signature Column -->
+        <div class="space-y-2 dual-sig-column" style="display: flex; flex-direction: column; gap: 8px;">
+          <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label" style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
+            Client Electronic Signature
+          </span>
+          
+          <div class="h-16 flex items-end border-b border-gray-300 pb-2 dual-sig-line" style="min-height: 65px; display: flex; align-items: flex-end; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">
             ${sigHtml}
           </div>
-          <div style="font-size: 12px; font-weight: 600; color: #0f172a;">${escapeHtml(agr.signerName || agr.clientName || 'Client Representative')}</div>
-          ${agr.signerTitle ? `<div style="font-size: 11px; color: #64748b; margin-top: 1px;">${escapeHtml(agr.signerTitle)}</div>` : ''}
-          <div style="font-size: 11px; color: #64748b; margin-top: 2px;">${clientDateHtml}</div>
+          
+          <div>
+            <p class="font-bold text-slate-900 text-sm dual-sig-meta-company" style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 2px 0;">${escapeHtml(agr.signerName || agr.client_signed_name || agr.clientName || 'Client Representative')}</p>
+            <p class="text-xs text-slate-600 dual-sig-meta-signer" style="font-size: 12px; color: #475569; margin: 0 0 2px 0;">${escapeHtml(agr.companyName || 'Client Recipient')}</p>
+            <p class="text-xs text-slate-500 dual-sig-meta-date" style="font-size: 11px; color: #64748b; margin: 0;">${clientDateHtml}</p>
+          </div>
         </div>
       </div>
     </div>
@@ -14293,6 +14595,9 @@ window.toggleAgreementActionsDropdown = toggleAgreementActionsDropdown;
 window.closeAllAgreementDropdowns = closeAllAgreementDropdowns;
 window.submitClientSignature = submitClientSignature;
 window.initSignatureCanvas = initSignatureCanvas;
+window.setProviderSigMode = setProviderSigMode;
+window.clearProviderSignatureCanvas = clearProviderSignatureCanvas;
+window.handleProviderSignatureUpload = handleProviderSignatureUpload;
 
 // Close dropdown menus when clicking outside, scrolling, or pressing Escape
 document.addEventListener('click', (e) => {

@@ -705,8 +705,9 @@
       margin-bottom: 4px;
     }
 
-    /* Paper Signature Block */
-    .paper-signatures-block {
+    /* Paper Signature Block & Dual Signature Layout */
+    .paper-signatures-block,
+    .dual-signature-grid {
       display: grid;
       grid-template-columns: 1fr;
       gap: 16px;
@@ -717,12 +718,94 @@
     }
 
     @media (min-width: 640px) {
-      .paper-signatures-block {
+      .paper-signatures-block,
+      .dual-signature-grid {
         grid-template-columns: 1fr 1fr;
-        gap: 24px;
+        gap: 32px;
         padding-top: 24px;
         margin-top: 32px;
       }
+    }
+
+    .dual-sig-column {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dual-sig-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+    }
+
+    .dual-sig-line {
+      min-height: 65px;
+      display: flex;
+      align-items: flex-end;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 6px;
+    }
+
+    .dual-sig-meta-company {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 2px 0;
+    }
+
+    .dual-sig-meta-signer {
+      font-size: 12px;
+      color: #475569;
+      margin: 0 0 2px 0;
+    }
+
+    .dual-sig-meta-date {
+      font-size: 11px;
+      color: #64748b;
+      margin: 0;
+    }
+
+    .provider-sig-img {
+      max-height: 48px;
+      max-width: 180px;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* Utility Tailwind classes for signature grid */
+    .grid { display: grid; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .gap-8 { gap: 2rem; }
+    .pt-8 { padding-top: 2rem; }
+    .border-t { border-top-width: 1px; }
+    .border-b { border-bottom-width: 1px; }
+    .border-gray-200 { border-color: #e5e7eb; }
+    .border-gray-300 { border-color: #cbd5e1; }
+    .mt-10 { margin-top: 2.5rem; }
+    .space-y-2 > * + * { margin-top: 0.5rem; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .font-semibold { font-weight: 600; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .text-gray-500 { color: #64748b; }
+    .uppercase { text-transform: uppercase; }
+    .block { display: block; }
+    .h-16 { height: 4rem; }
+    .items-end { align-items: flex-end; }
+    .pb-2 { padding-bottom: 0.5rem; }
+    .font-serif { font-family: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .italic { font-style: italic; }
+    .text-slate-800 { color: #1e293b; }
+    .font-bold { font-weight: 700; }
+    .text-slate-900 { color: #0f172a; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-slate-600 { color: #475569; }
+    .text-slate-500 { color: #64748b; }
+    @media (min-width: 640px) {
+      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
     .sig-slot {
@@ -1735,7 +1818,11 @@
         signerName: rawName,
         clientSignedName: rawName,
         signedAt: rawDate,
-        clientSignedAt: rawDate
+        clientSignedAt: rawDate,
+        providerName: row.provider_name || row.providerName || 'Novarae Nexus',
+        providerSignedName: row.provider_signed_name || row.providerSignedName || 'Dhamin Mudassir',
+        providerSignatureData: row.provider_signature_data || row.providerSignatureData || '',
+        providerSignedAt: row.provider_signed_at || row.providerSignedAt || row.start_date || row.startDate || ''
       };
     }
 
@@ -1862,6 +1949,35 @@
         .replace(/{BALANCE_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.balanceAmount, curr)}</span>`)
         .replace(/{SERVICES}/g, servicesTableHtml);
 
+      // Provider Authorization representation
+      const providerName = agr.providerName || agr.provider_name || 'Novarae Nexus';
+      const providerSigner = agr.providerSignedName || agr.provider_signed_name || 'Dhamin Mudassir';
+      const providerSigData = agr.providerSignatureData || agr.provider_signature_data || '';
+      const providerDate = agr.providerSignedAt || agr.provider_signed_at || agr.startDate || new Date().toISOString().substring(0, 10);
+
+      let providerSigHtml = '';
+      if (providerSigData && providerSigData.startsWith('data:image')) {
+        providerSigHtml = `
+          <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+            <img src="${providerSigData}" alt="Provider Signature" class="provider-sig-img" style="max-height: 48px; max-width: 180px; object-fit: contain; display: block;">
+            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+              <i class="fa-solid fa-circle-check"></i> Verified Provider Authorization
+            </div>
+          </div>
+        `;
+      } else {
+        providerSigHtml = `
+          <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+            <span class="font-serif text-lg italic text-slate-800" style="font-family: 'Caveat', cursive, Georgia, serif; font-size: 26px; color: #1e1b4b; font-weight: 700; line-height: 1;">
+              ${escapeHtml(providerSigner)}
+            </span>
+            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
+              <i class="fa-solid fa-circle-check"></i> Digitally Signed by ${escapeHtml(providerSigner)}
+            </div>
+          </div>
+        `;
+      }
+
       // Client Signature representation
       let clientSigHtml = '';
       if (agr.signatureData && agr.signatureData.startsWith('data:image')) {
@@ -1913,8 +2029,8 @@
         <div class="paper-parties-grid">
           <div>
             <div class="party-col-label">SERVICE PROVIDER</div>
-            <div class="party-col-name">Novarae Nexus</div>
-            <div class="party-col-detail">Authorized Representative</div>
+            <div class="party-col-name">${escapeHtml(providerName)}</div>
+            <div class="party-col-detail">Authorized Representative: ${escapeHtml(providerSigner)}</div>
             <div class="party-col-detail">novaraenexus@gmail.com</div>
           </div>
           <div>
@@ -1952,27 +2068,40 @@
           ${formattedContent}
         </div>
 
-        <!-- Formal Signatures Stamped Box -->
-        <div class="paper-signatures-block">
-          <div class="sig-slot">
-            <div class="sig-slot-title">SERVICE PROVIDER SIGNATURE</div>
-            <div class="sig-preview-area">
-              <span style="font-family: 'Caveat', cursive; font-size: 26px; font-weight: 700; color: #4f46e5;">Novarae Nexus Executive</span>
+        <!-- Dual Signatures Stamped Box -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; padding-top: 24px; margin-top: 36px; border-top: 2px dashed #e2e8f0;">
+          <!-- Provider Authorization Column -->
+          <div class="space-y-2 dual-sig-column" style="display: flex; flex-direction: column; gap: 8px;">
+            <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label" style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
+              Service Provider Authorization
+            </span>
+            
+            <!-- Signature Line / Canvas Image -->
+            <div class="h-16 flex items-end border-b border-gray-300 pb-2 dual-sig-line" style="min-height: 65px; display: flex; align-items: flex-end; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">
+              ${providerSigHtml}
             </div>
-            <div class="sig-slot-meta">
-              <strong>Novarae Nexus</strong><br>
-              Authorized Signatory
+            
+            <div>
+              <p class="font-bold text-slate-900 text-sm dual-sig-meta-company" style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 2px 0;">${escapeHtml(providerName)}</p>
+              <p class="text-xs text-slate-600 dual-sig-meta-signer" style="font-size: 12px; color: #475569; margin: 0 0 2px 0;">Authorized Signatory: ${escapeHtml(providerSigner)}</p>
+              <p class="text-xs text-slate-500 dual-sig-meta-date" style="font-size: 11px; color: #64748b; margin: 0;">Date: ${escapeHtml(providerDate)}</p>
             </div>
           </div>
 
-          <div class="sig-slot ${isSigned ? 'signed' : ''}">
-            <div class="sig-slot-title">CLIENT SIGNATURE</div>
-            <div class="sig-preview-area" id="paper-client-sig-preview">
+          <!-- Client Signature Column -->
+          <div class="space-y-2 dual-sig-column ${isSigned ? 'signed' : ''}" style="display: flex; flex-direction: column; gap: 8px;">
+            <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label" style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
+              Client Electronic Signature
+            </span>
+            
+            <div class="h-16 flex items-end border-b border-gray-300 pb-2 dual-sig-line" id="paper-client-sig-preview" style="min-height: 65px; display: flex; align-items: flex-end; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">
               ${clientSigHtml}
             </div>
-            <div class="sig-slot-meta">
-              <strong style="color: #0f172a; font-size: 12px;">${escapeHtml(agr.signerName || agr.clientName || 'Client Signatory')}</strong><br>
-              <span style="color: #64748b; font-size: 11px;">${isSigned ? ('Executed: ' + escapeHtml(formatExecutionTimestamp(agr.clientSignedAt || agr.signedAt))) : 'Date: Pending Signature'}</span>
+            
+            <div>
+              <p class="font-bold text-slate-900 text-sm dual-sig-meta-company" style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 2px 0;">${escapeHtml(agr.signerName || agr.client_signed_name || agr.clientName || 'Client Signatory')}</p>
+              <p class="text-xs text-slate-600 dual-sig-meta-signer" style="font-size: 12px; color: #475569; margin: 0 0 2px 0;">${escapeHtml(agr.companyName || 'Client Enterprise')}</p>
+              <p class="text-xs text-slate-500 dual-sig-meta-date" style="font-size: 11px; color: #64748b; margin: 0;">${isSigned ? ('Executed: ' + escapeHtml(formatExecutionTimestamp(agr.clientSignedAt || agr.signedAt))) : 'Date: Pending Signature'}</p>
             </div>
           </div>
         </div>

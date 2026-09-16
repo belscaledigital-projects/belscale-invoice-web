@@ -76,7 +76,12 @@ module.exports = async (req, res) => {
       const query = `/rest/v1/agreements?or=(id.ilike.${encoded},number.ilike.${encoded},signing_token.ilike.${encoded},id.eq.${encoded})&select=*&limit=1`;
       const rows = await supabaseRestFetch(query);
       if (Array.isArray(rows) && rows.length > 0) {
-        return res.status(200).json({ success: true, agreement: rows[0] });
+        const agr = rows[0];
+        agr.provider_name = agr.provider_name || 'Novarae Nexus';
+        agr.provider_signed_name = agr.provider_signed_name || 'Dhamin Mudassir';
+        agr.provider_signature_data = agr.provider_signature_data || '';
+        agr.provider_signed_at = agr.provider_signed_at || agr.start_date || agr.created_at || '';
+        return res.status(200).json({ success: true, agreement: agr });
       }
     } catch (restErr) {
       console.warn('[api/agreements] REST fetch failed, attempting PG fallback:', restErr.message);
@@ -95,7 +100,12 @@ module.exports = async (req, res) => {
         const result = await pgClient.query(sql, [cleanId]);
         await pgClient.end();
         if (result.rows.length > 0) {
-          return res.status(200).json({ success: true, agreement: result.rows[0] });
+          const agr = result.rows[0];
+          agr.provider_name = agr.provider_name || 'Novarae Nexus';
+          agr.provider_signed_name = agr.provider_signed_name || 'Dhamin Mudassir';
+          agr.provider_signature_data = agr.provider_signature_data || '';
+          agr.provider_signed_at = agr.provider_signed_at || agr.start_date || agr.created_at || '';
+          return res.status(200).json({ success: true, agreement: agr });
         }
       } catch (pgErr) {
         console.error('[api/agreements] PG fallback error:', pgErr.message);

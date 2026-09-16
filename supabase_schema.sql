@@ -414,6 +414,12 @@ ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signature_data TEX
 ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signed_name TEXT DEFAULT '';
 ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS client_signed_at TEXT DEFAULT '';
 
+-- Migration: Add provider signature & authorization columns to agreements table
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS provider_name TEXT DEFAULT 'Novarae Nexus';
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS provider_signed_name TEXT DEFAULT 'Dhamin Mudassir';
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS provider_signature_data TEXT DEFAULT '';
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS provider_signed_at TEXT DEFAULT '';
+
 -- Public policies for zero-auth public client signing
 DROP POLICY IF EXISTS "Allow public access for signing via token" ON public.agreements;
 DROP POLICY IF EXISTS "Allow public read agreements" ON public.agreements;
