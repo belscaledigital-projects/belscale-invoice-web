@@ -238,7 +238,7 @@ const SEED_AGREEMENT_TEMPLATES = [
     category: 'General',
     isDefault: true,
     content: `<h3>MASTER SERVICES AGREEMENT</h3>
-<p>This Master Services Agreement ("Agreement") is entered into as of <strong>{START_DATE}</strong> by and between <strong>Novarae Nexus</strong> ("Service Provider") and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong> ("Client").</p>
+<p>This Master Services Agreement ("Agreement") is entered into as of <strong>{START_DATE}</strong> by and between <strong>{PROVIDER_NAME}</strong> ("Service Provider") and <strong>{CLIENT_NAME}</strong> representing <strong>{CLIENT_COMPANY}</strong> ("Client").</p>
 
 <h4>1. SCOPE OF SERVICES</h4>
 <p>Service Provider agrees to perform the services and deliver items detailed below during the contract period ending on <strong>{END_DATE}</strong>:</p>
@@ -267,10 +267,10 @@ const SEED_AGREEMENT_TEMPLATES = [
     category: 'Marketing',
     isDefault: true,
     content: `<h3>SOCIAL MEDIA MARKETING RETAINER AGREEMENT</h3>
-<p>This Retainer Contract is made effective as of <strong>{START_DATE}</strong> between <strong>Novarae Nexus</strong> and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong>.</p>
+<p>This Retainer Contract is made effective as of <strong>{START_DATE}</strong> by and between <strong>{PROVIDER_NAME}</strong> ("Service Provider") and <strong>{CLIENT_NAME}</strong> representing <strong>{CLIENT_COMPANY}</strong> ("Client").</p>
 
 <h4>1. MONTHLY RETAINER DELIVERABLES</h4>
-<p>Service Provider will deliver monthly social media and marketing services for <strong>{COMPANY_NAME}</strong> as specified below:</p>
+<p>Service Provider will deliver monthly social media and marketing services for <strong>{CLIENT_COMPANY}</strong> as specified below:</p>
 {SERVICES}
 
 <h4>2. RETAINER COMPENSATION & DATES</h4>
@@ -290,7 +290,7 @@ const SEED_AGREEMENT_TEMPLATES = [
     isDefault: true,
     content: `<h3>WEB DESIGN & DEVELOPMENT CONTRACT</h3>
 <p>Effective Date: <strong>{START_DATE}</strong> | Targeted Launch Date: <strong>{END_DATE}</strong></p>
-<p>Contracted Client: <strong>{CLIENT_NAME}</strong> representing <strong>{COMPANY_NAME}</strong>.</p>
+<p>This Contract is entered into by and between <strong>{PROVIDER_NAME}</strong> ("Service Provider") and <strong>{CLIENT_NAME}</strong> representing <strong>{CLIENT_COMPANY}</strong> ("Client").</p>
 
 <h4>1. PROJECT SCOPE & TECHNICAL DELIVERABLES</h4>
 {SERVICES}
@@ -312,7 +312,7 @@ const SEED_AGREEMENT_TEMPLATES = [
     category: 'NDA',
     isDefault: true,
     content: `<h3>MUTUAL NON-DISCLOSURE & CONFIDENTIALITY AGREEMENT</h3>
-<p>This Non-Disclosure Agreement is executed on <strong>{START_DATE}</strong> between <strong>Novarae Nexus</strong> and <strong>{CLIENT_NAME} ({COMPANY_NAME})</strong>.</p>
+<p>This Non-Disclosure Agreement is executed on <strong>{START_DATE}</strong> by and between <strong>{PROVIDER_NAME}</strong> and <strong>{CLIENT_NAME}</strong> representing <strong>{CLIENT_COMPANY}</strong>.</p>
 
 <h4>1. DEFINITION OF CONFIDENTIAL INFORMATION</h4>
 <p>Confidential Information includes all trade secrets, financial records, client databases, software code, marketing plans, and operational procedures shared between the parties.</p>
@@ -11778,10 +11778,42 @@ function processAgreementVariables(content, data = {}) {
     servicesHtml = '<p style="font-style: italic; color: #6b7280;">No specific service line items listed.</p>';
   }
 
-  // Replace variable tokens
+  // Determine explicit parties
+  const providerName = data.providerName || data.provider_name || state.settings?.companyName || 'Novarae Nexus';
+  const clientName = data.clientName || data.client_name || data.signerName || 'Valued Client';
+  const clientCompany = data.clientCompany || data.client_company || data.companyName || data.company_name || 'Client Company';
+
+  // 1. Correct any swapped/inverted preamble text where clientCompany was mistakenly placed into the provider position
+  if (clientCompany && clientCompany.toLowerCase() !== providerName.toLowerCase() && clientCompany !== 'Client Company') {
+    const escCo = clientCompany.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escCli = clientName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const swappedRegex = new RegExp(`(by\\s+and\\s+between|between)\\s+(\\*{1,2}|<strong>)?\\s*${escCo}\\s*(\\*{1,2}|<\\/strong>)?\\s+and\\s+(\\*{1,2}|<strong>)?\\s*${escCli}\\s*(\\*{1,2}|<\\/strong>)?\\s+representing`, 'gi');
+    result = result.replace(swappedRegex, `$1 $2${providerName}$3 and $4${clientName}$5 representing`);
+  }
+
+  // 2. If preamble specifies "{COMPANY_NAME} and {CLIENT_NAME} representing", the first {COMPANY_NAME} is clearly the Service Provider
+  result = result.replace(/(by\s+and\s+between|between)\s+(\*{1,2}|<strong>)?\s*\{COMPANY_NAME\}\s*(\*{1,2}|<\/strong>)?\s+and\s+(\*{1,2}|<strong>)?\s*\{CLIENT_NAME\}/gi, `$1 $2${providerName}$3 and $4{CLIENT_NAME}`);
+
+  // 3. Replace Provider / Agency tokens
   result = result
-    .replace(/{CLIENT_NAME}/g, escapeHtml(data.clientName || 'Valued Client'))
-    .replace(/{COMPANY_NAME}/g, escapeHtml(data.companyName || state.settings.companyName || 'Novarae Nexus'))
+    .replace(/\{PROVIDER_NAME\}/g, escapeHtml(providerName))
+    .replace(/\{AGENCY_NAME\}/g, escapeHtml(providerName))
+    .replace(/\{SERVICE_PROVIDER\}/g, escapeHtml(providerName));
+
+  // 4. Replace Client Representative tokens
+  result = result
+    .replace(/\{CLIENT_NAME\}/g, escapeHtml(clientName))
+    .replace(/\{CLIENT_REPRESENTATIVE\}/g, escapeHtml(clientName))
+    .replace(/\{SIGNER_NAME\}/g, escapeHtml(clientName));
+
+  // 5. Replace Client Company tokens
+  result = result
+    .replace(/\{CLIENT_COMPANY\}/g, escapeHtml(clientCompany))
+    .replace(/\{CLIENT_COMPANY_NAME\}/g, escapeHtml(clientCompany))
+    .replace(/\{COMPANY_NAME\}/g, escapeHtml(clientCompany));
+
+  // 6. Replace date and financial tokens
+  result = result
     .replace(/{START_DATE}/g, data.startDate || new Date().toISOString().split('T')[0])
     .replace(/{END_DATE}/g, data.endDate || '--')
     .replace(/{SERVICES}/g, servicesHtml)
@@ -13132,8 +13164,10 @@ function renderAgreementLivePreview() {
   const agrData = {
     number: document.getElementById('agr-number')?.value || 'AGR-301',
     title: cleanTitle,
+    providerName: document.getElementById('agr-provider-name')?.value || state.settings?.companyName || 'Novarae Nexus',
     clientName: clientObj.name || (clientId ? 'Selected Client' : 'Client Name'),
-    companyName: clientObj.company || state.settings.companyName || 'Novarae Nexus',
+    clientCompany: clientObj.company || 'Client Company',
+    companyName: clientObj.company || state.settings?.companyName || 'Novarae Nexus',
     startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().split('T')[0],
     endDate: document.getElementById('agr-end-date')?.value || '--',
     currency: document.getElementById('agr-currency')?.value || state.settings.defaultCurrency || 'AED',
@@ -13211,7 +13245,7 @@ function renderAgreementLivePreview() {
       `<span>Date: <strong>${escapeHtml(clientSignedDate)}</strong></span>` :
       `<span style="color: #9ca3af; font-style: italic;">Date: Pending Signature</span>`;
 
-    const providerName = document.getElementById('agr-provider-name')?.value || existingAgr.providerName || existingAgr.provider_name || state.settings.companyName || 'Novarae Nexus';
+    const providerName = document.getElementById('agr-provider-name')?.value || existingAgr.providerName || existingAgr.provider_name || state.settings?.companyName || 'Novarae Nexus';
     const defaultStaffLive = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
     const providerSigner = document.getElementById('agr-provider-signed-name')?.value || existingAgr.providerSignedName || existingAgr.provider_signed_name || (defaultStaffLive ? defaultStaffLive.name : (state.settings?.ownerName || 'Authorized Signatory'));
     const providerDesignation = document.getElementById('agr-provider-designation')?.value || existingAgr.providerDesignation || existingAgr.provider_designation || 'Authorized Signatory';
@@ -13244,9 +13278,9 @@ function renderAgreementLivePreview() {
     previewDoc.innerHTML = `
     <div class="agr-doc-header">
       <div class="agr-doc-brand">
-        <h2>${escapeHtml(state.settings.companyName || 'Novarae Nexus')}</h2>
-        <p>${escapeHtml(state.settings.companyEmail || 'novaraenexus@gmail.com')} | ${escapeHtml(state.settings.companyPhone || '')}</p>
-        <p style="font-size: 11px; color: #9ca3af; white-space: pre-line; margin-top: 4px;">${escapeHtml(state.settings.companyAddress || '')}</p>
+        <h2>${escapeHtml(agrData.providerName || state.settings?.companyName || 'Novarae Nexus')}</h2>
+        <p>${escapeHtml(state.settings?.companyEmail || 'novaraenexus@gmail.com')} | ${escapeHtml(state.settings?.companyPhone || '')}</p>
+        <p style="font-size: 11px; color: #9ca3af; white-space: pre-line; margin-top: 4px;">${escapeHtml(state.settings?.companyAddress || '')}</p>
       </div>
 
       <div class="agr-doc-meta">
@@ -13260,18 +13294,18 @@ function renderAgreementLivePreview() {
     <div class="agr-doc-parties">
       <div class="agr-party-col">
         <h4>SERVICE PROVIDER</h4>
-        <div class="party-name">${escapeHtml(state.settings.companyName || 'Novarae Nexus')}</div>
-        <div class="party-sub">${escapeHtml(state.settings.companyEmail || '')}</div>
+        <div class="party-name">${escapeHtml(agrData.providerName || state.settings?.companyName || 'Novarae Nexus')}</div>
+        <div class="party-sub">${escapeHtml(state.settings?.companyEmail || '')}</div>
       </div>
       <div class="agr-party-col">
         <h4>CLIENT RECIPIENT</h4>
         <div class="party-name">${escapeHtml(agrData.clientName)}</div>
-        <div class="party-sub">${escapeHtml(agrData.companyName)} (${escapeHtml(clientObj.email || 'client@company.com')})</div>
+        <div class="party-sub">${escapeHtml(agrData.clientCompany || agrData.companyName)} (${escapeHtml(clientObj.email || 'client@company.com')})</div>
       </div>
     </div>
 
     <div style="margin-bottom: 16px; border-bottom: 1px solid #f3f4f6; padding-bottom: 8px;">
-      <h1 class="text-xl font-bold tracking-tight text-slate-900 uppercase" style="font-size: 20px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: -0.025em; margin: 0;">
+      <h1 class="text-xl font-bold tracking-tight text-slate-900" style="font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: -0.025em; margin: 0;">
         ${escapeHtml(cleanTitle)}
       </h1>
     </div>
@@ -13391,6 +13425,7 @@ function saveAgreement(statusOverride = null) {
     content: document.getElementById('agr-content')?.value || '',
     clientName: clientObj.name || '',
     companyName: clientObj.company || '',
+    clientCompany: clientObj.company || '',
     clientEmail: clientObj.email || '',
     startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().split('T')[0],
     endDate: document.getElementById('agr-end-date')?.value || '',
@@ -14449,7 +14484,7 @@ function populateClientSigningView(agr) {
     docContainer.innerHTML = `
       <div class="agr-doc-header">
         <div class="agr-doc-brand">
-          <h2>${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}</h2>
+          <h2>${escapeHtml(agr.providerName || state.settings?.companyName || 'Novarae Nexus')}</h2>
           <p>${escapeHtml(state.settings?.companyEmail || 'novaraenexus@gmail.com')}</p>
         </div>
         <div class="agr-doc-meta">
@@ -14462,12 +14497,12 @@ function populateClientSigningView(agr) {
         <div class="agr-party-col">
           <h4>CLIENT RECIPIENT</h4>
           <div class="party-name">${escapeHtml(agr.clientName || 'Client')}</div>
-          <div class="party-sub">${escapeHtml(agr.companyName || '')} (${escapeHtml(agr.clientEmail || '')})</div>
+          <div class="party-sub">${escapeHtml(agr.clientCompany || agr.companyName || '')} (${escapeHtml(agr.clientEmail || '')})</div>
         </div>
       </div>
 
       <div style="margin-bottom: 16px; border-bottom: 1px solid #f3f4f6; padding-bottom: 8px;">
-        <h1 class="text-xl font-bold tracking-tight text-slate-900 uppercase" style="font-size: 20px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: -0.025em; margin: 0;">
+        <h1 class="text-xl font-bold tracking-tight text-slate-900" style="font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: -0.025em; margin: 0;">
           ${escapeHtml(cleanTitle)}
         </h1>
       </div>
@@ -14776,18 +14811,18 @@ function generateAgreementHTML(agreement) {
       <div class="agr-doc-parties flex flex-col sm:flex-row" style="gap: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
         <div class="agr-party-col" style="flex: 1 1 0%;">
           <h4 style="font-size: 11px; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; font-weight: 700; margin: 0 0 6px 0;">SERVICE PROVIDER</h4>
-          <div style="font-size: 14px; font-weight: 700; color: #0f172a;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}</div>
+          <div style="font-size: 14px; font-weight: 700; color: #0f172a;">${escapeHtml(agr.providerName || state.settings?.companyName || 'Novarae Nexus')}</div>
           <div style="font-size: 12px; color: #475569;">${escapeHtml(state.settings?.companyEmail || '')}</div>
         </div>
         <div class="agr-party-col" style="flex: 1 1 0%;">
           <h4 style="font-size: 11px; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; font-weight: 700; margin: 0 0 6px 0;">CLIENT RECIPIENT</h4>
           <div style="font-size: 14px; font-weight: 700; color: #0f172a;">${escapeHtml(agr.clientName || 'Client')}</div>
-          <div style="font-size: 12px; color: #475569;">${escapeHtml(agr.companyName || '')}${agr.clientEmail ? ` (${escapeHtml(agr.clientEmail)})` : ''}</div>
+          <div style="font-size: 12px; color: #475569;">${escapeHtml(agr.clientCompany || agr.companyName || '')}${agr.clientEmail ? ` (${escapeHtml(agr.clientEmail)})` : ''}</div>
         </div>
       </div>
 
       <div style="margin-bottom: 18px; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
-        <h1 class="text-xl font-bold tracking-tight text-slate-900 uppercase" style="font-size: 20px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: -0.025em; margin: 0;">
+        <h1 class="text-xl font-bold tracking-tight text-slate-900" style="font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: -0.025em; margin: 0;">
           ${escapeHtml(cleanTitle)}
         </h1>
       </div>
@@ -14935,6 +14970,8 @@ async function downloadAgreementById(agreementOrId, returnBlob = false) {
         clientId: client ? client.id : '',
         clientName: client ? client.name : 'Client Representative',
         companyName: client ? (client.company || client.name) : 'Client Company',
+        clientCompany: client ? (client.company || client.name) : 'Client Company',
+        providerName: document.getElementById('agr-provider-name')?.value || state.settings?.companyName || 'Novarae Nexus',
         clientEmail: client ? client.email : '',
         currency: document.getElementById('agr-currency')?.value || state.settings?.defaultCurrency || 'USD',
         totalAmount: parseFloat(document.getElementById('agr-total-amount')?.value || 0),

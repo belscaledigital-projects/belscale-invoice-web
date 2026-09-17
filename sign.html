@@ -2509,10 +2509,42 @@
         }).join('');
       }
 
-      // Replace standard variable tags
+      // Determine explicit parties
+      const providerName = agr.providerName || agr.provider_name || 'Novarae Nexus';
+      const clientName = agr.clientName || agr.client_name || agr.signerName || 'Valued Client';
+      const clientCompany = agr.clientCompany || agr.client_company || agr.companyName || agr.company_name || 'Client Company';
+
+      // 1. Correct any swapped/inverted preamble text where clientCompany was mistakenly placed into the provider position
+      if (clientCompany && clientCompany.toLowerCase() !== providerName.toLowerCase() && clientCompany !== 'Client Company') {
+        const escCo = clientCompany.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const escCli = clientName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const swappedRegex = new RegExp(`(by\\s+and\\s+between|between)\\s+(\\*{1,2}|<strong>)?\\s*${escCo}\\s*(\\*{1,2}|<\\/strong>)?\\s+and\\s+(\\*{1,2}|<strong>)?\\s*${escCli}\\s*(\\*{1,2}|<\\/strong>)?\\s+representing`, 'gi');
+        formattedContent = formattedContent.replace(swappedRegex, `$1 $2${providerName}$3 and $4${clientName}$5 representing`);
+      }
+
+      // 2. If preamble specifies "{COMPANY_NAME} and {CLIENT_NAME} representing", the first {COMPANY_NAME} is clearly the Service Provider
+      formattedContent = formattedContent.replace(/(by\s+and\s+between|between)\s+(\*{1,2}|<strong>)?\s*\{COMPANY_NAME\}\s*(\*{1,2}|<\/strong>)?\s+and\s+(\*{1,2}|<strong>)?\s*\{CLIENT_NAME\}/gi, `$1 $2${providerName}$3 and $4{CLIENT_NAME}`);
+
+      // 3. Replace Provider / Agency tokens
       formattedContent = formattedContent
-        .replace(/{CLIENT_NAME}/g, escapeHtml(agr.clientName || 'Valued Client'))
-        .replace(/{COMPANY_NAME}/g, escapeHtml(agr.companyName || 'Novarae Nexus'))
+        .replace(/\{PROVIDER_NAME\}/g, escapeHtml(providerName))
+        .replace(/\{AGENCY_NAME\}/g, escapeHtml(providerName))
+        .replace(/\{SERVICE_PROVIDER\}/g, escapeHtml(providerName));
+
+      // 4. Replace Client Representative tokens
+      formattedContent = formattedContent
+        .replace(/\{CLIENT_NAME\}/g, escapeHtml(clientName))
+        .replace(/\{CLIENT_REPRESENTATIVE\}/g, escapeHtml(clientName))
+        .replace(/\{SIGNER_NAME\}/g, escapeHtml(clientName));
+
+      // 5. Replace Client Company tokens
+      formattedContent = formattedContent
+        .replace(/\{CLIENT_COMPANY\}/g, escapeHtml(clientCompany))
+        .replace(/\{CLIENT_COMPANY_NAME\}/g, escapeHtml(clientCompany))
+        .replace(/\{COMPANY_NAME\}/g, escapeHtml(clientCompany));
+
+      // 6. Replace date and financial tokens
+      formattedContent = formattedContent
         .replace(/{START_DATE}/g, agr.startDate || '--')
         .replace(/{END_DATE}/g, agr.endDate || '--')
         .replace(/{SUBTOTAL_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.subtotalAmount ?? agr.subtotal_amount ?? agr.totalAmount, curr)}</span>`)
@@ -2525,7 +2557,6 @@
       formattedContent = sanitizeAgreementBody(formattedContent, cleanTitle);
 
       // Provider Authorization representation
-      const providerName = agr.providerName || agr.provider_name || 'Novarae Nexus';
       const providerSigner = agr.providerSignedName || agr.provider_signed_name || providerName || 'Authorized Signatory';
       const providerDesignation = agr.providerDesignation || agr.provider_designation || 'Authorized Signatory';
       const providerSigData = agr.providerSignatureData || agr.provider_signature_data || '';
@@ -2617,14 +2648,14 @@
           <div>
             <div class="party-col-label">CLIENT REPRESENTATIVE</div>
             <div class="party-col-name">${escapeHtml(agr.clientName || 'Client Representative')}</div>
-            <div class="party-col-detail">${escapeHtml(agr.companyName || 'Client Enterprise')}</div>
+            <div class="party-col-detail">${escapeHtml(agr.clientCompany || agr.companyName || 'Client Enterprise')}</div>
             ${agr.clientEmail ? `<div class="party-col-detail">${escapeHtml(agr.clientEmail)}</div>` : ''}
           </div>
         </div>
 
         <!-- Primary Document Title -->
         <div class="paper-title-wrapper" style="margin: 24px 0 18px 0; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0;">
-          <h1 class="text-xl font-bold tracking-tight text-slate-900 uppercase" style="font-size: 20px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: -0.025em; margin: 0;">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900" style="font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: -0.025em; margin: 0;">
             ${escapeHtml(cleanTitle)}
           </h1>
         </div>
