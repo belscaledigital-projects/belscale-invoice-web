@@ -4143,7 +4143,7 @@ pre, code {
 
 .pub-form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 16px;
   margin: 20px 0;
 }

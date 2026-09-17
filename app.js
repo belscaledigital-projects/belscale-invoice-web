@@ -14390,18 +14390,12 @@ async function submitPublicClientSignature() {
   }
 
   const signerName = (document.getElementById('pub-signer-name')?.value || '').trim();
-  const signerTitle = (document.getElementById('pub-signer-title')?.value || '').trim();
+  const signerTitle = (document.getElementById('pub-signer-title')?.value || agr.clientCompany || agr.companyName || '').trim();
   const consentChecked = document.getElementById('pub-consent-checkbox')?.checked;
 
   if (!signerName) {
-    showToast("Please enter Signer Full Name.", "error");
+    showToast("Please enter your Full Legal Name.", "error");
     document.getElementById('pub-signer-name')?.focus();
-    return;
-  }
-
-  if (!signerTitle) {
-    showToast("Please enter Job Title / Company.", "error");
-    document.getElementById('pub-signer-title')?.focus();
     return;
   }
 
@@ -14447,7 +14441,7 @@ async function submitPublicClientSignature() {
   }
   saveState();
   if (typeof logActivity === 'function') {
-    logActivity('agreement', `Agreement ${agr.number || agr.id} was legally e-signed by ${signerName} (${signerTitle})`);
+    logActivity('agreement', `Agreement ${agr.number || agr.id} was legally e-signed by ${signerName}${signerTitle ? ` (${signerTitle})` : ''}`);
   }
 
   // Attempt direct cloud sync/patch to Supabase API and /api/agreements
@@ -14523,7 +14517,7 @@ async function submitPublicClientSignature() {
     metaContainer.innerHTML = `
       <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
         <span style="color: #94a3b8;">Signatory:</span>
-        <strong style="color: #fff;">${escapeHtml(signerName)} (${escapeHtml(signerTitle)})</strong>
+        <strong style="color: #fff;">${escapeHtml(signerName)}${signerTitle ? ` (${escapeHtml(signerTitle)})` : ''}</strong>
       </div>
       <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
         <span style="color: #94a3b8;">Agreement #:</span>
