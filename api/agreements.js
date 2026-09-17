@@ -58,6 +58,27 @@ module.exports = async (req, res) => {
     return res.status(200).end();
   }
 
+  function normalizeApiAgreement(agr) {
+    if (!agr) return agr;
+    const cv = (agr.custom_variables && typeof agr.custom_variables === 'object') ? agr.custom_variables : {};
+    agr.provider_name = agr.provider_name || cv.provider_name || 'Novarae Nexus';
+    agr.provider_signed_name = agr.provider_signed_name || cv.provider_signed_name || '';
+    agr.provider_designation = agr.provider_designation || cv.provider_designation || 'Authorized Signatory';
+    agr.provider_signature_data = agr.provider_signature_data || cv.provider_signature_data || '';
+    agr.provider_signed_at = agr.provider_signed_at || cv.provider_signed_at || agr.start_date || agr.created_at || '';
+    agr.staff_signature_id = agr.staff_signature_id || cv.staff_signature_id || '';
+    agr.subtotal_amount = Number(agr.subtotal_amount ?? cv.subtotal_amount ?? agr.total_amount ?? 0);
+    agr.discount_type = agr.discount_type || cv.discount_type || 'fixed';
+    agr.discount_value = Number(agr.discount_value ?? cv.discount_value ?? 0);
+    agr.discount_total = Number(agr.discount_total ?? cv.discount_total ?? 0);
+    if (agr.clients && typeof agr.clients === 'object') {
+      agr.client_name = agr.client_name || agr.clients.name || '';
+      agr.company_name = agr.company_name || agr.clients.company || '';
+      agr.client_email = agr.client_email || agr.clients.email || '';
+    }
+    return agr;
+  }
+
   // =========================================================================
   // 1. GET: Public read-only fetch of agreement by ID, number, or signing token
   // =========================================================================
@@ -69,19 +90,13 @@ module.exports = async (req, res) => {
 
     const cleanId = String(id).trim();
 
-    // 1. Try Supabase REST API
+    // 1. Try Supabase REST API (prioritize exact id, then signing_token, then number)
     try {
-      // Query by id, number, or signing_token (both case-insensitive and exact)
       const encoded = encodeURIComponent(cleanId);
-      const query = `/rest/v1/agreements?or=(id.ilike.${encoded},number.ilike.${encoded},signing_token.ilike.${encoded},id.eq.${encoded})&select=*&limit=1`;
+      const query = `/rest/v1/agreements?or=(id.eq.${encoded},signing_token.eq.${encoded},id.ilike.${encoded},number.eq.${encoded},number.ilike.${encoded})&select=*,clients(*)&limit=1`;
       const rows = await supabaseRestFetch(query);
       if (Array.isArray(rows) && rows.length > 0) {
-        const agr = rows[0];
-        agr.provider_name = agr.provider_name || 'Novarae Nexus';
-        agr.provider_signed_name = agr.provider_signed_name || 'Dhamin Mudassir';
-        agr.provider_designation = agr.provider_designation || 'Authorized Signatory';
-        agr.provider_signature_data = agr.provider_signature_data || '';
-        agr.provider_signed_at = agr.provider_signed_at || agr.start_date || agr.created_at || '';
+        const agr = normalizeApiAgreement(rows[0]);
         return res.status(200).json({ success: true, agreement: agr });
       }
     } catch (restErr) {
@@ -95,18 +110,13 @@ module.exports = async (req, res) => {
         await pgClient.connect();
         const sql = `
           SELECT * FROM public.agreements 
-          WHERE id = $1 OR LOWER(number) = LOWER($1) OR signing_token = $1 
+          WHERE id = $1 OR signing_token = $1 OR LOWER(number) = LOWER($1) 
           LIMIT 1;
         `;
         const result = await pgClient.query(sql, [cleanId]);
         await pgClient.end();
         if (result.rows.length > 0) {
-          const agr = result.rows[0];
-          agr.provider_name = agr.provider_name || 'Novarae Nexus';
-          agr.provider_signed_name = agr.provider_signed_name || 'Dhamin Mudassir';
-          agr.provider_designation = agr.provider_designation || 'Authorized Signatory';
-          agr.provider_signature_data = agr.provider_signature_data || '';
-          agr.provider_signed_at = agr.provider_signed_at || agr.start_date || agr.created_at || '';
+          const agr = normalizeApiAgreement(result.rows[0]);
           return res.status(200).json({ success: true, agreement: agr });
         }
       } catch (pgErr) {
@@ -119,7 +129,7 @@ module.exports = async (req, res) => {
   }
 
   // =========================================================================
-  // 2. POST / PATCH: Submit client signature and legally execute agreement
+  // 2. POST / PATCH: Submit client signature or decline agreement
   // =========================================================================
   if (req.method === 'POST' || req.method === 'PATCH') {
     let body = req.body;
@@ -128,6 +138,8 @@ module.exports = async (req, res) => {
     }
     const {
       id,
+      action,
+      decline_reason,
       client_signature_data,
       client_signature,
       signature_data,
@@ -139,16 +151,38 @@ module.exports = async (req, res) => {
     } = body || {};
 
     const cleanId = id ? String(id).trim() : '';
-    const sigData = client_signature_data || client_signature || signature_data;
-    const signer = (client_signed_name || signer_name || '').trim();
-    const timestamp = client_signed_at || signed_at || new Date().toISOString();
-    const newStatus = status || 'Signed';
-
     if (!cleanId) {
       return res.status(400).json({ success: false, message: 'Agreement ID is required.' });
     }
 
-    if (!sigData || !String(sigData).startsWith('data:image/')) {
+    const timestamp = client_signed_at || signed_at || new Date().toISOString();
+
+    // 1. Handle Decline Action
+    if (action === 'decline' || status === 'Declined') {
+      try {
+        const encoded = encodeURIComponent(cleanId);
+        const updatePath = `/rest/v1/agreements?or=(id.eq.${encoded},signing_token.eq.${encoded},id.ilike.${encoded},number.eq.${encoded})`;
+        const updated = await supabaseRestFetch(updatePath, {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=representation' },
+          body: JSON.stringify({ status: 'Declined' })
+        });
+        return res.status(200).json({
+          success: true,
+          message: 'Agreement has been declined.',
+          agreement: Array.isArray(updated) && updated.length > 0 ? updated[0] : null
+        });
+      } catch (decErr) {
+        console.warn('[api/agreements] Decline REST update failed:', decErr.message);
+      }
+    }
+
+    // 2. Handle Signing Action
+    const sigData = client_signature_data || client_signature || signature_data;
+    const signer = (client_signed_name || signer_name || '').trim();
+    const newStatus = status || 'Signed';
+
+    if (!sigData || (!String(sigData).startsWith('data:image/') && !String(sigData).startsWith('data:application/'))) {
       return res.status(400).json({ success: false, message: 'Valid electronic signature image is required.' });
     }
 
@@ -170,7 +204,7 @@ module.exports = async (req, res) => {
     // 1. Try Supabase REST API
     try {
       const encoded = encodeURIComponent(cleanId);
-      const updatePath = `/rest/v1/agreements?or=(id.ilike.${encoded},number.ilike.${encoded},signing_token.ilike.${encoded},id.eq.${encoded})`;
+      const updatePath = `/rest/v1/agreements?or=(id.eq.${encoded},signing_token.eq.${encoded},id.ilike.${encoded},number.eq.${encoded})`;
       let updated = null;
       try {
         updated = await supabaseRestFetch(updatePath, {
@@ -180,13 +214,10 @@ module.exports = async (req, res) => {
         });
       } catch (colErr) {
         if (colErr.message && (colErr.message.includes('client_signature') || colErr.message.includes('PGRST204'))) {
-          // Fallback 1: try without client_signature_data
+          // Fallback: use core table columns (signature_data, signer_name, signed_at)
           try {
-            const fallbackPayload1 = {
+            const fallbackPayload = {
               status: newStatus,
-              client_signature: sigData,
-              client_signed_name: signer,
-              client_signed_at: timestamp,
               signature_data: sigData,
               signer_name: signer,
               signed_at: timestamp
@@ -194,21 +225,10 @@ module.exports = async (req, res) => {
             updated = await supabaseRestFetch(updatePath, {
               method: 'PATCH',
               headers: { 'Prefer': 'return=representation' },
-              body: JSON.stringify(fallbackPayload1)
+              body: JSON.stringify(fallbackPayload)
             });
           } catch (colErr2) {
-            // Fallback 2: use core table columns (signature_data, signer_name, signed_at)
-            const fallbackPayload2 = {
-              status: newStatus,
-              signature_data: sigData,
-              signer_name: signer,
-              signed_at: timestamp
-            };
-            updated = await supabaseRestFetch(updatePath, {
-              method: 'PATCH',
-              headers: { 'Prefer': 'return=representation' },
-              body: JSON.stringify(fallbackPayload2)
-            });
+            console.warn('[api/agreements] Core column update also failed:', colErr2.message);
           }
         } else {
           throw colErr;

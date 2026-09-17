@@ -327,11 +327,11 @@ const SEED_AGREEMENT_TEMPLATES = [
 
 const SEED_AGREEMENTS = [
   {
-    id: 'agr-301',
+    id: 'demo-agr-301',
     clientId: 'cli-1',
     proposalId: 'prop-501',
     templateId: 'tpl-retainer',
-    number: 'AGR-301',
+    number: 'DEMO-AGR-301',
     title: 'Master Digital Marketing & Social Retainer Agreement',
     status: 'Signed',
     content: `<h3>SOCIAL MEDIA MARKETING RETAINER AGREEMENT</h3>
@@ -352,25 +352,29 @@ const SEED_AGREEMENTS = [
     startDate: '2026-06-01',
     endDate: '2026-12-31',
     currency: 'AED',
+    subtotalAmount: 7000.00,
+    discountType: 'fixed',
+    discountValue: 0.00,
+    discountTotal: 0.00,
     totalAmount: 7000.00,
     advanceAmount: 3500.00,
     balanceAmount: 3500.00,
     services: [
-      { name: 'Social Media Retainer', description: '12 Instagram posts, 4 Reels, monthly analytics & ad strategy', price: 4500.00 },
-      { name: 'SEO & Content Strategy', description: 'Blog writing, keyword optimization, technical backlink audit', price: 2500.00 }
+      { name: 'Social Media Retainer', description: '12 Instagram posts, 4 Reels, monthly analytics & ad strategy', price: 4500.00, discount_type: 'fixed', discount_value: 0, total: 4500.00 },
+      { name: 'SEO & Content Strategy', description: 'Blog writing, keyword optimization, technical backlink audit', price: 2500.00, discount_type: 'fixed', discount_value: 0, total: 2500.00 }
     ],
-    signingToken: 'token-agr-301',
+    signingToken: 'token-demo-agr-301',
     signatureData: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="80"><path d="M 10 50 Q 50 10, 100 50 T 200 50 T 280 30" fill="none" stroke="%231e1b4b" stroke-width="3"/></svg>',
     signerName: 'Sarah Jenkins',
     signedAt: '2026-06-02 14:30',
     invoiceId: 'inv-1001'
   },
   {
-    id: 'agr-302',
+    id: 'demo-agr-302',
     clientId: 'cli-2',
     proposalId: '',
     templateId: 'tpl-webdev',
-    number: 'AGR-302',
+    number: 'DEMO-AGR-302',
     title: 'E-Commerce Web Portal Development Contract',
     status: 'Sent',
     content: `<h3>WEB DESIGN & DEVELOPMENT CONTRACT</h3>
@@ -392,13 +396,17 @@ const SEED_AGREEMENTS = [
     startDate: '2026-06-10',
     endDate: '2026-08-15',
     currency: 'AED',
+    subtotalAmount: 12000.00,
+    discountType: 'fixed',
+    discountValue: 0.00,
+    discountTotal: 0.00,
     totalAmount: 12000.00,
     advanceAmount: 6000.00,
     balanceAmount: 6000.00,
     services: [
-      { name: 'Custom E-Commerce Platform', description: 'Custom storefront design, shopping cart, Stripe & PayPal gateway integration', price: 12000.00 }
+      { name: 'Custom E-Commerce Platform', description: 'Custom storefront design, shopping cart, Stripe & PayPal gateway integration', price: 12000.00, discount_type: 'fixed', discount_value: 0, total: 12000.00 }
     ],
-    signingToken: 'token-agr-302',
+    signingToken: 'token-demo-agr-302',
     signatureData: '',
     signerName: '',
     signedAt: '',
@@ -10000,80 +10008,143 @@ const mapStaffSignatureFromDB = (row) => ({
   createdAt: row.created_at
 });
 
-const mapAgreementToDB = (agr, userId) => ({
-  id: agr.id,
-  user_id: userId,
-  client_id: agr.clientId || null,
-  proposal_id: agr.proposalId || null,
-  template_id: agr.templateId || null,
-  number: agr.number,
-  title: agr.title,
-  status: agr.status || 'Draft',
-  content: agr.content || '',
-  client_name: agr.clientName || '',
-  company_name: agr.companyName || '',
-  client_email: agr.clientEmail || '',
-  start_date: agr.startDate || '',
-  end_date: agr.endDate || '',
-  currency: agr.currency || 'AED',
-  total_amount: Number(agr.totalAmount || 0),
-  advance_amount: Number(agr.advanceAmount || 0),
-  balance_amount: Number(agr.balanceAmount || 0),
-  services: agr.services || [],
-  custom_variables: agr.customVariables || {},
-  signing_token: agr.signingToken || agr.id || null,
-  signature_data: agr.signatureData || agr.clientSignatureData || agr.clientSignature || '',
-  signer_name: agr.signerName || agr.clientSignedName || '',
-  signed_at: agr.clientSignedAt || agr.signedAt || '',
-  client_signature: agr.clientSignature || agr.clientSignatureData || agr.signatureData || '',
-  client_signature_data: agr.clientSignatureData || agr.clientSignature || agr.signatureData || '',
-  client_signed_name: agr.clientSignedName || agr.signerName || '',
-  client_signed_at: agr.clientSignedAt || agr.signedAt || '',
-  provider_name: agr.providerName || state.settings?.companyName || 'Novarae Nexus',
-  provider_signed_name: agr.providerSignedName || 'Dhamin Mudassir',
-  provider_designation: agr.providerDesignation || 'Authorized Signatory',
-  provider_signature_data: agr.providerSignatureData || '',
-  provider_signed_at: agr.providerSignedAt || agr.startDate || new Date().toISOString().substring(0, 10),
-  signed_pdf_url: agr.signedPdfUrl || '',
-  invoice_id: agr.invoiceId || null
-});
+const mapAgreementToDB = (agr, userId) => {
+  const customVars = {
+    ...(agr.customVariables || {}),
+    ...(agr.custom_variables || {}),
+    provider_name: agr.providerName || agr.provider_name || state.settings?.companyName || 'Novarae Nexus',
+    provider_signed_name: agr.providerSignedName || agr.provider_signed_name || '',
+    provider_designation: agr.providerDesignation || agr.provider_designation || 'Authorized Signatory',
+    provider_signature_data: agr.providerSignatureData || agr.provider_signature_data || '',
+    provider_signed_at: agr.providerSignedAt || agr.provider_signed_at || agr.startDate || '',
+    staff_signature_id: agr.staffSignatureId || agr.staff_signature_id || '',
+    subtotal_amount: Number(agr.subtotalAmount ?? agr.subtotal_amount ?? agr.totalAmount ?? 0),
+    discount_type: agr.discountType || agr.discount_type || 'fixed',
+    discount_value: Number(agr.discountValue ?? agr.discount_value ?? 0),
+    discount_total: Number(agr.discountTotal ?? agr.discount_total ?? 0),
+    client_signature_data: agr.signatureData || agr.clientSignatureData || agr.clientSignature || '',
+    signer_name: agr.signerName || agr.clientSignedName || '',
+    signed_at: agr.clientSignedAt || agr.signedAt || ''
+  };
 
-const mapAgreementFromDB = (row) => ({
-  id: row.id,
-  clientId: row.client_id || '',
-  proposalId: row.proposal_id || '',
-  templateId: row.template_id || '',
-  number: row.number || '',
-  title: row.title || '',
-  status: row.status || 'Draft',
-  content: row.content || '',
-  clientName: row.client_name || '',
-  companyName: row.company_name || '',
-  clientEmail: row.client_email || '',
-  startDate: row.start_date || '',
-  endDate: row.end_date || '',
-  currency: row.currency || 'AED',
-  totalAmount: Number(row.total_amount || 0),
-  advanceAmount: Number(row.advance_amount || 0),
-  balanceAmount: Number(row.balance_amount || 0),
-  services: row.services || [],
-  customVariables: row.custom_variables || {},
-  signingToken: row.signing_token || '',
-  signatureData: row.client_signature_data || row.client_signature || row.signature_data || '',
-  clientSignature: row.client_signature_data || row.client_signature || row.signature_data || '',
-  clientSignatureData: row.client_signature_data || row.client_signature || row.signature_data || '',
-  signerName: row.client_signed_name || row.signer_name || '',
-  clientSignedName: row.client_signed_name || row.signer_name || '',
-  signedAt: row.client_signed_at || row.signed_at || '',
-  clientSignedAt: row.client_signed_at || row.signed_at || '',
-  providerName: row.provider_name || 'Novarae Nexus',
-  providerSignedName: row.provider_signed_name || 'Dhamin Mudassir',
-  providerDesignation: row.provider_designation || 'Authorized Signatory',
-  providerSignatureData: row.provider_signature_data || '',
-  providerSignedAt: row.provider_signed_at || '',
-  signedPdfUrl: row.signed_pdf_url || '',
-  invoiceId: row.invoice_id || ''
-});
+  return {
+    id: agr.id,
+    user_id: userId,
+    client_id: agr.clientId || agr.client_id || null,
+    proposal_id: agr.proposalId || agr.proposal_id || null,
+    template_id: agr.templateId || agr.template_id || null,
+    number: agr.number || 'AGR-301',
+    title: agr.title || 'Agreement',
+    status: agr.status || 'Draft',
+    content: agr.content || '',
+    client_name: agr.clientName || agr.client_name || '',
+    company_name: agr.companyName || agr.company_name || '',
+    client_email: agr.clientEmail || agr.client_email || '',
+    start_date: agr.startDate || agr.start_date || null,
+    end_date: agr.endDate || agr.end_date || null,
+    currency: agr.currency || 'AED',
+    subtotal_amount: Number(agr.subtotalAmount ?? agr.subtotal_amount ?? agr.totalAmount ?? 0),
+    discount_type: agr.discountType || agr.discount_type || 'fixed',
+    discount_value: Number(agr.discountValue ?? agr.discount_value ?? 0),
+    discount_total: Number(agr.discountTotal ?? agr.discount_total ?? 0),
+    total_amount: Number(agr.totalAmount || 0),
+    advance_amount: Number(agr.advanceAmount || 0),
+    balance_amount: Number(agr.balanceAmount || 0),
+    services: agr.services || [],
+    custom_variables: customVars,
+    signing_token: agr.signingToken || agr.id || null,
+    signature_data: agr.signatureData || agr.clientSignatureData || agr.clientSignature || '',
+    signer_name: agr.signerName || agr.clientSignedName || '',
+    signed_at: agr.clientSignedAt || agr.signedAt || '',
+    client_signature: agr.clientSignature || agr.clientSignatureData || agr.signatureData || '',
+    client_signature_data: agr.clientSignatureData || agr.clientSignature || agr.signatureData || '',
+    client_signed_name: agr.clientSignedName || agr.signerName || '',
+    client_signed_at: agr.clientSignedAt || agr.signedAt || '',
+    provider_name: agr.providerName || agr.provider_name || state.settings?.companyName || 'Novarae Nexus',
+    provider_signed_name: agr.providerSignedName || agr.provider_signed_name || '',
+    provider_designation: agr.providerDesignation || agr.provider_designation || 'Authorized Signatory',
+    provider_signature_data: agr.providerSignatureData || agr.provider_signature_data || '',
+    provider_signed_at: agr.providerSignedAt || agr.provider_signed_at || agr.startDate || new Date().toISOString().substring(0, 10),
+    signed_pdf_url: agr.signedPdfUrl || '',
+    invoice_id: agr.invoiceId || null
+  };
+};
+
+const mapAgreementFromDB = (row) => {
+  const cv = (row.custom_variables && typeof row.custom_variables === 'object') ? row.custom_variables : {};
+  const defaultStaff = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
+  const pSigner = row.provider_signed_name || cv.provider_signed_name || (defaultStaff ? defaultStaff.name : '');
+  const pName = row.provider_name || cv.provider_name || state.settings?.companyName || 'Novarae Nexus';
+  const pDesig = row.provider_designation || cv.provider_designation || (defaultStaff ? defaultStaff.designation : 'Authorized Signatory');
+  const pSigData = row.provider_signature_data || cv.provider_signature_data || (defaultStaff && defaultStaff.signatureData ? defaultStaff.signatureData : '');
+  const pSigAt = row.provider_signed_at || cv.provider_signed_at || row.start_date || '';
+  const staffSigId = row.staff_signature_id || cv.staff_signature_id || (defaultStaff ? defaultStaff.id : '');
+
+  const subtotal = Number(row.subtotal_amount ?? cv.subtotal_amount ?? row.total_amount ?? 0);
+  const discType = row.discount_type || cv.discount_type || 'fixed';
+  const discVal = Number(row.discount_value ?? cv.discount_value ?? 0);
+  const discTot = Number(row.discount_total ?? cv.discount_total ?? 0);
+
+  const sigData = row.client_signature_data || row.client_signature || row.signature_data || cv.client_signature_data || '';
+  const signerName = row.client_signed_name || row.signer_name || cv.signer_name || '';
+  const signedAt = row.client_signed_at || row.signed_at || cv.signed_at || '';
+
+  return {
+    id: row.id,
+    clientId: row.client_id || '',
+    proposalId: row.proposal_id || '',
+    templateId: row.template_id || '',
+    number: row.number || '',
+    title: row.title || '',
+    status: row.status || 'Draft',
+    content: row.content || '',
+    clientName: row.client_name || '',
+    companyName: row.company_name || '',
+    clientEmail: row.client_email || '',
+    startDate: row.start_date || '',
+    endDate: row.end_date || '',
+    currency: row.currency || 'AED',
+    subtotalAmount: subtotal,
+    subtotal_amount: subtotal,
+    discountType: discType,
+    discount_type: discType,
+    discountValue: discVal,
+    discount_value: discVal,
+    discountTotal: discTot,
+    discount_total: discTot,
+    totalAmount: Number(row.total_amount || 0),
+    total_amount: Number(row.total_amount || 0),
+    advanceAmount: Number(row.advance_amount || 0),
+    advance_amount: Number(row.advance_amount || 0),
+    balanceAmount: Number(row.balance_amount || 0),
+    balance_amount: Number(row.balance_amount || 0),
+    services: row.services || [],
+    customVariables: cv,
+    custom_variables: cv,
+    signingToken: row.signing_token || '',
+    signatureData: sigData,
+    clientSignature: sigData,
+    clientSignatureData: sigData,
+    signerName: signerName,
+    clientSignedName: signerName,
+    signedAt: signedAt,
+    clientSignedAt: signedAt,
+    providerName: pName,
+    provider_name: pName,
+    providerSignedName: pSigner,
+    provider_signed_name: pSigner,
+    providerDesignation: pDesig,
+    provider_designation: pDesig,
+    providerSignatureData: pSigData,
+    provider_signature_data: pSigData,
+    providerSignedAt: pSigAt,
+    provider_signed_at: pSigAt,
+    staffSignatureId: staffSigId,
+    staff_signature_id: staffSigId,
+    signedPdfUrl: row.signed_pdf_url || '',
+    invoiceId: row.invoice_id || ''
+  };
+};
 
 
 async function syncStateToSupabase() {
@@ -11638,6 +11709,7 @@ function processAgreementVariables(content, data = {}) {
   // Services HTML table builder if {SERVICES} tag is used
   let servicesHtml = '';
   if (Array.isArray(data.services) && data.services.length > 0) {
+    const hasAnyLineDiscount = data.services.some(s => Number(s.discount_value ?? s.discountValue ?? 0) > 0);
     servicesHtml = `
       <div class="agr-services-table-wrapper">
         <table class="agr-services-table">
@@ -11645,19 +11717,32 @@ function processAgreementVariables(content, data = {}) {
             <tr>
               <th>Service / Scope Item</th>
               <th>Description</th>
+              ${hasAnyLineDiscount ? `<th style="text-align: right; white-space: nowrap;">Rate</th><th style="text-align: center; white-space: nowrap;">Discount</th>` : ''}
               <th class="col-amount" style="text-align: right; white-space: nowrap; min-width: 110px; font-variant-numeric: tabular-nums;">Amount</th>
             </tr>
           </thead>
           <tbody>
-            ${data.services.map(s => `
+            ${data.services.map(s => {
+              const price = Number(s.price || 0);
+              const discVal = Number(s.discount_value ?? s.discountValue ?? 0);
+              const discType = s.discount_type || s.discountType || 'fixed';
+              const lineDisc = discType === 'percentage' ? price * (discVal / 100) : Math.min(discVal, price);
+              const lineTotal = Number(s.total ?? Math.max(0, price - lineDisc));
+              return `
               <tr>
                 <td><strong>${escapeHtml(s.name || '')}</strong></td>
                 <td>${escapeHtml(s.description || '')}</td>
+                ${hasAnyLineDiscount ? `
+                  <td style="text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(price, curr)}</td>
+                  <td style="text-align: center; white-space: nowrap; font-size: 11px; color: ${discVal > 0 ? '#059669' : '#94a3b8'};">
+                    ${discVal > 0 ? (discType === 'percentage' ? `${discVal}%` : formatAgreementCurrencyDisplay(discVal, curr)) : '-'}
+                  </td>
+                ` : ''}
                 <td class="col-amount" style="text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 110px;">
-                  <span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(s.price || 0, curr)}</span>
+                  <span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(lineTotal, curr)}</span>
                 </td>
               </tr>
-            `).join('')}
+            `;}).join('')}
           </tbody>
         </table>
       </div>
@@ -11673,6 +11758,8 @@ function processAgreementVariables(content, data = {}) {
     .replace(/{START_DATE}/g, data.startDate || new Date().toISOString().split('T')[0])
     .replace(/{END_DATE}/g, data.endDate || '--')
     .replace(/{SERVICES}/g, servicesHtml)
+    .replace(/{SUBTOTAL_AMOUNT}/g, formatVal(data.subtotalAmount ?? data.subtotal_amount ?? data.totalAmount))
+    .replace(/{DISCOUNT_AMOUNT}/g, formatVal(data.discountTotal ?? data.discount_total ?? 0))
     .replace(/{TOTAL_AMOUNT}/g, formatVal(data.totalAmount))
     .replace(/{ADVANCE_AMOUNT}/g, formatVal(data.advanceAmount))
     .replace(/{BALANCE_AMOUNT}/g, formatVal(data.balanceAmount));
@@ -11726,6 +11813,52 @@ function formatAgreementCurrencyDisplay(amount, currency = 'AED') {
 function formatAgreementAmountNumber(amount) {
   const num = Number(amount || 0);
   return Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+// Financial Summary Breakdown Card Generator (Reusable across Editor Live Preview, Sign Portal, and PDF)
+function renderAgreementFinancialBreakdownHtml({
+  currency = 'AED',
+  subtotal = 0,
+  discount_total = 0,
+  discount_type = 'fixed',
+  discount_value = 0,
+  total_amount = 0,
+  advance_deposit = 0,
+  remaining_balance = 0
+}) {
+  const formatNumber = (num) => Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const curr = (currency || state.settings?.defaultCurrency || 'AED').toUpperCase() + ' ';
+
+  return `
+<div class="space-y-2 border-t border-gray-200 pt-4 mt-4 w-full sm:w-72 ml-auto text-sm agr-financial-breakdown-card" style="border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 16px; width: 100%; max-width: 320px; margin-left: auto; font-size: 13px; line-height: 1.5; color: #475569; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <div class="flex justify-between text-gray-600" style="display: flex; justify-content: space-between; align-items: center; color: #4b5563; margin-bottom: 6px;">
+    <span>Subtotal:</span>
+    <span class="font-mono tabular-nums font-medium text-slate-800" style="font-family: monospace; font-variant-numeric: tabular-nums; font-weight: 600; color: #1e293b;">${curr}${formatNumber(subtotal)}</span>
+  </div>
+
+  ${Number(discount_total) > 0 ? `
+    <div class="flex justify-between text-emerald-600 font-medium" style="display: flex; justify-content: space-between; align-items: center; color: #059669; font-weight: 600; margin-bottom: 6px;">
+      <span>Discount ${discount_type === 'percentage' ? `(${discount_value}%)` : ''}:</span>
+      <span class="font-mono tabular-nums" style="font-family: monospace; font-variant-numeric: tabular-nums;">- ${curr}${formatNumber(discount_total)}</span>
+    </div>
+  ` : ''}
+
+  <div class="flex justify-between font-bold text-slate-900 border-t border-gray-200 pt-2 text-base" style="display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #0f172a; border-top: 1px solid #e2e8f0; padding-top: 8px; margin-top: 6px; font-size: 15px;">
+    <span>Total Contract Value:</span>
+    <span class="font-mono tabular-nums" style="font-family: monospace; font-variant-numeric: tabular-nums;">${curr}${formatNumber(total_amount)}</span>
+  </div>
+
+  <div class="flex justify-between text-gray-600 text-xs pt-1" style="display: flex; justify-content: space-between; align-items: center; color: #4b5563; font-size: 12px; padding-top: 4px;">
+    <span>Advance Deposit Required:</span>
+    <span class="font-mono tabular-nums font-medium text-slate-800" style="font-family: monospace; font-variant-numeric: tabular-nums; font-weight: 500; color: #1e293b;">${curr}${formatNumber(advance_deposit)}</span>
+  </div>
+
+  <div class="flex justify-between text-amber-700 text-xs font-semibold" style="display: flex; justify-content: space-between; align-items: center; color: #b45309; font-size: 12px; font-weight: 600; padding-top: 4px;">
+    <span>Remaining Balance:</span>
+    <span class="font-mono tabular-nums" style="font-family: monospace; font-variant-numeric: tabular-nums;">${curr}${formatNumber(remaining_balance)}</span>
+  </div>
+</div>
+  `.trim();
 }
 
 // 3. Render Agreement History Table
@@ -12567,10 +12700,23 @@ function openAgreementEditor(agreementOrId) {
     document.getElementById('agr-balance-amount').value = agr.balanceAmount || 0;
     document.getElementById('agr-content').value = agr.content || '';
 
+    // Discount & Subtotal Fields
+    const subtotal = Number(agr.subtotalAmount ?? agr.subtotal_amount ?? agr.totalAmount ?? 0);
+    const discType = agr.discountType || agr.discount_type || 'fixed';
+    const discVal = Number(agr.discountValue ?? agr.discount_value ?? 0);
+    const discTot = Number(agr.discountTotal ?? agr.discount_total ?? 0);
+
+    setElVal('agreement-subtotal', subtotal.toFixed(2));
+    setElVal('agr-subtotal-amount', subtotal.toFixed(2));
+    setElVal('agreement-discount-type', discType);
+    setElVal('agreement-discount-value', discVal);
+    setElVal('agreement-discount-total', discTot.toFixed(2));
+
     // Provider Authorization Fields
-    const pName = agr.providerName || agr.provider_name || state.settings.companyName || 'Novarae Nexus';
-    const pSigner = agr.providerSignedName || agr.provider_signed_name || 'Dhamin Mudassir';
-    const pDesig = agr.providerDesignation || agr.provider_designation || 'Authorized Signatory';
+    const defaultStaffExisting = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
+    const pName = agr.providerName || agr.provider_name || state.settings?.companyName || 'Novarae Nexus';
+    const pSigner = agr.providerSignedName || agr.provider_signed_name || (defaultStaffExisting ? defaultStaffExisting.name : (state.settings?.ownerName || 'Authorized Signatory'));
+    const pDesig = agr.providerDesignation || agr.provider_designation || (defaultStaffExisting ? defaultStaffExisting.designation : 'Authorized Signatory');
     const pSigData = agr.providerSignatureData || agr.provider_signature_data || '';
     setElVal('agr-provider-name', pName);
     setElVal('agr-provider-signed-name', pSigner);
@@ -12628,6 +12774,11 @@ function openAgreementEditor(agreementOrId) {
     document.getElementById('agr-start-date').value = today.toISOString().split('T')[0];
     document.getElementById('agr-end-date').value = future.toISOString().split('T')[0];
     
+    setElVal('agreement-subtotal', '5000.00');
+    setElVal('agr-subtotal-amount', '5000.00');
+    setElVal('agreement-discount-type', 'fixed');
+    setElVal('agreement-discount-value', '0');
+    setElVal('agreement-discount-total', '0.00');
     document.getElementById('agr-total-amount').value = 5000;
     document.getElementById('agr-advance-amount').value = 2500;
     document.getElementById('agr-balance-amount').value = 2500;
@@ -12635,7 +12786,7 @@ function openAgreementEditor(agreementOrId) {
     // Provider Authorization Defaults from Default Staff Profile
     const defaultStaff = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
     const pName = state.settings.companyName || 'Novarae Nexus';
-    const pSigner = defaultStaff ? defaultStaff.name : 'Dhamin Mudassir';
+    const pSigner = defaultStaff ? defaultStaff.name : (state.settings?.ownerName || 'Authorized Signatory');
     const pDesig = defaultStaff ? (defaultStaff.designation || 'Authorized Signatory') : 'Authorized Signatory';
 
     setElVal('agr-provider-name', pName);
@@ -12687,10 +12838,17 @@ function renderEditorServicesRows(services = []) {
   if (!tbody) return;
 
   if (!Array.isArray(services) || services.length === 0) {
-    services = [{ name: '', description: '', price: 0 }];
+    services = [{ name: '', description: '', price: 0, discount_type: 'fixed', discount_value: 0, total: 0 }];
   }
 
-  tbody.innerHTML = services.map((s, idx) => `
+  tbody.innerHTML = services.map((s, idx) => {
+    const price = Number(s.price || 0);
+    const discVal = Number(s.discount_value ?? s.discountValue ?? 0);
+    const discType = s.discount_type || s.discountType || 'percentage';
+    const lineDisc = discVal > 0 ? (discType === 'percentage' ? price * (discVal / 100) : Math.min(discVal, price)) : 0;
+    const lineTotal = Number(s.total ?? Math.max(0, price - lineDisc));
+
+    return `
     <tr class="agr-service-row">
       <td>
         <input type="text" class="form-input agr-svc-name" value="${escapeHtml(s.name || '')}" placeholder="Service name..." style="padding: 6px 10px; font-size: 12px;">
@@ -12699,7 +12857,19 @@ function renderEditorServicesRows(services = []) {
         <input type="text" class="form-input agr-svc-desc" value="${escapeHtml(s.description || '')}" placeholder="Scope description..." style="padding: 6px 10px; font-size: 12px;">
       </td>
       <td>
-        <input type="number" step="any" class="form-input agr-svc-price" value="${s.price || 0}" style="padding: 6px 10px; font-size: 12px; font-weight: 600; text-align: right;">
+        <input type="number" step="any" min="0" class="form-input agr-svc-price" value="${price || 0}" style="padding: 6px 10px; font-size: 12px; font-weight: 600; text-align: right;">
+      </td>
+      <td>
+        <div style="display: flex; align-items: center; gap: 4px; justify-content: center;">
+          <input type="number" step="any" min="0" placeholder="0" class="form-input agr-svc-discount-val" value="${discVal || ''}" style="padding: 6px 6px; font-size: 12px; width: 60px; text-align: right;">
+          <select class="form-select agr-svc-discount-type" style="padding: 6px 4px; font-size: 11px; width: 55px; background: rgba(15, 23, 42, 0.9);">
+            <option value="percentage" ${discType === 'percentage' ? 'selected' : ''}>%</option>
+            <option value="fixed" ${discType === 'fixed' ? 'selected' : ''}>Fix</option>
+          </select>
+        </div>
+      </td>
+      <td style="text-align: right; font-weight: 600; font-family: monospace; padding-right: 12px; vertical-align: middle;">
+        <span class="agr-svc-line-total">${lineTotal.toFixed(2)}</span>
       </td>
       <td style="text-align: center;">
         <button type="button" class="btn btn-icon btn-danger-outline" onclick="removeAgreementServiceRow(this)" style="padding: 4px 8px;">
@@ -12707,9 +12877,10 @@ function renderEditorServicesRows(services = []) {
         </button>
       </td>
     </tr>
-  `).join('');
+  `;}).join('');
 
   attachEditorServicesListeners();
+  recalculateAgreementTotalsFromServices();
 }
 
 function addAgreementServiceRow() {
@@ -12726,7 +12897,19 @@ function addAgreementServiceRow() {
       <input type="text" class="form-input agr-svc-desc" placeholder="Scope description..." style="padding: 6px 10px; font-size: 12px;">
     </td>
     <td>
-      <input type="number" step="any" class="form-input agr-svc-price" value="0" style="padding: 6px 10px; font-size: 12px; font-weight: 600; text-align: right;">
+      <input type="number" step="any" min="0" class="form-input agr-svc-price" value="0" style="padding: 6px 10px; font-size: 12px; font-weight: 600; text-align: right;">
+    </td>
+    <td>
+      <div style="display: flex; align-items: center; gap: 4px; justify-content: center;">
+        <input type="number" step="any" min="0" placeholder="0" class="form-input agr-svc-discount-val" value="" style="padding: 6px 6px; font-size: 12px; width: 60px; text-align: right;">
+        <select class="form-select agr-svc-discount-type" style="padding: 6px 4px; font-size: 11px; width: 55px; background: rgba(15, 23, 42, 0.9);">
+          <option value="percentage">%</option>
+          <option value="fixed">Fix</option>
+        </select>
+      </div>
+    </td>
+    <td style="text-align: right; font-weight: 600; font-family: monospace; padding-right: 12px; vertical-align: middle;">
+      <span class="agr-svc-line-total">0.00</span>
     </td>
     <td style="text-align: center;">
       <button type="button" class="btn btn-icon btn-danger-outline" onclick="removeAgreementServiceRow(this)" style="padding: 4px 8px;">
@@ -12736,6 +12919,7 @@ function addAgreementServiceRow() {
   `;
   tbody.appendChild(tr);
   attachEditorServicesListeners();
+  recalculateAgreementTotalsFromServices();
 }
 
 function removeAgreementServiceRow(btn) {
@@ -12745,10 +12929,12 @@ function removeAgreementServiceRow(btn) {
 }
 
 function attachEditorServicesListeners() {
-  const priceInputs = document.querySelectorAll('.agr-svc-price');
-  priceInputs.forEach(inp => {
+  const lineInputs = document.querySelectorAll('.agr-svc-price, .agr-svc-discount-val, .agr-svc-discount-type');
+  lineInputs.forEach(inp => {
     inp.removeEventListener('input', recalculateAgreementTotalsFromServices);
     inp.addEventListener('input', recalculateAgreementTotalsFromServices);
+    inp.removeEventListener('change', recalculateAgreementTotalsFromServices);
+    inp.addEventListener('change', recalculateAgreementTotalsFromServices);
   });
 
   const allInputs = document.querySelectorAll('#form-agreement-editor input, #form-agreement-editor select, #form-agreement-editor textarea');
@@ -12762,18 +12948,56 @@ function attachEditorServicesListeners() {
 
 function recalculateAgreementTotalsFromServices() {
   const rows = document.querySelectorAll('.agr-service-row');
-  let total = 0;
+  let subtotal = 0;
+  let lineDiscountsTotal = 0;
+
   rows.forEach(r => {
-    const val = parseFloat(r.querySelector('.agr-svc-price')?.value || 0);
-    total += val;
+    const basePrice = parseFloat(r.querySelector('.agr-svc-price')?.value || 0);
+    const discVal = parseFloat(r.querySelector('.agr-svc-discount-val')?.value || 0);
+    const discType = r.querySelector('.agr-svc-discount-type')?.value || 'percentage';
+
+    const lineDisc = discVal > 0 ? (discType === 'percentage' ? basePrice * (discVal / 100) : Math.min(discVal, basePrice)) : 0;
+    const lineNet = Math.max(0, basePrice - lineDisc);
+
+    const lineTotalEl = r.querySelector('.agr-svc-line-total');
+    if (lineTotalEl) lineTotalEl.textContent = lineNet.toFixed(2);
+
+    subtotal += basePrice;
+    lineDiscountsTotal += lineDisc;
   });
 
-  if (total > 0) {
-    document.getElementById('agr-total-amount').value = total.toFixed(2);
-    const advance = parseFloat(document.getElementById('agr-advance-amount').value || 0);
-    const balance = Math.max(0, total - advance);
-    document.getElementById('agr-balance-amount').value = balance.toFixed(2);
+  // Overall contract discount
+  const discountType = document.getElementById('agreement-discount-type')?.value || 'fixed';
+  const discountValue = parseFloat(document.getElementById('agreement-discount-value')?.value || 0);
+
+  let globalDiscount = 0;
+  if (discountValue > 0) {
+    const baseForContractDiscount = Math.max(0, subtotal - lineDiscountsTotal);
+    if (discountType === 'percentage') {
+      globalDiscount = baseForContractDiscount * (discountValue / 100);
+    } else {
+      globalDiscount = Math.min(discountValue, baseForContractDiscount);
+    }
   }
+
+  const discountTotal = lineDiscountsTotal + globalDiscount;
+  const totalAmount = Math.max(0, subtotal - discountTotal);
+
+  const subtotalEl = document.getElementById('agreement-subtotal');
+  const subtotalHidden = document.getElementById('agr-subtotal-amount');
+  if (subtotalEl) subtotalEl.value = subtotal.toFixed(2);
+  if (subtotalHidden) subtotalHidden.value = subtotal.toFixed(2);
+
+  const discountTotalHidden = document.getElementById('agreement-discount-total');
+  if (discountTotalHidden) discountTotalHidden.value = discountTotal.toFixed(2);
+
+  const totalEl = document.getElementById('agr-total-amount');
+  if (totalEl) totalEl.value = totalAmount.toFixed(2);
+
+  const advance = parseFloat(document.getElementById('agr-advance-amount')?.value || 0);
+  const balance = Math.max(0, totalAmount - advance);
+  const balanceEl = document.getElementById('agr-balance-amount');
+  if (balanceEl) balanceEl.value = balance.toFixed(2);
 
   renderAgreementLivePreview();
 }
@@ -12789,17 +13013,33 @@ function renderAgreementLivePreview() {
 
   const services = [];
   document.querySelectorAll('.agr-service-row').forEach(r => {
+    const p = parseFloat(r.querySelector('.agr-svc-price')?.value || 0);
+    const dv = parseFloat(r.querySelector('.agr-svc-discount-val')?.value || 0);
+    const dt = r.querySelector('.agr-svc-discount-type')?.value || 'percentage';
+    const ld = dt === 'percentage' ? p * (dv / 100) : Math.min(dv, p);
+    const lt = Math.max(0, p - ld);
     services.push({
       name: r.querySelector('.agr-svc-name')?.value || '',
       description: r.querySelector('.agr-svc-desc')?.value || '',
-      price: parseFloat(r.querySelector('.agr-svc-price')?.value || 0)
+      price: p,
+      discount_type: dt,
+      discountType: dt,
+      discount_value: dv,
+      discountValue: dv,
+      total: lt
     });
   });
+
+  const subtotalAmt = parseFloat(document.getElementById('agr-subtotal-amount')?.value || document.getElementById('agreement-subtotal')?.value || 0);
+  const discountType = document.getElementById('agreement-discount-type')?.value || 'fixed';
+  const discountVal = parseFloat(document.getElementById('agreement-discount-value')?.value || 0);
+  const discountTot = parseFloat(document.getElementById('agreement-discount-total')?.value || 0);
 
   const totalAmt = parseFloat(document.getElementById('agr-total-amount')?.value || 0);
   const advAmt = parseFloat(document.getElementById('agr-advance-amount')?.value || 0);
   const balAmt = Math.max(0, totalAmt - advAmt);
-  document.getElementById('agr-balance-amount').value = balAmt.toFixed(2);
+  const balEl = document.getElementById('agr-balance-amount');
+  if (balEl) balEl.value = balAmt.toFixed(2);
 
   const agrData = {
     number: document.getElementById('agr-number')?.value || 'AGR-301',
@@ -12809,9 +13049,20 @@ function renderAgreementLivePreview() {
     startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().split('T')[0],
     endDate: document.getElementById('agr-end-date')?.value || '--',
     currency: document.getElementById('agr-currency')?.value || state.settings.defaultCurrency || 'AED',
+    subtotalAmount: subtotalAmt,
+    subtotal_amount: subtotalAmt,
+    discountType: discountType,
+    discount_type: discountType,
+    discountValue: discountVal,
+    discount_value: discountVal,
+    discountTotal: discountTot,
+    discount_total: discountTot,
     totalAmount: totalAmt,
+    total_amount: totalAmt,
     advanceAmount: advAmt,
+    advance_deposit: advAmt,
     balanceAmount: balAmt,
+    remaining_balance: balAmt,
     services: services
   };
 
@@ -12872,7 +13123,8 @@ function renderAgreementLivePreview() {
       `<span style="color: #9ca3af; font-style: italic;">Date: Pending Signature</span>`;
 
     const providerName = document.getElementById('agr-provider-name')?.value || existingAgr.providerName || existingAgr.provider_name || state.settings.companyName || 'Novarae Nexus';
-    const providerSigner = document.getElementById('agr-provider-signed-name')?.value || existingAgr.providerSignedName || existingAgr.provider_signed_name || 'Dhamin Mudassir';
+    const defaultStaffLive = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
+    const providerSigner = document.getElementById('agr-provider-signed-name')?.value || existingAgr.providerSignedName || existingAgr.provider_signed_name || (defaultStaffLive ? defaultStaffLive.name : (state.settings?.ownerName || 'Authorized Signatory'));
     const providerDesignation = document.getElementById('agr-provider-designation')?.value || existingAgr.providerDesignation || existingAgr.provider_designation || 'Authorized Signatory';
     const providerSigData = document.getElementById('agr-provider-signature-data')?.value || existingAgr.providerSignatureData || existingAgr.provider_signature_data || '';
     const providerDate = existingAgr.providerSignedAt || existingAgr.provider_signed_at || agrData.startDate || new Date().toISOString().substring(0, 10);
@@ -12937,20 +13189,16 @@ function renderAgreementLivePreview() {
       ${processedBody}
     </div>
 
-    <div class="agr-financial-box">
-      <div class="agr-fin-row">
-        <span>Total Contract Amount:</span>
-        <strong style="color: #0f172a;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(totalAmt, curr)}</span></strong>
-      </div>
-      <div class="agr-fin-row">
-        <span>Initial Deposit / Advance Required:</span>
-        <span><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(advAmt, curr)}</span></span>
-      </div>
-      <div class="agr-fin-row total-row">
-        <span>Remaining Milestone Balance:</span>
-        <span style="color: #4f46e5;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(balAmt, curr)}</span></span>
-      </div>
-    </div>
+    ${renderAgreementFinancialBreakdownHtml({
+      currency: curr,
+      subtotal: subtotalAmt,
+      discount_total: discountTot,
+      discount_type: discountType,
+      discount_value: discountVal,
+      total_amount: totalAmt,
+      advance_deposit: advAmt,
+      remaining_balance: balAmt
+    })}
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid">
       <!-- Provider Authorization Column -->
@@ -13014,16 +13262,30 @@ function saveAgreement(statusOverride = null) {
 
   const services = [];
   document.querySelectorAll('.agr-service-row').forEach(r => {
+    const p = parseFloat(r.querySelector('.agr-svc-price')?.value || 0);
+    const dv = parseFloat(r.querySelector('.agr-svc-discount-val')?.value || 0);
+    const dt = r.querySelector('.agr-svc-discount-type')?.value || 'percentage';
+    const ld = dt === 'percentage' ? p * (dv / 100) : Math.min(dv, p);
+    const lt = Math.max(0, p - ld);
     services.push({
       name: r.querySelector('.agr-svc-name')?.value || '',
       description: r.querySelector('.agr-svc-desc')?.value || '',
-      price: parseFloat(r.querySelector('.agr-svc-price')?.value || 0)
+      price: p,
+      discount_type: dt,
+      discountType: dt,
+      discount_value: dv,
+      discountValue: dv,
+      total: lt
     });
   });
 
   const totalAmt = parseFloat(document.getElementById('agr-total-amount')?.value || 0);
   const advAmt = parseFloat(document.getElementById('agr-advance-amount')?.value || 0);
   const balAmt = Math.max(0, totalAmt - advAmt);
+  const subtotalAmt = parseFloat(document.getElementById('agr-subtotal-amount')?.value || document.getElementById('agreement-subtotal')?.value || totalAmt);
+  const discountType = document.getElementById('agreement-discount-type')?.value || 'fixed';
+  const discountVal = parseFloat(document.getElementById('agreement-discount-value')?.value || 0);
+  const discountTot = parseFloat(document.getElementById('agreement-discount-total')?.value || 0);
 
   const existingAgr = state.agreements.find(a => a.id === agrId) || {};
 
@@ -13042,19 +13304,31 @@ function saveAgreement(statusOverride = null) {
     startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().split('T')[0],
     endDate: document.getElementById('agr-end-date')?.value || '',
     currency: document.getElementById('agr-currency')?.value || state.settings.defaultCurrency || 'AED',
+    subtotalAmount: subtotalAmt,
+    subtotal_amount: subtotalAmt,
+    discountType: discountType,
+    discount_type: discountType,
+    discountValue: discountVal,
+    discount_value: discountVal,
+    discountTotal: discountTot,
+    discount_total: discountTot,
     totalAmount: totalAmt,
+    total_amount: totalAmt,
     advanceAmount: advAmt,
+    advance_deposit: advAmt,
     balanceAmount: balAmt,
+    remaining_balance: balAmt,
     services: services,
     signingToken: existingAgr.signingToken || `token-${agrId}`,
     signatureData: existingAgr.signatureData || '',
     signerName: existingAgr.signerName || '',
     signedAt: existingAgr.signedAt || '',
     clientSignedAt: existingAgr.clientSignedAt || existingAgr.signedAt || '',
-    providerName: document.getElementById('agr-provider-name')?.value || existingAgr.providerName || state.settings.companyName || 'Novarae Nexus',
-    providerSignedName: document.getElementById('agr-provider-signed-name')?.value || existingAgr.providerSignedName || 'Dhamin Mudassir',
-    providerDesignation: document.getElementById('agr-provider-designation')?.value || existingAgr.providerDesignation || 'Authorized Signatory',
+    providerName: document.getElementById('agr-provider-name')?.value || existingAgr.providerName || state.settings?.companyName || 'Novarae Nexus',
+    providerSignedName: document.getElementById('agr-provider-signed-name')?.value || existingAgr.providerSignedName || ((state.staffSignatures && state.staffSignatures[0]) ? state.staffSignatures[0].name : (state.settings?.ownerName || 'Authorized Signatory')),
+    providerDesignation: document.getElementById('agr-provider-designation')?.value || existingAgr.providerDesignation || ((state.staffSignatures && state.staffSignatures[0]) ? state.staffSignatures[0].designation : 'Authorized Signatory'),
     providerSignatureData: document.getElementById('agr-provider-signature-data')?.value || existingAgr.providerSignatureData || '',
+    staffSignatureId: document.getElementById('agr-staff-sig-select')?.value || existingAgr.staffSignatureId || '',
     providerSignedAt: existingAgr.providerSignedAt || document.getElementById('agr-start-date')?.value || new Date().toISOString().substring(0, 10),
     signedPdfUrl: existingAgr.signedPdfUrl || '',
     invoiceId: existingAgr.invoiceId || ''
@@ -13245,13 +13519,25 @@ function createAgreementFromProposal(proposalId) {
   const nextNum = state.settings.nextAgreementNumber || 301;
   const newNum = `${prefix}${nextNum}`;
 
-  const services = (prop.items || []).map(i => ({
-    name: i.name || i.description || 'Service Line',
-    description: i.description || '',
-    price: Number(i.amount || (i.price * i.qty) || 0)
-  }));
+  const services = (prop.items || []).map(i => {
+    const basePrice = Number(i.amount || (i.price * (i.qty || 1)) || 0);
+    const disc = Number(i.discount || 0);
+    const lineNet = disc > 0 ? basePrice - (basePrice * (disc / 100)) : basePrice;
+    return {
+      name: i.name || i.description || 'Service Line',
+      description: i.description || '',
+      price: basePrice,
+      discount_type: 'percentage',
+      discountType: 'percentage',
+      discount_value: disc,
+      discountValue: disc,
+      total: lineNet
+    };
+  });
 
   const total = Number(prop.totals?.total || prop.total || 0);
+  const subtotal = Number(prop.totals?.subtotal || total);
+  const discountTotal = Number(prop.totals?.discountAmount || 0);
   const advance = total > 0 ? Math.round(total * 0.5 * 100) / 100 : 0;
   const balance = Math.max(0, total - advance);
 
@@ -13273,6 +13559,12 @@ function createAgreementFromProposal(proposalId) {
   document.getElementById('agr-start-date').value = today.toISOString().split('T')[0];
   document.getElementById('agr-end-date').value = future.toISOString().split('T')[0];
 
+  setElVal('agreement-subtotal', subtotal.toFixed(2));
+  setElVal('agr-subtotal-amount', subtotal.toFixed(2));
+  setElVal('agreement-discount-type', 'fixed');
+  setElVal('agreement-discount-value', discountTotal > 0 ? discountTotal : 0);
+  setElVal('agreement-discount-total', discountTotal.toFixed(2));
+
   document.getElementById('agr-total-amount').value = total;
   document.getElementById('agr-advance-amount').value = advance;
   document.getElementById('agr-balance-amount').value = balance;
@@ -13280,6 +13572,23 @@ function createAgreementFromProposal(proposalId) {
   // Load default MSA content
   const msaTpl = state.agreementTemplates.find(t => t.id === 'tpl-msa') || state.agreementTemplates[0];
   document.getElementById('agr-content').value = msaTpl ? msaTpl.content : '';
+
+  // Pre-fill Service Provider Authorization from default staff signatory profile
+  const defaultStaffProp = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
+  const pNameProp = state.settings?.companyName || 'Novarae Nexus';
+  const pSignerProp = defaultStaffProp ? defaultStaffProp.name : (state.settings?.ownerName || 'Authorized Signatory');
+  const pDesigProp = defaultStaffProp ? (defaultStaffProp.designation || 'Authorized Signatory') : 'Authorized Signatory';
+  const pSigDataProp = defaultStaffProp ? (defaultStaffProp.signatureData || '') : '';
+
+  setElVal('agr-provider-name', pNameProp);
+  setElVal('agr-provider-signed-name', pSignerProp);
+  setElVal('agr-provider-designation', pDesigProp);
+  setElVal('agr-provider-signature-data', pSigDataProp);
+  setElText('agr-stamp-preview-name', pSignerProp);
+  populateStaffSignatureDropdown(defaultStaffProp ? defaultStaffProp.id : null);
+  if (defaultStaffProp) {
+    applyStaffSignatureProfileToAgreement(defaultStaffProp.id);
+  }
 
   renderEditorServicesRows(services);
 
@@ -13378,14 +13687,18 @@ async function openPublicSigningPortal(tokenOrId, isPreview = false) {
     }
   }
 
-  // 2. Search in state.agreements
+  // 2. Search in state.agreements (prioritize exact id and signingToken before number)
   if (!agr && state.agreements && state.agreements.length > 0) {
     const rawVal = String(tokenOrId || '').trim().toLowerCase();
     agr = state.agreements.find(a => 
       (a.id && String(a.id).toLowerCase() === rawVal) ||
-      (a.signingToken && String(a.signingToken).toLowerCase() === rawVal) ||
-      (a.number && String(a.number).toLowerCase() === rawVal)
+      (a.signingToken && String(a.signingToken).toLowerCase() === rawVal)
     );
+    if (!agr) {
+      agr = state.agreements.find(a => 
+        (a.number && String(a.number).toLowerCase() === rawVal)
+      );
+    }
   }
 
   // 3. Check if cached draft matches the requested token
@@ -13961,7 +14274,13 @@ function openClientSigningPreviewTab(agrId) {
  * Legacy router bridge for openClientSigningView
  */
 function openClientSigningView(tokenOrId) {
-  let agr = (state.agreements || []).find(a => a.id === tokenOrId || a.signingToken === tokenOrId || a.number === tokenOrId) || (state.agreements && state.agreements[0]);
+  const rawVal = String(tokenOrId || '').trim().toLowerCase();
+  let agr = (state.agreements || []).find(a => 
+    (a.id && String(a.id).toLowerCase() === rawVal) ||
+    (a.signingToken && String(a.signingToken).toLowerCase() === rawVal)
+  ) || (state.agreements || []).find(a => 
+    (a.number && String(a.number).toLowerCase() === rawVal)
+  ) || (state.agreements && state.agreements[0]);
   if (!agr) {
     showToast("Agreement not found for signing.", "error");
     return;
@@ -14057,12 +14376,14 @@ function populateClientSigningView(agr) {
         <div class="agr-sig-block">
           <h5>SERVICE PROVIDER AUTHORIZATION</h5>
           <div class="agr-sig-space">
-            <span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">
-              ${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}
-            </span>
+            ${(agr.providerSignatureData && agr.providerSignatureData.startsWith('data:image')) ? `<img src="${agr.providerSignatureData}" class="agr-sig-img" alt="Provider Signature">` :
+              `<span style="font-family: 'Caveat', cursive, sans-serif; font-size: 24px; color: #1e1b4b; font-weight: 700;">
+                ${escapeHtml(agr.providerSignedName || ((state.staffSignatures && state.staffSignatures[0]) ? state.staffSignatures[0].name : (state.settings?.companyName || 'Novarae Nexus')))}
+              </span>`
+            }
           </div>
-          <div class="agr-sig-name">Authorized Representative</div>
-          <div class="agr-sig-date">Date: ${escapeHtml(agr.startDate || '')}</div>
+          <div class="agr-sig-name">${escapeHtml(agr.providerDesignation || 'Authorized Signatory')}: ${escapeHtml(agr.providerSignedName || (state.settings?.companyName || 'Authorized Signatory'))}</div>
+          <div class="agr-sig-date">Date: ${escapeHtml(agr.providerSignedAt || agr.startDate || '')}</div>
         </div>
 
         <div class="agr-sig-block">
@@ -14289,10 +14610,11 @@ function generateAgreementHTML(agreement) {
     `<span>Date: <strong>${escapeHtml(clientSignedDate)}</strong></span>` :
     `<span style="color: #94a3b8; font-style: italic;">Date: Pending Signature</span>`;
 
+  const defaultStaffPaper = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
   const providerName = agr.providerName || agr.provider_name || state.settings?.companyName || 'Novarae Nexus';
-  const providerSigner = agr.providerSignedName || agr.provider_signed_name || 'Dhamin Mudassir';
-  const providerDesignation = agr.providerDesignation || agr.provider_designation || 'Authorized Signatory';
-  const providerSigData = agr.providerSignatureData || agr.provider_signature_data || '';
+  const providerSigner = agr.providerSignedName || agr.provider_signed_name || (defaultStaffPaper ? defaultStaffPaper.name : (state.settings?.ownerName || 'Authorized Signatory'));
+  const providerDesignation = agr.providerDesignation || agr.provider_designation || (defaultStaffPaper ? defaultStaffPaper.designation : 'Authorized Signatory');
+  const providerSigData = agr.providerSignatureData || agr.provider_signature_data || (defaultStaffPaper && defaultStaffPaper.signatureData ? defaultStaffPaper.signatureData : '');
   const providerDate = agr.providerSignedAt || agr.provider_signed_at || agr.startDate || new Date().toISOString().substring(0, 10);
 
   let providerSigHtml = '';
@@ -14359,20 +14681,16 @@ function generateAgreementHTML(agreement) {
         ${processedBody}
       </div>
 
-      <div class="agr-financial-box" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 20px; margin-top: 20px; margin-bottom: 28px; box-sizing: border-box; width: 100%;">
-        <div class="agr-fin-row" style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #475569; gap: 12px; flex-wrap: wrap;">
-          <span>Total Contract Amount:</span>
-          <strong style="color: #0f172a;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.totalAmount || 0, curr)}</span></strong>
-        </div>
-        <div class="agr-fin-row" style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #475569; gap: 12px; flex-wrap: wrap;">
-          <span>Initial Deposit / Advance Required:</span>
-          <span><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.advanceAmount || 0, curr)}</span></span>
-        </div>
-        <div class="agr-fin-row total-row" style="display: flex; justify-content: space-between; border-top: 1px solid #cbd5e1; margin-top: 8px; padding-top: 10px; font-size: 16px; font-weight: 700; color: #0f172a; gap: 12px; flex-wrap: wrap;">
-          <span>Remaining Milestone Balance:</span>
-          <span style="color: #4f46e5;"><span dir="ltr" class="agr-currency-text" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatAgreementCurrencyDisplay(agr.balanceAmount || 0, curr)}</span></span>
-        </div>
-      </div>
+      ${renderAgreementFinancialBreakdownHtml({
+        currency: curr,
+        subtotal: agr.subtotalAmount ?? agr.subtotal_amount ?? agr.totalAmount ?? 0,
+        discount_total: agr.discountTotal ?? agr.discount_total ?? 0,
+        discount_type: agr.discountType || agr.discount_type || 'fixed',
+        discount_value: agr.discountValue ?? agr.discount_value ?? 0,
+        total_amount: agr.totalAmount ?? agr.total_amount ?? 0,
+        advance_deposit: agr.advanceAmount ?? agr.advance_deposit ?? 0,
+        remaining_balance: agr.balanceAmount ?? agr.remaining_balance ?? 0
+      })}
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid agr-signatures-box flex flex-col sm:flex-row" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; padding-top: 24px; margin-top: 36px; border-top: 2px dashed #e2e8f0;">
         <!-- Provider Authorization Column -->
@@ -14966,9 +15284,18 @@ function checkUrlForSigningToken() {
 // 21. Action helpers for direct inline onclick events
 function previewAgreementSigning() {
   const id = document.getElementById('agr-editor-id')?.value;
-  const clientId = document.getElementById('agr-client-id')?.value;
+  const clientId = document.getElementById('agr-client-select')?.value || document.getElementById('agr-client-id')?.value;
   const client = (state.clients || []).find(c => c.id === clientId);
 
+  const subtotalVal = parseFloat(document.getElementById('agr-subtotal-amount')?.value || document.getElementById('agreement-subtotal')?.value || 0);
+  const discountTypeVal = document.getElementById('agreement-discount-type')?.value || 'fixed';
+  const discountVal = parseFloat(document.getElementById('agreement-discount-value')?.value || 0);
+  const discountTotVal = parseFloat(document.getElementById('agreement-discount-total')?.value || 0);
+  const totalVal = parseFloat(document.getElementById('agr-total-amount')?.value || 0);
+  const advanceVal = parseFloat(document.getElementById('agr-advance-amount')?.value || 0);
+  const balanceVal = Math.max(0, totalVal - advanceVal);
+
+  const defaultStaffPreview = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
   const tempAgr = {
     id: id || 'agr_draft_preview',
     number: document.getElementById('agr-number')?.value || 'AGR-PREVIEW',
@@ -14979,9 +15306,20 @@ function previewAgreementSigning() {
     companyName: client ? (client.company || client.name) : 'Client Company',
     clientEmail: client ? client.email : '',
     currency: document.getElementById('agr-currency')?.value || state.settings?.defaultCurrency || 'USD',
-    totalAmount: parseFloat(document.getElementById('agr-total-amount')?.value || 0),
-    advanceAmount: parseFloat(document.getElementById('agr-advance-amount')?.value || 0),
-    balanceAmount: parseFloat(document.getElementById('agr-balance-amount')?.value || 0),
+    subtotalAmount: subtotalVal || totalVal,
+    subtotal_amount: subtotalVal || totalVal,
+    discountType: discountTypeVal,
+    discount_type: discountTypeVal,
+    discountValue: discountVal,
+    discount_value: discountVal,
+    discountTotal: discountTotVal,
+    discount_total: discountTotVal,
+    totalAmount: totalVal,
+    total_amount: totalVal,
+    advanceAmount: advanceVal,
+    advance_deposit: advanceVal,
+    balanceAmount: balanceVal,
+    remaining_balance: balanceVal,
     status: 'Draft',
     startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().substring(0, 10),
     endDate: document.getElementById('agr-end-date')?.value || '',
@@ -14992,9 +15330,9 @@ function previewAgreementSigning() {
     signerName: client ? client.name : 'Client Representative',
     signerTitle: 'Authorized Representative',
     providerName: document.getElementById('agr-provider-name')?.value || state.settings?.companyName || 'Novarae Nexus',
-    providerSignedName: document.getElementById('agr-provider-signed-name')?.value || 'Dhamin Mudassir',
-    providerDesignation: document.getElementById('agr-provider-designation')?.value || 'Authorized Signatory',
-    providerSignatureData: document.getElementById('agr-provider-signature-data')?.value || '',
+    providerSignedName: document.getElementById('agr-provider-signed-name')?.value || (defaultStaffPreview ? defaultStaffPreview.name : (state.settings?.ownerName || 'Authorized Signatory')),
+    providerDesignation: document.getElementById('agr-provider-designation')?.value || (defaultStaffPreview ? defaultStaffPreview.designation : 'Authorized Signatory'),
+    providerSignatureData: document.getElementById('agr-provider-signature-data')?.value || (defaultStaffPreview && defaultStaffPreview.signatureData ? defaultStaffPreview.signatureData : ''),
     providerSignedAt: document.getElementById('agr-start-date')?.value || new Date().toISOString().substring(0, 10)
   };
 
@@ -15112,6 +15450,14 @@ function recalcAgreementFinancialsFromInputs() {
   const bal = Math.max(0, total - adv);
   const balEl = document.getElementById('agr-balance-amount');
   if (balEl) balEl.value = bal.toFixed(2);
+
+  const subtotalHidden = document.getElementById('agr-subtotal-amount');
+  const subtotalEl = document.getElementById('agreement-subtotal');
+  const currentSub = parseFloat(subtotalHidden?.value || subtotalEl?.value || 0);
+  if (currentSub === 0 && total > 0) {
+    if (subtotalHidden) subtotalHidden.value = total.toFixed(2);
+    if (subtotalEl) subtotalEl.value = total.toFixed(2);
+  }
 
   renderAgreementLivePreview();
 }

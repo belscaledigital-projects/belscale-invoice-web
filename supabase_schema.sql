@@ -389,6 +389,10 @@ CREATE TABLE IF NOT EXISTS public.agreements (
     start_date TEXT DEFAULT '',
     end_date TEXT DEFAULT '',
     currency TEXT DEFAULT 'AED',
+    subtotal_amount NUMERIC DEFAULT 0.0,
+    discount_type TEXT DEFAULT 'fixed',
+    discount_value NUMERIC DEFAULT 0.0,
+    discount_total NUMERIC DEFAULT 0.0,
     total_amount NUMERIC DEFAULT 0.0,
     advance_amount NUMERIC DEFAULT 0.0,
     balance_amount NUMERIC DEFAULT 0.0,
@@ -446,6 +450,12 @@ CREATE INDEX IF NOT EXISTS idx_agreements_status ON public.agreements(status);
 
 -- Migration: Add provider designation to agreements table
 ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS provider_designation TEXT DEFAULT 'Authorized Signatory';
+
+-- Migration: Add discount and subtotal columns to agreements table
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS subtotal_amount NUMERIC DEFAULT 0.0;
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS discount_type TEXT DEFAULT 'fixed';
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS discount_value NUMERIC DEFAULT 0.0;
+ALTER TABLE public.agreements ADD COLUMN IF NOT EXISTS discount_total NUMERIC DEFAULT 0.0;
 
 -- ==============================================================================
 -- TABLE: staff_signatures (Reusable Staff Signature Profiles)

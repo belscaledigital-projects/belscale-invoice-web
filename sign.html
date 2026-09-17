@@ -20,6 +20,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
+  <!-- Supabase Client Library -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     /* ==========================================================================
        RESET & BASE STYLES
@@ -82,10 +85,33 @@
     .justify-between { justify-content: space-between; }
     .gap-3 { gap: 12px; }
     .p-4 { padding: 16px; }
+    .w-full { width: 100%; }
+    .ml-auto { margin-left: auto; }
+    .border-t { border-top-width: 1px; border-top-style: solid; }
+    .border-gray-200 { border-color: #e2e8f0; }
+    .pt-1 { padding-top: 4px; }
+    .pt-2 { padding-top: 8px; }
+    .pt-4 { padding-top: 16px; }
+    .mt-4 { margin-top: 16px; }
+    .text-xs { font-size: 12px; }
+    .text-sm { font-size: 13px; }
+    .text-base { font-size: 15px; }
+    .font-mono { font-family: monospace; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .text-slate-800 { color: #1e293b; }
+    .text-slate-900 { color: #0f172a; }
+    .text-gray-600 { color: #4b5563; }
+    .text-emerald-600 { color: #059669; }
+    .text-amber-700 { color: #b45309; }
+    .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 8px; }
 
     @media (min-width: 640px) {
       .sm\:flex-row { flex-direction: row; }
       .sm\:items-center { align-items: center; }
+      .sm\:w-72 { width: 18rem; }
     }
 
     /* ==========================================================================
@@ -1081,6 +1107,208 @@
       flex-shrink: 0;
     }
 
+    /* ==========================================================================
+       SIGNATURE MODE TABS (Draw / Type / Upload)
+       ========================================================================== */
+    .sig-mode-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 12px;
+      overflow-x: auto;
+    }
+
+    .sig-mode-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+
+    .sig-mode-tab:hover {
+      color: #ffffff;
+      background: rgba(30, 41, 59, 0.8);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .sig-mode-tab.active {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: #6366f1;
+      color: #818cf8;
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.25);
+    }
+
+    /* Type Signature Pad */
+    .sig-type-container {
+      margin-bottom: 18px;
+    }
+
+    .sig-type-preview-card {
+      background: #ffffff;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 24px 16px;
+      text-align: center;
+      margin-top: 10px;
+      min-height: 120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.04);
+    }
+
+    .sig-type-script {
+      font-family: 'Caveat', cursive, sans-serif;
+      font-size: 38px;
+      font-weight: 700;
+      color: #1e1b4b;
+      line-height: 1.2;
+      word-break: break-word;
+    }
+
+    /* Upload Signature Pad */
+    .sig-upload-container {
+      margin-bottom: 18px;
+    }
+
+    .sig-upload-dropzone {
+      background: rgba(15, 23, 42, 0.6);
+      border: 2px dashed rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      padding: 30px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .sig-upload-dropzone:hover {
+      border-color: #6366f1;
+      background: rgba(99, 102, 241, 0.08);
+    }
+
+    .sig-upload-preview-box {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      position: relative;
+      margin-top: 10px;
+    }
+
+    .sig-upload-preview-img {
+      max-height: 100px;
+      max-width: 100%;
+      object-fit: contain;
+      display: inline-block;
+    }
+
+    /* Action Buttons Row (Sign & Decline) */
+    .sig-actions-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .sig-actions-row {
+        grid-template-columns: 1fr 2fr;
+      }
+    }
+
+    .btn-decline-signature {
+      width: 100%;
+      background: rgba(239, 68, 68, 0.1);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 10px;
+      padding: 14px 20px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .btn-decline-signature:hover {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: #ef4444;
+      color: #ffffff;
+    }
+
+    /* Interactive Client Signature Placeholder on Paper */
+    .paper-client-sig-interactive {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #eff6ff;
+      border: 1.5px dashed #3b82f6;
+      border-radius: 6px;
+      padding: 6px 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      color: #1d4ed8;
+      font-size: 13px;
+      font-weight: 700;
+      user-select: none;
+    }
+
+    .paper-client-sig-interactive:hover {
+      background: #dbeafe;
+      border-color: #1d4ed8;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(59, 130, 246, 0.2);
+    }
+
+    /* Decline Modal Overlay */
+    .portal-modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .portal-modal-card {
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 24px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+    }
+
     /* Standalone Submit CTA Button */
     .btn-submit-signature {
       width: 100%;
@@ -1100,6 +1328,7 @@
       box-shadow: 0 6px 20px rgba(79, 70, 229, 0.4);
       transition: all 0.2s ease;
       box-sizing: border-box;
+      font-family: inherit;
     }
 
     .btn-submit-signature:hover:not(:disabled) {
@@ -1449,27 +1678,80 @@
             </div>
             <div>
               <h3 class="sig-card-title">Sign & Execute Agreement</h3>
-              <p class="sig-card-desc">Draw your signature below and provide your legal name to complete execution.</p>
+              <p class="sig-card-desc">Choose your signature method below, verify your legal name, and authorize execution.</p>
             </div>
           </div>
 
-          <!-- HTML5 Drawing Canvas -->
-          <div class="canvas-container">
-            <canvas id="client-signature-canvas"></canvas>
-            <button type="button" class="btn-clear-canvas" id="btn-clear-signature" title="Clear Signature Canvas">
-              <i class="fa-solid fa-eraser"></i> Clear
+          <!-- Mode Selector Tabs -->
+          <div class="sig-mode-tabs">
+            <button type="button" class="sig-mode-tab active" id="tab-sig-draw" onclick="switchClientSigMode('draw')">
+              <i class="fa-solid fa-paintbrush"></i> Draw Signature
+            </button>
+            <button type="button" class="sig-mode-tab" id="tab-sig-type" onclick="switchClientSigMode('type')">
+              <i class="fa-solid fa-keyboard"></i> Type Signature
+            </button>
+            <button type="button" class="sig-mode-tab" id="tab-sig-upload" onclick="switchClientSigMode('upload')">
+              <i class="fa-solid fa-cloud-arrow-up"></i> Upload Image
             </button>
           </div>
-          <div class="canvas-hint">
-            <span><i class="fa-solid fa-arrow-up" style="font-size: 10px;"></i> Draw signature above with touch, stylus, or mouse</span>
-            <span style="color: #10b981;"><i class="fa-solid fa-shield-halved"></i> 256-Bit Encrypted</span>
+
+          <!-- 1. DRAW MODE CONTAINER -->
+          <div id="sig-draw-container">
+            <div class="canvas-container">
+              <canvas id="client-signature-canvas"></canvas>
+              <button type="button" class="btn-clear-canvas" id="btn-clear-signature" title="Clear Signature Canvas">
+                <i class="fa-solid fa-eraser"></i> Clear
+              </button>
+            </div>
+            <div class="canvas-hint">
+              <span><i class="fa-solid fa-arrow-up" style="font-size: 10px;"></i> Draw signature above using touchscreen, stylus, or mouse</span>
+              <span style="color: #10b981;"><i class="fa-solid fa-shield-halved"></i> 256-Bit Encrypted</span>
+            </div>
           </div>
 
-          <!-- Signer Name Input & Date -->
-          <div class="sig-form-grid">
+          <!-- 2. TYPE MODE CONTAINER -->
+          <div id="sig-type-container" class="sig-type-container" style="display: none;">
+            <div class="form-group" style="margin-bottom: 12px;">
+              <label class="form-label" for="input-type-name">Type Full Legal Name for Cursive Signature</label>
+              <input type="text" class="form-input" id="input-type-name" placeholder="e.g. Johnathan Smith" oninput="handleTypeNameInput()">
+            </div>
+            <div class="sig-type-preview-card">
+              <span style="font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; font-weight: 600;">Digitized Script Signature Preview:</span>
+              <div id="type-sig-preview" class="sig-type-script">Johnathan Smith</div>
+            </div>
+            <div class="canvas-hint" style="margin-top: 10px;">
+              <span><i class="fa-solid fa-font" style="font-size: 10px;"></i> Rendered in legal electronic cursive typography</span>
+              <span style="color: #10b981;"><i class="fa-solid fa-shield-halved"></i> Legally Binding</span>
+            </div>
+          </div>
+
+          <!-- 3. UPLOAD MODE CONTAINER -->
+          <div id="sig-upload-container" class="sig-upload-container" style="display: none;">
+            <input type="file" id="input-upload-sig-file" accept="image/png, image/jpeg, image/svg+xml" style="display: none;" onchange="handleSignatureFileUpload(event)">
+            <div class="sig-upload-dropzone" id="sig-upload-dropzone" onclick="document.getElementById('input-upload-sig-file').click()">
+              <i class="fa-solid fa-cloud-arrow-up" style="font-size: 32px; color: #818cf8;"></i>
+              <div style="font-size: 14px; font-weight: 600; color: #ffffff;">Click to browse signature image</div>
+              <div style="font-size: 12px; color: #94a3b8;">PNG, JPG, or SVG • Transparent background recommended</div>
+            </div>
+            <div id="sig-upload-preview-box" class="sig-upload-preview-box" style="display: none;">
+              <img id="sig-upload-preview-img" class="sig-upload-preview-img" alt="Uploaded Signature Preview">
+              <div style="margin-top: 10px;">
+                <button type="button" class="btn-clear-canvas" style="position: static; margin: 0 auto;" onclick="removeUploadedSignature()">
+                  <i class="fa-solid fa-trash"></i> Remove Image
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Signer Legal Details Form Grid -->
+          <div class="sig-form-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
             <div class="form-group">
               <label class="form-label" for="input-signer-name">Full Legal Name <span style="color: #ef4444;">*</span></label>
-              <input type="text" class="form-input" id="input-signer-name" required placeholder="e.g. Johnathan Smith">
+              <input type="text" class="form-input" id="input-signer-name" required placeholder="e.g. Johnathan Smith" oninput="handleSignerNameInput()">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="input-signer-title">Job Title / Company Entity</label>
+              <input type="text" class="form-input" id="input-signer-title" placeholder="e.g. Managing Director">
             </div>
             <div class="form-group">
               <label class="form-label" for="input-signer-date">Signing Date</label>
@@ -1481,15 +1763,21 @@
           <div class="consent-block">
             <label class="consent-label">
               <input type="checkbox" id="consent-checkbox" required class="consent-checkbox">
-              <span>I confirm that I have reviewed and agree to the terms of this agreement.</span>
+              <span>I confirm that I have reviewed, understand, and agree to all terms, deliverables, and payment schedules outlined in this agreement, and I intend this electronic signature to be legally binding.</span>
             </label>
           </div>
 
-          <!-- Standalone CTA Submit Button -->
-          <button type="button" class="btn-submit-signature" id="btn-submit-agreement">
-            <i class="fa-solid fa-file-signature"></i>
-            <span>Sign & Complete Agreement</span>
-          </button>
+          <!-- Action Buttons (Sign & Decline) -->
+          <div class="sig-actions-row">
+            <button type="button" class="btn-decline-signature" id="btn-decline-agreement" onclick="openDeclineModal()">
+              <i class="fa-solid fa-xmark"></i>
+              <span>Decline Agreement</span>
+            </button>
+            <button type="button" class="btn-submit-signature" id="btn-submit-agreement" onclick="submitSignature()">
+              <i class="fa-solid fa-file-signature"></i>
+              <span>Sign & Complete Agreement</span>
+            </button>
+          </div>
         </section>
 
         <!-- ==================== 4. SIGNED CONFIRMATION CARD ==================== -->
@@ -1536,6 +1824,35 @@
     </div>
   </div>
 
+  <!-- Decline Agreement Modal -->
+  <div id="modal-decline-agreement" class="portal-modal-overlay" style="display: none;">
+    <div class="portal-modal-card">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(239, 68, 68, 0.2); color: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 18px;">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 style="font-size: 18px; font-weight: 700; color: #ffffff;">Decline Agreement</h3>
+          <p style="font-size: 12px; color: #94a3b8;">Let us know why you are declining this contract.</p>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 20px;">
+        <label class="form-label" for="decline-reason-text">Reason for Declining (Optional)</label>
+        <textarea id="decline-reason-text" class="form-input" style="min-height: 90px; resize: vertical;" placeholder="e.g. Terms need adjustment, budget constraints, or scope clarification needed..."></textarea>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn-clear-canvas" style="position: static;" onclick="closeDeclineModal()">
+          Cancel
+        </button>
+        <button type="button" class="btn-decline-signature" style="width: auto; padding: 10px 18px; min-height: 38px;" id="btn-confirm-decline" onclick="confirmDeclineAgreement()">
+          <i class="fa-solid fa-ban"></i> Confirm Decline
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="portal-toast" class="portal-toast"></div>
 
@@ -1572,6 +1889,52 @@
       return `${sign}${curr} ${formatted}`;
     }
 
+    // Helper: Financial Summary Breakdown Card Generator
+    function renderAgreementFinancialBreakdownHtml({
+      currency = 'AED',
+      subtotal = 0,
+      discount_total = 0,
+      discount_type = 'fixed',
+      discount_value = 0,
+      total_amount = 0,
+      advance_deposit = 0,
+      remaining_balance = 0
+    }) {
+      const formatNumber = (num) => Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const curr = (currency || 'AED').toUpperCase() + ' ';
+
+      return `
+<div class="space-y-2 border-t border-gray-200 pt-4 mt-4 w-full sm:w-72 ml-auto text-sm agr-financial-breakdown-card" style="border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 16px; width: 100%; max-width: 320px; margin-left: auto; font-size: 13px; line-height: 1.5; color: #475569; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <div class="flex justify-between text-gray-600" style="display: flex; justify-content: space-between; align-items: center; color: #4b5563; margin-bottom: 6px;">
+    <span>Subtotal:</span>
+    <span class="font-mono tabular-nums font-medium text-slate-800" style="font-family: monospace; font-variant-numeric: tabular-nums; font-weight: 600; color: #1e293b;">${curr}${formatNumber(subtotal)}</span>
+  </div>
+
+  ${Number(discount_total) > 0 ? `
+    <div class="flex justify-between text-emerald-600 font-medium" style="display: flex; justify-content: space-between; align-items: center; color: #059669; font-weight: 600; margin-bottom: 6px;">
+      <span>Discount ${discount_type === 'percentage' ? `(${discount_value}%)` : ''}:</span>
+      <span class="font-mono tabular-nums" style="font-family: monospace; font-variant-numeric: tabular-nums;">- ${curr}${formatNumber(discount_total)}</span>
+    </div>
+  ` : ''}
+
+  <div class="flex justify-between font-bold text-slate-900 border-t border-gray-200 pt-2 text-base" style="display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #0f172a; border-top: 1px solid #e2e8f0; padding-top: 8px; margin-top: 6px; font-size: 15px;">
+    <span>Total Contract Value:</span>
+    <span class="font-mono tabular-nums" style="font-family: monospace; font-variant-numeric: tabular-nums;">${curr}${formatNumber(total_amount)}</span>
+  </div>
+
+  <div class="flex justify-between text-gray-600 text-xs pt-1" style="display: flex; justify-content: space-between; align-items: center; color: #4b5563; font-size: 12px; padding-top: 4px;">
+    <span>Advance Deposit Required:</span>
+    <span class="font-mono tabular-nums font-medium text-slate-800" style="font-family: monospace; font-variant-numeric: tabular-nums; font-weight: 500; color: #1e293b;">${curr}${formatNumber(advance_deposit)}</span>
+  </div>
+
+  <div class="flex justify-between text-amber-700 text-xs font-semibold" style="display: flex; justify-content: space-between; align-items: center; color: #b45309; font-size: 12px; font-weight: 600; padding-top: 4px;">
+    <span>Remaining Balance:</span>
+    <span class="font-mono tabular-nums" style="font-family: monospace; font-variant-numeric: tabular-nums;">${curr}${formatNumber(remaining_balance)}</span>
+  </div>
+</div>
+      `.trim();
+    }
+
     // 3. Extract Agreement ID from URL
     function getAgreementIdFromUrl() {
       const params = new URLSearchParams(window.location.search);
@@ -1593,6 +1956,10 @@
       return id ? id.trim() : null;
     }
 
+    const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function') 
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) 
+      : null;
+
     // 4. Load Agreement Data from Database
     async function loadAgreementData() {
       const agreementId = getAgreementIdFromUrl();
@@ -1601,26 +1968,31 @@
         return;
       }
 
+      const cleanId = agreementId.trim();
       let agr = null;
 
-      // A. Try dedicated Vercel Serverless Function (/api/agreements)
-      try {
-        const apiRes = await fetch(`/api/agreements?id=${encodeURIComponent(agreementId)}`);
-        if (apiRes.ok) {
-          const data = await apiRes.json();
-          if (data && data.success && data.agreement) {
-            agr = normalizeAgreementRow(data.agreement);
+      // A. Try Direct Supabase Client (Zero-auth public read with exact id or token)
+      if (supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('agreements')
+            .select('*, clients(*)')
+            .or(`id.eq.${cleanId},signing_token.eq.${cleanId},number.eq.${cleanId}`)
+            .limit(1)
+            .maybeSingle();
+          if (data && !error) {
+            agr = normalizeAgreementRow(data);
           }
+        } catch (sbErr) {
+          console.warn('Supabase JS query notice:', sbErr.message);
         }
-      } catch (err) {
-        console.warn('API fetch attempt notice:', err.message);
       }
 
-      // B. Try Supabase PostgREST Directly (both case-insensitive and exact)
+      // B. Try Supabase PostgREST Directly (with clients join and exact match priority)
       if (!agr) {
         try {
-          const encoded = encodeURIComponent(agreementId.trim());
-          const restUrl = `${SUPABASE_URL}/rest/v1/agreements?or=(id.ilike.${encoded},number.ilike.${encoded},signing_token.ilike.${encoded},id.eq.${encoded})&select=*&limit=1`;
+          const encoded = encodeURIComponent(cleanId);
+          const restUrl = `${SUPABASE_URL}/rest/v1/agreements?or=(id.eq.${encoded},signing_token.eq.${encoded},number.eq.${encoded},id.ilike.${encoded},number.ilike.${encoded})&select=*,clients(*)&limit=1`;
           const restRes = await fetch(restUrl, {
             headers: {
               'apikey': SUPABASE_ANON_KEY,
@@ -1635,11 +2007,26 @@
             }
           }
         } catch (restErr) {
-          console.warn('Direct Supabase fetch attempt notice:', restErr.message);
+          console.warn('Direct Supabase fetch notice:', restErr.message);
         }
       }
 
-      // C. Fallback to localStorage (cross-tab sync with active dashboard / preview)
+      // C. Try dedicated Vercel Serverless Function (/api/agreements)
+      if (!agr) {
+        try {
+          const apiRes = await fetch(`/api/agreements?id=${encodeURIComponent(cleanId)}`);
+          if (apiRes.ok) {
+            const data = await apiRes.json();
+            if (data && data.success && data.agreement) {
+              agr = normalizeAgreementRow(data.agreement);
+            }
+          }
+        } catch (err) {
+          console.warn('API fetch attempt notice:', err.message);
+        }
+      }
+
+      // D. Fallback to localStorage (cross-tab sync with active dashboard / preview)
       if (!agr) {
         try {
           const rawState = localStorage.getItem('nexus_billing_state') || 
@@ -1648,19 +2035,19 @@
           if (rawState) {
             const parsed = JSON.parse(rawState);
             const list = parsed.agreements || [];
-            const cleanId = agreementId.trim().toLowerCase();
+            const cleanLower = cleanId.toLowerCase();
             const found = list.find(a => 
-              (a.id && a.id.trim().toLowerCase() === cleanId) ||
-              (a.number && a.number.trim().toLowerCase() === cleanId) ||
-              (a.signingToken && a.signingToken.trim().toLowerCase() === cleanId)
+              (a.id && a.id.trim().toLowerCase() === cleanLower) ||
+              (a.signingToken && a.signingToken.trim().toLowerCase() === cleanLower) ||
+              (a.number && a.number.trim().toLowerCase() === cleanLower)
             );
             if (found) agr = normalizeAgreementRow(found);
           }
 
           // Check dedicated agreement cache keys
           if (!agr) {
-            const cachedSingle = localStorage.getItem('nexus_agr_cache_' + agreementId.trim()) ||
-                                 localStorage.getItem('nexus_agr_cache_' + agreementId.trim().toLowerCase());
+            const cachedSingle = localStorage.getItem('nexus_agr_cache_' + cleanId) ||
+                                 localStorage.getItem('nexus_agr_cache_' + cleanId.toLowerCase());
             if (cachedSingle) {
               try {
                 agr = normalizeAgreementRow(JSON.parse(cachedSingle));
@@ -1672,11 +2059,11 @@
           if (!agr) {
             const draft = JSON.parse(localStorage.getItem('nexus_agr_preview_draft') || 'null');
             if (draft) {
-              const cleanId = agreementId.trim().toLowerCase();
+              const cleanLower = cleanId.toLowerCase();
               if (
-                (draft.id && draft.id.trim().toLowerCase() === cleanId) ||
-                (draft.number && draft.number.trim().toLowerCase() === cleanId) ||
-                (draft.signingToken && draft.signingToken.trim().toLowerCase() === cleanId)
+                (draft.id && draft.id.trim().toLowerCase() === cleanLower) ||
+                (draft.signingToken && draft.signingToken.trim().toLowerCase() === cleanLower) ||
+                (draft.number && draft.number.trim().toLowerCase() === cleanLower)
               ) {
                 agr = normalizeAgreementRow(draft);
               }
@@ -1687,13 +2074,13 @@
         }
       }
 
-      // D. Seed Fallbacks for standalone demo / testing
+      // E. Seed Fallbacks ONLY for explicit demo tokens (never collision on real agreement numbers)
       if (!agr) {
-        const idLower = agreementId.toLowerCase();
-        if (idLower.includes('301') || idLower.includes('alpha')) {
+        const idLower = cleanId.toLowerCase();
+        if (idLower === 'demo-301' || idLower === 'demo-agr-301' || idLower === 'demo-alpha' || idLower === 'demo-retainer') {
           agr = {
-            id: 'agr-301',
-            number: 'AGR-301',
+            id: 'demo-agr-301',
+            number: 'DEMO-AGR-301',
             title: 'Master Digital Marketing & Social Retainer Agreement',
             status: 'Sent',
             content: `<h3>SOCIAL MEDIA MARKETING RETAINER AGREEMENT</h3>
@@ -1710,23 +2097,27 @@
             startDate: '2026-06-01',
             endDate: '2026-12-31',
             currency: 'AED',
+            subtotalAmount: 7000.00,
+            discountType: 'fixed',
+            discountValue: 0.00,
+            discountTotal: 0.00,
             totalAmount: 7000.00,
             advanceAmount: 3500.00,
             balanceAmount: 3500.00,
             services: [
-              { name: 'Social Media Management', description: '12 Instagram posts, 4 Reels, monthly analytics & ad strategy', price: 4500.00 },
-              { name: 'SEO & Content Optimization', description: 'Blog writing, keyword optimization, technical backlink audit', price: 2500.00 }
+              { name: 'Social Media Management', description: '12 Instagram posts, 4 Reels, monthly analytics & ad strategy', price: 4500.00, discount_type: 'fixed', discount_value: 0, total: 4500.00 },
+              { name: 'SEO & Content Optimization', description: 'Blog writing, keyword optimization, technical backlink audit', price: 2500.00, discount_type: 'fixed', discount_value: 0, total: 2500.00 }
             ],
-            signingToken: 'token-agr-301',
+            signingToken: 'token-demo-agr-301',
             signatureData: '',
             signerName: '',
             signedAt: '',
             clientSignedAt: ''
           };
-        } else if (idLower.includes('302') || idLower.includes('beta')) {
+        } else if (idLower === 'demo-302' || idLower === 'demo-agr-302' || idLower === 'demo-beta' || idLower === 'demo-web') {
           agr = {
-            id: 'agr-302',
-            number: 'AGR-302',
+            id: 'demo-agr-302',
+            number: 'DEMO-AGR-302',
             title: 'E-Commerce Web Portal Development Contract',
             status: 'Sent',
             content: `<h3>WEB DESIGN & SOFTWARE DEVELOPMENT AGREEMENT</h3>
@@ -1743,13 +2134,17 @@
             startDate: '2026-06-10',
             endDate: '2026-08-15',
             currency: 'AED',
+            subtotalAmount: 12000.00,
+            discountType: 'fixed',
+            discountValue: 0.00,
+            discountTotal: 0.00,
             totalAmount: 12000.00,
             advanceAmount: 6000.00,
             balanceAmount: 6000.00,
             services: [
-              { name: 'Custom E-Commerce Platform', description: 'Custom storefront design, shopping cart, Stripe & PayPal gateway integration', price: 12000.00 }
+              { name: 'Custom E-Commerce Platform', description: 'Custom storefront design, shopping cart, Stripe & PayPal gateway integration', price: 12000.00, discount_type: 'fixed', discount_value: 0, total: 12000.00 }
             ],
-            signingToken: 'token-agr-302',
+            signingToken: 'token-demo-agr-302',
             signatureData: '',
             signerName: '',
             signedAt: '',
@@ -1789,10 +2184,82 @@
 
     // 5. Normalize DB row into consistent agreement object
     function normalizeAgreementRow(row) {
-      const rawSig = row.client_signature_data || row.client_signature || row.signature_data || row.signatureData || row.clientSignature || '';
-      const rawName = row.client_signed_name || row.signer_name || row.signerName || row.clientSignedName || '';
-      const rawDate = row.client_signed_at || row.signed_at || row.signedAt || row.clientSignedAt || '';
+      const cv = (row.custom_variables && typeof row.custom_variables === 'object') ? row.custom_variables : (row.customVariables || {});
+
+      const rawSig = row.client_signature_data || row.client_signature || row.signature_data || row.signatureData || row.clientSignature || cv.client_signature_data || '';
+      const rawName = row.client_signed_name || row.signer_name || row.signerName || row.clientSignedName || cv.signer_name || '';
+      const rawDate = row.client_signed_at || row.signed_at || row.signedAt || row.clientSignedAt || cv.signed_at || '';
       const isSigned = (row.status === 'Signed' || row.status === 'SIGNED' || row.status === 'Completed' || Boolean(rawDate) || Boolean(rawSig));
+
+      const subtotalAmount = Number(row.subtotal_amount ?? row.subtotalAmount ?? cv.subtotal_amount ?? row.total_amount ?? row.totalAmount ?? 0);
+      const discountType = row.discount_type || row.discountType || cv.discount_type || 'fixed';
+      const discountValue = Number(row.discount_value ?? row.discountValue ?? cv.discount_value ?? 0);
+      const discountTotal = Number(row.discount_total ?? row.discountTotal ?? cv.discount_total ?? 0);
+      const totalAmount = Number(row.total_amount ?? row.totalAmount ?? (subtotalAmount - discountTotal));
+      const advanceAmount = Number(row.advance_amount ?? row.advanceAmount ?? row.advance_deposit ?? cv.advance_deposit ?? 0);
+      const balanceAmount = Number(row.balance_amount ?? row.balanceAmount ?? row.remaining_balance ?? cv.remaining_balance ?? (totalAmount - advanceAmount));
+
+      let services = Array.isArray(row.services) ? row.services : (typeof row.services === 'string' ? JSON.parse(row.services || '[]') : []);
+      services = services.map(s => {
+        const price = Number(s.price || 0);
+        const dType = s.discount_type || s.discountType || 'fixed';
+        const dVal = Number(s.discount_value ?? s.discountValue ?? 0);
+        const lineDisc = dType === 'percentage' ? price * (dVal / 100) : Math.min(dVal, price);
+        const total = Number(s.total ?? Math.max(0, price - lineDisc));
+        return {
+          ...s,
+          price,
+          discount_type: dType,
+          discount_value: dVal,
+          discountType: dType,
+          discountValue: dVal,
+          total
+        };
+      });
+
+      // Provider Authorization Details Resolution
+      const providerName = row.provider_name || row.providerName || cv.provider_name || 'Novarae Nexus';
+      let providerSignedName = row.provider_signed_name || row.providerSignedName || cv.provider_signed_name || '';
+      let providerDesignation = row.provider_designation || row.providerDesignation || cv.provider_designation || 'Authorized Signatory';
+      let providerSignatureData = row.provider_signature_data || row.providerSignatureData || cv.provider_signature_data || '';
+      const providerSignedAt = row.provider_signed_at || row.providerSignedAt || cv.provider_signed_at || row.start_date || row.startDate || '';
+      const staffSigId = row.staff_signature_id || row.staffSignatureId || cv.staff_signature_id || '';
+
+      // Cross-reference with staff profiles in localStorage if signature image is missing
+      try {
+        const rawState = localStorage.getItem('nexus_billing_state') || 
+                         localStorage.getItem('nexus_invoicing_state') || 
+                         localStorage.getItem('nexus_state');
+        if (rawState) {
+          const parsed = JSON.parse(rawState);
+          const staffList = parsed.staffSignatures || [];
+          const matched = staffList.find(s => 
+            (staffSigId && s.id === staffSigId) || 
+            (providerSignedName && s.name && s.name.toLowerCase() === providerSignedName.toLowerCase())
+          );
+          if (matched) {
+            if (!providerSignedName && matched.name) providerSignedName = matched.name;
+            if (!providerDesignation && matched.designation) providerDesignation = matched.designation;
+            if (!providerSignatureData && matched.signatureData) providerSignatureData = matched.signatureData;
+          } else if (!providerSignedName && staffList.length > 0) {
+            const defStaff = staffList.find(s => s.isDefault) || staffList[0];
+            if (defStaff) {
+              providerSignedName = defStaff.name;
+              if (defStaff.designation) providerDesignation = defStaff.designation;
+              if (!providerSignatureData && defStaff.signatureData) providerSignatureData = defStaff.signatureData;
+            }
+          }
+        }
+      } catch (_) {}
+
+      if (!providerSignedName) {
+        providerSignedName = providerName || 'Authorized Signatory';
+      }
+
+      // Client Representation Details Resolution
+      const clientName = row.client_name || row.clientName || (row.clients && (row.clients.name || row.clients.client_name)) || cv.client_name || 'Valued Client';
+      const companyName = row.company_name || row.companyName || (row.clients && (row.clients.company || row.clients.company_name)) || cv.company_name || '';
+      const clientEmail = row.client_email || row.clientEmail || (row.clients && (row.clients.email || row.clients.client_email)) || cv.client_email || '';
 
       return {
         id: row.id,
@@ -1800,16 +2267,29 @@
         title: row.title || 'Agreement & Statement of Work',
         status: isSigned ? 'Signed' : (row.status || 'Draft'),
         content: row.content || '',
-        clientName: row.client_name || row.clientName || 'Valued Client',
-        companyName: row.company_name || row.companyName || '',
-        clientEmail: row.client_email || row.clientEmail || '',
+        clientName,
+        companyName,
+        clientEmail,
         startDate: row.start_date || row.startDate || new Date().toISOString().substring(0, 10),
         endDate: row.end_date || row.endDate || '',
         currency: row.currency || 'AED',
-        totalAmount: Number(row.total_amount ?? row.totalAmount ?? 0),
-        advanceAmount: Number(row.advance_amount ?? row.advanceAmount ?? 0),
-        balanceAmount: Number(row.balance_amount ?? row.balanceAmount ?? 0),
-        services: Array.isArray(row.services) ? row.services : (typeof row.services === 'string' ? JSON.parse(row.services || '[]') : []),
+        subtotalAmount,
+        subtotal_amount: subtotalAmount,
+        discountType,
+        discount_type: discountType,
+        discountValue,
+        discount_value: discountValue,
+        discountTotal,
+        discount_total: discountTotal,
+        totalAmount,
+        total_amount: totalAmount,
+        advanceAmount,
+        advance_amount: advanceAmount,
+        advance_deposit: advanceAmount,
+        balanceAmount,
+        balance_amount: balanceAmount,
+        remaining_balance: balanceAmount,
+        services,
         signingToken: row.signing_token || row.signingToken || row.id,
         signatureData: rawSig,
         clientSignature: rawSig,
@@ -1819,11 +2299,18 @@
         clientSignedName: rawName,
         signedAt: rawDate,
         clientSignedAt: rawDate,
-        providerName: row.provider_name || row.providerName || 'Novarae Nexus',
-        providerSignedName: row.provider_signed_name || row.providerSignedName || 'Dhamin Mudassir',
-        providerDesignation: row.provider_designation || row.providerDesignation || 'Authorized Signatory',
-        providerSignatureData: row.provider_signature_data || row.providerSignatureData || '',
-        providerSignedAt: row.provider_signed_at || row.providerSignedAt || row.start_date || row.startDate || ''
+        providerName,
+        provider_name: providerName,
+        providerSignedName,
+        provider_signed_name: providerSignedName,
+        providerDesignation,
+        provider_designation: providerDesignation,
+        providerSignatureData,
+        provider_signature_data: providerSignatureData,
+        providerSignedAt,
+        provider_signed_at: providerSignedAt,
+        staffSignatureId: staffSigId,
+        staff_signature_id: staffSigId
       };
     }
 
@@ -1892,6 +2379,7 @@
       // Build Deliverables Table
       let servicesTableHtml = '';
       if (Array.isArray(agr.services) && agr.services.length > 0) {
+        const hasAnyLineDiscount = agr.services.some(s => Number(s.discount_value ?? s.discountValue ?? 0) > 0);
         servicesTableHtml = `
           <div class="deliverables-table-wrapper">
             <table class="deliverables-table">
@@ -1899,21 +2387,34 @@
                 <tr>
                   <th>Scope Item / Deliverable</th>
                   <th>Description</th>
-                  <th class="col-amount">Amount</th>
+                  ${hasAnyLineDiscount ? `<th style="text-align: right; white-space: nowrap;">Rate</th><th style="text-align: center; white-space: nowrap;">Discount</th>` : ''}
+                  <th class="col-amount" style="text-align: right; white-space: nowrap;">Amount</th>
                 </tr>
               </thead>
               <tbody>
-                ${agr.services.map(s => `
+                ${agr.services.map(s => {
+                  const price = Number(s.price || 0);
+                  const discVal = Number(s.discount_value ?? s.discountValue ?? 0);
+                  const discType = s.discount_type || s.discountType || 'fixed';
+                  const lineDisc = discType === 'percentage' ? price * (discVal / 100) : Math.min(discVal, price);
+                  const lineTotal = Number(s.total ?? Math.max(0, price - lineDisc));
+                  return `
                   <tr>
                     <td><strong>${escapeHtml(s.name || '')}</strong></td>
                     <td style="color: #475569;">${escapeHtml(s.description || '')}</td>
-                    <td class="col-amount" style="font-weight: 600;">
+                    ${hasAnyLineDiscount ? `
+                      <td style="text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;">${formatCurrency(price, curr)}</td>
+                      <td style="text-align: center; white-space: nowrap; font-size: 11px; color: ${discVal > 0 ? '#059669' : '#94a3b8'};">
+                        ${discVal > 0 ? (discType === 'percentage' ? `${discVal}%` : formatCurrency(discVal, curr)) : '-'}
+                      </td>
+                    ` : ''}
+                    <td class="col-amount" style="font-weight: 600; text-align: right;">
                       <span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums;">
-                        ${formatCurrency(s.price || 0, curr)}
+                        ${formatCurrency(lineTotal, curr)}
                       </span>
                     </td>
                   </tr>
-                `).join('')}
+                `;}).join('')}
               </tbody>
             </table>
           </div>
@@ -1945,6 +2446,8 @@
         .replace(/{COMPANY_NAME}/g, escapeHtml(agr.companyName || 'Novarae Nexus'))
         .replace(/{START_DATE}/g, agr.startDate || '--')
         .replace(/{END_DATE}/g, agr.endDate || '--')
+        .replace(/{SUBTOTAL_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.subtotalAmount ?? agr.subtotal_amount ?? agr.totalAmount, curr)}</span>`)
+        .replace(/{DISCOUNT_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.discountTotal ?? agr.discount_total ?? 0, curr)}</span>`)
         .replace(/{TOTAL_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.totalAmount, curr)}</span>`)
         .replace(/{ADVANCE_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.advanceAmount, curr)}</span>`)
         .replace(/{BALANCE_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.balanceAmount, curr)}</span>`)
@@ -1952,7 +2455,7 @@
 
       // Provider Authorization representation
       const providerName = agr.providerName || agr.provider_name || 'Novarae Nexus';
-      const providerSigner = agr.providerSignedName || agr.provider_signed_name || 'Dhamin Mudassir';
+      const providerSigner = agr.providerSignedName || agr.provider_signed_name || providerName || 'Authorized Signatory';
       const providerDesignation = agr.providerDesignation || agr.provider_designation || 'Authorized Signatory';
       const providerSigData = agr.providerSignatureData || agr.provider_signature_data || '';
       const providerDate = agr.providerSignedAt || agr.provider_signed_at || agr.startDate || new Date().toISOString().substring(0, 10);
@@ -1985,7 +2488,7 @@
       if (agr.signatureData && agr.signatureData.startsWith('data:image')) {
         clientSigHtml = `
           <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
-            <img src="${agr.signatureData}" class="sig-image-rendered" alt="Client Signature">
+            <img src="${agr.signatureData}" class="sig-image-rendered" alt="Client Signature" style="max-height: 50px; max-width: 100%; object-fit: contain;">
             <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
               <i class="fa-solid fa-circle-check"></i> Legally Verified E-Signature
             </div>
@@ -2001,7 +2504,12 @@
           </div>
         `;
       } else {
-        clientSigHtml = `<span class="sig-pending-text">[ Awaiting Client Signature ]</span>`;
+        clientSigHtml = `
+          <div class="paper-client-sig-interactive" onclick="scrollToSignaturePad()" title="Click to sign this document">
+            <i class="fa-solid fa-pen-nib"></i>
+            <span>Click to Sign Document</span>
+          </div>
+        `;
       }
 
       paper.innerHTML = `
@@ -2049,20 +2557,16 @@
 
         <!-- Financial Terms & Milestones -->
         <h3 class="paper-section-title"><i class="fa-solid fa-calculator" style="color: #6366f1;"></i> Financial Terms & Payment Milestones</h3>
-        <div class="financials-summary-box">
-          <div class="fin-metric">
-            <span class="fin-label">Total Contract Value</span>
-            <span class="fin-val highlight whitespace-nowrap" dir="ltr" style="white-space: nowrap;">${formatCurrency(agr.totalAmount, curr)}</span>
-          </div>
-          <div class="fin-metric">
-            <span class="fin-label">Advance Deposit (Due on Signing)</span>
-            <span class="fin-val whitespace-nowrap" dir="ltr" style="white-space: nowrap;">${formatCurrency(agr.advanceAmount, curr)}</span>
-          </div>
-          <div class="fin-metric">
-            <span class="fin-label">Balance Milestone</span>
-            <span class="fin-val whitespace-nowrap" dir="ltr" style="white-space: nowrap; color: #6366f1;">${formatCurrency(agr.balanceAmount, curr)}</span>
-          </div>
-        </div>
+        ${renderAgreementFinancialBreakdownHtml({
+          currency: curr,
+          subtotal: agr.subtotalAmount ?? agr.subtotal_amount ?? agr.totalAmount ?? 0,
+          discount_total: agr.discountTotal ?? agr.discount_total ?? 0,
+          discount_type: agr.discountType || agr.discount_type || 'fixed',
+          discount_value: agr.discountValue ?? agr.discount_value ?? 0,
+          total_amount: agr.totalAmount ?? agr.total_amount ?? 0,
+          advance_deposit: agr.advanceAmount ?? agr.advance_deposit ?? 0,
+          remaining_balance: agr.balanceAmount ?? agr.remaining_balance ?? 0
+        })}
 
         <!-- Terms & Clauses -->
         <h3 class="paper-section-title"><i class="fa-solid fa-scale-balanced" style="color: #6366f1;"></i> Agreement Terms & Conditions</h3>
@@ -2101,16 +2605,315 @@
             </div>
             
             <div>
-              <p class="font-bold text-slate-900 text-sm dual-sig-meta-company" style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 2px 0;">${escapeHtml(agr.signerName || agr.client_signed_name || agr.clientName || 'Client Signatory')}</p>
+              <p class="font-bold text-slate-900 text-sm dual-sig-meta-company" id="paper-client-signer-name" style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 2px 0;">${escapeHtml(agr.signerName || agr.client_signed_name || agr.clientName || 'Client Signatory')}</p>
               <p class="text-xs text-slate-600 dual-sig-meta-signer" style="font-size: 12px; color: #475569; margin: 0 0 2px 0;">${escapeHtml(agr.companyName || 'Client Enterprise')}</p>
-              <p class="text-xs text-slate-500 dual-sig-meta-date" style="font-size: 11px; color: #64748b; margin: 0;">${isSigned ? ('Executed: ' + escapeHtml(formatExecutionTimestamp(agr.clientSignedAt || agr.signedAt))) : 'Date: Pending Signature'}</p>
+              <p class="text-xs text-slate-500 dual-sig-meta-date" id="paper-client-signer-date" style="font-size: 11px; color: #64748b; margin: 0;">${isSigned ? ('Executed: ' + escapeHtml(formatExecutionTimestamp(agr.clientSignedAt || agr.signedAt))) : 'Date: Pending Signature'}</p>
             </div>
           </div>
         </div>
       `;
     }
 
-    // 8. HTML5 Signature Canvas Drawing Setup
+    // =========================================================================
+    // 8. INTERACTIVE SIGNATURE MODES & LIVE PREVIEW SYNC
+    // =========================================================================
+    let currentSigMode = 'draw'; // 'draw' | 'type' | 'upload'
+    let typedSignatureData = '';
+    let uploadedSignatureData = '';
+
+    function switchClientSigMode(mode) {
+      currentSigMode = mode;
+
+      const tabDraw = document.getElementById('tab-sig-draw');
+      const tabType = document.getElementById('tab-sig-type');
+      const tabUpload = document.getElementById('tab-sig-upload');
+
+      const contDraw = document.getElementById('sig-draw-container');
+      const contType = document.getElementById('sig-type-container');
+      const contUpload = document.getElementById('sig-upload-container');
+
+      if (tabDraw) tabDraw.className = 'sig-mode-tab' + (mode === 'draw' ? ' active' : '');
+      if (tabType) tabType.className = 'sig-mode-tab' + (mode === 'type' ? ' active' : '');
+      if (tabUpload) tabUpload.className = 'sig-mode-tab' + (mode === 'upload' ? ' active' : '');
+
+      if (contDraw) contDraw.style.display = (mode === 'draw' ? 'block' : 'none');
+      if (contType) contType.style.display = (mode === 'type' ? 'block' : 'none');
+      if (contUpload) contUpload.style.display = (mode === 'upload' ? 'block' : 'none');
+
+      if (mode === 'draw') {
+        const canvas = document.getElementById('client-signature-canvas');
+        if (canvas && hasDrawn && canvasContext) {
+          syncPaperClientSignaturePreview(canvas.toDataURL('image/png'));
+        } else {
+          syncPaperClientSignaturePreview(null);
+        }
+      } else if (mode === 'type') {
+        const typeInput = document.getElementById('input-type-name');
+        const signerInput = document.getElementById('input-signer-name');
+        if (typeInput && !typeInput.value.trim() && signerInput && signerInput.value.trim()) {
+          typeInput.value = signerInput.value.trim();
+        }
+        handleTypeNameInput();
+      } else if (mode === 'upload') {
+        if (uploadedSignatureData) {
+          syncPaperClientSignaturePreview(uploadedSignatureData);
+        } else {
+          syncPaperClientSignaturePreview(null);
+        }
+      }
+    }
+
+    // Generate Script Signature PNG Data URL from typed name
+    function generateScriptSignatureDataUrl(name) {
+      if (!name) return '';
+      const offscreen = document.createElement('canvas');
+      offscreen.width = 600;
+      offscreen.height = 160;
+      const ctx = offscreen.getContext('2d');
+      if (!ctx) return '';
+      ctx.clearRect(0, 0, 600, 160);
+      ctx.font = '700 46px "Caveat", cursive, Georgia, serif';
+      ctx.fillStyle = '#1e1b4b';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText(name, 300, 80);
+      return offscreen.toDataURL('image/png');
+    }
+
+    function handleTypeNameInput() {
+      const typeInput = document.getElementById('input-type-name');
+      const previewText = document.getElementById('type-sig-preview');
+      const val = (typeInput?.value || '').trim();
+
+      if (previewText) {
+        previewText.textContent = val || 'Your Name';
+      }
+
+      if (val) {
+        typedSignatureData = generateScriptSignatureDataUrl(val);
+        syncPaperClientSignaturePreview(typedSignatureData);
+      } else {
+        typedSignatureData = '';
+        syncPaperClientSignaturePreview(null);
+      }
+    }
+
+    function handleSignerNameInput() {
+      const signerInput = document.getElementById('input-signer-name');
+      const name = (signerInput?.value || '').trim();
+
+      // Update name line on document paper
+      const paperSigner = document.getElementById('paper-client-signer-name');
+      if (paperSigner) {
+        paperSigner.textContent = name || (activeAgreement?.clientName || 'Client Signatory');
+      }
+
+      // If in Type Mode and input-type-name is empty or was synced with old name, sync to new name
+      if (currentSigMode === 'type') {
+        const typeInput = document.getElementById('input-type-name');
+        if (typeInput) {
+          typeInput.value = name;
+          handleTypeNameInput();
+        }
+      }
+    }
+
+    function handleSignatureFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith('image/')) {
+        showToast('Please upload a valid image file (PNG, JPG, or SVG).', 'error');
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('Signature file size must be less than 5MB.', 'error');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        uploadedSignatureData = dataUrl;
+
+        const dropzone = document.getElementById('sig-upload-dropzone');
+        const previewBox = document.getElementById('sig-upload-preview-box');
+        const previewImg = document.getElementById('sig-upload-preview-img');
+
+        if (previewImg) previewImg.src = dataUrl;
+        if (previewBox) previewBox.style.display = 'block';
+        if (dropzone) dropzone.style.display = 'none';
+
+        syncPaperClientSignaturePreview(dataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeUploadedSignature() {
+      uploadedSignatureData = '';
+      const fileInput = document.getElementById('input-upload-sig-file');
+      if (fileInput) fileInput.value = '';
+
+      const dropzone = document.getElementById('sig-upload-dropzone');
+      const previewBox = document.getElementById('sig-upload-preview-box');
+      const previewImg = document.getElementById('sig-upload-preview-img');
+
+      if (previewImg) previewImg.src = '';
+      if (previewBox) previewBox.style.display = 'none';
+      if (dropzone) dropzone.style.display = 'block';
+
+      syncPaperClientSignaturePreview(null);
+    }
+
+    // Synchronize Client Signature Live Preview on Document Paper
+    function syncPaperClientSignaturePreview(dataUrl) {
+      const previewContainer = document.getElementById('paper-client-sig-preview');
+      if (!previewContainer) return;
+
+      const isExecuted = activeAgreement && (activeAgreement.status === 'Signed' || activeAgreement.status === 'Completed' || Boolean(activeAgreement.signedAt || activeAgreement.clientSignedAt));
+      if (isExecuted) return;
+
+      if (dataUrl) {
+        previewContainer.innerHTML = `
+          <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%;">
+            <img src="${dataUrl}" class="sig-image-rendered" alt="Client Signature Preview" style="max-height: 50px; max-width: 100%; object-fit: contain; display: block;">
+            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #4338ca; background: #e0e7ff; border: 1px solid #c7d2fe; padding: 2px 6px; border-radius: 4px;">
+              <i class="fa-solid fa-pen-nib"></i> Live Signature Preview (Ready to Sign)
+            </div>
+          </div>
+        `;
+      } else {
+        previewContainer.innerHTML = `
+          <div class="paper-client-sig-interactive" onclick="scrollToSignaturePad()" title="Click to sign this document">
+            <i class="fa-solid fa-pen-nib"></i>
+            <span>Click to Sign Document</span>
+          </div>
+        `;
+      }
+    }
+
+    function scrollToSignaturePad() {
+      const card = document.getElementById('client-signature-card');
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.style.transition = 'box-shadow 0.3s ease, border-color 0.3s ease';
+        card.style.boxShadow = '0 0 0 3px #6366f1, 0 20px 40px rgba(99, 102, 241, 0.35)';
+        card.style.borderColor = '#6366f1';
+        setTimeout(() => {
+          card.style.boxShadow = '';
+          card.style.borderColor = '';
+        }, 1600);
+      }
+      const nameInput = document.getElementById('input-signer-name');
+      if (nameInput && !nameInput.value.trim()) {
+        nameInput.focus();
+      }
+    }
+
+    function openDeclineModal() {
+      const modal = document.getElementById('modal-decline-agreement');
+      if (modal) modal.style.display = 'flex';
+    }
+
+    function closeDeclineModal() {
+      const modal = document.getElementById('modal-decline-agreement');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function confirmDeclineAgreement() {
+      if (!activeAgreement) return;
+      const reason = (document.getElementById('decline-reason-text')?.value || '').trim();
+      const btn = document.getElementById('btn-confirm-decline');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Declining...';
+      }
+
+      const payload = {
+        id: activeAgreement.id,
+        action: 'decline',
+        status: 'Declined',
+        decline_reason: reason
+      };
+
+      // 1. API endpoint
+      try {
+        await fetch('/api/agreements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        console.warn('API decline error:', err);
+      }
+
+      // 2. Direct Supabase PostgREST
+      try {
+        const encoded = encodeURIComponent(activeAgreement.id);
+        await fetch(`${SUPABASE_URL}/rest/v1/agreements?id=eq.${encoded}`, {
+          method: 'PATCH',
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify({ status: 'Declined' })
+        });
+      } catch (sbErr) {
+        console.warn('Supabase decline error:', sbErr);
+      }
+
+      // 3. LocalStorage
+      try {
+        ['nexus_billing_state', 'nexus_invoicing_state', 'nexus_state'].forEach(key => {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.agreements)) {
+              const item = parsed.agreements.find(a => a.id === activeAgreement.id || a.number === activeAgreement.number);
+              if (item) item.status = 'Declined';
+              localStorage.setItem(key, JSON.stringify(parsed));
+            }
+          }
+        });
+      } catch (_) {}
+
+      activeAgreement.status = 'Declined';
+      closeDeclineModal();
+      showToast('Agreement has been declined.', 'info');
+
+      // Update header
+      const statusBadge = document.getElementById('portal-status-badge');
+      const statusText = document.getElementById('portal-status-text');
+      if (statusBadge && statusText) {
+        statusBadge.className = 'status-badge';
+        statusBadge.style.background = 'rgba(239, 68, 68, 0.15)';
+        statusBadge.style.color = '#ef4444';
+        statusBadge.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+        statusText.innerHTML = `<i class="fa-solid fa-ban"></i> Agreement #${escapeHtml(activeAgreement.number)} • Declined`;
+      }
+
+      // Hide signing card
+      const sigCard = document.getElementById('client-signature-card');
+      if (sigCard) sigCard.style.display = 'none';
+
+      // Insert decline notice at top of paper
+      const paper = document.getElementById('agreement-paper-canvas');
+      if (paper) {
+        const existingNotice = document.getElementById('decline-notice-banner');
+        if (!existingNotice) {
+          const banner = document.createElement('div');
+          banner.id = 'decline-notice-banner';
+          banner.style.cssText = 'background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 14px 18px; border-radius: 8px; margin-bottom: 24px; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 13.5px;';
+          banner.innerHTML = `<i class="fa-solid fa-circle-exclamation" style="font-size: 18px; color: #ef4444;"></i> This agreement has been marked as Declined${reason ? `: "${escapeHtml(reason)}"` : '.'}`;
+          paper.insertBefore(banner, paper.firstChild);
+        }
+      }
+    }
+
+    // 9. HTML5 Signature Canvas Drawing Setup
     function initSignatureCanvas() {
       const canvas = document.getElementById('client-signature-canvas');
       if (!canvas) return;
@@ -2175,6 +2978,7 @@
             canvasContext.clearRect(0, 0, canvas.width, canvas.height);
           }
           hasDrawn = false;
+          syncPaperClientSignaturePreview(null);
         };
       }
 
@@ -2206,7 +3010,12 @@
       };
 
       const end = () => {
-        isDrawing = false;
+        if (isDrawing) {
+          isDrawing = false;
+          if (hasDrawn && canvasContext) {
+            syncPaperClientSignaturePreview(canvas.toDataURL('image/png'));
+          }
+        }
       };
 
       // Mouse events
@@ -2222,21 +3031,44 @@
       canvas.addEventListener('touchcancel', end, { passive: false });
     }
 
-    // 9. Submit Agreement Signature Execution
+    // =========================================================================
+    // 10. SUBMIT AGREEMENT SIGNATURE EXECUTION
+    // =========================================================================
     async function submitSignature() {
       if (!activeAgreement) return;
 
-      const canvas = document.getElementById('client-signature-canvas');
+      let signatureBase64 = '';
+      if (currentSigMode === 'draw') {
+        const canvas = document.getElementById('client-signature-canvas');
+        if (!hasDrawn || !canvas) {
+          showToast("Please draw your signature in the signature area.", "error");
+          scrollToSignaturePad();
+          return;
+        }
+        signatureBase64 = canvas.toDataURL('image/png');
+      } else if (currentSigMode === 'type') {
+        const typeInput = document.getElementById('input-type-name');
+        const val = (typeInput?.value || '').trim();
+        if (!val) {
+          showToast("Please type your name for the script signature.", "error");
+          typeInput?.focus();
+          return;
+        }
+        signatureBase64 = typedSignatureData || generateScriptSignatureDataUrl(val);
+      } else if (currentSigMode === 'upload') {
+        if (!uploadedSignatureData) {
+          showToast("Please upload an image of your signature.", "error");
+          scrollToSignaturePad();
+          return;
+        }
+        signatureBase64 = uploadedSignatureData;
+      }
+
       const signerName = (document.getElementById('input-signer-name')?.value || '').trim();
+      const signerTitle = (document.getElementById('input-signer-title')?.value || '').trim();
       const consentChecked = document.getElementById('consent-checkbox')?.checked;
 
       // Validation
-      if (!hasDrawn) {
-        showToast("Please draw your signature in the signature area.", "error");
-        canvas.focus();
-        return;
-      }
-
       if (!signerName) {
         showToast("Please enter your Full Legal Name.", "error");
         document.getElementById('input-signer-name')?.focus();
@@ -2253,9 +3085,23 @@
       submitBtn.disabled = true;
       submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Stamping & Executing Document...';
 
-      // Export Canvas as base64 PNG data URL
-      const signatureBase64 = canvas.toDataURL('image/png');
       const isoTimestamp = new Date().toISOString();
+
+      const existingCV = (activeAgreement.custom_variables && typeof activeAgreement.custom_variables === 'object') ?
+        activeAgreement.custom_variables : (activeAgreement.customVariables || {});
+
+      const updatedCV = {
+        ...existingCV,
+        client_signature_data: signatureBase64,
+        client_signature_mode: currentSigMode,
+        signer_name: signerName,
+        signer_title: signerTitle,
+        signed_at: isoTimestamp,
+        provider_name: activeAgreement.providerName || activeAgreement.provider_name || 'Novarae Nexus',
+        provider_signed_name: activeAgreement.providerSignedName || activeAgreement.provider_signed_name || 'Authorized Signatory',
+        provider_designation: activeAgreement.providerDesignation || activeAgreement.provider_designation || 'Authorized Signatory',
+        provider_signature_data: activeAgreement.providerSignatureData || activeAgreement.provider_signature_data || ''
+      };
 
       const updatePayload = {
         id: activeAgreement.id,
@@ -2266,7 +3112,8 @@
         client_signed_name: signerName,
         signer_name: signerName,
         client_signed_at: isoTimestamp,
-        signed_at: isoTimestamp
+        signed_at: isoTimestamp,
+        custom_variables: updatedCV
       };
 
       let success = false;
@@ -2288,6 +3135,7 @@
 
       // 2. Direct Supabase PostgREST update
       try {
+        const encoded = encodeURIComponent(activeAgreement.id);
         const restPayload = {
           status: 'Signed',
           client_signature_data: signatureBase64,
@@ -2296,9 +3144,9 @@
           client_signed_at: isoTimestamp,
           signature_data: signatureBase64,
           signer_name: signerName,
-          signed_at: isoTimestamp
+          signed_at: isoTimestamp,
+          custom_variables: updatedCV
         };
-        const encoded = encodeURIComponent(activeAgreement.id);
         const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/agreements?id=eq.${encoded}`, {
           method: 'PATCH',
           headers: {
@@ -2314,12 +3162,10 @@
         } else if (patchRes.status === 400) {
           const fallbackPayload1 = {
             status: 'Signed',
-            client_signature: signatureBase64,
-            client_signed_name: signerName,
-            client_signed_at: isoTimestamp,
             signature_data: signatureBase64,
             signer_name: signerName,
-            signed_at: isoTimestamp
+            signed_at: isoTimestamp,
+            custom_variables: updatedCV
           };
           const retryRes1 = await fetch(`${SUPABASE_URL}/rest/v1/agreements?id=eq.${encoded}`, {
             method: 'PATCH',
@@ -2357,7 +3203,7 @@
         console.warn('PostgREST execution attempt note:', restErr.message);
       }
 
-      // 3. Update localStorage across all state stores (nexus_billing_state, nexus_invoicing_state, nexus_state)
+      // 3. Update localStorage across all state stores
       try {
         const stateKeys = ['nexus_billing_state', 'nexus_invoicing_state', 'nexus_state'];
         for (const k of stateKeys) {
@@ -2385,13 +3231,13 @@
                 parsed.agreements[idx].signedAt = isoTimestamp;
                 parsed.agreements[idx].client_signed_at = isoTimestamp;
                 parsed.agreements[idx].clientSignedAt = isoTimestamp;
+                parsed.agreements[idx].custom_variables = updatedCV;
                 localStorage.setItem(k, JSON.stringify(parsed));
               }
             }
           }
         }
 
-        // Update dedicated agreement cache keys for instant offline access
         const cacheObj = {
           ...activeAgreement,
           status: 'Signed',
@@ -2404,7 +3250,8 @@
           clientSignedName: signerName,
           signedAt: isoTimestamp,
           client_signed_at: isoTimestamp,
-          clientSignedAt: isoTimestamp
+          clientSignedAt: isoTimestamp,
+          custom_variables: updatedCV
         };
         localStorage.setItem('nexus_agr_cache_' + activeAgreement.id, JSON.stringify(cacheObj));
         if (activeAgreement.number) localStorage.setItem('nexus_agr_cache_' + activeAgreement.number, JSON.stringify(cacheObj));
@@ -2433,6 +3280,7 @@
       activeAgreement.signedAt = isoTimestamp;
       activeAgreement.client_signed_at = isoTimestamp;
       activeAgreement.clientSignedAt = isoTimestamp;
+      activeAgreement.custom_variables = updatedCV;
 
       // Re-render UI immediately in signed state
       renderAgreementPortal(activeAgreement);
@@ -2441,6 +3289,19 @@
       // Scroll to confirmation card smoothly
       document.getElementById('signed-confirmation-card')?.scrollIntoView({ behavior: 'smooth' });
     }
+
+    // Expose helpers on window
+    window.switchClientSigMode = switchClientSigMode;
+    window.handleTypeNameInput = handleTypeNameInput;
+    window.handleSignerNameInput = handleSignerNameInput;
+    window.handleSignatureFileUpload = handleSignatureFileUpload;
+    window.removeUploadedSignature = removeUploadedSignature;
+    window.syncPaperClientSignaturePreview = syncPaperClientSignaturePreview;
+    window.scrollToSignaturePad = scrollToSignaturePad;
+    window.openDeclineModal = openDeclineModal;
+    window.closeDeclineModal = closeDeclineModal;
+    window.confirmDeclineAgreement = confirmDeclineAgreement;
+    window.submitSignature = submitSignature;
 
     // 10. Download Signed Official PDF
     async function downloadSignedPdf() {
