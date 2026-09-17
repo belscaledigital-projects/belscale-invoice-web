@@ -10008,10 +10008,15 @@ const mapStaffSignatureFromDB = (row) => ({
   createdAt: row.created_at
 });
 
-const mapAgreementToDB = (agr, userId) => {
+const mapAgreementToDB = (agr, userId, validForeignKeys = {}) => {
   const customVars = {
     ...(agr.customVariables || {}),
     ...(agr.custom_variables || {}),
+    client_id: agr.clientId || agr.client_id || '',
+    proposal_id: agr.proposalId || agr.proposal_id || '',
+    template_id: agr.templateId || agr.template_id || '',
+    invoice_id: agr.invoiceId || agr.invoice_id || '',
+    client_company: agr.clientCompany || agr.client_company || agr.companyName || '',
     provider_name: agr.providerName || agr.provider_name || state.settings?.companyName || 'Novarae Nexus',
     provider_signed_name: agr.providerSignedName || agr.provider_signed_name || '',
     provider_designation: agr.providerDesignation || agr.provider_designation || 'Authorized Signatory',
@@ -10027,12 +10032,22 @@ const mapAgreementToDB = (agr, userId) => {
     signed_at: agr.clientSignedAt || agr.signedAt || ''
   };
 
+  const rawClientId = agr.clientId || agr.client_id || null;
+  const rawProposalId = agr.proposalId || agr.proposal_id || null;
+  const rawTemplateId = agr.templateId || agr.template_id || null;
+  const rawInvoiceId = agr.invoiceId || agr.invoice_id || null;
+
+  // Safeguard against PostgreSQL 23503 foreign key violations:
+  // If remote sets are provided and ID is not present in remote table, set to null in DB column
+  // (the original ID is safely preserved in custom_variables.client_id etc.)
+  const clientId = (validForeignKeys.clientIds && rawClientId && !validForeignKeys.clientIds.has(rawClientId)) ? null : rawClientId;
+  const proposalId = (validForeignKeys.proposalIds && rawProposalId && !validForeignKeys.proposalIds.has(rawProposalId)) ? null : rawProposalId;
+  const templateId = (validForeignKeys.templateIds && rawTemplateId && !validForeignKeys.templateIds.has(rawTemplateId)) ? null : rawTemplateId;
+  const invoiceId = (validForeignKeys.invoiceIds && rawInvoiceId && !validForeignKeys.invoiceIds.has(rawInvoiceId)) ? null : rawInvoiceId;
+
   return {
     id: agr.id,
     user_id: userId,
-    client_id: agr.clientId || agr.client_id || null,
-    proposal_id: agr.proposalId || agr.proposal_id || null,
-    template_id: agr.templateId || agr.template_id || null,
     number: agr.number || 'AGR-301',
     title: getCleanAgreementTitle(agr.title, 'Master Services Agreement'),
     status: agr.status || 'Draft',
@@ -10040,33 +10055,33 @@ const mapAgreementToDB = (agr, userId) => {
     client_name: agr.clientName || agr.client_name || '',
     company_name: agr.companyName || agr.company_name || '',
     client_email: agr.clientEmail || agr.client_email || '',
-    start_date: agr.startDate || agr.start_date || null,
-    end_date: agr.endDate || agr.end_date || null,
+    client_phone: agr.clientPhone || agr.client_phone || '',
+    client_address: agr.clientAddress || agr.client_address || '',
+    start_date: agr.startDate || agr.start_date || '',
+    end_date: agr.endDate || agr.end_date || '',
+    package_type: agr.packageType || agr.package_type || 'Standard',
+    package_name: agr.packageName || agr.package_name || '',
+    package_description: agr.packageDescription || agr.package_description || '',
+    contract_duration: agr.contractDuration || agr.contract_duration || '',
     currency: agr.currency || 'AED',
-    subtotal_amount: Number(agr.subtotalAmount ?? agr.subtotal_amount ?? agr.totalAmount ?? 0),
-    discount_type: agr.discountType || agr.discount_type || 'fixed',
-    discount_value: Number(agr.discountValue ?? agr.discount_value ?? 0),
-    discount_total: Number(agr.discountTotal ?? agr.discount_total ?? 0),
     total_amount: Number(agr.totalAmount || 0),
     advance_amount: Number(agr.advanceAmount || 0),
     balance_amount: Number(agr.balanceAmount || 0),
-    services: agr.services || [],
+    payment_terms: agr.paymentTerms || agr.payment_terms || '',
+    services: Array.isArray(agr.services) ? agr.services : [],
+    deliverables: Array.isArray(agr.deliverables) ? agr.deliverables : [],
+    client_requirements: Array.isArray(agr.clientRequirements) ? agr.clientRequirements : [],
     custom_variables: customVars,
     signing_token: agr.signingToken || agr.id || null,
     signature_data: agr.signatureData || agr.clientSignatureData || agr.clientSignature || '',
     signer_name: agr.signerName || agr.clientSignedName || '',
+    signer_email: agr.signerEmail || agr.signer_email || agr.clientEmail || '',
     signed_at: agr.clientSignedAt || agr.signedAt || '',
-    client_signature: agr.clientSignature || agr.clientSignatureData || agr.signatureData || '',
-    client_signature_data: agr.clientSignatureData || agr.clientSignature || agr.signatureData || '',
-    client_signed_name: agr.clientSignedName || agr.signerName || '',
-    client_signed_at: agr.clientSignedAt || agr.signedAt || '',
-    provider_name: agr.providerName || agr.provider_name || state.settings?.companyName || 'Novarae Nexus',
-    provider_signed_name: agr.providerSignedName || agr.provider_signed_name || '',
-    provider_designation: agr.providerDesignation || agr.provider_designation || 'Authorized Signatory',
-    provider_signature_data: agr.providerSignatureData || agr.provider_signature_data || '',
-    provider_signed_at: agr.providerSignedAt || agr.provider_signed_at || agr.startDate || new Date().toISOString().substring(0, 10),
-    signed_pdf_url: agr.signedPdfUrl || '',
-    invoice_id: agr.invoiceId || null
+    signed_pdf_url: agr.signedPdfUrl || agr.signed_pdf_url || '',
+    client_id: clientId,
+    proposal_id: proposalId,
+    template_id: templateId,
+    invoice_id: invoiceId
   };
 };
 
@@ -10088,21 +10103,30 @@ const mapAgreementFromDB = (row) => {
   const sigData = row.client_signature_data || row.client_signature || row.signature_data || cv.client_signature_data || '';
   const signerName = row.client_signed_name || row.signer_name || cv.signer_name || '';
   const signedAt = row.client_signed_at || row.signed_at || cv.signed_at || '';
+  const clientCompany = cv.client_company || row.company_name || '';
 
   return {
     id: row.id,
-    clientId: row.client_id || '',
-    proposalId: row.proposal_id || '',
-    templateId: row.template_id || '',
+    clientId: row.client_id || cv.client_id || '',
+    proposalId: row.proposal_id || cv.proposal_id || '',
+    templateId: row.template_id || cv.template_id || '',
+    invoiceId: row.invoice_id || cv.invoice_id || '',
     number: row.number || '',
     title: getCleanAgreementTitle(row.title, 'Master Services Agreement'),
     status: row.status || 'Draft',
     content: row.content || '',
     clientName: row.client_name || '',
     companyName: row.company_name || '',
+    clientCompany: clientCompany,
     clientEmail: row.client_email || '',
+    clientPhone: row.client_phone || '',
+    clientAddress: row.client_address || '',
     startDate: row.start_date || '',
     endDate: row.end_date || '',
+    packageType: row.package_type || 'Standard',
+    packageName: row.package_name || '',
+    packageDescription: row.package_description || '',
+    contractDuration: row.contract_duration || '',
     currency: row.currency || 'AED',
     subtotalAmount: subtotal,
     subtotal_amount: subtotal,
@@ -10118,6 +10142,7 @@ const mapAgreementFromDB = (row) => {
     advance_amount: Number(row.advance_amount || 0),
     balanceAmount: Number(row.balance_amount || 0),
     balance_amount: Number(row.balance_amount || 0),
+    paymentTerms: row.payment_terms || '',
     services: row.services || [],
     customVariables: cv,
     custom_variables: cv,
@@ -10240,9 +10265,29 @@ async function syncStateToSupabase() {
         });
       }
 
+      // Gather valid foreign keys for agreements to avoid 23503 constraint errors
+      let validFk = {};
+      if (tableName === 'agreements') {
+        try {
+          const [cRes, pRes, tRes] = await Promise.all([
+            supabaseFetch(`/rest/v1/clients?select=id&user_id=eq.${userId}`),
+            supabaseFetch(`/rest/v1/proposals?select=id&user_id=eq.${userId}`),
+            supabaseFetch(`/rest/v1/agreement_templates?select=id`)
+          ]);
+          const [cData, pData, tData] = await Promise.all([cRes.json(), pRes.json(), tRes.json()]);
+          validFk = {
+            clientIds: Array.isArray(cData) ? new Set(cData.map(c => c.id)) : new Set(),
+            proposalIds: Array.isArray(pData) ? new Set(pData.map(p => p.id)) : new Set(),
+            templateIds: Array.isArray(tData) ? new Set(tData.map(t => t.id)) : new Set()
+          };
+        } catch (e) {
+          console.warn('Foreign key pre-check note for agreements:', e.message);
+        }
+      }
+
       // B. Upsert local items
       if (localArray.length > 0) {
-        let payload = localArray.map(item => mapper(item, userId));
+        let payload = localArray.map(item => mapper(item, userId, validFk));
         if (tableName === 'work_logs') {
           console.log("Initial work_logs payload:", JSON.stringify(payload));
         }
@@ -10255,8 +10300,8 @@ async function syncStateToSupabase() {
             body: JSON.stringify(payload)
           });
         } catch (err) {
-          if (err.message && err.message.includes('PGRST204')) {
-            console.warn(`PGRST204 error detected for ${tableName}. Retrying sync after removing missing columns from payload...`);
+          if (err.message && (err.message.includes('PGRST204') || err.message.includes('23503'))) {
+            console.warn(`Error detected for ${tableName} (${err.message}). Retrying sync after sanitizing payload...`);
             payload = payload.map(item => {
               const cleaned = { ...item };
               if (tableName === 'payroll') {
@@ -10265,14 +10310,23 @@ async function syncStateToSupabase() {
               } else if (tableName === 'work_logs') {
                 delete cleaned.assignment_type;
               } else if (tableName === 'agreements') {
+                cleaned.client_id = null;
+                cleaned.proposal_id = null;
+                cleaned.template_id = null;
+                cleaned.invoice_id = null;
                 delete cleaned.client_signature;
                 delete cleaned.client_signature_data;
                 delete cleaned.client_signed_name;
                 delete cleaned.client_signed_at;
                 delete cleaned.provider_name;
                 delete cleaned.provider_signed_name;
+                delete cleaned.provider_designation;
                 delete cleaned.provider_signature_data;
                 delete cleaned.provider_signed_at;
+                delete cleaned.subtotal_amount;
+                delete cleaned.discount_type;
+                delete cleaned.discount_value;
+                delete cleaned.discount_total;
               }
               return cleaned;
             });
@@ -10325,7 +10379,7 @@ async function syncStateToSupabase() {
     }
 
     const currentCount = localStorage.getItem('nexus_change_count') || '0';
-    if (currentCount === syncStartCount) {
+    if (currentCount === syncStartCount && dirtyTables.length === 0) {
       localStorage.removeItem('nexus_needs_sync');
     }
     const nowStr = new Date().toLocaleString();
@@ -10392,7 +10446,39 @@ async function pullStateFromSupabase() {
       try {
         const res = await supabaseFetch(`/rest/v1/${tableName}?user_id=eq.${userId}&select=*`);
         const rows = await res.json();
-        state[stateKey] = rows.map(mapper);
+        if (stateKey === 'agreements') {
+          if (Array.isArray(rows) && rows.length > 0) {
+            const remoteAgreements = rows.map(mapper);
+            const remoteIds = new Set(remoteAgreements.map(a => a.id));
+            const localOnly = (state.agreements || []).filter(a => a && a.id && !remoteIds.has(a.id));
+            state.agreements = [...remoteAgreements, ...localOnly];
+            if (localOnly.length > 0) {
+              console.log(`[pullStateFromSupabase] Preserved ${localOnly.length} local agreements not yet in remote; queuing sync.`);
+              localStorage.setItem('nexus_needs_sync', 'true');
+            }
+          } else if (Array.isArray(state.agreements) && state.agreements.length > 0) {
+            console.warn(`[pullStateFromSupabase] Remote agreements returned 0 rows. Preserving ${state.agreements.length} local agreements and scheduling push sync.`);
+            localStorage.setItem('nexus_needs_sync', 'true');
+          } else {
+            state.agreements = [];
+          }
+        } else if (stateKey === 'agreementTemplates') {
+          if (Array.isArray(rows) && rows.length > 0) {
+            const remoteTemplates = rows.map(mapper);
+            const remoteIds = new Set(remoteTemplates.map(t => t.id));
+            const localOnly = (state.agreementTemplates || []).filter(t => t && t.id && !remoteIds.has(t.id));
+            state.agreementTemplates = [...remoteTemplates, ...localOnly];
+            if (localOnly.length > 0) {
+              localStorage.setItem('nexus_needs_sync', 'true');
+            }
+          } else if (Array.isArray(state.agreementTemplates) && state.agreementTemplates.length > 0) {
+            console.warn(`[pullStateFromSupabase] Remote agreementTemplates returned 0 rows. Preserving local templates.`);
+          } else {
+            state.agreementTemplates = [...SEED_AGREEMENT_TEMPLATES];
+          }
+        } else {
+          state[stateKey] = Array.isArray(rows) ? rows.map(mapper) : (state[stateKey] || []);
+        }
       } catch (err) {
         if (tableName === 'agreement_templates' || tableName === 'agreements') {
           console.warn(`Failed to pull ${tableName}: ${err.message}. Preserving local state.`);
@@ -13365,7 +13451,7 @@ function renderAgreementLivePreview() {
 }
 
 // 8. Save Agreement (Draft or Sent)
-function saveAgreement(statusOverride = null) {
+async function saveAgreement(statusOverride = null) {
   const form = document.getElementById('form-agreement-editor');
   if (!form) return;
 
@@ -13493,7 +13579,7 @@ function saveAgreement(statusOverride = null) {
     localStorage.removeItem('agreement_draft');
   } catch (e) {}
 
-  showToast(`Agreement ${agr.number} successfully saved!`, "success");
+  showToast(statusOverride === 'Sent' ? `Agreement ${agr.number} saved and marked as Sent!` : `Agreement ${agr.number} successfully saved!`, "success");
 
   // Reset editor state so old data doesn't linger or re-open
   resetAgreementForm();
@@ -13501,6 +13587,80 @@ function saveAgreement(statusOverride = null) {
   // Navigate view back to History tab and re-render
   switchAgreementSubTab('history');
   renderAgreementsHistory();
+
+  // Direct Supabase sync attempt for agreements
+  const session = loadSupabaseSession();
+  if (session && currentUser) {
+    try {
+      let validFk = {};
+      try {
+        const [cRes, pRes, tRes] = await Promise.all([
+          supabaseFetch(`/rest/v1/clients?select=id&user_id=eq.${currentUser.id}`),
+          supabaseFetch(`/rest/v1/proposals?select=id&user_id=eq.${currentUser.id}`),
+          supabaseFetch(`/rest/v1/agreement_templates?select=id`)
+        ]);
+        const [cData, pData, tData] = await Promise.all([cRes.json(), pRes.json(), tRes.json()]);
+        validFk = {
+          clientIds: Array.isArray(cData) ? new Set(cData.map(c => c.id)) : new Set(),
+          proposalIds: Array.isArray(pData) ? new Set(pData.map(p => p.id)) : new Set(),
+          templateIds: Array.isArray(tData) ? new Set(tData.map(t => t.id)) : new Set()
+        };
+      } catch (e) {
+        console.warn('[saveAgreement] FK pre-check note:', e.message);
+      }
+
+      const dbPayload = mapAgreementToDB(agr, currentUser.id, validFk);
+      await supabaseFetch('/rest/v1/agreements?on_conflict=id', {
+        method: 'POST',
+        headers: {
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify(dbPayload)
+      });
+      console.log(`[saveAgreement] Agreement ${agr.number} successfully persisted directly to Supabase.`);
+    } catch (err) {
+      if (err.message && (err.message.includes('23503') || err.message.includes('PGRST204'))) {
+        console.warn(`[saveAgreement] Constraint or schema notice (${err.message}). Retrying with sanitized payload...`);
+        try {
+          const safePayload = {
+            ...mapAgreementToDB(agr, currentUser.id, {}),
+            client_id: null,
+            proposal_id: null,
+            template_id: null,
+            invoice_id: null
+          };
+          delete safePayload.client_signature;
+          delete safePayload.client_signature_data;
+          delete safePayload.client_signed_name;
+          delete safePayload.client_signed_at;
+          delete safePayload.provider_name;
+          delete safePayload.provider_signed_name;
+          delete safePayload.provider_designation;
+          delete safePayload.provider_signature_data;
+          delete safePayload.provider_signed_at;
+          delete safePayload.subtotal_amount;
+          delete safePayload.discount_type;
+          delete safePayload.discount_value;
+          delete safePayload.discount_total;
+
+          await supabaseFetch('/rest/v1/agreements?on_conflict=id', {
+            method: 'POST',
+            headers: {
+              'Prefer': 'resolution=merge-duplicates'
+            },
+            body: JSON.stringify(safePayload)
+          });
+          console.log(`[saveAgreement] Agreement ${agr.number} persisted directly to Supabase with sanitized payload.`);
+        } catch (retryErr) {
+          console.warn(`[saveAgreement] Direct Supabase push failed after retry: ${retryErr.message}. Background sync will retry.`);
+          localStorage.setItem('nexus_needs_sync', 'true');
+        }
+      } else {
+        console.warn(`[saveAgreement] Direct Supabase push encountered issue: ${err.message}. Background sync will retry.`);
+        localStorage.setItem('nexus_needs_sync', 'true');
+      }
+    }
+  }
 }
 
 // 9. Delete Agreement
@@ -13517,6 +13677,13 @@ function deleteAgreement(id) {
     }
     renderAgreementsHistory();
     showToast(`Agreement ${agr.number} deleted.`);
+
+    const session = loadSupabaseSession();
+    if (session && currentUser) {
+      supabaseFetch(`/rest/v1/agreements?id=eq.${encodeURIComponent(id)}&user_id=eq.${currentUser.id}`, {
+        method: 'DELETE'
+      }).catch(e => console.warn('[deleteAgreement] Direct Supabase delete note:', e.message));
+    }
   }
 }
 
@@ -14286,12 +14453,25 @@ async function submitPublicClientSignature() {
 
     // 2. Direct Supabase PostgREST
     if (agr.id && typeof supabaseFetch === 'function') {
+      const restPatch = {
+        status: 'Signed',
+        signature_data: sigData,
+        signer_name: signerName,
+        signed_at: isoStamp,
+        custom_variables: {
+          ...(agr.custom_variables || {}),
+          client_signature: sigData,
+          client_signature_data: sigData,
+          client_signed_name: signerName,
+          client_signed_at: isoStamp
+        }
+      };
       supabaseFetch(`/rest/v1/agreements?id=eq.${encodeURIComponent(agr.id)}`, {
         method: 'PATCH',
         headers: {
           'Prefer': 'return=minimal'
         },
-        body: JSON.stringify(patchPayload)
+        body: JSON.stringify(restPatch)
       }).catch(e => console.log('Async Supabase patch note:', e.message));
     }
   } catch (err) {
