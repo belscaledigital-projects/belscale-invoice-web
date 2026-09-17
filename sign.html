@@ -1220,17 +1220,12 @@
       display: inline-block;
     }
 
-    /* Action Buttons Row (Sign & Decline) */
+    /* Action Buttons Row */
     .sig-actions-row {
-      display: grid;
-      grid-template-columns: 1fr;
+      display: flex;
+      flex-direction: column;
       gap: 12px;
-    }
-
-    @media (min-width: 640px) {
-      .sig-actions-row {
-        grid-template-columns: 1fr 2fr;
-      }
+      width: 100%;
     }
 
     .btn-decline-signature {
@@ -1804,12 +1799,8 @@
             </label>
           </div>
 
-          <!-- Action Buttons (Sign & Decline) -->
+          <!-- Action Buttons (Sign & Complete) -->
           <div class="sig-actions-row">
-            <button type="button" class="btn-decline-signature" id="btn-decline-agreement" onclick="openDeclineModal()">
-              <i class="fa-solid fa-xmark"></i>
-              <span>Decline Agreement</span>
-            </button>
             <button type="button" class="btn-submit-signature" id="btn-submit-agreement" onclick="submitSignature()">
               <i class="fa-solid fa-file-signature"></i>
               <span>Sign & Complete Agreement</span>
