@@ -1464,6 +1464,49 @@ input[type="file"].form-input::file-selector-button:hover {
     padding: 0;
     margin: 0;
   }
+
+  /* Ensure critical cards and sections never split across pages */
+  .pdf-financial-summary,
+  .pdf-signature-block,
+  .pdf-table-row,
+  .pdf-clause-item,
+  .agr-financial-breakdown-card,
+  .dual-signature-grid,
+  .dual-sig-column,
+  .agr-services-table tr,
+  .deliverables-table tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Force signatures to stay together with their authorization notes */
+  .pdf-signature-container,
+  .dual-signature-grid {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    margin-top: 1.5rem;
+  }
+}
+
+/* Global PDF & Print Page-Break Rules */
+.pdf-financial-summary,
+.pdf-signature-block,
+.pdf-table-row,
+.pdf-clause-item,
+.agr-financial-breakdown-card,
+.dual-signature-grid,
+.dual-sig-column,
+.agr-services-table tr,
+.deliverables-table tr {
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
+}
+
+.pdf-signature-container,
+.dual-signature-grid {
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
+  margin-top: 1.5rem;
 }
 
 /* --- KEYFRAME ANIMATIONS --- */

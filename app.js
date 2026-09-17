@@ -10034,7 +10034,7 @@ const mapAgreementToDB = (agr, userId) => {
     proposal_id: agr.proposalId || agr.proposal_id || null,
     template_id: agr.templateId || agr.template_id || null,
     number: agr.number || 'AGR-301',
-    title: agr.title || 'Agreement',
+    title: getCleanAgreementTitle(agr.title, 'Master Services Agreement'),
     status: agr.status || 'Draft',
     content: agr.content || '',
     client_name: agr.clientName || agr.client_name || '',
@@ -10095,7 +10095,7 @@ const mapAgreementFromDB = (row) => {
     proposalId: row.proposal_id || '',
     templateId: row.template_id || '',
     number: row.number || '',
-    title: row.title || '',
+    title: getCleanAgreementTitle(row.title, 'Master Services Agreement'),
     status: row.status || 'Draft',
     content: row.content || '',
     clientName: row.client_name || '',
@@ -11696,6 +11696,33 @@ function formatAgreementContentMarkdown(text) {
   return md;
 }
 
+// Clean agreement title to remove redundant "Agreement for Proposal [ID]" prefixes
+function getCleanAgreementTitle(rawTitle, defaultFallback = 'Master Services Agreement') {
+  if (!rawTitle) return defaultFallback;
+  let str = String(rawTitle).trim();
+  str = str.replace(/^agreement\s+for\s+proposal\s+[\w\-#]+/i, '')
+           .replace(/^agreement\s+for\s+proposal/i, '')
+           .replace(/^agreement\s+for\s+[\w\-#]+/i, '')
+           .trim();
+  str = str.replace(/^[-:–—|•]\s*/, '').trim();
+  return str || defaultFallback;
+}
+
+// Sanitize agreement body to remove redundant proposal reference subtitles and duplicate title headers
+function sanitizeAgreementBody(body, cleanTitle = '') {
+  if (!body) return '';
+  let str = String(body);
+  str = str.replace(/<h[1-6][^>]*>\s*agreement\s+for\s+proposal[^<]*<\/h[1-6]>/gi, '');
+  str = str.replace(/<p[^>]*>\s*agreement\s+for\s+proposal[^<]*<\/p>/gi, '');
+  str = str.replace(/^#{1,6}\s*agreement\s+for\s+proposal.*$/gim, '');
+  if (cleanTitle) {
+    const escaped = cleanTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const leadingHeaderRegex = new RegExp(`^\\s*<h[1-6][^>]*>\\s*${escaped}\\s*<\\/h[1-6]>`, 'i');
+    str = str.replace(leadingHeaderRegex, '').trim();
+  }
+  return str.trim();
+}
+
 // 1. Process Dynamic Variables in Agreement Content
 function processAgreementVariables(content, data = {}) {
   if (!content) return '';
@@ -11729,7 +11756,7 @@ function processAgreementVariables(content, data = {}) {
               const lineDisc = discType === 'percentage' ? price * (discVal / 100) : Math.min(discVal, price);
               const lineTotal = Number(s.total ?? Math.max(0, price - lineDisc));
               return `
-              <tr>
+              <tr class="pdf-table-row" style="page-break-inside: avoid !important; break-inside: avoid !important;">
                 <td><strong>${escapeHtml(s.name || '')}</strong></td>
                 <td>${escapeHtml(s.description || '')}</td>
                 ${hasAnyLineDiscount ? `
@@ -11797,6 +11824,13 @@ function renderAgreements() {
       state.agreementTemplates.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
   }
 
+  // Ensure default subtab is active and visible (history by default)
+  if (activeAgreementSubTab !== 'templates' && activeAgreementSubTab !== 'editor') {
+    switchAgreementSubTab('history');
+  } else {
+    switchAgreementSubTab(activeAgreementSubTab);
+  }
+
   renderAgreementsHistory();
   renderAgreementTemplatesGrid();
 }
@@ -11830,7 +11864,7 @@ function renderAgreementFinancialBreakdownHtml({
   const curr = (currency || state.settings?.defaultCurrency || 'AED').toUpperCase() + ' ';
 
   return `
-<div class="space-y-2 border-t border-gray-200 pt-4 mt-4 w-full sm:w-72 ml-auto text-sm agr-financial-breakdown-card" style="border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 16px; width: 100%; max-width: 320px; margin-left: auto; font-size: 13px; line-height: 1.5; color: #475569; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+<div class="space-y-2 border-t border-gray-200 pt-4 mt-4 w-full sm:w-72 ml-auto text-sm agr-financial-breakdown-card pdf-financial-summary" style="page-break-inside: avoid !important; break-inside: avoid !important; border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 16px; width: 100%; max-width: 320px; margin-left: auto; font-size: 13px; line-height: 1.5; color: #475569; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
   <div class="flex justify-between text-gray-600" style="display: flex; justify-content: space-between; align-items: center; color: #4b5563; margin-bottom: 6px;">
     <span>Subtotal:</span>
     <span class="font-mono tabular-nums font-medium text-slate-800" style="font-family: monospace; font-variant-numeric: tabular-nums; font-weight: 600; color: #1e293b;">${curr}${formatNumber(subtotal)}</span>
@@ -12660,6 +12694,116 @@ function handleProviderSignatureUpload(event) {
   reader.readAsDataURL(file);
 }
 
+/**
+ * Completely resets Agreement Editor form state, clears lingering caches,
+ * and sets clean default values for creating a fresh agreement.
+ */
+function resetAgreementForm() {
+  const form = document.getElementById('form-agreement-editor');
+  if (form) {
+    try {
+      form.reset();
+    } catch (e) {}
+  }
+
+  // Purge any temporary draft storage keys
+  try {
+    localStorage.removeItem('active_agreement_draft');
+    localStorage.removeItem('nexus_agr_preview_draft');
+    localStorage.removeItem('agreement_draft');
+  } catch (e) {
+    console.warn("Could not clear draft storage keys:", e);
+  }
+
+  // Reset header title & hidden identifiers
+  setElText('agr-editor-header-title', 'Create New Agreement');
+  setElVal('agr-editor-id', '');
+  setElVal('agr-editor-proposal-id', '');
+
+  // Agreement numbering & clean default title
+  const prefix = state.settings?.agreementPrefix || 'AGR-';
+  const nextNum = state.settings?.nextAgreementNumber || 301;
+  setElVal('agr-number', `${prefix}${nextNum}`);
+  setElVal('agr-title', 'Master Marketing & Service Agreement');
+
+  // Client and Template selections
+  const clientSelect = document.getElementById('agr-client-select');
+  if (clientSelect) {
+    clientSelect.value = (state.clients && state.clients[0]) ? state.clients[0].id : '';
+  }
+  const templateSelect = document.getElementById('agr-template-select');
+  if (templateSelect) {
+    templateSelect.value = 'tpl-msa';
+  }
+  setElVal('agr-currency', state.settings?.defaultCurrency || 'AED');
+
+  // Dates
+  const today = new Date();
+  const future = new Date();
+  future.setMonth(future.getMonth() + 6);
+  setElVal('agr-start-date', today.toISOString().split('T')[0]);
+  setElVal('agr-end-date', future.toISOString().split('T')[0]);
+
+  // Financial fields & discounts
+  setElVal('agreement-subtotal', '5000.00');
+  setElVal('agr-subtotal-amount', '5000.00');
+  setElVal('agreement-discount-type', 'fixed');
+  setElVal('agreement-discount-value', '0');
+  setElVal('agreement-discount-total', '0.00');
+  setElVal('agr-total-amount', 5000);
+  setElVal('agr-advance-amount', 2500);
+  setElVal('agr-balance-amount', 2500);
+
+  // Default Template Body
+  const defaultTpl = (state.agreementTemplates && state.agreementTemplates.find(t => t.id === 'tpl-msa')) || (state.agreementTemplates && state.agreementTemplates[0]);
+  setElVal('agr-content', defaultTpl ? defaultTpl.content : '');
+
+  // Default Services list
+  renderEditorServicesRows([
+    { name: 'Core Agency Services', description: 'Strategy, design, content creation and reporting', price: 5000, discount_type: 'fixed', discount_value: 0, total: 5000 }
+  ]);
+
+  // Hide proposal banner
+  const banner = document.getElementById('agr-editor-proposal-banner');
+  if (banner) banner.style.display = 'none';
+  setElText('agr-editor-proposal-number', '');
+
+  // Provider Authorization Defaults from Default Staff Profile
+  const defaultStaff = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
+  const pName = state.settings?.companyName || 'Novarae Nexus';
+  const pSigner = defaultStaff ? defaultStaff.name : (state.settings?.ownerName || 'Authorized Signatory');
+  const pDesig = defaultStaff ? (defaultStaff.designation || 'Authorized Signatory') : 'Authorized Signatory';
+
+  setElVal('agr-provider-name', pName);
+  setElVal('agr-provider-signed-name', pSigner);
+  setElVal('agr-provider-designation', pDesig);
+  setElVal('agr-provider-signature-data', '');
+  setElText('agr-stamp-preview-name', pSigner);
+  populateStaffSignatureDropdown(defaultStaff ? defaultStaff.id : null);
+
+  if (defaultStaff) {
+    applyStaffSignatureProfileToAgreement(defaultStaff.id);
+  } else {
+    setProviderSigMode('stamp');
+    const previewBox = document.getElementById('agr-provider-upload-preview-box');
+    if (previewBox) previewBox.style.display = 'none';
+  }
+
+  // Reset status badge
+  const statusBadge = document.getElementById('agr-editor-status-badge');
+  if (statusBadge) {
+    statusBadge.textContent = 'Draft';
+    statusBadge.className = 'badge badge-status-draft';
+  }
+
+  // Reset form tab to general & reset zoom level
+  switchAgreementFormTab('general');
+  resetAgreementPreviewZoom();
+
+  // Trigger live document preview re-render
+  renderAgreementLivePreview();
+}
+
 // 5. Open Visual Agreement Editor
 function openAgreementEditor(agreementOrId) {
   if (currentView !== 'agreements') {
@@ -12674,7 +12818,7 @@ function openAgreementEditor(agreementOrId) {
   let agr = null;
   if (typeof agreementOrId === 'string') {
     agr = state.agreements.find(a => a.id === agreementOrId);
-  } else if (typeof agreementOrId === 'object') {
+  } else if (typeof agreementOrId === 'object' && agreementOrId !== null) {
     agr = agreementOrId;
   }
 
@@ -12689,10 +12833,10 @@ function openAgreementEditor(agreementOrId) {
     document.getElementById('agr-editor-id').value = agr.id || '';
     document.getElementById('agr-editor-proposal-id').value = agr.proposalId || '';
     document.getElementById('agr-number').value = agr.number || '';
-    document.getElementById('agr-title').value = agr.title || '';
+    document.getElementById('agr-title').value = getCleanAgreementTitle(agr.title, 'Master Services Agreement');
     document.getElementById('agr-client-select').value = agr.clientId || '';
     document.getElementById('agr-template-select').value = agr.templateId || '';
-    document.getElementById('agr-currency').value = agr.currency || state.settings.defaultCurrency || 'AED';
+    document.getElementById('agr-currency').value = agr.currency || state.settings?.defaultCurrency || 'AED';
     document.getElementById('agr-start-date').value = agr.startDate || new Date().toISOString().split('T')[0];
     document.getElementById('agr-end-date').value = agr.endDate || '';
     document.getElementById('agr-total-amount').value = agr.totalAmount || 0;
@@ -12754,82 +12898,25 @@ function openAgreementEditor(agreementOrId) {
     } else {
       setElStyle(banner, 'display', 'none');
     }
-  } else {
-    // New Agreement Defaults
-    document.getElementById('agr-editor-header-title').textContent = 'Create New Agreement';
-    document.getElementById('agr-editor-id').value = '';
-    document.getElementById('agr-editor-proposal-id').value = '';
-    
-    const prefix = state.settings.agreementPrefix || 'AGR-';
-    const nextNum = state.settings.nextAgreementNumber || 301;
-    document.getElementById('agr-number').value = `${prefix}${nextNum}`;
-    document.getElementById('agr-title').value = 'Master Marketing & Service Agreement';
-    document.getElementById('agr-client-select').value = state.clients[0]?.id || '';
-    document.getElementById('agr-template-select').value = 'tpl-msa';
-    document.getElementById('agr-currency').value = state.settings.defaultCurrency || 'AED';
-    
-    const today = new Date();
-    const future = new Date();
-    future.setMonth(future.getMonth() + 6);
-    document.getElementById('agr-start-date').value = today.toISOString().split('T')[0];
-    document.getElementById('agr-end-date').value = future.toISOString().split('T')[0];
-    
-    setElVal('agreement-subtotal', '5000.00');
-    setElVal('agr-subtotal-amount', '5000.00');
-    setElVal('agreement-discount-type', 'fixed');
-    setElVal('agreement-discount-value', '0');
-    setElVal('agreement-discount-total', '0.00');
-    document.getElementById('agr-total-amount').value = 5000;
-    document.getElementById('agr-advance-amount').value = 2500;
-    document.getElementById('agr-balance-amount').value = 2500;
 
-    // Provider Authorization Defaults from Default Staff Profile
-    const defaultStaff = (state.staffSignatures && state.staffSignatures.find(s => s.isDefault)) || (state.staffSignatures && state.staffSignatures[0]) || null;
-    const pName = state.settings.companyName || 'Novarae Nexus';
-    const pSigner = defaultStaff ? defaultStaff.name : (state.settings?.ownerName || 'Authorized Signatory');
-    const pDesig = defaultStaff ? (defaultStaff.designation || 'Authorized Signatory') : 'Authorized Signatory';
-
-    setElVal('agr-provider-name', pName);
-    setElVal('agr-provider-signed-name', pSigner);
-    setElVal('agr-provider-designation', pDesig);
-    setElVal('agr-provider-signature-data', '');
-    setElText('agr-stamp-preview-name', pSigner);
-    populateStaffSignatureDropdown(defaultStaff ? defaultStaff.id : null);
-
-    if (defaultStaff) {
-      applyStaffSignatureProfileToAgreement(defaultStaff.id);
-    } else {
-      setProviderSigMode('stamp');
-      const previewBox = document.getElementById('agr-provider-upload-preview-box');
-      if (previewBox) previewBox.style.display = 'none';
+    // Set status badge in sticky header
+    const statusBadge = document.getElementById('agr-editor-status-badge');
+    if (statusBadge) {
+      const status = agr.status || 'Draft';
+      statusBadge.textContent = status;
+      statusBadge.className = `badge badge-status-${status.toLowerCase()}`;
     }
 
-    // Load default template body
-    const defaultTpl = state.agreementTemplates.find(t => t.id === 'tpl-msa') || state.agreementTemplates[0];
-    document.getElementById('agr-content').value = defaultTpl ? defaultTpl.content : '';
+    // Reset form tab to general & reset zoom level to 100%
+    switchAgreementFormTab('general');
+    resetAgreementPreviewZoom();
 
-    // Sample service rows
-    renderEditorServicesRows([
-      { name: 'Core Agency Services', description: 'Strategy, design, content creation and reporting', price: 5000 }
-    ]);
-
-    setElStyle('agr-editor-proposal-banner', 'display', 'none');
+    // Trigger live document preview re-render
+    renderAgreementLivePreview();
+  } else {
+    // Fresh slate for new agreement creation
+    resetAgreementForm();
   }
-
-  // Set status badge in sticky header
-  const statusBadge = document.getElementById('agr-editor-status-badge');
-  if (statusBadge) {
-    const status = agr ? (agr.status || 'Draft') : 'Draft';
-    statusBadge.textContent = status;
-    statusBadge.className = `badge badge-status-${status.toLowerCase()}`;
-  }
-
-  // Reset form tab to general & reset zoom level to 100%
-  switchAgreementFormTab('general');
-  resetAgreementPreviewZoom();
-
-  // Trigger live document preview re-render
-  renderAgreementLivePreview();
 }
 
 // 6. Service Rows Editor Helper
@@ -13041,9 +13128,10 @@ function renderAgreementLivePreview() {
   const balEl = document.getElementById('agr-balance-amount');
   if (balEl) balEl.value = balAmt.toFixed(2);
 
+  const cleanTitle = getCleanAgreementTitle(document.getElementById('agr-title')?.value, 'Master Services Agreement');
   const agrData = {
     number: document.getElementById('agr-number')?.value || 'AGR-301',
-    title: document.getElementById('agr-title')?.value || 'Service Agreement',
+    title: cleanTitle,
     clientName: clientObj.name || (clientId ? 'Selected Client' : 'Client Name'),
     companyName: clientObj.company || state.settings.companyName || 'Novarae Nexus',
     startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().split('T')[0],
@@ -13067,7 +13155,8 @@ function renderAgreementLivePreview() {
   };
 
   const rawContent = document.getElementById('agr-content')?.value || '';
-  const processedBody = processAgreementVariables(rawContent, agrData);
+  let processedBody = processAgreementVariables(rawContent, agrData);
+  processedBody = sanitizeAgreementBody(processedBody, cleanTitle);
 
   const curr = agrData.currency;
 
@@ -13181,8 +13270,10 @@ function renderAgreementLivePreview() {
       </div>
     </div>
 
-    <div style="font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 16px; border-bottom: 1px solid #f3f4f6; padding-bottom: 8px;">
-      ${escapeHtml(agrData.title)}
+    <div style="margin-bottom: 16px; border-bottom: 1px solid #f3f4f6; padding-bottom: 8px;">
+      <h1 class="text-xl font-bold tracking-tight text-slate-900 uppercase" style="font-size: 20px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: -0.025em; margin: 0;">
+        ${escapeHtml(cleanTitle)}
+      </h1>
     </div>
 
     <div class="agr-doc-body">
@@ -13200,9 +13291,9 @@ function renderAgreementLivePreview() {
       remaining_balance: balAmt
     })}
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid pdf-signature-container" style="page-break-inside: avoid !important; break-inside: avoid !important; margin-top: 1.5rem;">
       <!-- Provider Authorization Column -->
-      <div class="space-y-2 dual-sig-column">
+      <div class="space-y-2 dual-sig-column pdf-signature-block" style="page-break-inside: avoid !important; break-inside: avoid !important;">
         <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label">
           Service Provider Authorization
         </span>
@@ -13220,7 +13311,7 @@ function renderAgreementLivePreview() {
       </div>
 
       <!-- Client Signature Column -->
-      <div class="space-y-2 dual-sig-column">
+      <div class="space-y-2 dual-sig-column pdf-signature-block" style="page-break-inside: avoid !important; break-inside: avoid !important;">
         <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label">
           Client Electronic Signature
         </span>
@@ -13295,7 +13386,7 @@ function saveAgreement(statusOverride = null) {
     proposalId: document.getElementById('agr-editor-proposal-id')?.value || '',
     templateId: document.getElementById('agr-template-select')?.value || '',
     number: numberInput.value,
-    title: titleInput.value,
+    title: getCleanAgreementTitle(titleInput.value, 'Master Services Agreement'),
     status: statusOverride || existingAgr.status || 'Draft',
     content: document.getElementById('agr-content')?.value || '',
     clientName: clientObj.name || '',
@@ -13360,7 +13451,19 @@ function saveAgreement(statusOverride = null) {
     console.warn("Could not cache agreement locally:", e);
   }
 
+  // Purge any temporary editor draft keys
+  try {
+    localStorage.removeItem('active_agreement_draft');
+    localStorage.removeItem('nexus_agr_preview_draft');
+    localStorage.removeItem('agreement_draft');
+  } catch (e) {}
+
   showToast(`Agreement ${agr.number} successfully saved!`, "success");
+
+  // Reset editor state so old data doesn't linger or re-open
+  resetAgreementForm();
+
+  // Navigate view back to History tab and re-render
   switchAgreementSubTab('history');
   renderAgreementsHistory();
 }
@@ -13374,6 +13477,9 @@ function deleteAgreement(id) {
     state.agreements = state.agreements.filter(a => a.id !== id);
     logActivity('agreement', `Deleted agreement ${agr.number}`);
     saveState();
+    if (document.getElementById('agr-editor-id')?.value === id) {
+      resetAgreementForm();
+    }
     renderAgreementsHistory();
     showToast(`Agreement ${agr.number} deleted.`);
   }
@@ -13549,7 +13655,8 @@ function createAgreementFromProposal(proposalId) {
   document.getElementById('agr-editor-id').value = '';
   document.getElementById('agr-editor-proposal-id').value = prop.id;
   document.getElementById('agr-number').value = newNum;
-  document.getElementById('agr-title').value = `Agreement for Proposal ${prop.number}`;
+  const propCandidateTitle = (prop.title || prop.subject || prop.package || (prop.items && prop.items[0]?.name) || '').trim();
+  document.getElementById('agr-title').value = getCleanAgreementTitle(propCandidateTitle, 'Master Services Agreement');
   document.getElementById('agr-client-select').value = prop.clientId || '';
   document.getElementById('agr-currency').value = prop.currency || state.settings.defaultCurrency || 'AED';
 
@@ -13801,7 +13908,7 @@ function populatePublicSigningPortal(agr, isPreview = false) {
 
   // Document Title
   const docTitleEl = document.getElementById('pub-doc-title');
-  if (docTitleEl) docTitleEl.textContent = agr.title || 'Agreement & Statement of Work';
+  if (docTitleEl) docTitleEl.textContent = getCleanAgreementTitle(agr.title, 'Master Services Agreement');
 
   // Metadata summary card
   const metaNum = document.getElementById('pub-meta-number');
@@ -14303,8 +14410,9 @@ function populateClientSigningView(agr) {
   const agencyNameEl = document.getElementById('cs-agency-name');
   if (agencyNameEl) agencyNameEl.textContent = state.settings?.companyName || 'Novarae Nexus';
 
+  const cleanTitle = getCleanAgreementTitle(agr.title, 'Master Services Agreement');
   const docTitleEl = document.getElementById('cs-doc-title');
-  if (docTitleEl) docTitleEl.textContent = agr.title || 'Agreement';
+  if (docTitleEl) docTitleEl.textContent = cleanTitle;
 
   const docNumberEl = document.getElementById('cs-doc-number');
   if (docNumberEl) docNumberEl.textContent = agr.number || 'AGR';
@@ -14331,7 +14439,8 @@ function populateClientSigningView(agr) {
   // Render Full Paper Document in Signing Review Area
   const docContainer = document.getElementById('cs-document-body');
   if (docContainer) {
-    const processedBody = processAgreementVariables(agr.content || '', agr);
+    let processedBody = processAgreementVariables(agr.content || '', agr);
+    processedBody = sanitizeAgreementBody(processedBody, cleanTitle);
     const curr = agr.currency || state.settings?.defaultCurrency || 'AED';
 
     const sigData = agr.client_signature || agr.signatureData || '';
@@ -14357,8 +14466,10 @@ function populateClientSigningView(agr) {
         </div>
       </div>
 
-      <div style="font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 16px;">
-        ${escapeHtml(agr.title || '')}
+      <div style="margin-bottom: 16px; border-bottom: 1px solid #f3f4f6; padding-bottom: 8px;">
+        <h1 class="text-xl font-bold tracking-tight text-slate-900 uppercase" style="font-size: 20px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: -0.025em; margin: 0;">
+          ${escapeHtml(cleanTitle)}
+        </h1>
       </div>
 
       <div class="agr-doc-body">
@@ -14564,7 +14675,9 @@ function generateAgreementHTML(agreement) {
     bodyContent += `\n\n<h4>SCOPE OF SERVICES & DELIVERABLES</h4>\n{SERVICES}`;
   }
 
-  const processedBody = processAgreementVariables(bodyContent, agr);
+  const cleanTitle = getCleanAgreementTitle(agr.title, 'Master Services Agreement');
+  let processedBody = processAgreementVariables(bodyContent, agr);
+  processedBody = sanitizeAgreementBody(processedBody, cleanTitle);
   const curr = agr.currency || state.settings?.defaultCurrency || 'AED';
 
   const clientSig = agr.client_signature_data || agr.client_signature || agr.signatureData || agr.clientSignature || '';
@@ -14673,8 +14786,10 @@ function generateAgreementHTML(agreement) {
         </div>
       </div>
 
-      <div style="font-size: 18px; font-weight: 700; color: #0f172a; margin-bottom: 18px; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
-        ${escapeHtml(agr.title || 'Agreement')}
+      <div style="margin-bottom: 18px; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
+        <h1 class="text-xl font-bold tracking-tight text-slate-900 uppercase" style="font-size: 20px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: -0.025em; margin: 0;">
+          ${escapeHtml(cleanTitle)}
+        </h1>
       </div>
 
       <div style="color: #334155; font-size: 13px; line-height: 1.7; margin-bottom: 28px; word-break: break-word; overflow-wrap: break-word;">
@@ -14692,9 +14807,9 @@ function generateAgreementHTML(agreement) {
         remaining_balance: agr.balanceAmount ?? agr.remaining_balance ?? 0
       })}
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid agr-signatures-box flex flex-col sm:flex-row" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; padding-top: 24px; margin-top: 36px; border-top: 2px dashed #e2e8f0;">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid agr-signatures-box flex flex-col sm:flex-row pdf-signature-container" style="page-break-inside: avoid !important; break-inside: avoid !important; margin-top: 1.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; padding-top: 24px; border-top: 2px dashed #e2e8f0;">
         <!-- Provider Authorization Column -->
-        <div class="space-y-2 dual-sig-column" style="display: flex; flex-direction: column; gap: 8px;">
+        <div class="space-y-2 dual-sig-column pdf-signature-block" style="page-break-inside: avoid !important; break-inside: avoid !important; display: flex; flex-direction: column; gap: 8px;">
           <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label" style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
             Service Provider Authorization
           </span>
@@ -14712,7 +14827,7 @@ function generateAgreementHTML(agreement) {
         </div>
 
         <!-- Client Signature Column -->
-        <div class="space-y-2 dual-sig-column" style="display: flex; flex-direction: column; gap: 8px;">
+        <div class="space-y-2 dual-sig-column pdf-signature-block" style="page-break-inside: avoid !important; break-inside: avoid !important; display: flex; flex-direction: column; gap: 8px;">
           <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label" style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
             Client Electronic Signature
           </span>
@@ -14730,6 +14845,61 @@ function generateAgreementHTML(agreement) {
       </div>
     </div>
   `;
+}
+
+/**
+ * Smart PDF Page-Break Layout Calculator
+ * Ensures critical blocks (financial summary, signatures, deliverables) never slice horizontally across A4 page seams
+ */
+function prepareDocumentForPdfPaging(containerEl, targetWidth = 794) {
+  if (!containerEl) return;
+  cleanupDocumentPdfPaging(containerEl);
+
+  const actualWidth = containerEl.offsetWidth || targetWidth;
+  const pageHeightPx = actualWidth * (297 / 210);
+
+  const avoidSelectors = [
+    '.pdf-financial-summary',
+    '.agr-financial-breakdown-card',
+    '.pdf-signature-container',
+    '.dual-signature-grid',
+    '.pdf-signature-block',
+    '.agr-services-table-wrapper',
+    '.deliverables-table-wrapper',
+    '.paper-section-title'
+  ];
+
+  const avoidEls = Array.from(containerEl.querySelectorAll(avoidSelectors.join(', ')));
+  const containerRect = containerEl.getBoundingClientRect();
+  const containerTop = containerRect.top + window.scrollY;
+
+  for (const el of avoidEls) {
+    const rect = el.getBoundingClientRect();
+    const top = (rect.top + window.scrollY) - containerTop;
+    const bottom = (rect.bottom + window.scrollY) - containerTop;
+    const height = bottom - top;
+
+    const pageNum = Math.floor(top / pageHeightPx) + 1;
+    const pageBoundary = pageNum * pageHeightPx;
+
+    // If element crosses the page seam or is dangerously close to bottom (< 45px remaining)
+    if ((top < pageBoundary && bottom > pageBoundary) || (pageBoundary - top < 45 && height > 45)) {
+      const pushDistance = Math.ceil(pageBoundary - top) + 16;
+      const spacer = document.createElement('div');
+      spacer.className = 'pdf-page-spacer';
+      spacer.style.height = `${pushDistance}px`;
+      spacer.style.width = '100%';
+      spacer.style.margin = '0';
+      spacer.style.padding = '0';
+      spacer.style.pointerEvents = 'none';
+      el.parentNode.insertBefore(spacer, el);
+    }
+  }
+}
+
+function cleanupDocumentPdfPaging(containerEl) {
+  if (!containerEl) return;
+  containerEl.querySelectorAll('.pdf-page-spacer').forEach(s => s.remove());
 }
 
 /**
@@ -14760,7 +14930,7 @@ async function downloadAgreementById(agreementOrId, returnBlob = false) {
       agr = {
         id: editorId || 'agr_current',
         number: document.getElementById('agr-number')?.value || 'AGR-301',
-        title: document.getElementById('agr-title')?.value || 'Service Agreement',
+        title: getCleanAgreementTitle(document.getElementById('agr-title')?.value, 'Master Services Agreement'),
         type: document.getElementById('agr-type')?.value || 'Service Agreement',
         clientId: client ? client.id : '',
         clientName: client ? client.name : 'Client Representative',
@@ -14776,7 +14946,7 @@ async function downloadAgreementById(agreementOrId, returnBlob = false) {
         content: document.getElementById('agr-content')?.value || '',
         services: typeof getAgreementServicesFromTable === 'function' ? getAgreementServicesFromTable() : [],
         templateId: document.getElementById('agr-template-select')?.value || '',
-        signingToken: 'draft-preview',
+        signingToken: editorId || 'draft-preview',
         signerName: client ? client.name : 'Client Representative'
       };
     }
@@ -14836,6 +15006,9 @@ async function downloadAgreementById(agreementOrId, returnBlob = false) {
   // Animation frame tick for DOM layout calculation
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 150)));
 
+  // Apply smart pagination spacers to ensure cards and signatures never split across page seams
+  prepareDocumentForPdfPaging(offscreenContainer, 794);
+
   try {
     const html2canvasFn = window.html2canvas;
     const jsPDFClass = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
@@ -14848,7 +15021,11 @@ async function downloadAgreementById(agreementOrId, returnBlob = false) {
           filename: filename,
           image: { type: 'jpeg', quality: 0.98 },
           html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 794 },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: {
+            mode: ['avoid-all', 'css', 'legacy'],
+            avoid: ['.pdf-financial-summary', '.pdf-signature-container', '.pdf-signature-block', '.pdf-table-row', '.agr-financial-breakdown-card', '.dual-signature-grid']
+          }
         };
         const pdfBlob = await window.html2pdf().set(opt).from(offscreenContainer).output('blob');
         if (returnBlob) return pdfBlob;
@@ -15023,6 +15200,10 @@ function switchAgreementSubTab(tabName) {
     if (historyPanel) historyPanel.style.display = 'none';
     if (editorPanel) editorPanel.style.display = 'block';
     if (templatesPanel) templatesPanel.style.display = 'none';
+    const curEditorId = document.getElementById('agr-editor-id')?.value;
+    if (!curEditorId) {
+      resetAgreementForm();
+    }
   } else if (tabName === 'templates') {
     if (subNavBar) subNavBar.style.display = 'block';
     if (historyPanel) historyPanel.style.display = 'none';
@@ -15299,7 +15480,7 @@ function previewAgreementSigning() {
   const tempAgr = {
     id: id || 'agr_draft_preview',
     number: document.getElementById('agr-number')?.value || 'AGR-PREVIEW',
-    title: document.getElementById('agr-title')?.value || 'Service Agreement',
+    title: getCleanAgreementTitle(document.getElementById('agr-title')?.value, 'Master Services Agreement'),
     type: document.getElementById('agr-type')?.value || 'Service Agreement',
     clientId: client ? client.id : '',
     clientName: client ? client.name : (document.getElementById('agr-client-name')?.value || 'Client Representative'),
@@ -15464,6 +15645,7 @@ function recalcAgreementFinancialsFromInputs() {
 
 // Expose all agreement functions globally on window for inline handlers & integrations
 window.openAgreementEditor = openAgreementEditor;
+window.resetAgreementForm = resetAgreementForm;
 window.switchAgreementSubTab = switchAgreementSubTab;
 window.openEditTemplateModal = openEditTemplateModal;
 window.openAgreementEditorWithTemplate = openAgreementEditorWithTemplate;

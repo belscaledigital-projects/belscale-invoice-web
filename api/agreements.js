@@ -76,6 +76,13 @@ module.exports = async (req, res) => {
       agr.company_name = agr.company_name || agr.clients.company || '';
       agr.client_email = agr.client_email || agr.clients.email || '';
     }
+    let cleanTitle = String(agr.title || '').trim();
+    cleanTitle = cleanTitle.replace(/^agreement\s+for\s+proposal\s+[\w\-#]+/i, '')
+                           .replace(/^agreement\s+for\s+proposal/i, '')
+                           .replace(/^agreement\s+for\s+[\w\-#]+/i, '')
+                           .trim();
+    cleanTitle = cleanTitle.replace(/^[-:–—|•]\s*/, '').trim();
+    agr.title = cleanTitle || 'Master Services Agreement';
     return agr;
   }
 

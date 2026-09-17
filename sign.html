@@ -1593,19 +1593,60 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    /* ==========================================================================
+       PDF & PRINT PAGE-BREAK RULES
+       ========================================================================== */
+    .pdf-financial-summary,
+    .pdf-signature-block,
+    .pdf-table-row,
+    .pdf-clause-item,
+    .agr-financial-breakdown-card,
+    .dual-sig-column,
+    .deliverables-table tr,
+    .paper-section-title {
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+    }
+
+    .pdf-signature-container,
+    .dual-signature-grid {
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+      margin-top: 1.5rem;
+    }
+
     /* Print styles */
     @media print {
-      body {
+      body, .portal-shell {
         background: #ffffff !important;
         color: #000000 !important;
+        padding: 0 !important;
       }
-      .portal-header, .signature-card, .signed-confirmation-card, .btn-header-action {
+      .portal-header, .signature-card, .signed-confirmation-card, .btn-header-action, .portal-modal-overlay, .portal-toast {
         display: none !important;
       }
       .document-paper-container {
         box-shadow: none !important;
         padding: 0 !important;
         margin: 0 !important;
+      }
+      .pdf-financial-summary,
+      .pdf-signature-block,
+      .pdf-table-row,
+      .pdf-clause-item,
+      .agr-financial-breakdown-card,
+      .dual-signature-grid,
+      .dual-sig-column,
+      .deliverables-table tr,
+      .paper-section-title {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      .pdf-signature-container,
+      .dual-signature-grid {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        margin-top: 1.5rem;
       }
     }
   </style>
@@ -1889,6 +1930,33 @@
       return `${sign}${curr} ${formatted}`;
     }
 
+    // Helper: Clean agreement title to strip redundant proposal references
+    function getCleanAgreementTitle(rawTitle, defaultFallback = 'Master Services Agreement') {
+      if (!rawTitle) return defaultFallback;
+      let str = String(rawTitle).trim();
+      str = str.replace(/^agreement\s+for\s+proposal\s+[\w\-#]+/i, '')
+               .replace(/^agreement\s+for\s+proposal/i, '')
+               .replace(/^agreement\s+for\s+[\w\-#]+/i, '')
+               .trim();
+      str = str.replace(/^[-:–—|•]\s*/, '').trim();
+      return str || defaultFallback;
+    }
+
+    // Helper: Sanitize document body/content from proposal subtitles or duplicate headers
+    function sanitizeAgreementBody(body, cleanTitle = '') {
+      if (!body) return '';
+      let str = String(body);
+      str = str.replace(/<h[1-6][^>]*>\s*agreement\s+for\s+proposal[^<]*<\/h[1-6]>/gi, '');
+      str = str.replace(/<p[^>]*>\s*agreement\s+for\s+proposal[^<]*<\/p>/gi, '');
+      str = str.replace(/^#{1,6}\s*agreement\s+for\s+proposal.*$/gim, '');
+      if (cleanTitle) {
+        const escaped = cleanTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const leadingHeaderRegex = new RegExp(`^\\s*<h[1-6][^>]*>\\s*${escaped}\\s*<\\/h[1-6]>`, 'i');
+        str = str.replace(leadingHeaderRegex, '').trim();
+      }
+      return str.trim();
+    }
+
     // Helper: Financial Summary Breakdown Card Generator
     function renderAgreementFinancialBreakdownHtml({
       currency = 'AED',
@@ -1904,7 +1972,7 @@
       const curr = (currency || 'AED').toUpperCase() + ' ';
 
       return `
-<div class="space-y-2 border-t border-gray-200 pt-4 mt-4 w-full sm:w-72 ml-auto text-sm agr-financial-breakdown-card" style="border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 16px; width: 100%; max-width: 320px; margin-left: auto; font-size: 13px; line-height: 1.5; color: #475569; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+<div class="space-y-2 border-t border-gray-200 pt-4 mt-4 w-full sm:w-72 ml-auto text-sm agr-financial-breakdown-card pdf-financial-summary" style="page-break-inside: avoid !important; break-inside: avoid !important; border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 16px; width: 100%; max-width: 320px; margin-left: auto; font-size: 13px; line-height: 1.5; color: #475569; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
   <div class="flex justify-between text-gray-600" style="display: flex; justify-content: space-between; align-items: center; color: #4b5563; margin-bottom: 6px;">
     <span>Subtotal:</span>
     <span class="font-mono tabular-nums font-medium text-slate-800" style="font-family: monospace; font-variant-numeric: tabular-nums; font-weight: 600; color: #1e293b;">${curr}${formatNumber(subtotal)}</span>
@@ -2264,7 +2332,7 @@
       return {
         id: row.id,
         number: row.number || row.agreement_number || 'AGR',
-        title: row.title || 'Agreement & Statement of Work',
+        title: getCleanAgreementTitle(row.title, 'Master Services Agreement'),
         status: isSigned ? 'Signed' : (row.status || 'Draft'),
         content: row.content || '',
         clientName,
@@ -2375,6 +2443,7 @@
     function renderDocumentPaper(agr, isSigned) {
       const paper = document.getElementById('agreement-paper-canvas');
       const curr = agr.currency || 'AED';
+      const cleanTitle = getCleanAgreementTitle(agr.title, 'Master Services Agreement');
 
       // Build Deliverables Table
       let servicesTableHtml = '';
@@ -2399,7 +2468,7 @@
                   const lineDisc = discType === 'percentage' ? price * (discVal / 100) : Math.min(discVal, price);
                   const lineTotal = Number(s.total ?? Math.max(0, price - lineDisc));
                   return `
-                  <tr>
+                  <tr class="pdf-table-row" style="page-break-inside: avoid !important; break-inside: avoid !important;">
                     <td><strong>${escapeHtml(s.name || '')}</strong></td>
                     <td style="color: #475569;">${escapeHtml(s.description || '')}</td>
                     ${hasAnyLineDiscount ? `
@@ -2452,6 +2521,8 @@
         .replace(/{ADVANCE_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.advanceAmount, curr)}</span>`)
         .replace(/{BALANCE_AMOUNT}/g, `<span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap;">${formatCurrency(agr.balanceAmount, curr)}</span>`)
         .replace(/{SERVICES}/g, servicesTableHtml);
+
+      formattedContent = sanitizeAgreementBody(formattedContent, cleanTitle);
 
       // Provider Authorization representation
       const providerName = agr.providerName || agr.provider_name || 'Novarae Nexus';
@@ -2551,6 +2622,13 @@
           </div>
         </div>
 
+        <!-- Primary Document Title -->
+        <div class="paper-title-wrapper" style="margin: 24px 0 18px 0; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0;">
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 uppercase" style="font-size: 20px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: -0.025em; margin: 0;">
+            ${escapeHtml(cleanTitle)}
+          </h1>
+        </div>
+
         <!-- Scope & Deliverables -->
         <h3 class="paper-section-title"><i class="fa-solid fa-list-check" style="color: #6366f1;"></i> Scope of Work & Deliverables</h3>
         ${servicesTableHtml || '<p style="color: #64748b; font-size: 13px; font-style: italic; margin-bottom: 20px;">Services outlined under master service terms.</p>'}
@@ -2575,9 +2653,9 @@
         </div>
 
         <!-- Dual Signatures Stamped Box -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; padding-top: 24px; margin-top: 36px; border-top: 2px dashed #e2e8f0;">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-gray-200 mt-10 dual-signature-grid pdf-signature-container" style="page-break-inside: avoid !important; break-inside: avoid !important; margin-top: 1.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; padding-top: 24px; border-top: 2px dashed #e2e8f0;">
           <!-- Provider Authorization Column -->
-          <div class="space-y-2 dual-sig-column" style="display: flex; flex-direction: column; gap: 8px;">
+          <div class="space-y-2 dual-sig-column pdf-signature-block" style="page-break-inside: avoid !important; break-inside: avoid !important; display: flex; flex-direction: column; gap: 8px;">
             <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label" style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
               Service Provider Authorization
             </span>
@@ -2595,7 +2673,7 @@
           </div>
 
           <!-- Client Signature Column -->
-          <div class="space-y-2 dual-sig-column ${isSigned ? 'signed' : ''}" style="display: flex; flex-direction: column; gap: 8px;">
+          <div class="space-y-2 dual-sig-column pdf-signature-block ${isSigned ? 'signed' : ''}" style="page-break-inside: avoid !important; break-inside: avoid !important; display: flex; flex-direction: column; gap: 8px;">
             <span class="text-xs font-semibold tracking-wider text-gray-500 uppercase block dual-sig-label" style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">
               Client Electronic Signature
             </span>
@@ -3303,6 +3381,56 @@
     window.confirmDeclineAgreement = confirmDeclineAgreement;
     window.submitSignature = submitSignature;
 
+    // Helper: Smart PDF page break layout calculator
+    function prepareDocumentForPdfPaging(containerEl, targetWidth = 794) {
+      if (!containerEl) return;
+      cleanupDocumentPdfPaging(containerEl);
+
+      const actualWidth = containerEl.offsetWidth || targetWidth;
+      const pageHeightPx = actualWidth * (297 / 210);
+
+      const avoidSelectors = [
+        '.pdf-financial-summary',
+        '.agr-financial-breakdown-card',
+        '.pdf-signature-container',
+        '.dual-signature-grid',
+        '.pdf-signature-block',
+        '.deliverables-table-wrapper',
+        '.paper-section-title'
+      ];
+
+      const avoidEls = Array.from(containerEl.querySelectorAll(avoidSelectors.join(', ')));
+      const containerTop = containerEl.getBoundingClientRect().top + window.scrollY;
+
+      for (const el of avoidEls) {
+        const rect = el.getBoundingClientRect();
+        const top = (rect.top + window.scrollY) - containerTop;
+        const bottom = (rect.bottom + window.scrollY) - containerTop;
+        const height = bottom - top;
+
+        const pageNum = Math.floor(top / pageHeightPx) + 1;
+        const pageBoundary = pageNum * pageHeightPx;
+
+        // If element crosses page boundary or is cramped near bottom
+        if ((top < pageBoundary && bottom > pageBoundary) || (pageBoundary - top < 45 && height > 45)) {
+          const pushDistance = Math.ceil(pageBoundary - top) + 16;
+          const spacer = document.createElement('div');
+          spacer.className = 'pdf-page-spacer';
+          spacer.style.height = `${pushDistance}px`;
+          spacer.style.width = '100%';
+          spacer.style.margin = '0';
+          spacer.style.padding = '0';
+          spacer.style.pointerEvents = 'none';
+          el.parentNode.insertBefore(spacer, el);
+        }
+      }
+    }
+
+    function cleanupDocumentPdfPaging(containerEl) {
+      if (!containerEl) return;
+      containerEl.querySelectorAll('.pdf-page-spacer').forEach(s => s.remove());
+    }
+
     // 10. Download Signed Official PDF
     async function downloadSignedPdf() {
       if (!activeAgreement) return;
@@ -3320,11 +3448,17 @@
           return;
         }
 
+        // Apply smart pagination spacers to ensure cards and signatures never split across page seams
+        prepareDocumentForPdfPaging(paperEl, paperEl.offsetWidth || 794);
+
         const canvas = await html2canvasFn(paperEl, {
           scale: 2,
           useCORS: true,
           backgroundColor: '#ffffff'
         });
+
+        // Clean up spacers from DOM immediately after capture
+        cleanupDocumentPdfPaging(paperEl);
 
         const imgData = canvas.toDataURL('image/png');
         const pdf = new jsPDFClass('p', 'mm', 'a4');
@@ -3348,6 +3482,7 @@
         pdf.save(filename);
         showToast("PDF downloaded successfully!", "success");
       } catch (err) {
+        cleanupDocumentPdfPaging(paperEl);
         console.error("PDF generation failed:", err);
         window.print();
       }
