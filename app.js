@@ -1532,7 +1532,12 @@ function refreshCurrentPane() {
       renderProposals();
       break;
     case 'agreements':
-      renderAgreements();
+      if (activeAgreementSubTab === 'editor') {
+        renderAgreementsHistory();
+        renderAgreementTemplatesGrid();
+      } else {
+        renderAgreements();
+      }
       break;
     case 'client-signing':
       renderClientSigningView();
@@ -10594,6 +10599,10 @@ function isUserInteracting() {
   if (document.querySelector('.modal-overlay.active')) {
     return true;
   }
+  const editorPanel = document.getElementById('agreements-editor-panel');
+  if (currentView === 'agreements' && (activeAgreementSubTab === 'editor' || (editorPanel && editorPanel.style.display !== 'none'))) {
+    return true;
+  }
   return false;
 }
 
@@ -11928,18 +11937,28 @@ function renderAgreements() {
   if (!Array.isArray(state.agreements)) state.agreements = [];
   if (!Array.isArray(state.agreementTemplates)) state.agreementTemplates = [...SEED_AGREEMENT_TEMPLATES];
 
-  // Populate client dropdown in editor form
+  // Populate client dropdown in editor form (safely preserving current selection)
   const clientSelect = document.getElementById('agr-client-select');
   if (clientSelect) {
-    clientSelect.innerHTML = '<option value="">-- Choose Existing Client --</option>' +
-      state.clients.map(c => `<option value="${c.id}">${escapeHtml(c.name)}${c.company ? ' (' + escapeHtml(c.company) + ')' : ''}</option>`).join('');
+    const prevClient = clientSelect.value;
+    const clientOptionsHtml = '<option value="">-- Choose Existing Client --</option>' +
+      (state.clients || []).map(c => `<option value="${c.id}">${escapeHtml(c.name)}${c.company ? ' (' + escapeHtml(c.company) + ')' : ''}</option>`).join('');
+    if (clientSelect.innerHTML !== clientOptionsHtml) {
+      clientSelect.innerHTML = clientOptionsHtml;
+      if (prevClient) clientSelect.value = prevClient;
+    }
   }
 
-  // Populate template dropdown in editor form
+  // Populate template dropdown in editor form (safely preserving current selection)
   const templateSelect = document.getElementById('agr-template-select');
   if (templateSelect) {
-    templateSelect.innerHTML = '<option value="">-- Blank Custom Agreement --</option>' +
-      state.agreementTemplates.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+    const prevTpl = templateSelect.value;
+    const tplOptionsHtml = '<option value="">-- Blank Custom Agreement --</option>' +
+      (state.agreementTemplates || []).map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+    if (templateSelect.innerHTML !== tplOptionsHtml) {
+      templateSelect.innerHTML = tplOptionsHtml;
+      if (prevTpl) templateSelect.value = prevTpl;
+    }
   }
 
   // Ensure default subtab is active and visible (history by default)
@@ -12847,7 +12866,7 @@ function resetAgreementForm() {
   // Client and Template selections
   const clientSelect = document.getElementById('agr-client-select');
   if (clientSelect) {
-    clientSelect.value = (state.clients && state.clients[0]) ? state.clients[0].id : '';
+    clientSelect.value = ''; // Always keep placeholder until user explicitly chooses
   }
   const templateSelect = document.getElementById('agr-template-select');
   if (templateSelect) {
@@ -13247,13 +13266,14 @@ function renderAgreementLivePreview() {
   if (balEl) balEl.value = balAmt.toFixed(2);
 
   const cleanTitle = getCleanAgreementTitle(document.getElementById('agr-title')?.value, 'Master Services Agreement');
+  const fallbackNumber = `${state.settings?.agreementPrefix || 'AGR-'}${state.settings?.nextAgreementNumber || 301}`;
   const agrData = {
-    number: document.getElementById('agr-number')?.value || 'AGR-301',
+    number: document.getElementById('agr-number')?.value || fallbackNumber,
     title: cleanTitle,
     providerName: document.getElementById('agr-provider-name')?.value || state.settings?.companyName || 'Novarae Nexus',
-    clientName: clientObj.name || (clientId ? 'Selected Client' : 'Client Name'),
-    clientCompany: clientObj.company || 'Client Company',
-    companyName: clientObj.company || state.settings?.companyName || 'Novarae Nexus',
+    clientName: clientObj.name || (clientId ? 'Selected Client' : '[ Client Name ]'),
+    clientCompany: clientObj.company || (clientId ? '' : '[ Client Company ]'),
+    companyName: clientObj.company || (clientId ? '' : '[ Client Company ]'),
     startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().split('T')[0],
     endDate: document.getElementById('agr-end-date')?.value || '--',
     currency: document.getElementById('agr-currency')?.value || state.settings.defaultCurrency || 'AED',
@@ -13386,7 +13406,7 @@ function renderAgreementLivePreview() {
       <div class="agr-party-col">
         <h4>CLIENT RECIPIENT</h4>
         <div class="party-name">${escapeHtml(agrData.clientName)}</div>
-        <div class="party-sub">${escapeHtml(agrData.clientCompany || agrData.companyName)} (${escapeHtml(clientObj.email || 'client@company.com')})</div>
+        <div class="party-sub">${escapeHtml(agrData.clientCompany || '')}${clientObj.email ? ' (' + escapeHtml(clientObj.email) + ')' : ''}</div>
       </div>
     </div>
 
@@ -15417,8 +15437,10 @@ function switchAgreementSubTab(tabName) {
     if (historyPanel) historyPanel.style.display = 'none';
     if (editorPanel) editorPanel.style.display = 'block';
     if (templatesPanel) templatesPanel.style.display = 'none';
-    const curEditorId = document.getElementById('agr-editor-id')?.value;
-    if (!curEditorId) {
+    // Only initialize fresh form if editor is completely uninitialized (both number and id empty)
+    const numInput = document.getElementById('agr-number');
+    const idInput = document.getElementById('agr-editor-id');
+    if (numInput && !numInput.value && idInput && !idInput.value) {
       resetAgreementForm();
     }
   } else if (tabName === 'templates') {
