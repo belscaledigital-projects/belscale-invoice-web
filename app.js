@@ -3107,86 +3107,119 @@ async function openProposalWebsiteModal(proposalId) {
   const btnGenPort = document.getElementById('btn-generate-portal-web');
   const formPropPort = document.getElementById('form-proposal-portal');
 
-  // Check state first
-  let hasWeb = Boolean(p.isWebCreated || (p.websiteUrl && p.websiteUrl.trim() !== ''));
-  let hasPortal = Boolean(p.isPortalCreated || (p.clientPortalUrl && p.clientPortalUrl.trim() !== ''));
+  // Initial Clean Uncreated State for both cards (prevents defaulting to LIVE PORTAL)
+  if (propBadge) {
+    propBadge.className = 'badge';
+    propBadge.textContent = 'NOT CREATED';
+    propBadge.style.background = 'rgba(255, 255, 255, 0.08)';
+    propBadge.style.color = '#8E8E93';
+    propBadge.style.border = '1px solid rgba(255, 255, 255, 0.12)';
+  }
+  if (propGenMode) propGenMode.style.display = 'block';
+  if (propViewMode) propViewMode.style.display = 'none';
+  if (formPropWeb) formPropWeb.style.display = 'none';
+  if (btnGenProp) {
+    btnGenProp.disabled = false;
+    btnGenProp.innerHTML = '<i class="fa-solid fa-plus"></i> Create Web Proposal';
+  }
+  if (propInput) {
+    propInput.value = '';
+    propInput.placeholder = defaultPropUrl;
+  }
 
-  // Persistence check against Supabase
+  if (portBadge) {
+    portBadge.className = 'badge';
+    portBadge.textContent = 'NOT CREATED';
+    portBadge.style.background = 'rgba(255, 255, 255, 0.08)';
+    portBadge.style.color = '#8E8E93';
+    portBadge.style.border = '1px solid rgba(255, 255, 255, 0.12)';
+  }
+  if (portGenMode) portGenMode.style.display = 'block';
+  if (portViewMode) portViewMode.style.display = 'none';
+  if (formPropPort) formPropPort.style.display = 'none';
+  if (btnGenPort) {
+    btnGenPort.disabled = false;
+    btnGenPort.innerHTML = '<i class="fa-solid fa-plus"></i> Create Client Portal';
+  }
+  if (portInput) {
+    portInput.value = '';
+    portInput.placeholder = defaultPortUrl;
+  }
+
+  // Open modal immediately so user sees responsive UI
+  openModal('modal-proposal-website');
+
+  // 1. Web Proposal check against proposals table in Supabase
+  let hasWeb = Boolean(p.isWebCreated && p.websiteUrl && p.websiteUrl.trim() !== '');
   try {
-    const res = await supabaseFetch(`/rest/v1/proposals?id=eq.${encodeURIComponent(proposalId)}&select=proposal_website_url,client_portal_url,slug,is_web_created,is_portal_created`);
+    const res = await supabaseFetch(`/rest/v1/proposals?id=eq.${encodeURIComponent(proposalId)}&select=proposal_website_url,slug`);
     if (res && res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
         const row = data[0];
         if (row.slug) p.slug = row.slug;
-
-        // Web proposal status in DB
-        if (row.is_web_created === true || (row.proposal_website_url && row.proposal_website_url.trim() !== '')) {
+        if (row.proposal_website_url && row.proposal_website_url.trim() !== '') {
           hasWeb = true;
-          p.websiteUrl = row.proposal_website_url || p.websiteUrl || defaultPropUrl;
+          p.websiteUrl = row.proposal_website_url;
           p.isWebCreated = true;
-        } else if (row.is_web_created === false && (!row.proposal_website_url || row.proposal_website_url.trim() === '')) {
+        } else {
           hasWeb = false;
           p.websiteUrl = '';
           p.isWebCreated = false;
         }
-
-        // Client portal status in DB
-        if (row.is_portal_created === true || (row.client_portal_url && row.client_portal_url.trim() !== '')) {
-          hasPortal = true;
-          p.clientPortalUrl = row.client_portal_url || p.clientPortalUrl || defaultPortUrl;
-          p.isPortalCreated = true;
-        } else if (row.is_portal_created === false && (!row.client_portal_url || row.client_portal_url.trim() === '')) {
-          hasPortal = false;
-          p.clientPortalUrl = '';
-          p.isPortalCreated = false;
-        }
-
-        saveState();
       }
     }
   } catch(err) {
     console.warn('Database proposal check notice:', err);
   }
 
-  // Check client_portals table in Database if portal not yet confirmed
-  if (!hasPortal) {
-    try {
-      const portRes = await supabaseFetch(`/rest/v1/client_portals?or=(client_id.eq.${encodeURIComponent(p.clientId || '')},slug.eq.${encodeURIComponent(cleanSlug)})&select=id,slug&limit=1`);
-      if (portRes && portRes.ok) {
-        const portData = await portRes.json();
-        if (Array.isArray(portData) && portData.length > 0) {
-          hasPortal = true;
-          p.clientPortalUrl = `${origin}/portal/${portData[0].slug || cleanSlug}`;
-          p.isPortalCreated = true;
-          saveState();
-        }
+  // 2. INDEPENDENT existence check for Client Portal in client_portals table
+  // Do NOT rely on proposals or invoices; query client_portals independently
+  let hasPortal = false;
+  let portalRecord = null;
+  try {
+    let portalQueryParts = [];
+    if (p.clientId) portalQueryParts.push(`client_id.eq.${encodeURIComponent(p.clientId)}`);
+    if (cleanSlug) portalQueryParts.push(`slug.eq.${encodeURIComponent(cleanSlug)}`);
+    if (p.id) portalQueryParts.push(`id.eq.cp-${encodeURIComponent(p.clientId || p.id)}`);
+
+    const portalQuery = portalQueryParts.length > 1 
+      ? `or=(${portalQueryParts.join(',')})` 
+      : portalQueryParts[0];
+
+    const portRes = await supabaseFetch(`/rest/v1/client_portals?${portalQuery}&select=id,slug,client_id,project_title&limit=1`);
+    if (portRes && portRes.ok) {
+      const portRows = await portRes.json();
+      if (Array.isArray(portRows) && portRows.length > 0) {
+        hasPortal = true;
+        portalRecord = portRows[0];
+        p.isPortalCreated = true;
+        p.clientPortalUrl = `${origin}/portal/${portalRecord.slug || cleanSlug}`;
+      } else {
+        hasPortal = false;
+        p.isPortalCreated = false;
+        p.clientPortalUrl = '';
       }
-    } catch(e) {
-      console.warn('Database client_portals check notice:', e);
     }
+  } catch(e) {
+    console.warn('Database client_portals check notice:', e);
   }
 
-  // Check local state clientPortals if portal not yet confirmed
-  if (!hasPortal && state.clientPortals && state.clientPortals.length > 0) {
-    const localPort = state.clientPortals.find(cp => cp.slug === cleanSlug || (p.clientId && cp.clientId === p.clientId));
-    if (localPort) {
-      hasPortal = true;
-      p.clientPortalUrl = `${origin}/portal/${localPort.slug || cleanSlug}`;
-      p.isPortalCreated = true;
-      saveState();
-    }
+  // If DB confirmed no portal, ensure state reflects uncreated
+  if (!hasPortal) {
+    p.isPortalCreated = false;
+    p.clientPortalUrl = '';
   }
 
   // Normalize legacy domains
   if (p.websiteUrl && (p.websiteUrl.includes('novaraenexus.com') || (p.websiteUrl.includes('.vercel.app') && !p.websiteUrl.includes('novaraenexus-invoice-web')))) {
     p.websiteUrl = `${origin}/proposal/${cleanSlug}`;
-    saveState();
   }
   if (p.clientPortalUrl && (p.clientPortalUrl.includes('novaraenexus.com') || (p.clientPortalUrl.includes('.vercel.app') && !p.clientPortalUrl.includes('novaraenexus-invoice-web')))) {
     p.clientPortalUrl = `${origin}/portal/${cleanSlug}`;
-    saveState();
   }
+
+  saveState();
 
   // 1. Render Web Proposal Card state
   if (hasWeb && p.websiteUrl) {
@@ -3221,7 +3254,7 @@ async function openProposalWebsiteModal(proposalId) {
       propInput.placeholder = defaultPropUrl;
     }
     if (propBadge) {
-      propBadge.className = 'badge badge-draft';
+      propBadge.className = 'badge';
       propBadge.textContent = 'NOT CREATED';
       propBadge.style.background = 'rgba(255, 255, 255, 0.08)';
       propBadge.style.color = '#8E8E93';
@@ -3262,7 +3295,7 @@ async function openProposalWebsiteModal(proposalId) {
       portInput.placeholder = defaultPortUrl;
     }
     if (portBadge) {
-      portBadge.className = 'badge badge-draft';
+      portBadge.className = 'badge';
       portBadge.textContent = 'NOT CREATED';
       portBadge.style.background = 'rgba(255, 255, 255, 0.08)';
       portBadge.style.color = '#8E8E93';
@@ -3300,8 +3333,6 @@ async function openProposalWebsiteModal(proposalId) {
       if (form) form.style.display = 'none';
     };
   }
-
-  openModal('modal-proposal-website');
 }
 
 // Generate Proposal Web Action
@@ -3355,7 +3386,6 @@ async function generateProposalWebAction() {
       body: JSON.stringify({
         proposal_website_url: p.websiteUrl,
         slug: p.slug,
-        is_web_created: true,
         hero_headline: p.heroHeadline,
         hero_subheading: p.heroSubheading,
         project_objective: p.projectObjective,
@@ -3427,6 +3457,11 @@ async function generateProposalWebAction() {
     propBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
   }
 
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-plus"></i> Create Web Proposal';
+  }
+
   showToast(`Web Proposal generated for ${clientName}!`);
   logActivity('proposal', `Generated Web Proposal for ${p.number} (${p.websiteUrl})`);
   renderProposals();
@@ -3441,7 +3476,7 @@ async function generateClientPortalWebAction() {
   const btn = document.getElementById('btn-generate-portal-web');
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Setting up portal...';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating Portal...';
   }
 
   const client = state.clients.find(c => c.id === p.clientId);
@@ -3479,8 +3514,7 @@ async function generateClientPortalWebAction() {
     await supabaseFetch(`/rest/v1/proposals?id=eq.${p.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ 
-        client_portal_url: p.clientPortalUrl,
-        is_portal_created: true
+        client_portal_url: p.clientPortalUrl
       })
     });
   } catch (err) {
@@ -3560,6 +3594,11 @@ async function generateClientPortalWebAction() {
     portBadge.style.background = 'rgba(16, 185, 129, 0.15)';
     portBadge.style.color = '#34D399';
     portBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
+  }
+
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-plus"></i> Create Client Portal';
   }
 
   showToast(`Client Portal created for ${clientName}!`);
@@ -3962,14 +4001,10 @@ function handleProposalSubmit(isDraft = false) {
     : (window.NexusTemplates ? window.NexusTemplates.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
 
   proposalData.slug = slug;
-  proposalData.websiteUrl = (existingProp && existingProp.websiteUrl && !existingProp.websiteUrl.includes('novaraenexus.com') && (!existingProp.websiteUrl.includes('.vercel.app') || existingProp.websiteUrl.includes('novaraenexus-invoice-web'))) 
-    ? existingProp.websiteUrl 
-    : null;
-  proposalData.clientPortalUrl = (existingProp && existingProp.clientPortalUrl && !existingProp.clientPortalUrl.includes('novaraenexus.com') && (!existingProp.clientPortalUrl.includes('.vercel.app') || existingProp.clientPortalUrl.includes('novaraenexus-invoice-web'))) 
-    ? existingProp.clientPortalUrl 
-    : null;
   proposalData.isWebCreated = Boolean(existingProp && existingProp.isWebCreated && existingProp.websiteUrl);
+  proposalData.websiteUrl = proposalData.isWebCreated ? existingProp.websiteUrl : null;
   proposalData.isPortalCreated = Boolean(existingProp && existingProp.isPortalCreated && existingProp.clientPortalUrl);
+  proposalData.clientPortalUrl = proposalData.isPortalCreated ? existingProp.clientPortalUrl : null;
   proposalData.serviceType = (clientObj && clientObj.serviceType) || 'Website Development';
   proposalData.heroHeadline = (existingProp && existingProp.heroHeadline) || tmplData.heroHeadline || 'Turn browsers into enquiries.';
   proposalData.heroSubheading = (existingProp && existingProp.heroSubheading) || tmplData.heroSubheading || '';
