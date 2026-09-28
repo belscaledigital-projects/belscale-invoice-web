@@ -4628,3 +4628,64 @@ pre, code {
   flex-wrap: wrap;
 }
 
+/* ==========================================================================
+   AUTOMATED WEB PROPOSAL & CLIENT PORTAL GENERATOR CARDS
+   ========================================================================== */
+.nexus-web-card {
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  transition: all 0.2s ease;
+}
+.nexus-web-card:hover {
+  border-color: rgba(212, 175, 55, 0.35);
+  background: rgba(255, 255, 255, 0.035);
+}
+.nexus-web-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.nexus-web-card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.nexus-web-link-box {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  word-break: break-all;
+}
+.nexus-web-link-url {
+  font-family: monospace;
+  font-size: 13px;
+  color: var(--accent);
+}
+.nexus-btn-gold {
+  background: linear-gradient(135deg, #D4AF37 0%, #B8972E 100%) !important;
+  color: #080808 !important;
+  font-weight: 700 !important;
+  border: none !important;
+  box-shadow: 0 2px 10px rgba(212, 175, 55, 0.25) !important;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+.nexus-btn-gold:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 18px rgba(212, 175, 55, 0.4) !important;
+}
+
+

@@ -9,6 +9,20 @@ try {
   console.warn('Could not load api/agreements.js:', e.message);
 }
 
+let clientPortalsApi;
+try {
+  clientPortalsApi = require('./api/client-portals.js');
+} catch (e) {
+  console.warn('Could not load api/client-portals.js:', e.message);
+}
+
+let webProposalsApi;
+try {
+  webProposalsApi = require('./api/web-proposals.js');
+} catch (e) {
+  console.warn('Could not load api/web-proposals.js:', e.message);
+}
+
 const rootDir = __dirname;
 const PORT = process.env.PORT || 3000;
 
@@ -24,31 +38,40 @@ const mimeTypes = {
   '.ico': 'image/x-icon'
 };
 
+function handleApiRequest(req, res, parsed, handler) {
+  req.query = Object.fromEntries(parsed.searchParams.entries());
+  let body = '';
+  req.on('data', c => { body += c; });
+  req.on('end', async () => {
+    try { req.body = body ? JSON.parse(body) : {}; } catch (e) { req.body = body; }
+    res.status = function(code) { this.statusCode = code; return this; };
+    res.json = function(data) {
+      this.setHeader('Content-Type', 'application/json');
+      this.end(JSON.stringify(data));
+      return this;
+    };
+    try {
+      await handler(req, res);
+    } catch (err) {
+      console.error('API Error:', err);
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   const parsed = new URL(req.url, `http://${req.headers.host || 'localhost:' + PORT}`);
 
-  // 1. API: /api/agreements
+  // 1. APIs
   if (parsed.pathname === '/api/agreements' && agreementsApi) {
-    req.query = Object.fromEntries(parsed.searchParams.entries());
-    let body = '';
-    req.on('data', c => { body += c; });
-    req.on('end', async () => {
-      try { req.body = body ? JSON.parse(body) : {}; } catch (e) { req.body = body; }
-      res.status = function(code) { this.statusCode = code; return this; };
-      res.json = function(data) {
-        this.setHeader('Content-Type', 'application/json');
-        this.end(JSON.stringify(data));
-        return this;
-      };
-      try {
-        await agreementsApi(req, res);
-      } catch (err) {
-        console.error('API Error:', err);
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: err.message }));
-      }
-    });
-    return;
+    return handleApiRequest(req, res, parsed, agreementsApi);
+  }
+  if (parsed.pathname === '/api/client-portals' && clientPortalsApi) {
+    return handleApiRequest(req, res, parsed, clientPortalsApi);
+  }
+  if (parsed.pathname === '/api/web-proposals' && webProposalsApi) {
+    return handleApiRequest(req, res, parsed, webProposalsApi);
   }
 
   // 2. Route rewrites: /sign/:id -> sign.html
@@ -57,6 +80,26 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     fs.createReadStream(filePath).pipe(res);
     return;
+  }
+
+  // 3. Route rewrites: /proposal/:slug -> proposal.html
+  if (parsed.pathname.startsWith('/proposal')) {
+    const filePath = path.join(rootDir, 'proposal.html');
+    if (fs.existsSync(filePath)) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
+  }
+
+  // 4. Route rewrites: /portal/:slug -> portal.html
+  if (parsed.pathname.startsWith('/portal')) {
+    const filePath = path.join(rootDir, 'portal.html');
+    if (fs.existsSync(filePath)) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
   }
 
   // 3. Static files

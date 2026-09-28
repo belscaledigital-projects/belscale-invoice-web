@@ -1,5 +1,9 @@
 {
   "rewrites": [
+    { "source": "/proposal/:slug", "destination": "/proposal.html" },
+    { "source": "/proposal", "destination": "/proposal.html" },
+    { "source": "/portal/:slug", "destination": "/portal.html" },
+    { "source": "/portal", "destination": "/portal.html" },
     { "source": "/sign/:path*", "destination": "/sign.html" },
     { "source": "/sign", "destination": "/sign.html" },
     { "source": "/agreements/sign/:path*", "destination": "/sign.html" }

@@ -3221,13 +3221,22 @@
               <input type="text" class="form-input" id="modal-client-tax" placeholder="e.g. EU123456789">
             </div>
             <div class="form-group">
-              <label class="form-label" for="modal-client-package">Assigned Marketing Package</label>
+              <label class="form-label" for="modal-client-package">Assigned Service / Package</label>
               <select class="form-select" id="modal-client-package" required>
-                <option value="None" selected>No Package Selected</option>
+                <option value="Website Development" selected>Website Development (Turnkey Storefront)</option>
+                <option value="Digital Marketing Package">Digital Marketing Package (Performance Ads & Funnel)</option>
+                <option value="Social Media Growth">Social Media Growth (Content & Reels)</option>
+                <option value="Branding & Creative">Branding & Creative (Luxury Identity & System)</option>
+                <option value="None">No Package Selected</option>
                 <option value="Basic">Basic Package</option>
                 <option value="Growth">Growth Package</option>
                 <option value="Premium">Premium Package</option>
               </select>
+              <div style="margin-top: 6px;">
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--accent); cursor: pointer;">
+                  <input type="checkbox" id="modal-client-auto-web" checked> Auto-generate synced Web Proposal & Client Portal
+                </label>
+              </div>
             </div>
           </div>
           <div class="form-group">
@@ -3381,66 +3390,116 @@
     </div>
   </div>
 
-  <!-- PROPOSAL WEBSITE MODAL -->
+  <!-- PROPOSAL & PORTAL WEB GENERATOR MODAL -->
   <div class="modal-overlay" id="modal-proposal-website">
-    <div class="modal-wrapper">
+    <div class="modal-wrapper" style="max-width: 600px;">
       <div class="modal-header">
-        <h3 class="modal-title">Proposal Website</h3>
+        <h3 class="modal-title"><i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent); margin-right: 8px;"></i> Client Web & Portal Generator</h3>
         <button class="modal-close" onclick="closeModal('modal-proposal-website')">&times;</button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="proposal-website-id">
         
         <!-- Proposal Website Section -->
-        <div style="padding: 16px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 16px; background: rgba(255,255,255,0.02);">
-          <h4 style="margin-top: 0; margin-bottom: 12px; color: var(--text-primary); font-size: 15px;"><i class="fa-solid fa-globe"></i> Proposal Website</h4>
+        <div class="nexus-web-card">
+          <div class="nexus-web-card-header">
+            <div class="nexus-web-card-title">
+              <i class="fa-solid fa-globe" style="color: var(--accent);"></i>
+              <span>Client-Facing Web Proposal</span>
+            </div>
+            <span id="proposal-web-badge" class="badge badge-draft" style="font-size: 11px;">Not Generated</span>
+          </div>
+
+          <!-- Action State: Not Generated or Ready to Generate -->
+          <div id="proposal-web-generate-mode" style="text-align: center; padding: 12px 0;">
+            <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 14px;">Compile this proposal into an interactive, high-converting client web proposal matching the Novarae Nexus design system.</p>
+            <button type="button" class="btn nexus-btn-gold" id="btn-generate-proposal-web" onclick="generateProposalWebAction()" style="padding: 10px 20px; font-size: 13.5px;">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Proposal Web
+            </button>
+          </div>
           
-          <div id="proposal-website-view-mode" style="display: none; text-align: center;">
-            <p id="proposal-website-status" style="margin-bottom: 15px; color: var(--text-secondary); font-size: 13px;">No link added.</p>
-            <div style="display: flex; gap: 10px; justify-content: center;">
-              <button type="button" class="btn btn-primary" id="btn-open-proposal-website" style="display: none; padding: 6px 12px; font-size: 13px;">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> Open
+          <!-- View State: Once Generated -->
+          <div id="proposal-website-view-mode" style="display: none;">
+            <div class="nexus-web-link-box">
+              <i class="fa-solid fa-link" style="color: var(--accent); font-size: 12px;"></i>
+              <span id="proposal-website-status" class="nexus-web-link-url">https://novarae.com/proposal/client</span>
+            </div>
+            <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
+              <button type="button" class="btn btn-secondary" onclick="copyWebProposalLink()" style="padding: 7px 12px; font-size: 13px;">
+                <i class="fa-solid fa-copy"></i> Copy Link
               </button>
-              <button type="button" class="btn btn-secondary" id="btn-edit-proposal-website" style="padding: 6px 12px; font-size: 13px;">
-                <i class="fa-solid fa-pen"></i> Edit
+              <button type="button" class="btn btn-primary" id="btn-open-proposal-website" style="padding: 7px 14px; font-size: 13px;">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Preview
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="generateProposalWebAction()" title="Re-generate and sync" style="padding: 7px 12px; font-size: 13px;">
+                <i class="fa-solid fa-arrows-rotate"></i> Re-Sync
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-edit-proposal-website" style="padding: 7px 12px; font-size: 13px;">
+                <i class="fa-solid fa-pen"></i> Edit URL
               </button>
             </div>
           </div>
           
-          <form id="form-proposal-website" onsubmit="saveProposalLink(event, 'website')" style="display: none;">
-            <div class="form-group" style="margin-bottom: 12px;">
-              <input type="url" class="form-input" id="proposal-website-url" placeholder="https://example.com" required style="padding: 8px 12px; font-size: 13px;">
+          <!-- Manual Custom URL form (hidden by default) -->
+          <form id="form-proposal-website" onsubmit="saveProposalLink(event, 'website')" style="display: none; margin-top: 12px;">
+            <div class="form-group" style="margin-bottom: 10px;">
+              <input type="url" class="form-input" id="proposal-website-url" placeholder="https://example.com/proposal/client" style="padding: 8px 12px; font-size: 13px;">
             </div>
             <div style="display: flex; gap: 8px; justify-content: flex-end;">
               <button type="button" class="btn btn-secondary" id="btn-cancel-proposal-website" style="padding: 6px 12px; font-size: 13px;">Cancel</button>
-              <button type="submit" class="btn btn-primary" style="padding: 6px 12px; font-size: 13px;">Save</button>
+              <button type="submit" class="btn btn-primary" style="padding: 6px 12px; font-size: 13px;">Save URL</button>
             </div>
           </form>
         </div>
 
         <!-- Client Portal Section -->
-        <div style="padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: rgba(255,255,255,0.02);">
-          <h4 style="margin-top: 0; margin-bottom: 12px; color: var(--text-primary); font-size: 15px;"><i class="fa-solid fa-door-open"></i> Client Portal</h4>
+        <div class="nexus-web-card">
+          <div class="nexus-web-card-header">
+            <div class="nexus-web-card-title">
+              <i class="fa-solid fa-door-open" style="color: var(--accent);"></i>
+              <span>Client Project Portal</span>
+            </div>
+            <span id="portal-web-badge" class="badge badge-draft" style="font-size: 11px;">Not Generated</span>
+          </div>
+
+          <!-- Action State: Not Generated or Ready to Generate -->
+          <div id="portal-web-generate-mode" style="text-align: center; padding: 12px 0;">
+            <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 14px;">Build a synced client tracking dashboard with progress metrics, deliverables, milestone payments & admin unlock controls.</p>
+            <button type="button" class="btn nexus-btn-gold" id="btn-generate-portal-web" onclick="generateClientPortalWebAction()" style="padding: 10px 20px; font-size: 13.5px;">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Client Portal Web
+            </button>
+          </div>
           
-          <div id="proposal-portal-view-mode" style="display: none; text-align: center;">
-            <p id="proposal-portal-status" style="margin-bottom: 15px; color: var(--text-secondary); font-size: 13px;">No link added.</p>
-            <div style="display: flex; gap: 10px; justify-content: center;">
-              <button type="button" class="btn btn-primary" id="btn-open-proposal-portal" style="display: none; padding: 6px 12px; font-size: 13px;">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> Open
+          <!-- View State: Once Generated -->
+          <div id="proposal-portal-view-mode" style="display: none;">
+            <div class="nexus-web-link-box">
+              <i class="fa-solid fa-link" style="color: var(--accent); font-size: 12px;"></i>
+              <span id="proposal-portal-status" class="nexus-web-link-url">https://novarae.com/portal/client</span>
+            </div>
+            <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
+              <button type="button" class="btn btn-secondary" onclick="copyClientPortalLink()" style="padding: 7px 12px; font-size: 13px;">
+                <i class="fa-solid fa-copy"></i> Copy Link
               </button>
-              <button type="button" class="btn btn-secondary" id="btn-edit-proposal-portal" style="padding: 6px 12px; font-size: 13px;">
-                <i class="fa-solid fa-pen"></i> Edit
+              <button type="button" class="btn btn-primary" id="btn-open-proposal-portal" style="padding: 7px 14px; font-size: 13px;">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Preview
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="generateClientPortalWebAction()" title="Re-generate and sync" style="padding: 7px 12px; font-size: 13px;">
+                <i class="fa-solid fa-arrows-rotate"></i> Re-Sync
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-edit-proposal-portal" style="padding: 7px 12px; font-size: 13px;">
+                <i class="fa-solid fa-pen"></i> Edit URL
               </button>
             </div>
           </div>
           
-          <form id="form-proposal-portal" onsubmit="saveProposalLink(event, 'portal')" style="display: none;">
-            <div class="form-group" style="margin-bottom: 12px;">
-              <input type="url" class="form-input" id="proposal-portal-url" placeholder="https://portal.example.com" required style="padding: 8px 12px; font-size: 13px;">
+          <!-- Manual Custom URL form (hidden by default) -->
+          <form id="form-proposal-portal" onsubmit="saveProposalLink(event, 'portal')" style="display: none; margin-top: 12px;">
+            <div class="form-group" style="margin-bottom: 10px;">
+              <input type="url" class="form-input" id="proposal-portal-url" placeholder="https://example.com/portal/client" style="padding: 8px 12px; font-size: 13px;">
             </div>
             <div style="display: flex; gap: 8px; justify-content: flex-end;">
               <button type="button" class="btn btn-secondary" id="btn-cancel-proposal-portal" style="padding: 6px 12px; font-size: 13px;">Cancel</button>
-              <button type="submit" class="btn btn-primary" style="padding: 6px 12px; font-size: 13px;">Save</button>
+              <button type="submit" class="btn btn-primary" style="padding: 6px 12px; font-size: 13px;">Save URL</button>
             </div>
           </form>
         </div>
@@ -4542,8 +4601,9 @@
   <!-- DEDICATED AGREEMENT PRINTABLE / PDF GENERATION CONTAINER -->
   <div id="agreement-printable-area" class="agreement-printable-container" style="position: fixed; left: 0; top: 0; width: 794px; min-height: 1123px; background: #ffffff !important; color: #111827 !important; z-index: -9999; opacity: 1; pointer-events: none; overflow: visible; display: none;"></div>
 
-  <!-- Main JavaScript File -->
+  <!-- Main JavaScript Files -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="/service_templates.js"></script>
   <script src="/app.js?v=1.9.6"></script>
 </body>
 </html>

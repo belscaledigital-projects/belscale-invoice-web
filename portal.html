@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Novarae Nexus — Client Portal</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Templates Library -->
+  <script src="/service_templates.js"></script>
+
+  <style>
+    :root {
+      --bg-deep: #080808;
+      --bg-card: #0f0f10;
+      --bg-card-hover: #141416;
+      --border-subtle: #1f1f1f;
+      --border-focus: #2d2d30;
+      --text-white: #FFFFFF;
+      --text-muted: #8E8E93;
+      --text-sub: #A1A1AA;
+      --gold-primary: #D4AF37;
+      --gold-secondary: #E5A93C;
+      --gold-dark: #997A1E;
+      --gold-glow: rgba(212, 175, 55, 0.15);
+      --gold-border: rgba(212, 175, 55, 0.35);
+      --status-pending: #EAB308;
+      --status-inprogress: #3B82F6;
+      --status-completed: #10B981;
+      --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-deep);
+      color: var(--text-white);
+      font-family: var(--font-body);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Ambient background grid */
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 50px 50px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .portal-container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 20px 80px 20px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header Nav */
+    header.brand-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      background: rgba(15, 15, 16, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9999px;
+      margin-bottom: 36px;
+      position: sticky;
+      top: 20px;
+      z-index: 100;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-white);
+      font-family: var(--font-heading);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+    }
+
+    .brand-glyph {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, var(--gold-secondary) 0%, var(--gold-dark) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #000;
+      font-weight: 900;
+      font-size: 14px;
+      box-shadow: 0 0 16px var(--gold-glow);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .admin-unlock-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      font-size: 14px;
+    }
+
+    .admin-unlock-btn:hover {
+      color: var(--gold-primary);
+      border-color: var(--gold-border);
+      background: rgba(212, 175, 55, 0.08);
+    }
+
+    .admin-unlock-btn.unlocked {
+      background: rgba(212, 175, 55, 0.15);
+      border-color: var(--gold-primary);
+      color: var(--gold-secondary);
+    }
+
+    /* Portal Hero Header */
+    .portal-hero {
+      background: radial-gradient(circle at 10% 20%, rgba(212, 175, 55, 0.08) 0%, rgba(15, 15, 16, 0.95) 70%);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 36px 32px;
+      margin-bottom: 28px;
+      position: relative;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    .portal-header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .portal-title {
+      font-family: var(--font-heading);
+      font-size: clamp(26px, 3.5vw, 36px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .status-badge.not-started {
+      background: rgba(234, 179, 8, 0.12);
+      border: 1px solid rgba(234, 179, 8, 0.35);
+      color: #FACC15;
+    }
+
+    .status-badge.in-progress {
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      color: #60A5FA;
+    }
+
+    .status-badge.completed {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #34D399;
+    }
+
+    .portal-subtitle {
+      font-size: 15px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    /* Metric Counters Strip */
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 800px) {
+      .metric-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 480px) {
+      .metric-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .metric-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px 20px;
+    }
+
+    .metric-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+
+    .metric-value {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .metric-progress-bar {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 2px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .metric-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold-secondary), var(--gold-primary));
+      width: 0%;
+      transition: width 0.6s ease;
+    }
+
+    /* Section Container */
+    .portal-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 24px;
+    }
+
+    .portal-section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 14px;
+    }
+
+    .section-headline {
+      font-family: var(--font-heading);
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-headline i {
+      color: var(--gold-primary);
+      font-size: 16px;
+    }
+
+    /* Deliverables List */
+    .deliverables-table {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .deliv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      background: rgba(255, 255, 255, 0.015);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      gap: 16px;
+      transition: background 0.2s;
+    }
+
+    .deliv-row:hover {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .deliv-info {
+      flex: 1;
+    }
+
+    .deliv-title {
+      font-family: var(--font-heading);
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text-white);
+      margin-bottom: 2px;
+    }
+
+    .deliv-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .deliv-status-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .deliv-status-pill.pending {
+      background: rgba(234, 179, 8, 0.12);
+      color: #FACC15;
+      border: 1px solid rgba(234, 179, 8, 0.25);
+    }
+
+    .deliv-status-pill.in_progress {
+      background: rgba(59, 130, 246, 0.12);
+      color: #60A5FA;
+      border: 1px solid rgba(59, 130, 246, 0.25);
+    }
+
+    .deliv-status-pill.completed {
+      background: rgba(16, 185, 129, 0.12);
+      color: #34D399;
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+
+    /* Timeline Roadmap */
+    .roadmap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+    }
+
+    .roadmap-step {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      position: relative;
+    }
+
+    .roadmap-step:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: 26px;
+      left: 11px;
+      bottom: -16px;
+      width: 2px;
+      background: var(--border-subtle);
+    }
+
+    .roadmap-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #080808;
+      border: 2px solid var(--gold-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--gold-secondary);
+      font-size: 10px;
+      z-index: 1;
+    }
+
+    .roadmap-content {
+      flex: 1;
+      padding-top: 1px;
+    }
+
+    .roadmap-days {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 2px;
+    }
+
+    .roadmap-title {
+      font-family: var(--font-heading);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-white);
+      margin-bottom: 4px;
+    }
+
+    .roadmap-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Payments Schedule */
+    .payments-table {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .payment-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      background: rgba(255, 255, 255, 0.015);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+    }
+
+    .payment-desc {
+      font-size: 14px;
+      color: var(--text-white);
+      font-weight: 500;
+    }
+
+    .payment-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .payment-amount {
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text-white);
+    }
+
+    .pay-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .pay-badge.due {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #F87171;
+    }
+
+    .pay-badge.paid {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #34D399;
+    }
+
+    /* Files & Links */
+    .files-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .file-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px;
+      background: rgba(255, 255, 255, 0.015);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      text-decoration: none;
+      color: var(--text-white);
+      transition: all 0.2s ease;
+    }
+
+    .file-card:hover {
+      border-color: var(--gold-border);
+      background: rgba(212, 175, 55, 0.04);
+      transform: translateY(-2px);
+    }
+
+    .file-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: var(--gold-primary);
+      flex-shrink: 0;
+    }
+
+    .file-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .file-type {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Change Request CTA Banner */
+    .request-banner {
+      background: radial-gradient(circle at 10% 50%, rgba(212, 175, 55, 0.12) 0%, rgba(15, 15, 16, 0.95) 70%);
+      border: 1px solid var(--gold-border);
+      border-radius: 16px;
+      padding: 28px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-top: 10px;
+    }
+
+    .request-text h3 {
+      font-family: var(--font-heading);
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .request-text p {
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .btn-send-request {
+      background: linear-gradient(135deg, var(--gold-secondary) 0%, var(--gold-dark) 100%);
+      color: #080808;
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 13.5px;
+      padding: 12px 24px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      transition: all 0.25s ease;
+      box-shadow: 0 4px 15px rgba(212, 175, 55, 0.25);
+    }
+
+    .btn-send-request:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(212, 175, 55, 0.4);
+    }
+
+    /* Modals & Drawers */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .admin-auth-card {
+      background: var(--bg-card);
+      border: 1px solid var(--gold-border);
+      border-radius: 16px;
+      padding: 32px;
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
+    }
+
+    .admin-auth-card h3 {
+      font-family: var(--font-heading);
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+
+    .admin-auth-card p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    .auth-input {
+      width: 100%;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+      margin-bottom: 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .auth-input:focus {
+      border-color: var(--gold-primary);
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: #CBD5E1;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: var(--font-heading);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-primary-gold {
+      background: linear-gradient(135deg, var(--gold-secondary), var(--gold-dark));
+      color: #000;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13px;
+      font-family: var(--font-heading);
+    }
+
+    /* Admin Edit Drawer / Modal */
+    .admin-edit-modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border-focus);
+      border-radius: 16px;
+      width: 90%;
+      max-width: 680px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.8);
+    }
+
+    .admin-edit-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .admin-edit-header h3 {
+      font-family: var(--font-heading);
+      font-size: 18px;
+      color: var(--text-white);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .admin-edit-body {
+      padding: 24px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .admin-edit-footer {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    .edit-form-group {
+      margin-bottom: 20px;
+    }
+
+    .edit-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .edit-select, .edit-input {
+      width: 100%;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .edit-select:focus, .edit-input:focus {
+      border-color: var(--gold-primary);
+    }
+
+    .edit-items-box {
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px;
+      background: rgba(0,0,0,0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .edit-deliv-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 6px;
+    }
+
+    .edit-deliv-item span {
+      flex: 1;
+      font-size: 13px;
+    }
+
+    .edit-deliv-select {
+      background: #111;
+      color: #fff;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .edit-pay-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    /* Toast */
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #111;
+      border: 1px solid var(--gold-primary);
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      z-index: 9999;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s ease;
+    }
+
+    .toast-msg.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="portal-container">
+    
+    <!-- Top Navigation -->
+    <header class="brand-nav">
+      <a href="/" class="brand-logo">
+        <div class="brand-glyph">N</div>
+        <span>NOVARAE NEXUS</span>
+      </a>
+      <div class="nav-actions">
+        <button class="admin-unlock-btn" id="btn-admin-gate" title="Admin Portal Settings" onclick="openAdminGate()">
+          <i class="fa-solid fa-lock" id="admin-gate-icon"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Portal Hero Header & Metrics -->
+    <div class="portal-hero">
+      <div class="portal-header-top">
+        <h1 class="portal-title" id="portal-title">VCODE — Website Development</h1>
+        <div class="status-badge not-started" id="portal-status-badge">
+          <i class="fa-solid fa-circle" style="font-size: 8px;"></i>
+          <span id="portal-status-text">NOT STARTED</span>
+        </div>
+      </div>
+      <p class="portal-subtitle" id="portal-subtitle">Premium eyewear showcase website · Awaiting kickoff</p>
+
+      <!-- Metric Counters -->
+      <div class="metric-grid">
+        <div class="metric-card">
+          <div class="metric-label">Overall Completion</div>
+          <div class="metric-value" id="metric-completion">0%</div>
+          <div class="metric-progress-bar">
+            <div class="metric-progress-fill" id="metric-completion-bar" style="width: 0%;"></div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Deliverables Done</div>
+          <div class="metric-value" id="metric-deliverables">0 / 6</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Day Progress</div>
+          <div class="metric-value" id="metric-day-progress" style="font-size: 17px; padding-top: 3px;">Day 0 of 21 Days</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Paid to Date</div>
+          <div class="metric-value" id="metric-paid-pct">0%</div>
+          <div class="metric-progress-bar">
+            <div class="metric-progress-fill" id="metric-paid-bar" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. Deliverables Checklist -->
+    <section class="portal-section">
+      <div class="portal-section-header">
+        <h2 class="section-headline">
+          <i class="fa-solid fa-list-check"></i> Deliverables Checklist
+        </h2>
+        <span style="font-size: 12.5px; color: var(--text-muted);" id="deliv-summary-tag">0 of 6 items completed</span>
+      </div>
+      <div class="deliverables-table" id="portal-deliverables-list">
+        <!-- Dynamically rendered -->
+      </div>
+    </section>
+
+    <!-- 2. Project Timeline & Milestones -->
+    <section class="portal-section">
+      <div class="portal-section-header">
+        <h2 class="section-headline">
+          <i class="fa-solid fa-timeline"></i> Project Timeline & Milestones
+        </h2>
+        <span style="font-size: 12px; color: var(--gold-secondary);" id="portal-stage-badge">Current: Sprint Onboarding</span>
+      </div>
+      <div class="roadmap-list" id="portal-roadmap-list">
+        <!-- Dynamically rendered -->
+      </div>
+    </section>
+
+    <!-- 3. Payments Schedule -->
+    <section class="portal-section">
+      <div class="portal-section-header">
+        <h2 class="section-headline">
+          <i class="fa-solid fa-credit-card"></i> Payment & Milestone Schedule
+        </h2>
+      </div>
+      <div class="payments-table" id="portal-payments-list">
+        <!-- Dynamically rendered -->
+      </div>
+    </section>
+
+    <!-- 4. Files & Shared Links -->
+    <section class="portal-section">
+      <div class="portal-section-header">
+        <h2 class="section-headline">
+          <i class="fa-solid fa-folder-open"></i> Project Assets & Documents
+        </h2>
+      </div>
+      <div class="files-grid" id="portal-files-grid">
+        <!-- Dynamically rendered -->
+      </div>
+    </section>
+
+    <!-- 5. "Need something added or changed?" CTA Banner -->
+    <div class="request-banner">
+      <div class="request-text">
+        <h3>Need something added or changed?</h3>
+        <p>Our dedicated team is on standby to adjust deliverables, answer questions, or schedule a strategy review.</p>
+      </div>
+      <button class="btn-send-request" onclick="sendProjectRequest()">
+        <span>Send a Request</span>
+        <i class="fa-solid fa-arrow-right"></i>
+      </button>
+    </div>
+
+  </div>
+
+  <!-- ADMIN AUTH MODAL -->
+  <div class="modal-backdrop" id="modal-admin-auth">
+    <div class="admin-auth-card">
+      <div style="font-size: 32px; color: var(--gold-primary); margin-bottom: 12px;">
+        <i class="fa-solid fa-shield-halved"></i>
+      </div>
+      <h3>Admin Access</h3>
+      <p>Enter the administrator password to unlock portal management controls.</p>
+      <input type="password" class="auth-input" id="admin-pass-input" placeholder="Enter password (nexus2026)" onkeydown="if(event.key==='Enter')verifyAdminPassword()">
+      <div class="modal-buttons">
+        <button class="btn-secondary" onclick="closeAdminGate()">Cancel</button>
+        <button class="btn-primary-gold" onclick="verifyAdminPassword()">Unlock Portal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN EDIT DRAWER / MODAL -->
+  <div class="modal-backdrop" id="modal-admin-edit">
+    <div class="admin-edit-modal">
+      <div class="admin-edit-header">
+        <h3><i class="fa-solid fa-sliders" style="color: var(--gold-primary);"></i> Edit Portal (Admin Only)</h3>
+        <button style="background: none; border: none; color: #fff; font-size: 18px; cursor: pointer;" onclick="closeModal('modal-admin-edit')">&times;</button>
+      </div>
+      <div class="admin-edit-body">
+        
+        <div class="edit-form-group">
+          <label class="edit-label">Overall Project Status</label>
+          <select class="edit-select" id="edit-overall-status">
+            <option value="Not Started">Not Started</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+          </select>
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Current Stage / Milestone Focus</label>
+          <input type="text" class="edit-input" id="edit-current-stage" placeholder="e.g. Design Review & Approval">
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Day Progress Text</label>
+          <input type="text" class="edit-input" id="edit-day-progress" placeholder="e.g. Day 4 of 21 Business Days">
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Deliverable Status Updates</label>
+          <div class="edit-items-box" id="edit-deliverables-box">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Milestone Payments (Mark Paid / Due)</label>
+          <div class="edit-items-box" id="edit-payments-box">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Shared Assets & Links</label>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <input type="url" class="edit-input" id="edit-drive-url" placeholder="Google Drive Link (https://drive.google.com/...)">
+            <input type="url" class="edit-input" id="edit-pdf-url" placeholder="Agreement / PDF Link (https://...)">
+          </div>
+        </div>
+
+      </div>
+      <div class="admin-edit-footer">
+        <button class="btn-secondary" onclick="closeModal('modal-admin-edit')">Cancel</button>
+        <button class="btn-primary-gold" onclick="saveAdminChanges()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast-msg" id="portal-toast">Saved changes successfully!</div>
+
+  <script>
+    let currentPortal = null;
+    let isAdminUnlocked = false;
+
+    function getSlugFromUrl() {
+      const pathname = window.location.pathname;
+      const parts = pathname.split('/').filter(Boolean);
+      if (parts.length >= 2 && parts[0] === 'portal') {
+        return parts[1];
+      }
+      const urlParams = new URLSearchParams(window.location.search);
+      return urlParams.get('slug') || urlParams.get('id') || 'vcode';
+    }
+
+    async function loadPortal() {
+      const slug = getSlugFromUrl();
+
+      // 1. Try local state first (sync with dashboard)
+      try {
+        const localSaved = localStorage.getItem('nexus_billing_state');
+        if (localSaved) {
+          const state = JSON.parse(localSaved);
+          if (state.clientPortals && state.clientPortals.length > 0) {
+            const found = state.clientPortals.find(cp => cp.slug && cp.slug.toLowerCase() === slug.toLowerCase());
+            if (found) {
+              currentPortal = found;
+              renderPortal();
+              return;
+            }
+          }
+          // Check if there is a client with this slug
+          if (state.clients) {
+            const client = state.clients.find(c => {
+              const s = (c.company || c.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+              return s === slug.toLowerCase().replace(/[^a-z0-9]/g, '');
+            });
+            if (client && window.NexusTemplates) {
+              currentPortal = window.NexusTemplates.generatePortalData(client, client.serviceType || 'Website Development');
+              renderPortal();
+              return;
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Local state read error:', e);
+      }
+
+      // 2. Try fetching from serverless API
+      try {
+        const res = await fetch(`/api/client-portals?slug=${encodeURIComponent(slug)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.portal) {
+            currentPortal = data.portal;
+            renderPortal();
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('API fetch failed, fallback to template:', err);
+      }
+
+      // 3. Fallback: Seed directly from templates for slug (e.g. 'vcode' -> VCODE)
+      const clientName = slug.toUpperCase();
+      if (window.NexusTemplates) {
+        currentPortal = window.NexusTemplates.generatePortalData({ name: clientName, company: clientName }, 'Website Development');
+      } else {
+        currentPortal = {
+          clientName: clientName,
+          projectTitle: `${clientName} — Website Development`,
+          subtitle: 'Premium eyewear showcase website · Awaiting kickoff',
+          overallStatus: 'Not Started',
+          currentStage: 'Sprint Onboarding & Asset Collection',
+          dayProgress: 'Day 0 of 21 Business Days',
+          deliverablesList: [],
+          timelineSteps: [],
+          payments: [],
+          filesAndLinks: []
+        };
+      }
+      renderPortal();
+    }
+
+    function renderPortal() {
+      if (!currentPortal) return;
+      const p = currentPortal;
+
+      document.title = `Novarae Nexus — Portal: ${p.projectTitle || p.clientName}`;
+
+      // Title & Subtitle
+      document.getElementById('portal-title').textContent = p.projectTitle || `${p.clientName} — Website Development`;
+      document.getElementById('portal-subtitle').textContent = p.subtitle || 'Active project tracking · Novarae Nexus';
+
+      // Status Badge
+      const statusBadge = document.getElementById('portal-status-badge');
+      const statusText = document.getElementById('portal-status-text');
+      const statusKey = (p.overallStatus || 'Not Started').toLowerCase().replace(/\s+/g, '-');
+      statusBadge.className = `status-badge ${statusKey}`;
+      statusText.textContent = (p.overallStatus || 'NOT STARTED').toUpperCase();
+
+      // Deliverables calculations
+      const deliverables = p.deliverablesList || [];
+      const totalDeliv = deliverables.length || 6;
+      const completedDeliv = deliverables.filter(d => (d.status || '').toUpperCase() === 'COMPLETED').length;
+      const completionPct = totalDeliv > 0 ? Math.round((completedDeliv / totalDeliv) * 100) : 0;
+
+      // Payments calculations
+      const payments = p.payments || [];
+      const totalPay = payments.length || 2;
+      const paidCount = payments.filter(pay => pay.is_paid === true).length;
+      const paidPct = totalPay > 0 ? Math.round((paidCount / totalPay) * 100) : 0;
+
+      // Metric Strip
+      document.getElementById('metric-completion').textContent = `${completionPct}%`;
+      document.getElementById('metric-completion-bar').style.width = `${completionPct}%`;
+      document.getElementById('metric-deliverables').textContent = `${completedDeliv} / ${totalDeliv}`;
+      document.getElementById('metric-day-progress').textContent = p.dayProgress || 'Day 0 of 21 Days';
+      document.getElementById('metric-paid-pct').textContent = `${paidPct}%`;
+      document.getElementById('metric-paid-bar').style.width = `${paidPct}%`;
+
+      document.getElementById('deliv-summary-tag').textContent = `${completedDeliv} of ${totalDeliv} items completed`;
+      document.getElementById('portal-stage-badge').textContent = `Current: ${p.currentStage || 'Project Sprint'}`;
+
+      // Render Deliverables
+      const delivContainer = document.getElementById('portal-deliverables-list');
+      delivContainer.innerHTML = '';
+      deliverables.forEach(d => {
+        const row = document.createElement('div');
+        row.className = 'deliv-row';
+        const st = (d.status || 'PENDING').toLowerCase();
+        row.innerHTML = `
+          <div class="deliv-info">
+            <div class="deliv-title">${d.name}</div>
+            <div class="deliv-sub">${d.details || ''} ${d.note ? `• <span style="color: var(--text-sub);">${d.note}</span>` : ''}</div>
+          </div>
+          <span class="deliv-status-pill ${st}">${(d.status || 'PENDING').replace('_', ' ')}</span>
+        `;
+        delivContainer.appendChild(row);
+      });
+
+      // Render Roadmap
+      const roadmapContainer = document.getElementById('portal-roadmap-list');
+      roadmapContainer.innerHTML = '';
+      (p.timelineSteps || []).forEach(step => {
+        const el = document.createElement('div');
+        el.className = 'roadmap-step';
+        el.innerHTML = `
+          <div class="roadmap-icon"><i class="fa-solid fa-check"></i></div>
+          <div class="roadmap-content">
+            <div class="roadmap-days">${step.days || ''}</div>
+            <h4 class="roadmap-title">${step.title}</h4>
+            <p class="roadmap-desc">${step.description}</p>
+          </div>
+        `;
+        roadmapContainer.appendChild(el);
+      });
+
+      // Render Payments
+      const payContainer = document.getElementById('portal-payments-list');
+      payContainer.innerHTML = '';
+      payments.forEach(pay => {
+        const el = document.createElement('div');
+        el.className = 'payment-row';
+        el.innerHTML = `
+          <div class="payment-desc">${pay.description}</div>
+          <div class="payment-right">
+            <div class="payment-amount">AED ${Number(pay.amount || 0).toLocaleString()}</div>
+            <span class="pay-badge ${pay.is_paid ? 'paid' : 'due'}">${pay.is_paid ? 'PAID' : 'DUE'}</span>
+          </div>
+        `;
+        payContainer.appendChild(el);
+      });
+
+      // Render Files
+      const filesContainer = document.getElementById('portal-files-grid');
+      filesContainer.innerHTML = '';
+      const files = p.filesAndLinks || [];
+      files.forEach(f => {
+        const a = document.createElement('a');
+        a.className = 'file-card';
+        a.href = f.url || '#';
+        a.target = '_blank';
+        const icon = f.file_type === 'drive' ? 'fa-brands fa-google-drive' : 'fa-solid fa-file-pdf';
+        a.innerHTML = `
+          <div class="file-icon"><i class="${icon}"></i></div>
+          <div>
+            <div class="file-name">${f.title}</div>
+            <div class="file-type">${f.file_type === 'drive' ? 'Google Drive Link' : 'Secure Document'}</div>
+          </div>
+        `;
+        filesContainer.appendChild(a);
+      });
+    }
+
+    // Admin Access Gate
+    function openAdminGate() {
+      if (isAdminUnlocked) {
+        openAdminEditModal();
+      } else {
+        document.getElementById('modal-admin-auth').classList.add('active');
+        document.getElementById('admin-pass-input').value = '';
+        setTimeout(() => document.getElementById('admin-pass-input').focus(), 150);
+      }
+    }
+
+    function closeAdminGate() {
+      document.getElementById('modal-admin-auth').classList.remove('active');
+    }
+
+    function verifyAdminPassword() {
+      const pass = document.getElementById('admin-pass-input').value.trim();
+      if (pass === 'nexus2026' || pass === (currentPortal && currentPortal.adminPasswordHash)) {
+        isAdminUnlocked = true;
+        closeAdminGate();
+        document.getElementById('btn-admin-gate').classList.add('unlocked');
+        document.getElementById('admin-gate-icon').className = 'fa-solid fa-lock-open';
+        showToast('Admin controls unlocked!');
+        openAdminEditModal();
+      } else {
+        showToast('Incorrect password. Please try again.');
+        const input = document.getElementById('admin-pass-input');
+        input.style.borderColor = '#EF4444';
+        setTimeout(() => input.style.borderColor = '', 1000);
+      }
+    }
+
+    function openAdminEditModal() {
+      if (!currentPortal) return;
+      const p = currentPortal;
+
+      document.getElementById('edit-overall-status').value = p.overallStatus || 'Not Started';
+      document.getElementById('edit-current-stage').value = p.currentStage || '';
+      document.getElementById('edit-day-progress').value = p.dayProgress || '';
+
+      // Populate Deliverables Status Selectors
+      const delivBox = document.getElementById('edit-deliverables-box');
+      delivBox.innerHTML = '';
+      (p.deliverablesList || []).forEach((d, idx) => {
+        const row = document.createElement('div');
+        row.className = 'edit-deliv-item';
+        row.innerHTML = `
+          <span>${d.name}</span>
+          <select class="edit-deliv-select" id="edit-deliv-status-${idx}">
+            <option value="PENDING" ${d.status === 'PENDING' ? 'selected' : ''}>Pending</option>
+            <option value="IN_PROGRESS" ${d.status === 'IN_PROGRESS' ? 'selected' : ''}>In Progress</option>
+            <option value="COMPLETED" ${d.status === 'COMPLETED' ? 'selected' : ''}>Completed</option>
+          </select>
+        `;
+        delivBox.appendChild(row);
+      });
+
+      // Populate Payments Paid Toggles
+      const payBox = document.getElementById('edit-payments-box');
+      payBox.innerHTML = '';
+      (p.payments || []).forEach((pay, idx) => {
+        const row = document.createElement('div');
+        row.className = 'edit-pay-item';
+        row.innerHTML = `
+          <span>${pay.description} (AED ${pay.amount})</span>
+          <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--gold-secondary);">
+            <input type="checkbox" id="edit-pay-checkbox-${idx}" ${pay.is_paid ? 'checked' : ''}> Mark as Paid
+          </label>
+        `;
+        payBox.appendChild(row);
+      });
+
+      // Populate Links
+      const drive = (p.filesAndLinks || []).find(f => f.file_type === 'drive');
+      const pdf = (p.filesAndLinks || []).find(f => f.file_type === 'pdf');
+      document.getElementById('edit-drive-url').value = drive ? drive.url : '';
+      document.getElementById('edit-pdf-url').value = pdf ? pdf.url : '';
+
+      document.getElementById('modal-admin-edit').classList.add('active');
+    }
+
+    async function saveAdminChanges() {
+      if (!currentPortal) return;
+      const p = currentPortal;
+
+      p.overallStatus = document.getElementById('edit-overall-status').value;
+      p.currentStage = document.getElementById('edit-current-stage').value;
+      p.dayProgress = document.getElementById('edit-day-progress').value;
+
+      // Update deliverables
+      (p.deliverablesList || []).forEach((d, idx) => {
+        const sel = document.getElementById(`edit-deliv-status-${idx}`);
+        if (sel) d.status = sel.value;
+      });
+
+      // Update payments
+      (p.payments || []).forEach((pay, idx) => {
+        const chk = document.getElementById(`edit-pay-checkbox-${idx}`);
+        if (chk) pay.is_paid = chk.checked;
+      });
+
+      // Update links
+      const driveUrl = document.getElementById('edit-drive-url').value.trim();
+      const pdfUrl = document.getElementById('edit-pdf-url').value.trim();
+      if (!p.filesAndLinks) p.filesAndLinks = [];
+      if (driveUrl) {
+        const dObj = p.filesAndLinks.find(f => f.file_type === 'drive');
+        if (dObj) dObj.url = driveUrl;
+        else p.filesAndLinks.push({ title: 'Google Drive Production Folder', file_type: 'drive', url: driveUrl });
+      }
+      if (pdfUrl) {
+        const pObj = p.filesAndLinks.find(f => f.file_type === 'pdf');
+        if (pObj) pObj.url = pdfUrl;
+        else p.filesAndLinks.push({ title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: pdfUrl });
+      }
+
+      // Save to localStorage
+      try {
+        const localSaved = localStorage.getItem('nexus_billing_state');
+        if (localSaved) {
+          const state = JSON.parse(localSaved);
+          if (!state.clientPortals) state.clientPortals = [];
+          const idx = state.clientPortals.findIndex(cp => cp.slug === p.slug);
+          if (idx >= 0) state.clientPortals[idx] = p;
+          else state.clientPortals.push(p);
+          localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+        }
+      } catch (e) {
+        console.warn('Local save error:', e);
+      }
+
+      // Save to serverless API
+      try {
+        await fetch('/api/client-portals', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: p.slug,
+            password: 'nexus2026',
+            updates: p
+          })
+        });
+      } catch (err) {
+        console.warn('Remote sync error:', err);
+      }
+
+      closeModal('modal-admin-edit');
+      renderPortal();
+      showToast('Portal changes saved and live!');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('active');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('portal-toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    function sendProjectRequest() {
+      const clientName = currentPortal ? currentPortal.clientName : 'Client';
+      const text = encodeURIComponent(`Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing project portal (${clientName}).`);
+      window.open(`https://wa.me/971501234567?text=${text}`, '_blank');
+    }
+
+    window.addEventListener('DOMContentLoaded', loadPortal);
+  </script>
+</body>
+</html>

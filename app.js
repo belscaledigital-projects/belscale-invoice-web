@@ -524,6 +524,7 @@ function loadState() {
       if (!state.pendingExpenses) state.pendingExpenses = [];
       if (!state.workLogs) state.workLogs = [];
       if (!state.transactions) state.transactions = [];
+      if (!state.clientPortals) state.clientPortals = [];
       if (!state.staffSignatures || state.staffSignatures.length === 0) state.staffSignatures = [...SEED_STAFF_SIGNATURES];
       const savedActs = localStorage.getItem('nexus_billing_activities');
       if (savedActs) activities = JSON.parse(savedActs);
@@ -3030,18 +3031,27 @@ function renderProposals() {
   filtered.forEach(p => {
     const client = state.clients.find(c => c.id === p.clientId);
     const clientText = client ? `${client.name} (${client.company})` : 'Unknown Client';
+    const hasWeb = Boolean(p.websiteUrl || p.clientPortalUrl || p.slug);
     
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="previewProposal('${p.id}')">${p.number}</td>
-      <td>${clientText}</td>
+      <td>
+        <div style="font-weight: 500;">${clientText}</div>
+        ${hasWeb ? `
+          <div style="font-size: 0.72rem; display: flex; gap: 8px; margin-top: 3px;">
+            ${p.websiteUrl ? `<a href="${p.websiteUrl}" target="_blank" style="color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; gap: 3px;"><i class="fa-solid fa-globe" style="font-size: 0.65rem;"></i> Proposal Web</a>` : ''}
+            ${p.clientPortalUrl ? `<a href="${p.clientPortalUrl}" target="_blank" style="color: #60A5FA; text-decoration: none; display: inline-flex; align-items: center; gap: 3px;"><i class="fa-solid fa-gauge" style="font-size: 0.65rem;"></i> Client Portal</a>` : ''}
+          </div>
+        ` : ''}
+      </td>
       <td>${p.date}</td>
       <td>${p.expiryDate}</td>
       <td style="font-weight: 600;">${formatCurr(p.totals.total, p.currency)}</td>
       <td><span class="badge badge-${p.status.toLowerCase()}">${p.status}</span></td>
       <td>
         <div class="table-action-group">
-          <button class="btn btn-secondary btn-icon" onclick="openProposalWebsiteModal('${p.id}')" title="Proposal Website"><i class="fa-solid fa-globe"></i></button>
+          <button class="btn btn-secondary btn-icon" onclick="openProposalWebsiteModal('${p.id}')" title="${hasWeb ? 'Web Proposal & Portal Hub (Active)' : 'Web Proposal & Portal Hub'}" style="${hasWeb ? 'color: var(--accent); border-color: rgba(212,175,55,0.4); background: rgba(212,175,55,0.08);' : ''}"><i class="fa-solid fa-globe"></i></button>
           <button class="btn btn-secondary btn-icon" onclick="previewProposal('${p.id}')" title="Print/Preview PDF"><i class="fa-solid fa-file-lines"></i></button>
           <button class="btn btn-secondary btn-icon" onclick="createAgreementFromProposal('${p.id}')" title="Create Agreement from Proposal" style="color: var(--accent);"><i class="fa-solid fa-file-contract"></i></button>
           ${p.status === 'Accepted' ? `
@@ -3065,12 +3075,13 @@ async function openProposalWebsiteModal(proposalId) {
   const isClient = currentUser && currentUser.role === 'client';
 
   try {
-    const res = await supabaseFetch(`/rest/v1/proposals?id=eq.${proposalId}&select=proposal_website_url,client_portal_url`);
+    const res = await supabaseFetch(`/rest/v1/proposals?id=eq.${proposalId}&select=proposal_website_url,client_portal_url,slug`);
     const data = await res.json();
     if (data && data.length > 0) {
       const row = data[0];
-      p.websiteUrl = row.proposal_website_url || '';
-      p.clientPortalUrl = row.client_portal_url || '';
+      p.websiteUrl = row.proposal_website_url || p.websiteUrl || '';
+      p.clientPortalUrl = row.client_portal_url || p.clientPortalUrl || '';
+      p.slug = row.slug || p.slug || '';
       saveState();
     }
   } catch(err) {
@@ -3079,72 +3090,239 @@ async function openProposalWebsiteModal(proposalId) {
   
   document.getElementById('proposal-website-id').value = p.id;
   
-  // Setup Proposal Website Section
-  const webView = document.getElementById('proposal-website-view-mode');
-  const webForm = document.getElementById('form-proposal-website');
-  const webStatus = document.getElementById('proposal-website-status');
+  const baseUrl = window.location.origin;
+
+  // 1. Web Proposal Section
+  const propGenMode = document.getElementById('proposal-web-generate-mode');
+  const propViewMode = document.getElementById('proposal-website-view-mode');
+  const propBadge = document.getElementById('proposal-web-badge');
+  const propStatus = document.getElementById('proposal-website-status');
+  const propInput = document.getElementById('proposal-website-url');
   const btnOpenWeb = document.getElementById('btn-open-proposal-website');
-  const btnEditWeb = document.getElementById('btn-edit-proposal-website');
-  const webInput = document.getElementById('proposal-website-url');
-  
-  // Setup Client Portal Section
-  const portView = document.getElementById('proposal-portal-view-mode');
-  const portForm = document.getElementById('form-proposal-portal');
-  const portStatus = document.getElementById('proposal-portal-status');
-  const btnOpenPort = document.getElementById('btn-open-proposal-portal');
-  const btnEditPort = document.getElementById('btn-edit-proposal-portal');
-  const portInput = document.getElementById('proposal-portal-url');
 
-  const setupSection = (url, viewMode, formMode, statusEl, btnOpen, btnEdit, inputEl) => {
-    if (url) {
-      viewMode.style.display = 'block';
-      formMode.style.display = 'none';
-      inputEl.value = url;
-      statusEl.textContent = url;
-      statusEl.style.color = 'var(--text-primary)';
-      
-      btnOpen.style.display = 'inline-block';
-      btnOpen.onclick = () => window.open(url, '_blank');
-      
-      if (isClient) {
-        btnEdit.style.display = 'none';
-      } else {
-        btnEdit.style.display = 'inline-block';
-        btnEdit.onclick = () => {
-          viewMode.style.display = 'none';
-          formMode.style.display = 'block';
-        };
-      }
-    } else {
-      if (isClient) {
-        viewMode.style.display = 'block';
-        formMode.style.display = 'none';
-        statusEl.textContent = 'No link available.';
-        statusEl.style.color = 'var(--text-secondary)';
-        btnOpen.style.display = 'none';
-        btnEdit.style.display = 'none';
-      } else {
-        viewMode.style.display = 'none';
-        formMode.style.display = 'block';
-        inputEl.value = '';
-      }
+  const webUrl = p.websiteUrl ? (p.websiteUrl.startsWith('http') ? p.websiteUrl : `${baseUrl}${p.websiteUrl}`) : '';
+
+  if (webUrl) {
+    if (propGenMode) propGenMode.style.display = 'none';
+    if (propViewMode) propViewMode.style.display = 'block';
+    if (propStatus) propStatus.textContent = webUrl;
+    if (propInput) propInput.value = webUrl;
+    if (propBadge) {
+      propBadge.className = 'badge badge-accepted';
+      propBadge.textContent = 'LIVE WEB';
+      propBadge.style.background = 'rgba(16, 185, 129, 0.15)';
+      propBadge.style.color = '#34D399';
     }
-  };
+    if (btnOpenWeb) {
+      btnOpenWeb.onclick = () => window.open(webUrl, '_blank');
+    }
+  } else {
+    if (propGenMode) propGenMode.style.display = 'block';
+    if (propViewMode) propViewMode.style.display = 'none';
+    if (propInput) propInput.value = '';
+    if (propBadge) {
+      propBadge.className = 'badge badge-draft';
+      propBadge.textContent = 'Not Generated';
+      propBadge.style.background = '';
+      propBadge.style.color = '';
+    }
+  }
 
-  setupSection(p.websiteUrl, webView, webForm, webStatus, btnOpenWeb, btnEditWeb, webInput);
-  setupSection(p.clientPortalUrl, portView, portForm, portStatus, btnOpenPort, btnEditPort, portInput);
-  
-  document.getElementById('btn-cancel-proposal-website').onclick = () => {
-    if (p.websiteUrl) setupSection(p.websiteUrl, webView, webForm, webStatus, btnOpenWeb, btnEditWeb, webInput);
-    else closeModal('modal-proposal-website');
-  };
-  
-  document.getElementById('btn-cancel-proposal-portal').onclick = () => {
-    if (p.clientPortalUrl) setupSection(p.clientPortalUrl, portView, portForm, portStatus, btnOpenPort, btnEditPort, portInput);
-    else closeModal('modal-proposal-website');
-  };
+  // 2. Client Portal Section
+  const portGenMode = document.getElementById('portal-web-generate-mode');
+  const portViewMode = document.getElementById('proposal-portal-view-mode');
+  const portBadge = document.getElementById('portal-web-badge');
+  const portStatus = document.getElementById('proposal-portal-status');
+  const portInput = document.getElementById('proposal-portal-url');
+  const btnOpenPort = document.getElementById('btn-open-proposal-portal');
+
+  const portalUrl = p.clientPortalUrl ? (p.clientPortalUrl.startsWith('http') ? p.clientPortalUrl : `${baseUrl}${p.clientPortalUrl}`) : '';
+
+  if (portalUrl) {
+    if (portGenMode) portGenMode.style.display = 'none';
+    if (portViewMode) portViewMode.style.display = 'block';
+    if (portStatus) portStatus.textContent = portalUrl;
+    if (portInput) portInput.value = portalUrl;
+    if (portBadge) {
+      portBadge.className = 'badge badge-accepted';
+      portBadge.textContent = 'LIVE PORTAL';
+      portBadge.style.background = 'rgba(16, 185, 129, 0.15)';
+      portBadge.style.color = '#34D399';
+    }
+    if (btnOpenPort) {
+      btnOpenPort.onclick = () => window.open(portalUrl, '_blank');
+    }
+  } else {
+    if (portGenMode) portGenMode.style.display = 'block';
+    if (portViewMode) portViewMode.style.display = 'none';
+    if (portInput) portInput.value = '';
+    if (portBadge) {
+      portBadge.className = 'badge badge-draft';
+      portBadge.textContent = 'Not Generated';
+      portBadge.style.background = '';
+      portBadge.style.color = '';
+    }
+  }
+
+  // Edit custom url toggles
+  const btnEditWeb = document.getElementById('btn-edit-proposal-website');
+  if (btnEditWeb) {
+    btnEditWeb.onclick = () => {
+      const form = document.getElementById('form-proposal-website');
+      if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    };
+  }
+  const btnCancelWeb = document.getElementById('btn-cancel-proposal-website');
+  if (btnCancelWeb) {
+    btnCancelWeb.onclick = () => {
+      const form = document.getElementById('form-proposal-website');
+      if (form) form.style.display = 'none';
+    };
+  }
+
+  const btnEditPort = document.getElementById('btn-edit-proposal-portal');
+  if (btnEditPort) {
+    btnEditPort.onclick = () => {
+      const form = document.getElementById('form-proposal-portal');
+      if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    };
+  }
+  const btnCancelPort = document.getElementById('btn-cancel-proposal-portal');
+  if (btnCancelPort) {
+    btnCancelPort.onclick = () => {
+      const form = document.getElementById('form-proposal-portal');
+      if (form) form.style.display = 'none';
+    };
+  }
 
   openModal('modal-proposal-website');
+}
+
+// Generate Proposal Web Action
+async function generateProposalWebAction() {
+  const proposalId = document.getElementById('proposal-website-id').value;
+  const p = state.proposals.find(item => item.id === proposalId);
+  if (!p) return;
+
+  const client = state.clients.find(c => c.id === p.clientId);
+  const clientName = client ? (client.company || client.name) : 'Client';
+  const serviceType = client ? (client.serviceType || client.packageTier) : 'Website Development';
+
+  const t = window.NexusTemplates;
+  const webData = t ? t.generateProposalData(client, serviceType, p) : {
+    slug: (clientName || 'client').toLowerCase().replace(/[\s\W-]+/g, '-'),
+    websiteUrl: `/proposal/${(clientName || 'client').toLowerCase().replace(/[\s\W-]+/g, '-')}`
+  };
+
+  p.slug = webData.slug;
+  p.websiteUrl = webData.websiteUrl;
+  p.heroHeadline = webData.heroHeadline || p.heroHeadline;
+  p.heroSubheading = webData.heroSubheading || p.heroSubheading;
+  p.projectObjective = webData.projectObjective || p.projectObjective;
+  p.scopeOfWork = webData.scopeOfWork || p.scopeOfWork;
+  p.whyWorkWithUs = webData.whyWorkWithUs || p.whyWorkWithUs;
+  p.timelinePhases = webData.timelinePhases || p.timelinePhases;
+  p.investmentBreakdown = webData.investmentBreakdown || p.investmentBreakdown;
+  p.paymentTerms = webData.paymentTerms || p.paymentTerms;
+  p.deliverables = webData.deliverables || p.deliverables;
+  p.nextSteps = webData.nextSteps || p.nextSteps;
+
+  saveState();
+
+  // Sync to Supabase if connected
+  try {
+    await supabaseFetch(`/rest/v1/proposals?id=eq.${p.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        proposal_website_url: p.websiteUrl,
+        slug: p.slug,
+        hero_headline: p.heroHeadline,
+        hero_subheading: p.heroSubheading,
+        project_objective: p.projectObjective,
+        scope_of_work: p.scopeOfWork,
+        why_work_with_us: p.whyWorkWithUs,
+        timeline_phases: p.timelinePhases,
+        investment_breakdown: p.investmentBreakdown,
+        total_fee: p.totals?.total || p.totalFee,
+        payment_terms: p.paymentTerms,
+        deliverables: p.deliverables,
+        next_steps: p.nextSteps
+      })
+    });
+  } catch (err) {
+    console.warn('Supabase sync notice:', err.message);
+  }
+
+  showToast(`Web Proposal generated for ${clientName}!`);
+  logActivity('proposal', `Generated Web Proposal for ${p.number} (${p.websiteUrl})`);
+  await openProposalWebsiteModal(p.id);
+  renderProposals();
+}
+
+// Generate Client Portal Web Action
+async function generateClientPortalWebAction() {
+  const proposalId = document.getElementById('proposal-website-id').value;
+  const p = state.proposals.find(item => item.id === proposalId);
+  if (!p) return;
+
+  const client = state.clients.find(c => c.id === p.clientId);
+  const clientName = client ? (client.company || client.name) : 'Client';
+  const serviceType = client ? (client.serviceType || client.packageTier) : 'Website Development';
+
+  const t = window.NexusTemplates;
+  const portalData = t ? t.generatePortalData(client, serviceType, p) : {
+    slug: (clientName || 'client').toLowerCase().replace(/[\s\W-]+/g, '-'),
+    projectTitle: `${clientName} — ${serviceType}`
+  };
+
+  p.clientPortalUrl = `/portal/${portalData.slug}`;
+  
+  if (!state.clientPortals) state.clientPortals = [];
+  const existingIdx = state.clientPortals.findIndex(cp => cp.slug === portalData.slug);
+  if (existingIdx >= 0) {
+    state.clientPortals[existingIdx] = portalData;
+  } else {
+    state.clientPortals.push(portalData);
+  }
+
+  saveState();
+
+  // Sync to Supabase
+  try {
+    await supabaseFetch(`/rest/v1/proposals?id=eq.${p.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ client_portal_url: p.clientPortalUrl })
+    });
+  } catch (err) {
+    console.warn('Supabase sync notice:', err.message);
+  }
+
+  showToast(`Client Portal generated: ${p.clientPortalUrl}`);
+  logActivity('client', `Generated Client Portal for ${clientName} (${p.clientPortalUrl})`);
+  await openProposalWebsiteModal(p.id);
+  renderProposals();
+}
+
+function copyWebProposalLink() {
+  const el = document.getElementById('proposal-website-status');
+  const url = el ? el.textContent : '';
+  if (!url) return;
+  navigator.clipboard.writeText(url).then(() => {
+    showToast('Web Proposal link copied to clipboard!');
+  }).catch(() => {
+    prompt('Copy link:', url);
+  });
+}
+
+function copyClientPortalLink() {
+  const el = document.getElementById('proposal-portal-status');
+  const url = el ? el.textContent : '';
+  if (!url) return;
+  navigator.clipboard.writeText(url).then(() => {
+    showToast('Client Portal link copied to clipboard!');
+  }).catch(() => {
+    prompt('Copy link:', url);
+  });
 }
 
 async function saveProposalLink(e, type) {
@@ -3158,7 +3336,7 @@ async function saveProposalLink(e, type) {
     return;
   }
   
-  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+  if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('/')) {
     url = 'https://' + url;
   }
   
@@ -3194,7 +3372,12 @@ async function saveProposalLink(e, type) {
       renderProposals();
     } catch (err) {
       console.error(err);
-      showToast(`Failed to save link: ${err.message}`, 'error');
+      showToast(`Saved locally: ${err.message}`, 'info');
+      if (type === 'website') p.websiteUrl = url;
+      else p.clientPortalUrl = url;
+      saveState();
+      await openProposalWebsiteModal(p.id);
+      renderProposals();
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -3275,6 +3458,32 @@ function openProposalBuilder(proposalId = null) {
   
   const tbody = document.getElementById('proposal-builder-items-tbody');
   tbody.innerHTML = '';
+
+  clientSelect.onchange = () => {
+    const isNew = !document.getElementById('builder-proposal-id').value;
+    if (isNew) {
+      const selectedId = clientSelect.value;
+      const cl = state.clients.find(c => c.id === selectedId);
+      if (cl && window.NexusTemplates) {
+        const pkg = cl.serviceType || cl.packageTier || 'Website Development';
+        const tmplData = window.NexusTemplates.generateProposalData(cl, pkg);
+        if (tmplData && tmplData.investmentBreakdown && tmplData.investmentBreakdown.length > 0) {
+          tbody.innerHTML = '';
+          tmplData.investmentBreakdown.forEach(ib => {
+            createBuilderRow('proposal-builder-items-tbody', {
+              name: ib.item,
+              qty: 1,
+              rate: Number(ib.amount) || 0,
+              tax: 0,
+              discount: 0
+            });
+          });
+          calculateBuilderTotals('proposal-builder-items-tbody');
+          showToast(`Auto-seeded proposal deliverables for ${pkg}!`);
+        }
+      }
+    }
+  };
   
   const docInput = document.getElementById('builder-proposal-document');
   if (docInput) docInput.value = '';
@@ -3479,6 +3688,36 @@ function handleProposalSubmit(isDraft = false) {
       uploadedDocument: currentProposalDocument
     }
   };
+
+  const clientObj = state.clients.find(c => c.id === clientId);
+  const clientName = clientObj ? (clientObj.company || clientObj.name) : 'Client';
+  const existingProp = propId ? state.proposals.find(p => p.id === propId) : null;
+  const slug = (existingProp && existingProp.slug) ? existingProp.slug : (window.NexusTemplates ? window.NexusTemplates.generateSlug(clientName) : clientName.toLowerCase().replace(/[\s\W-]+/g, '-'));
+
+  const tmplData = (window.NexusTemplates && clientObj) 
+    ? window.NexusTemplates.generateProposalData(clientObj, clientObj.serviceType || 'Website Development', existingProp) 
+    : {};
+
+  proposalData.slug = slug;
+  proposalData.websiteUrl = (existingProp && existingProp.websiteUrl) ? existingProp.websiteUrl : `/proposal/${slug}`;
+  proposalData.clientPortalUrl = (existingProp && existingProp.clientPortalUrl) ? existingProp.clientPortalUrl : `/portal/${slug}`;
+  proposalData.serviceType = (clientObj && clientObj.serviceType) || 'Website Development';
+  proposalData.heroHeadline = (existingProp && existingProp.heroHeadline) || tmplData.heroHeadline || 'Turn browsers into enquiries.';
+  proposalData.heroSubheading = (existingProp && existingProp.heroSubheading) || tmplData.heroSubheading || '';
+  proposalData.projectObjective = (existingProp && existingProp.projectObjective) || tmplData.projectObjective || '';
+  proposalData.scopeOfWork = (existingProp && existingProp.scopeOfWork) || tmplData.scopeOfWork || [];
+  proposalData.whyWorkWithUs = (existingProp && existingProp.whyWorkWithUs) || tmplData.whyWorkWithUs || [];
+  proposalData.timelinePhases = (existingProp && existingProp.timelinePhases) || tmplData.timelinePhases || [];
+  proposalData.investmentBreakdown = (existingProp && existingProp.investmentBreakdown) || tmplData.investmentBreakdown || [];
+  proposalData.paymentTerms = (existingProp && existingProp.paymentTerms) || tmplData.paymentTerms || [];
+  proposalData.deliverables = (existingProp && existingProp.deliverables) || tmplData.deliverables || [];
+  proposalData.nextSteps = (existingProp && existingProp.nextSteps) || tmplData.nextSteps || [];
+
+  if (!state.clientPortals) state.clientPortals = [];
+  if (!state.clientPortals.some(cp => cp.slug === slug) && window.NexusTemplates) {
+    const portalData = window.NexusTemplates.generatePortalData(clientObj, clientObj ? clientObj.serviceType : 'Website Development', proposalData);
+    state.clientPortals.push(portalData);
+  }
   
   if (propId) {
     const idx = state.proposals.findIndex(p => p.id === propId);
@@ -3488,8 +3727,8 @@ function handleProposalSubmit(isDraft = false) {
   } else {
     state.proposals.push(proposalData);
     state.settings.nextProposalNumber++;
-    logActivity('proposal', `Created Proposal ${num} for ${state.clients.find(c => c.id === clientId).name}`);
-    showToastWithProposalEmailAction(`Proposal ${num} created successfully.`, proposalData.id);
+    logActivity('proposal', `Created Proposal ${num} for ${clientName}`);
+    showToastWithProposalEmailAction(`Proposal ${num} created with Web Proposal & Portal links!`, proposalData.id);
   }
   
   saveState();
@@ -7889,19 +8128,78 @@ function initForms() {
     const notesInput = document.getElementById('modal-client-notes').value;
     const pkg = document.getElementById('modal-client-package').value;
     const notes = injectClientPackage(notesInput, pkg);
+    const autoWebEl = document.getElementById('modal-client-auto-web');
+    const shouldAutoWeb = autoWebEl ? autoWebEl.checked : true;
     
     if (id) {
       // Edit mode
       const idx = state.clients.findIndex(c => c.id === id);
-      state.clients[idx] = { id, name, company, email, phone, address, taxId, notes };
+      state.clients[idx] = { ...state.clients[idx], id, name, company, email, phone, address, taxId, notes, serviceType: pkg, client_name: company || name };
       logActivity('client', `Updated profile for client: ${name} (${company})`);
       showToast(`Updated profile for ${name}.`);
     } else {
       // Add mode
       const newId = makeId('c');
-      state.clients.push({ id: newId, name, company, email, phone, address, taxId, notes });
+      const newClient = { id: newId, name, company, email, phone, address, taxId, notes, serviceType: pkg, client_name: company || name };
+      state.clients.push(newClient);
       logActivity('client', `Registered new client: ${name} (${company})`);
-      showToast(`Registered client ${name}!`);
+
+      // Auto-populate trigger: automatically seed proposal deliverables, investment figures, and milestones from predefined service templates
+      if (shouldAutoWeb && window.NexusTemplates && pkg && pkg !== 'None') {
+        const propData = window.NexusTemplates.generateProposalData(newClient, pkg);
+        const portalData = window.NexusTemplates.generatePortalData(newClient, pkg);
+
+        const items = (propData.investmentBreakdown || []).map((ib, i) => ({
+          itemId: `i-auto-${i}`,
+          name: ib.item,
+          qty: 1,
+          rate: Number(ib.amount) || 0,
+          tax: 0,
+          discount: 0
+        }));
+
+        const newProp = {
+          id: propData.id,
+          number: propData.number,
+          clientId: newId,
+          date: propData.date,
+          expiryDate: propData.expiryDate,
+          currency: propData.currency || 'AED',
+          status: 'Draft',
+          serviceType: pkg,
+          terms: DEFAULT_PROPOSAL_TERMS,
+          notes: `Auto-generated for package: ${pkg}`,
+          items: items,
+          totals: {
+            subtotal: propData.totalFee,
+            discountAmount: 0,
+            taxAmount: 0,
+            total: propData.totalFee
+          },
+          websiteUrl: propData.websiteUrl,
+          clientPortalUrl: propData.clientPortalUrl,
+          slug: propData.slug,
+          heroHeadline: propData.heroHeadline,
+          heroSubheading: propData.heroSubheading,
+          projectObjective: propData.projectObjective,
+          scopeOfWork: propData.scopeOfWork,
+          whyWorkWithUs: propData.whyWorkWithUs,
+          timelinePhases: propData.timelinePhases,
+          investmentBreakdown: propData.investmentBreakdown,
+          paymentTerms: propData.paymentTerms,
+          deliverables: propData.deliverables,
+          nextSteps: propData.nextSteps
+        };
+        state.proposals.push(newProp);
+
+        if (!state.clientPortals) state.clientPortals = [];
+        state.clientPortals.push(portalData);
+
+        logActivity('proposal', `Auto-generated Proposal ${newProp.number} & Client Portal for ${company || name}`);
+        showToast(`Registered client ${name} with auto-generated Web Proposal and Client Portal!`);
+      } else {
+        showToast(`Registered client ${name}!`);
+      }
     }
     
     saveState();
@@ -9448,13 +9746,15 @@ const mapClientToDB = (c, userId) => ({
   id: c.id,
   user_id: userId,
   name: c.name || '',
+  client_name: c.clientName || c.client_name || c.name || '',
+  service_type: c.serviceType || c.service_type || c.packageTier || parseClientPackage(c.notes || '') || 'Website Development',
   company: c.company || '',
   email: c.email || '',
   phone: c.phone || '',
   address: c.address || '',
   tax_id: c.taxId || '',
   notes: c.notes || '',
-  package_tier: parseClientPackage(c.notes || '')
+  package_tier: c.serviceType || c.service_type || c.packageTier || parseClientPackage(c.notes || '')
 });
 
 const mapEnquiryToDB = (e, userId) => ({
@@ -9482,14 +9782,16 @@ const mapEnquiryToDB = (e, userId) => ({
 
 const mapClientFromDB = (row) => ({
   id: row.id,
-  name: row.name,
+  name: row.client_name || row.name,
+  clientName: row.client_name || row.name,
+  serviceType: row.service_type || row.package_tier || '',
   company: row.company || '',
   email: row.email || '',
   phone: row.phone || '',
   address: row.address || '',
   taxId: row.tax_id || '',
   notes: row.notes || '',
-  packageTier: row.package_tier || parseClientPackage(row.notes || '')
+  packageTier: row.package_tier || row.service_type || parseClientPackage(row.notes || '')
 });
 
 const mapEnquiryFromDB = (row) => ({
@@ -9601,7 +9903,19 @@ const mapProposalToDB = (prop, userId) => ({
   items: prop.items || [],
   totals: prop.totals || {},
   proposal_website_url: prop.websiteUrl || null,
-  client_portal_url: prop.clientPortalUrl || null
+  client_portal_url: prop.clientPortalUrl || null,
+  slug: prop.slug || null,
+  hero_headline: prop.heroHeadline || prop.hero_headline || null,
+  hero_subheading: prop.heroSubheading || prop.hero_subheading || null,
+  project_objective: prop.projectObjective || prop.project_objective || null,
+  scope_of_work: prop.scopeOfWork || prop.scope_of_work || null,
+  why_work_with_us: prop.whyWorkWithUs || prop.why_work_with_us || null,
+  timeline_phases: prop.timelinePhases || prop.timeline_phases || null,
+  investment_breakdown: prop.investmentBreakdown || prop.investment_breakdown || null,
+  total_fee: (prop.totalFee !== undefined && prop.totalFee !== null) ? Number(prop.totalFee) : (prop.totals ? Number(prop.totals.total || 0) : null),
+  payment_terms: prop.paymentTerms || prop.payment_terms || prop.terms || null,
+  deliverables: prop.deliverables || null,
+  next_steps: prop.nextSteps || prop.next_steps || null
 });
 
 const mapProposalFromDB = (row) => ({
@@ -9612,12 +9926,24 @@ const mapProposalFromDB = (row) => ({
   expiryDate: row.expiry_date,
   currency: row.currency || 'AED',
   status: row.status,
-  terms: row.terms || '',
+  terms: row.terms || (typeof row.payment_terms === 'string' ? row.payment_terms : '') || '',
   notes: row.notes || '',
   items: row.items || [],
-  totals: row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total || 0) },
+  totals: row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total_fee || row.total || 0) },
   websiteUrl: row.proposal_website_url || '',
-  clientPortalUrl: row.client_portal_url || ''
+  clientPortalUrl: row.client_portal_url || '',
+  slug: row.slug || '',
+  heroHeadline: row.hero_headline || '',
+  heroSubheading: row.hero_subheading || '',
+  projectObjective: row.project_objective || '',
+  scopeOfWork: row.scope_of_work || null,
+  whyWorkWithUs: row.why_work_with_us || null,
+  timelinePhases: row.timeline_phases || null,
+  investmentBreakdown: row.investment_breakdown || null,
+  totalFee: Number(row.total_fee || (row.totals ? row.totals.total : 0)),
+  paymentTerms: row.payment_terms || row.terms || '',
+  deliverables: row.deliverables || null,
+  nextSteps: row.next_steps || null
 });
 
 const mapExpenseToDB = (exp, userId) => ({
@@ -10332,6 +10658,22 @@ async function syncStateToSupabase() {
                 delete cleaned.discount_type;
                 delete cleaned.discount_value;
                 delete cleaned.discount_total;
+              } else if (tableName === 'clients') {
+                delete cleaned.client_name;
+                delete cleaned.service_type;
+              } else if (tableName === 'proposals') {
+                delete cleaned.slug;
+                delete cleaned.hero_headline;
+                delete cleaned.hero_subheading;
+                delete cleaned.project_objective;
+                delete cleaned.scope_of_work;
+                delete cleaned.why_work_with_us;
+                delete cleaned.timeline_phases;
+                delete cleaned.investment_breakdown;
+                delete cleaned.total_fee;
+                delete cleaned.payment_terms;
+                delete cleaned.deliverables;
+                delete cleaned.next_steps;
               }
               return cleaned;
             });

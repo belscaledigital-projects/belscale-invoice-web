@@ -54,13 +54,15 @@ CREATE TABLE public.clients (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
     name TEXT NOT NULL,
+    client_name TEXT,
+    service_type TEXT DEFAULT 'Website Development',
     company TEXT DEFAULT '',
     email TEXT DEFAULT '',
     phone TEXT DEFAULT '',
     address TEXT DEFAULT '',
     tax_id TEXT DEFAULT '',
     notes TEXT DEFAULT '',
-    package_tier TEXT DEFAULT 'None' CHECK (package_tier IN ('None', 'Basic', 'Growth', 'Premium')),
+    package_tier TEXT DEFAULT 'None',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -108,7 +110,43 @@ CREATE TABLE public.proposals (
     notes TEXT DEFAULT '',
     items JSONB DEFAULT '[]'::jsonb NOT NULL,
     totals JSONB DEFAULT '{}'::jsonb NOT NULL,
+    proposal_website_url TEXT,
+    client_portal_url TEXT,
+    slug TEXT,
+    hero_headline TEXT DEFAULT 'Turn browsers into enquiries.',
+    hero_subheading TEXT DEFAULT '',
+    project_objective TEXT DEFAULT '',
+    scope_of_work JSONB DEFAULT '[]'::jsonb,
+    why_work_with_us JSONB DEFAULT '[]'::jsonb,
+    timeline_phases JSONB DEFAULT '[]'::jsonb,
+    investment_breakdown JSONB DEFAULT '[]'::jsonb,
+    total_fee NUMERIC DEFAULT 0,
+    payment_terms JSONB DEFAULT '[]'::jsonb,
+    deliverables JSONB DEFAULT '[]'::jsonb,
+    next_steps JSONB DEFAULT '[]'::jsonb,
+    contact_email TEXT DEFAULT 'novaraenexus@gmail.com',
+    contact_phone TEXT DEFAULT '+971 50 123 4567',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 6b. Client Portals
+CREATE TABLE public.client_portals (
+    id TEXT PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    client_id TEXT REFERENCES public.clients(id) ON DELETE SET NULL,
+    slug TEXT UNIQUE NOT NULL,
+    project_title TEXT NOT NULL,
+    subtitle TEXT DEFAULT '',
+    admin_password_hash TEXT DEFAULT 'nexus2026',
+    overall_status TEXT DEFAULT 'Not Started',
+    current_stage TEXT DEFAULT 'Onboarding & Discovery',
+    day_progress TEXT DEFAULT 'Day 0 of 21 Business Days',
+    deliverables_list JSONB DEFAULT '[]'::jsonb NOT NULL,
+    timeline_steps JSONB DEFAULT '[]'::jsonb NOT NULL,
+    payments JSONB DEFAULT '[]'::jsonb NOT NULL,
+    files_and_links JSONB DEFAULT '[]'::jsonb NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
 -- 7. Staff

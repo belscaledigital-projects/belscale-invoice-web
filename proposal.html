@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Novarae Nexus — Web Proposal</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Templates Library -->
+  <script src="/service_templates.js"></script>
+
+  <style>
+    :root {
+      --bg-deep: #080808;
+      --bg-card: #0f0f10;
+      --bg-card-hover: #141416;
+      --border-subtle: #1f1f1f;
+      --border-focus: #2d2d30;
+      --text-white: #FFFFFF;
+      --text-muted: #8E8E93;
+      --text-sub: #A1A1AA;
+      --gold-primary: #D4AF37;
+      --gold-secondary: #E5A93C;
+      --gold-dark: #997A1E;
+      --gold-glow: rgba(212, 175, 55, 0.15);
+      --gold-border: rgba(212, 175, 55, 0.35);
+      --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-deep);
+      color: var(--text-white);
+      font-family: var(--font-body);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Ambient background grid */
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 50px 50px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .proposal-container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 30px 24px 80px 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header Nav */
+    header.brand-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      background: rgba(15, 15, 16, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9999px;
+      margin-bottom: 50px;
+      position: sticky;
+      top: 20px;
+      z-index: 100;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-white);
+      font-family: var(--font-heading);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+    }
+
+    .brand-glyph {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, var(--gold-secondary) 0%, var(--gold-dark) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #000;
+      font-weight: 900;
+      font-size: 14px;
+      box-shadow: 0 0 16px var(--gold-glow);
+    }
+
+    .client-badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      background: rgba(212, 175, 55, 0.08);
+      border: 1px solid var(--gold-border);
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold-secondary);
+    }
+
+    .client-badge-pill i {
+      font-size: 8px;
+      color: var(--gold-primary);
+    }
+
+    /* Hero Section */
+    .hero-section {
+      text-align: center;
+      padding: 60px 10px 40px 10px;
+    }
+
+    .hero-title {
+      font-family: var(--font-heading);
+      font-size: clamp(38px, 6vw, 64px);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin-bottom: 20px;
+      color: var(--text-white);
+    }
+
+    .gold-emphasis {
+      background: linear-gradient(135deg, #FFF0B8 0%, var(--gold-primary) 50%, var(--gold-secondary) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline-block;
+    }
+
+    .hero-subtitle {
+      font-size: clamp(16px, 2.2vw, 19px);
+      color: var(--text-muted);
+      max-width: 720px;
+      margin: 0 auto 36px auto;
+      font-weight: 400;
+      line-height: 1.6;
+    }
+
+    .metadata-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 12px 28px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9999px;
+      font-size: 13px;
+      color: var(--text-sub);
+    }
+
+    .metadata-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .metadata-item strong {
+      color: var(--text-white);
+      font-weight: 600;
+    }
+
+    .metadata-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--gold-primary);
+    }
+
+    /* Scroll Indicator */
+    .scroll-indicator {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin: 50px 0 30px 0;
+      color: var(--text-muted);
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .scroll-arrow {
+      animation: bounce 2s infinite ease-in-out;
+      color: var(--gold-primary);
+      font-size: 14px;
+    }
+
+    @keyframes bounce {
+      0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(6px); }
+      60% { transform: translateY(3px); }
+    }
+
+    /* Section Cards */
+    .section-block {
+      margin-bottom: 60px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .section-number {
+      font-family: var(--font-heading);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-primary);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      background: rgba(212, 175, 55, 0.08);
+      border: 1px solid var(--gold-border);
+      border-radius: 6px;
+    }
+
+    .section-title {
+      font-family: var(--font-heading);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    /* Project Objective Box */
+    .objective-box {
+      background: radial-gradient(circle at 10% 20%, rgba(212, 175, 55, 0.08) 0%, rgba(15, 15, 16, 0.95) 70%);
+      border: 1px solid var(--gold-border);
+      border-radius: 16px;
+      padding: 32px 36px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .objective-box::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 4px;
+      height: 100%;
+      background: linear-gradient(to bottom, var(--gold-secondary), var(--gold-dark));
+    }
+
+    .objective-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--gold-primary);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .objective-text {
+      font-size: 18px;
+      line-height: 1.6;
+      color: #E2E8F0;
+      font-weight: 400;
+    }
+
+    /* Scope Grid */
+    .scope-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 20px;
+    }
+
+    .scope-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 24px;
+      transition: all 0.25s ease;
+      position: relative;
+    }
+
+    .scope-card:hover {
+      border-color: var(--border-focus);
+      background: var(--bg-card-hover);
+      transform: translateY(-2px);
+    }
+
+    .scope-card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold-primary);
+      font-size: 16px;
+      margin-bottom: 16px;
+    }
+
+    .scope-card-title {
+      font-family: var(--font-heading);
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text-white);
+    }
+
+    .scope-card-desc {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* Why Work With Us 2x2 */
+    .why-us-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .why-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 26px;
+      border-left: 3px solid var(--gold-primary);
+    }
+
+    .why-card-title {
+      font-family: var(--font-heading);
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text-white);
+    }
+
+    .why-card-desc {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* Timeline List */
+    .timeline-container {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 32px;
+    }
+
+    .timeline-phase {
+      display: flex;
+      gap: 20px;
+      padding-bottom: 28px;
+      position: relative;
+    }
+
+    .timeline-phase:last-child {
+      padding-bottom: 0;
+    }
+
+    .timeline-phase:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: 24px;
+      left: 11px;
+      bottom: 0;
+      width: 2px;
+      background: var(--border-subtle);
+    }
+
+    .timeline-marker {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #080808;
+      border: 2px solid var(--gold-primary);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .timeline-marker-inner {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold-secondary);
+    }
+
+    .timeline-content {
+      flex: 1;
+    }
+
+    .timeline-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold-primary);
+      margin-bottom: 4px;
+    }
+
+    .timeline-title {
+      font-family: var(--font-heading);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-white);
+      margin-bottom: 4px;
+    }
+
+    .timeline-days {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+
+    .timeline-desc {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Investment & Pricing */
+    .pricing-split {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 850px) {
+      .pricing-split {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pricing-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 32px;
+    }
+
+    .price-badge-header {
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 20px;
+      margin-bottom: 20px;
+    }
+
+    .price-badge-sub {
+      font-size: 12px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .price-total {
+      font-family: var(--font-heading);
+      font-size: 42px;
+      font-weight: 800;
+      color: var(--text-white);
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .price-currency {
+      color: var(--gold-primary);
+      font-size: 26px;
+    }
+
+    .itemized-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .itemized-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      color: #CBD5E1;
+      padding: 6px 0;
+    }
+
+    .itemized-row.free-item {
+      color: var(--gold-secondary);
+    }
+
+    .free-pill {
+      background: rgba(212, 175, 55, 0.15);
+      border: 1px solid var(--gold-border);
+      color: var(--gold-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .payment-term-box {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .payment-term-label {
+      font-family: var(--font-heading);
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text-white);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .payment-term-timing {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Deliverables & Next Steps */
+    .deliverables-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 800px) {
+      .deliverables-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .handover-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 28px;
+    }
+
+    .checklist-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      font-size: 13.5px;
+      color: #E2E8F0;
+      margin-bottom: 14px;
+    }
+
+    .check-icon {
+      color: var(--gold-primary);
+      font-size: 14px;
+      margin-top: 3px;
+    }
+
+    .step-numbered-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .step-number {
+      font-family: var(--font-heading);
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--gold-primary);
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(212, 175, 55, 0.08);
+      border: 1px solid var(--gold-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .step-text {
+      font-size: 13.5px;
+      color: #CBD5E1;
+      padding-top: 4px;
+      line-height: 1.5;
+    }
+
+    /* Footer CTA */
+    .footer-cta {
+      background: radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.12) 0%, rgba(15, 15, 16, 0.98) 70%);
+      border: 1px solid var(--gold-border);
+      border-radius: 20px;
+      padding: 50px 32px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+      margin-top: 50px;
+    }
+
+    .cta-headline {
+      font-family: var(--font-heading);
+      font-size: clamp(24px, 4vw, 36px);
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .cta-subtext {
+      font-size: 15px;
+      color: var(--text-muted);
+      max-width: 580px;
+      margin: 0 auto 32px auto;
+    }
+
+    .cta-buttons-row {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 36px;
+    }
+
+    .btn-solid-gold {
+      background: linear-gradient(135deg, var(--gold-secondary) 0%, var(--gold-primary) 50%, var(--gold-dark) 100%);
+      color: #080808;
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 14.5px;
+      padding: 14px 28px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.25s ease;
+      box-shadow: 0 4px 20px rgba(212, 175, 55, 0.3);
+    }
+
+    .btn-solid-gold:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(212, 175, 55, 0.45);
+    }
+
+    .btn-outline-gold {
+      background: rgba(15, 15, 16, 0.8);
+      color: var(--text-white);
+      font-family: var(--font-heading);
+      font-weight: 600;
+      font-size: 14.5px;
+      padding: 14px 28px;
+      border-radius: 10px;
+      border: 1px solid var(--gold-border);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.25s ease;
+    }
+
+    .btn-outline-gold:hover {
+      border-color: var(--gold-primary);
+      background: rgba(212, 175, 55, 0.08);
+      transform: translateY(-2px);
+    }
+
+    .direct-contact-row {
+      display: flex;
+      justify-content: center;
+      gap: 28px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 24px;
+    }
+
+    .direct-contact-row a {
+      color: var(--text-sub);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .direct-contact-row a:hover {
+      color: var(--gold-primary);
+    }
+
+    .footer-disclaimer {
+      font-size: 11px;
+      color: #52525B;
+      margin-top: 18px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    /* Modal dialog for Acceptance */
+    .accept-modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .accept-modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .accept-modal {
+      background: var(--bg-card);
+      border: 1px solid var(--gold-border);
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 480px;
+      width: 90%;
+      text-align: center;
+    }
+
+    /* Toast */
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #111;
+      border: 1px solid var(--gold-primary);
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      z-index: 9999;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s ease;
+    }
+
+    .toast-msg.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="proposal-container">
+    
+    <!-- Top Navigation Header -->
+    <header class="brand-nav">
+      <a href="/" class="brand-logo">
+        <div class="brand-glyph">N</div>
+        <span>NOVARAE NEXUS</span>
+      </a>
+      <div class="client-badge-pill" id="header-client-tag">
+        <i class="fa-solid fa-circle"></i>
+        <span id="badge-client-name">PREPARED FOR CLIENT</span>
+      </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero-section">
+      <h1 class="hero-title" id="proposal-hero-headline">
+        Turn browsers into <span class="gold-emphasis">enquiries.</span>
+      </h1>
+      <p class="hero-subtitle" id="proposal-hero-subheading">
+        A bespoke, high-converting digital storefront & digital marketing engine crafted exclusively for you.
+      </p>
+
+      <div class="metadata-bar">
+        <div class="metadata-item">
+          <span>Prepared for:</span>
+          <strong id="meta-client-name">Client Name</strong>
+        </div>
+        <div class="metadata-dot"></div>
+        <div class="metadata-item">
+          <span>Date:</span>
+          <strong id="meta-proposal-date">Current Date</strong>
+        </div>
+        <div class="metadata-dot"></div>
+        <div class="metadata-item">
+          <span>Prepared by:</span>
+          <strong>Novarae Nexus</strong>
+        </div>
+      </div>
+
+      <div class="scroll-indicator">
+        <span>Scroll to explore</span>
+        <i class="fa-solid fa-chevron-down scroll-arrow"></i>
+      </div>
+    </section>
+
+    <!-- 1. Project Objective -->
+    <section class="section-block">
+      <div class="section-header">
+        <span class="section-number">01</span>
+        <h2 class="section-title">Project Objective</h2>
+      </div>
+      <div class="objective-box">
+        <div class="objective-label">
+          <i class="fa-solid fa-bullseye"></i> Target Strategic Outcome
+        </div>
+        <p class="objective-text" id="proposal-objective-text">
+          Design and engineer a luxury-grade digital showcase platform to establish instant market authority, present collections with cinematic detail, and funnel high-intent visitors directly into qualified enquiries and revenue.
+        </p>
+      </div>
+    </section>
+
+    <!-- 2. Scope of Work -->
+    <section class="section-block">
+      <div class="section-header">
+        <span class="section-number">02</span>
+        <h2 class="section-title">Scope of Work</h2>
+      </div>
+      <div class="scope-grid" id="proposal-scope-grid">
+        <!-- Dynamically rendered -->
+      </div>
+    </section>
+
+    <!-- 3. Why Work With Us -->
+    <section class="section-block">
+      <div class="section-header">
+        <span class="section-number">03</span>
+        <h2 class="section-title">Why Work With Us</h2>
+      </div>
+      <div class="why-us-grid" id="proposal-why-grid">
+        <!-- Dynamically rendered -->
+      </div>
+    </section>
+
+    <!-- 4. Project Timeline -->
+    <section class="section-block">
+      <div class="section-header">
+        <span class="section-number">04</span>
+        <h2 class="section-title">Project Timeline & Phasing</h2>
+      </div>
+      <div class="timeline-container" id="proposal-timeline-list">
+        <!-- Dynamically rendered -->
+      </div>
+    </section>
+
+    <!-- 5. Investment & Pricing -->
+    <section class="section-block">
+      <div class="section-header">
+        <span class="section-number">05</span>
+        <h2 class="section-title">Investment & Pricing</h2>
+      </div>
+      <div class="pricing-split">
+        <!-- Left: Total Fee & Itemized -->
+        <div class="pricing-card">
+          <div class="price-badge-header">
+            <div class="price-badge-sub">Total Project Investment</div>
+            <div class="price-total">
+              <span class="price-currency" id="pricing-currency">AED</span>
+              <span id="pricing-total-amount">2,750</span>
+            </div>
+          </div>
+          <ul class="itemized-list" id="pricing-itemized-list">
+            <!-- Dynamically populated -->
+          </ul>
+        </div>
+
+        <!-- Right: Staged Payment Terms -->
+        <div class="pricing-card">
+          <h3 style="font-family: var(--font-heading); font-size: 17px; margin-bottom: 16px; color: var(--text-white);">
+            <i class="fa-solid fa-shield-halved" style="color: var(--gold-primary); margin-right: 8px;"></i>
+            Staged Payment Schedule
+          </h3>
+          <div id="pricing-payment-terms">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Deliverables & Next Steps -->
+    <section class="section-block">
+      <div class="section-header">
+        <span class="section-number">06</span>
+        <h2 class="section-title">Deliverables & Next Steps</h2>
+      </div>
+      <div class="deliverables-grid">
+        <!-- Deliverables Checklist -->
+        <div class="handover-card">
+          <h3 style="font-family: var(--font-heading); font-size: 16px; margin-bottom: 18px; color: var(--gold-secondary);">
+            <i class="fa-solid fa-box-archive" style="margin-right: 8px;"></i> Guaranteed Handover Package
+          </h3>
+          <div id="proposal-deliverables-list">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Next Steps Handover -->
+        <div class="handover-card">
+          <h3 style="font-family: var(--font-heading); font-size: 16px; margin-bottom: 18px; color: var(--gold-secondary);">
+            <i class="fa-solid fa-arrow-right-arrow-left" style="margin-right: 8px;"></i> Onboarding Roadmap
+          </h3>
+          <div id="proposal-next-steps-list">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer CTA -->
+    <footer class="footer-cta">
+      <h2 class="cta-headline" id="proposal-footer-headline">Let's build your new home online.</h2>
+      <p class="cta-subtext">Confirm this proposal now to reserve your production sprint and receive onboarding access within 24 hours.</p>
+
+      <div class="cta-buttons-row">
+        <button class="btn-solid-gold" onclick="acceptProposalViaEmail()">
+          <i class="fa-solid fa-envelope"></i> Accept via Email
+        </button>
+        <button class="btn-outline-gold" onclick="acceptProposalViaWhatsApp()">
+          <i class="fa-brands fa-whatsapp"></i> Accept via WhatsApp
+        </button>
+      </div>
+
+      <div class="direct-contact-row">
+        <div><i class="fa-solid fa-envelope" style="color: var(--gold-primary); margin-right: 6px;"></i> <a href="mailto:novaraenexus@gmail.com" id="contact-email-link">novaraenexus@gmail.com</a></div>
+        <div><i class="fa-solid fa-phone" style="color: var(--gold-primary); margin-right: 6px;"></i> <a href="tel:+971501234567" id="contact-phone-link">+971 50 123 4567</a></div>
+        <div><i class="fa-solid fa-globe" style="color: var(--gold-primary); margin-right: 6px;"></i> Dubai, United Arab Emirates</div>
+      </div>
+
+      <div class="footer-disclaimer">
+        © 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast-msg" id="proposal-toast">Proposal accepted! Redirecting...</div>
+
+  <script>
+    // Proposal Data Loader
+    let currentProposal = null;
+
+    function getSlugFromUrl() {
+      const pathname = window.location.pathname;
+      const parts = pathname.split('/').filter(Boolean);
+      if (parts.length >= 2 && parts[0] === 'proposal') {
+        return parts[1];
+      }
+      const urlParams = new URLSearchParams(window.location.search);
+      return urlParams.get('slug') || urlParams.get('id') || 'vcode';
+    }
+
+    async function loadProposal() {
+      const slug = getSlugFromUrl();
+
+      // 1. Try local state first (sync with dashboard)
+      try {
+        const localSaved = localStorage.getItem('nexus_billing_state');
+        if (localSaved) {
+          const state = JSON.parse(localSaved);
+          if (state.proposals && state.proposals.length > 0) {
+            // Find by slug or client name
+            const found = state.proposals.find(p => 
+              (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) ||
+              (p.websiteUrl && p.websiteUrl.toLowerCase().includes(slug.toLowerCase()))
+            );
+            if (found) {
+              const client = state.clients ? state.clients.find(c => c.id === found.clientId) : null;
+              currentProposal = window.NexusTemplates ? window.NexusTemplates.generateProposalData(client, found.serviceType || 'Website Development', found) : found;
+              renderProposal();
+              return;
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Local state read error:', e);
+      }
+
+      // 2. Try fetching from serverless API
+      try {
+        const res = await fetch(`/api/web-proposals?slug=${encodeURIComponent(slug)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.proposal) {
+            currentProposal = data.proposal;
+            renderProposal();
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('API fetch failed, falling back to template:', err);
+      }
+
+      // 3. Fallback: Seed directly from template for slug (e.g. 'vcode' -> VCODE)
+      const clientName = slug.toUpperCase();
+      if (window.NexusTemplates) {
+        currentProposal = window.NexusTemplates.generateProposalData({ name: clientName, company: clientName }, 'Website Development');
+      } else {
+        currentProposal = {
+          clientName: clientName,
+          heroHeadline: 'Turn browsers into enquiries.',
+          heroSubheading: `A bespoke, high-converting digital storefront crafted exclusively for ${clientName}.`,
+          totalFee: 2750,
+          currency: 'AED'
+        };
+      }
+      renderProposal();
+    }
+
+    function renderProposal() {
+      if (!currentProposal) return;
+      const p = currentProposal;
+      const clientName = p.clientName || 'Valued Client';
+
+      document.title = `Novarae Nexus — Proposal for ${clientName}`;
+      
+      // Header tag
+      document.getElementById('badge-client-name').textContent = `PREPARED FOR ${clientName.toUpperCase()}`;
+      document.getElementById('meta-client-name').textContent = clientName;
+      document.getElementById('meta-proposal-date').textContent = p.date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+      // Hero
+      if (p.heroHeadline) {
+        const parts = p.heroHeadline.split('into');
+        if (parts.length > 1) {
+          document.getElementById('proposal-hero-headline').innerHTML = `${parts[0]} into <span class="gold-emphasis">${parts[1]}</span>`;
+        } else {
+          document.getElementById('proposal-hero-headline').textContent = p.heroHeadline;
+        }
+      }
+      if (p.heroSubheading) {
+        document.getElementById('proposal-hero-subheading').textContent = p.heroSubheading;
+      }
+
+      // Objective
+      if (p.projectObjective) {
+        document.getElementById('proposal-objective-text').textContent = p.projectObjective;
+      }
+
+      // Scope of Work
+      const scopeGrid = document.getElementById('proposal-scope-grid');
+      scopeGrid.innerHTML = '';
+      const scopes = p.scopeOfWork || [];
+      const defaultIcons = ['fa-cubes', 'fa-bolt', 'fa-database', 'fa-comments-dollar', 'fa-chart-line', 'fa-shield-halved'];
+      scopes.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'scope-card';
+        card.innerHTML = `
+          <div class="scope-card-icon"><i class="fa-solid ${defaultIcons[idx % defaultIcons.length]}"></i></div>
+          <h3 class="scope-card-title">${item.title}</h3>
+          <p class="scope-card-desc">${item.description}</p>
+        `;
+        scopeGrid.appendChild(card);
+      });
+
+      // Why Work With Us
+      const whyGrid = document.getElementById('proposal-why-grid');
+      whyGrid.innerHTML = '';
+      (p.whyWorkWithUs || []).forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'why-card';
+        card.innerHTML = `
+          <h3 class="why-card-title">${item.title}</h3>
+          <p class="why-card-desc">${item.description}</p>
+        `;
+        whyGrid.appendChild(card);
+      });
+
+      // Timeline
+      const timelineList = document.getElementById('proposal-timeline-list');
+      timelineList.innerHTML = '';
+      (p.timelinePhases || []).forEach(phase => {
+        const row = document.createElement('div');
+        row.className = 'timeline-phase';
+        row.innerHTML = `
+          <div class="timeline-marker"><div class="timeline-marker-inner"></div></div>
+          <div class="timeline-content">
+            <div class="timeline-tag">${phase.phase} • ${phase.days || ''}</div>
+            <h4 class="timeline-title">${phase.title}</h4>
+            <p class="timeline-desc">${phase.description}</p>
+          </div>
+        `;
+        timelineList.appendChild(row);
+      });
+
+      // Investment & Pricing
+      document.getElementById('pricing-currency').textContent = p.currency || 'AED';
+      document.getElementById('pricing-total-amount').textContent = Number(p.totalFee || 2750).toLocaleString();
+
+      const itemizedList = document.getElementById('pricing-itemized-list');
+      itemizedList.innerHTML = '';
+      (p.investmentBreakdown || []).forEach(item => {
+        const li = document.createElement('li');
+        li.className = `itemized-row ${item.is_free ? 'free-item' : ''}`;
+        li.innerHTML = `
+          <span>${item.item}</span>
+          <span>${item.is_free ? '<span class="free-pill">FREE</span>' : `${p.currency || 'AED'} ${Number(item.amount).toLocaleString()}`}</span>
+        `;
+        itemizedList.appendChild(li);
+      });
+
+      // Payment Terms
+      const termsBox = document.getElementById('pricing-payment-terms');
+      termsBox.innerHTML = '';
+      (p.paymentTerms || []).forEach(term => {
+        const div = document.createElement('div');
+        div.className = 'payment-term-box';
+        div.innerHTML = `
+          <div class="payment-term-label">
+            <span>${term.label}</span>
+            <span style="color: var(--gold-secondary);">${p.currency || 'AED'} ${Number(term.amount).toLocaleString()}</span>
+          </div>
+          <div class="payment-term-timing">${term.timing}</div>
+        `;
+        termsBox.appendChild(div);
+      });
+
+      // Deliverables
+      const delList = document.getElementById('proposal-deliverables-list');
+      delList.innerHTML = '';
+      (p.deliverables || []).forEach(d => {
+        const row = document.createElement('div');
+        row.className = 'checklist-row';
+        row.innerHTML = `<i class="fa-solid fa-circle-check check-icon"></i> <span>${d}</span>`;
+        delList.appendChild(row);
+      });
+
+      // Next Steps
+      const nextList = document.getElementById('proposal-next-steps-list');
+      nextList.innerHTML = '';
+      (p.nextSteps || []).forEach((step, idx) => {
+        const row = document.createElement('div');
+        row.className = 'step-numbered-row';
+        row.innerHTML = `
+          <div class="step-number">0${idx + 1}</div>
+          <div class="step-text">${step}</div>
+        `;
+        nextList.appendChild(row);
+      });
+
+      // Footer CTA headline
+      document.getElementById('proposal-footer-headline').textContent = `Let's build ${clientName}'s new home online.`;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('proposal-toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    function acceptProposalViaEmail() {
+      const clientName = currentProposal ? currentProposal.clientName : 'Client';
+      const subject = encodeURIComponent(`Proposal Acceptance: ${clientName} — Novarae Nexus`);
+      const body = encodeURIComponent(
+        `Hi Novarae Nexus Team,\n\n` +
+        `I am writing to formally accept the project proposal for ${clientName}.\n\n` +
+        `Project: ${currentProposal ? currentProposal.serviceType : 'Website Development'}\n` +
+        `Total Investment: ${currentProposal ? currentProposal.currency : 'AED'} ${currentProposal ? currentProposal.totalFee : '2,750'}\n\n` +
+        `Please send over the kickoff onboarding questionnaire and deposit invoice details.\n\n` +
+        `Warm regards,\n` +
+        `${clientName}`
+      );
+      showToast('Opening email client to confirm acceptance...');
+      window.location.href = `mailto:novaraenexus@gmail.com?subject=${subject}&body=${body}`;
+    }
+
+    function acceptProposalViaWhatsApp() {
+      const clientName = currentProposal ? currentProposal.clientName : 'Client';
+      const text = encodeURIComponent(
+        `Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *${clientName}* (${currentProposal ? currentProposal.serviceType : 'Website Development'}). Please share the next onboarding steps.`
+      );
+      showToast('Connecting to Novarae Nexus WhatsApp VIP line...');
+      window.open(`https://wa.me/971501234567?text=${text}`, '_blank');
+    }
+
+    window.addEventListener('DOMContentLoaded', loadProposal);
+  </script>
+</body>
+</html>
