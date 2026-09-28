@@ -20,9 +20,10 @@ function getElText(idOrEl) { const el = typeof idOrEl === 'string' ? document.ge
 const SUPABASE_URL = 'https://oygjuqdudgruljzprvji.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
 
-const supabase = (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function')
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
+// Use existing instance if already declared globally on window
+if (typeof window !== 'undefined') {
+  window.supabaseClient = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
+}
 
 function loadSupabaseSession() {
   const sessionData = localStorage.getItem('nexus_supabase_session');
@@ -3159,10 +3160,11 @@ async function openProposalWebsiteModal(proposalId) {
   let portalRecord = null;
 
   try {
-    if (supabase) {
+    const sb = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+    if (sb) {
       const [proposalRes, portalRes] = await Promise.all([
-        p.id ? supabase.from('proposals').select('id, slug, proposal_website_url').eq('id', p.id).maybeSingle() : Promise.resolve({ data: null }),
-        p.clientId ? supabase.from('client_portals').select('id, slug, client_id, project_title').eq('client_id', p.clientId).maybeSingle() : Promise.resolve({ data: null })
+        p.id ? sb.from('proposals').select('id, slug, proposal_website_url').eq('id', p.id).maybeSingle() : Promise.resolve({ data: null }),
+        p.clientId ? sb.from('client_portals').select('id, slug, client_id, project_title').eq('client_id', p.clientId).maybeSingle() : Promise.resolve({ data: null })
       ]);
 
       if (proposalRes?.data) {
@@ -3182,7 +3184,7 @@ async function openProposalWebsiteModal(proposalId) {
         portalRecord = portalRes.data;
       } else if (cleanSlug) {
         // Also check by slug
-        const slugRes = await supabase.from('client_portals').select('id, slug, client_id, project_title').eq('slug', cleanSlug).maybeSingle();
+        const slugRes = await sb.from('client_portals').select('id, slug, client_id, project_title').eq('slug', cleanSlug).maybeSingle();
         if (slugRes?.data) {
           portalRecord = slugRes.data;
         }
@@ -3553,9 +3555,10 @@ async function generateClientPortalWebAction() {
   };
 
   let upsertOk = false;
-  if (supabase) {
+  const sb = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+  if (sb) {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await sb
         .from('client_portals')
         .upsert(portalPayload, { onConflict: 'slug' });
       if (!error) {
@@ -3564,7 +3567,7 @@ async function generateClientPortalWebAction() {
         console.warn('Supabase client upsert notice:', error.message);
         if (error.code === '23503') {
           // If FK violation on client_id, fallback with client_id: null
-          const retry = await supabase.from('client_portals').upsert({ ...portalPayload, client_id: null }, { onConflict: 'slug' });
+          const retry = await sb.from('client_portals').upsert({ ...portalPayload, client_id: null }, { onConflict: 'slug' });
           if (!retry.error) upsertOk = true;
         }
       }
