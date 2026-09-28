@@ -26,7 +26,7 @@ ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS payment_terms JSONB DEFAUL
 ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS deliverables JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS next_steps JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS contact_email TEXT DEFAULT 'novaraenexus@gmail.com';
-ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS contact_phone TEXT DEFAULT '+971 50 123 4567';
+ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS contact_phone TEXT DEFAULT '+971 54 271 3775';
 
 -- Create unique index on slug for fast public lookup
 CREATE UNIQUE INDEX IF NOT EXISTS idx_proposals_slug ON public.proposals(slug) WHERE slug IS NOT NULL;

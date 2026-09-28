@@ -1194,7 +1194,7 @@
 
       <div class="direct-contact-row">
         <div><i class="fa-solid fa-envelope" style="color: var(--gold-primary); margin-right: 6px;"></i> <a href="mailto:novaraenexus@gmail.com" id="contact-email-link">novaraenexus@gmail.com</a></div>
-        <div><i class="fa-solid fa-phone" style="color: var(--gold-primary); margin-right: 6px;"></i> <a href="tel:+971501234567" id="contact-phone-link">+971 50 123 4567</a></div>
+        <div><i class="fa-solid fa-phone" style="color: var(--gold-primary); margin-right: 6px;"></i> <a href="tel:+971542713775" id="contact-phone-link">+971 54 271 3775</a></div>
         <div><i class="fa-solid fa-globe" style="color: var(--gold-primary); margin-right: 6px;"></i> Dubai, United Arab Emirates</div>
       </div>
 
@@ -1271,7 +1271,7 @@
 
         <div class="edit-form-group">
           <label class="edit-label">Contact Phone</label>
-          <input type="text" class="edit-input" id="edit-contact-phone" placeholder="+971 50 123 4567">
+          <input type="text" class="edit-input" id="edit-contact-phone" placeholder="+971 54 271 3775">
         </div>
 
       </div>
@@ -1502,6 +1502,22 @@
 
       // Footer CTA headline
       document.getElementById('proposal-footer-headline').textContent = `Let's build ${clientName}'s new home online.`;
+
+      // Footer Contact Info
+      if (p.contactPhone) {
+        const phoneEl = document.getElementById('contact-phone-link');
+        if (phoneEl) {
+          phoneEl.textContent = p.contactPhone;
+          phoneEl.href = `tel:${p.contactPhone.replace(/\s+/g, '')}`;
+        }
+      }
+      if (p.contactEmail) {
+        const emailEl = document.getElementById('contact-email-link');
+        if (emailEl) {
+          emailEl.textContent = p.contactEmail;
+          emailEl.href = `mailto:${p.contactEmail}`;
+        }
+      }
     }
 
     function showToast(msg) {
@@ -1528,12 +1544,15 @@
     }
 
     function acceptProposalViaWhatsApp() {
-      const clientName = currentProposal ? currentProposal.clientName : 'Client';
+      const clientName = currentProposal ? (currentProposal.clientName || 'Client') : 'Client';
+      const projectName = (currentProposal && (currentProposal.serviceType || currentProposal.projectTitle))
+        ? (currentProposal.serviceType || currentProposal.projectTitle)
+        : 'Website Development';
       const text = encodeURIComponent(
-        `Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *${clientName}* (${currentProposal ? currentProposal.serviceType : 'Website Development'}). Please share the next onboarding steps.`
+        `Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *${clientName}* (${projectName}). Please share the next onboarding steps.`
       );
       showToast('Connecting to Novarae Nexus WhatsApp VIP line...');
-      window.open(`https://wa.me/971501234567?text=${text}`, '_blank');
+      window.open(`https://wa.me/971542713775?text=${text}`, '_blank');
     }
 
     // Admin Access Gate & Editing
@@ -1607,7 +1626,7 @@
       document.getElementById('edit-project-objective').value = p.projectObjective || '';
       document.getElementById('edit-total-fee').value = p.totalFee || 2750;
       document.getElementById('edit-contact-email').value = p.contactEmail || 'novaraenexus@gmail.com';
-      document.getElementById('edit-contact-phone').value = p.contactPhone || '+971 50 123 4567';
+      document.getElementById('edit-contact-phone').value = p.contactPhone || '+971 54 271 3775';
 
       document.getElementById('modal-admin-edit').classList.add('active');
     }

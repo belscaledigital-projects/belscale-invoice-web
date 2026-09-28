@@ -125,7 +125,7 @@ CREATE TABLE public.proposals (
     deliverables JSONB DEFAULT '[]'::jsonb,
     next_steps JSONB DEFAULT '[]'::jsonb,
     contact_email TEXT DEFAULT 'novaraenexus@gmail.com',
-    contact_phone TEXT DEFAULT '+971 50 123 4567',
+    contact_phone TEXT DEFAULT '+971 54 271 3775',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 

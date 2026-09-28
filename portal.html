@@ -1569,9 +1569,28 @@
     }
 
     function sendProjectRequest() {
-      const clientName = currentPortal ? currentPortal.clientName : 'Client';
-      const text = encodeURIComponent(`Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing project portal (${clientName}).`);
-      window.open(`https://wa.me/971501234567?text=${text}`, '_blank');
+      const clientName = currentPortal ? (currentPortal.clientName || 'Client') : 'Client';
+      let projectName = 'Website Development';
+      if (currentPortal) {
+        if (currentPortal.serviceType) {
+          projectName = currentPortal.serviceType;
+        } else if (currentPortal.projectTitle) {
+          if (currentPortal.projectTitle.includes('—')) {
+            const after = currentPortal.projectTitle.split('—').slice(1).join('—').trim();
+            if (after) projectName = after;
+          } else if (currentPortal.projectTitle.includes(' - ')) {
+            const after = currentPortal.projectTitle.split(' - ').slice(1).join(' - ').trim();
+            if (after) projectName = after;
+          } else if (currentPortal.projectTitle.includes(':')) {
+            const after = currentPortal.projectTitle.split(':').slice(1).join(':').trim();
+            if (after) projectName = after;
+          } else {
+            projectName = currentPortal.projectTitle;
+          }
+        }
+      }
+      const text = encodeURIComponent(`Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing ${projectName} (${clientName}).`);
+      window.open(`https://wa.me/971542713775?text=${text}`, '_blank');
     }
 
     window.addEventListener('DOMContentLoaded', loadPortal);

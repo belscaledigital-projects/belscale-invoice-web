@@ -544,7 +544,7 @@
       deliverables: base.deliverables,
       nextSteps: base.nextSteps,
       contactEmail: 'novaraenexus@gmail.com',
-      contactPhone: '+971 50 123 4567',
+      contactPhone: '+971 54 271 3775',
       status: (existingProposal && existingProposal.status) ? existingProposal.status.toLowerCase() : 'draft',
       websiteUrl: (existingProposal && existingProposal.websiteUrl && !existingProposal.websiteUrl.includes('novaraenexus.com')) ? existingProposal.websiteUrl : generateProposalUrl(slug),
       clientPortalUrl: (existingProposal && existingProposal.clientPortalUrl && !existingProposal.clientPortalUrl.includes('novaraenexus.com')) ? existingProposal.clientPortalUrl : generatePortalUrl(slug),
