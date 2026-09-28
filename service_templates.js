@@ -442,21 +442,16 @@
     }
   };
 
-  const DEFAULT_CUSTOM_DOMAIN = 'novaraenexus.com';
+  const DEFAULT_DEPLOYMENT_ORIGIN = 'https://novaraenexus-invoice-web.vercel.app';
 
-  function getCustomBaseDomain() {
-    if (typeof window !== 'undefined') {
-      if (window.VITE_CUSTOM_DOMAIN) return window.VITE_CUSTOM_DOMAIN;
-      if (window.NEXUS_CUSTOM_DOMAIN) return window.NEXUS_CUSTOM_DOMAIN;
-      if (window.state && window.state.settings && window.state.settings.customDomain) {
-        return window.state.settings.customDomain.trim();
-      }
+  function getDeploymentOrigin() {
+    if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) {
+      return window.location.origin;
     }
     if (typeof process !== 'undefined' && process.env) {
-      if (process.env.VITE_CUSTOM_DOMAIN) return process.env.VITE_CUSTOM_DOMAIN;
-      if (process.env.CUSTOM_DOMAIN) return process.env.CUSTOM_DOMAIN;
+      if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
     }
-    return DEFAULT_CUSTOM_DOMAIN;
+    return DEFAULT_DEPLOYMENT_ORIGIN;
   }
 
   function generateSlug(text) {
@@ -467,20 +462,20 @@
       .replace(/[^a-z0-9]+/g, '') || 'client';
   }
 
-  function generateProposalUrl(clientOrSlug, baseDomain = null) {
+  function generateProposalUrl(clientOrSlug, origin = null) {
     const slug = typeof clientOrSlug === 'object' 
       ? generateSlug((clientOrSlug && (clientOrSlug.company || clientOrSlug.name)) || 'client') 
       : generateSlug(clientOrSlug);
-    const domain = baseDomain || getCustomBaseDomain();
-    return `https://${slug}-proposal.${domain}`;
+    const baseOrigin = origin || getDeploymentOrigin();
+    return `${baseOrigin}/proposal/${slug}`;
   }
 
-  function generatePortalUrl(clientOrSlug, baseDomain = null) {
+  function generatePortalUrl(clientOrSlug, origin = null) {
     const slug = typeof clientOrSlug === 'object' 
       ? generateSlug((clientOrSlug && (clientOrSlug.company || clientOrSlug.name)) || 'client') 
       : generateSlug(clientOrSlug);
-    const domain = baseDomain || getCustomBaseDomain();
-    return `https://${slug}-portal.${domain}`;
+    const baseOrigin = origin || getDeploymentOrigin();
+    return `${baseOrigin}/portal/${slug}`;
   }
 
   function normalizeServiceType(rawType) {
@@ -551,8 +546,8 @@
       contactEmail: 'novaraenexus@gmail.com',
       contactPhone: '+971 50 123 4567',
       status: (existingProposal && existingProposal.status) ? existingProposal.status.toLowerCase() : 'draft',
-      websiteUrl: (existingProposal && existingProposal.websiteUrl) ? existingProposal.websiteUrl : generateProposalUrl(slug),
-      clientPortalUrl: (existingProposal && existingProposal.clientPortalUrl) ? existingProposal.clientPortalUrl : generatePortalUrl(slug)
+      websiteUrl: (existingProposal && existingProposal.websiteUrl && !existingProposal.websiteUrl.includes('novaraenexus.com')) ? existingProposal.websiteUrl : generateProposalUrl(slug),
+      clientPortalUrl: (existingProposal && existingProposal.clientPortalUrl && !existingProposal.clientPortalUrl.includes('novaraenexus.com')) ? existingProposal.clientPortalUrl : generatePortalUrl(slug)
     };
   }
 
@@ -590,8 +585,8 @@
 
   return {
     SERVICE_TEMPLATES,
-    DEFAULT_CUSTOM_DOMAIN,
-    getCustomBaseDomain,
+    DEFAULT_DEPLOYMENT_ORIGIN,
+    getDeploymentOrigin,
     generateSlug,
     generateProposalUrl,
     generatePortalUrl,

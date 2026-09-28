@@ -3096,8 +3096,12 @@ async function openProposalWebsiteModal(proposalId) {
     ? (window.NexusTemplates ? window.NexusTemplates.generateSlug(p.slug) : p.slug) 
     : (window.NexusTemplates ? window.NexusTemplates.generateSlug(clientName) : 'client');
 
-  const defaultPropUrl = window.NexusTemplates ? window.NexusTemplates.generateProposalUrl(cleanSlug) : `https://${cleanSlug}-proposal.novaraenexus.com`;
-  const defaultPortUrl = window.NexusTemplates ? window.NexusTemplates.generatePortalUrl(cleanSlug) : `https://${cleanSlug}-portal.novaraenexus.com`;
+  const origin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
+    ? window.location.origin 
+    : (window.NexusTemplates ? window.NexusTemplates.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
+
+  const defaultPropUrl = `${origin}/proposal/${cleanSlug}`;
+  const defaultPortUrl = `${origin}/portal/${cleanSlug}`;
 
   // 1. Web Proposal Section
   const propGenMode = document.getElementById('proposal-web-generate-mode');
@@ -3108,10 +3112,13 @@ async function openProposalWebsiteModal(proposalId) {
   const btnOpenWeb = document.getElementById('btn-open-proposal-website');
 
   let webUrl = p.websiteUrl ? p.websiteUrl.trim() : '';
-  if (webUrl && !webUrl.startsWith('http')) {
+  if (webUrl.includes('novaraenexus.com') || (webUrl.includes('.vercel.app') && !webUrl.includes('novaraenexus-invoice-web'))) {
+    webUrl = `${origin}/proposal/${cleanSlug}`;
+    p.websiteUrl = webUrl;
+    saveState();
+  } else if (webUrl && !webUrl.startsWith('http')) {
     if (webUrl.startsWith('/proposal/')) {
-      const s = webUrl.replace('/proposal/', '');
-      webUrl = window.NexusTemplates ? window.NexusTemplates.generateProposalUrl(s) : `https://${s}-proposal.novaraenexus.com`;
+      webUrl = `${origin}${webUrl}`;
     } else {
       webUrl = `https://${webUrl.replace(/^\/+/, '')}`;
     }
@@ -3158,10 +3165,13 @@ async function openProposalWebsiteModal(proposalId) {
   const btnOpenPort = document.getElementById('btn-open-proposal-portal');
 
   let portalUrl = p.clientPortalUrl ? p.clientPortalUrl.trim() : '';
-  if (portalUrl && !portalUrl.startsWith('http')) {
+  if (portalUrl.includes('novaraenexus.com') || (portalUrl.includes('.vercel.app') && !portalUrl.includes('novaraenexus-invoice-web'))) {
+    portalUrl = `${origin}/portal/${cleanSlug}`;
+    p.clientPortalUrl = portalUrl;
+    saveState();
+  } else if (portalUrl && !portalUrl.startsWith('http')) {
     if (portalUrl.startsWith('/portal/')) {
-      const s = portalUrl.replace('/portal/', '');
-      portalUrl = window.NexusTemplates ? window.NexusTemplates.generatePortalUrl(s) : `https://${s}-portal.novaraenexus.com`;
+      portalUrl = `${origin}${portalUrl}`;
     } else {
       portalUrl = `https://${portalUrl.replace(/^\/+/, '')}`;
     }
@@ -3247,8 +3257,12 @@ async function generateProposalWebAction() {
   const slug = t ? t.generateSlug(clientName) : clientName.toLowerCase().replace(/['"]/g, '').replace(/[^a-z0-9]+/g, '');
   const webData = t ? t.generateProposalData(client, serviceType, p) : {};
 
+  const origin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
+    ? window.location.origin 
+    : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
+
   p.slug = slug;
-  p.websiteUrl = t ? t.generateProposalUrl(slug) : `https://${slug}-proposal.novaraenexus.com`;
+  p.websiteUrl = `${origin}/proposal/${slug}`;
   p.heroHeadline = webData.heroHeadline || p.heroHeadline;
   p.heroSubheading = webData.heroSubheading || p.heroSubheading;
   p.projectObjective = webData.projectObjective || p.projectObjective;
@@ -3309,7 +3323,11 @@ async function generateClientPortalWebAction() {
     projectTitle: `${clientName} — ${serviceType}`
   };
 
-  p.clientPortalUrl = t ? t.generatePortalUrl(slug) : `https://${slug}-portal.novaraenexus.com`;
+  const origin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
+    ? window.location.origin 
+    : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
+
+  p.clientPortalUrl = `${origin}/portal/${slug}`;
   
   if (!state.clientPortals) state.clientPortals = [];
   const existingIdx = state.clientPortals.findIndex(cp => cp.slug === portalData.slug);
@@ -3727,13 +3745,17 @@ function handleProposalSubmit(isDraft = false) {
     ? window.NexusTemplates.generateProposalData(clientObj, clientObj.serviceType || 'Website Development', existingProp) 
     : {};
 
+  const defaultOrigin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
+    ? window.location.origin 
+    : (window.NexusTemplates ? window.NexusTemplates.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
+
   proposalData.slug = slug;
-  proposalData.websiteUrl = (existingProp && existingProp.websiteUrl) 
+  proposalData.websiteUrl = (existingProp && existingProp.websiteUrl && !existingProp.websiteUrl.includes('novaraenexus.com') && (!existingProp.websiteUrl.includes('.vercel.app') || existingProp.websiteUrl.includes('novaraenexus-invoice-web'))) 
     ? existingProp.websiteUrl 
-    : (window.NexusTemplates ? window.NexusTemplates.generateProposalUrl(slug) : `https://${slug}-proposal.novaraenexus.com`);
-  proposalData.clientPortalUrl = (existingProp && existingProp.clientPortalUrl) 
+    : (window.NexusTemplates ? window.NexusTemplates.generateProposalUrl(slug) : `${defaultOrigin}/proposal/${slug}`);
+  proposalData.clientPortalUrl = (existingProp && existingProp.clientPortalUrl && !existingProp.clientPortalUrl.includes('novaraenexus.com') && (!existingProp.clientPortalUrl.includes('.vercel.app') || existingProp.clientPortalUrl.includes('novaraenexus-invoice-web'))) 
     ? existingProp.clientPortalUrl 
-    : (window.NexusTemplates ? window.NexusTemplates.generatePortalUrl(slug) : `https://${slug}-portal.novaraenexus.com`);
+    : (window.NexusTemplates ? window.NexusTemplates.generatePortalUrl(slug) : `${defaultOrigin}/portal/${slug}`);
   proposalData.serviceType = (clientObj && clientObj.serviceType) || 'Website Development';
   proposalData.heroHeadline = (existingProp && existingProp.heroHeadline) || tmplData.heroHeadline || 'Turn browsers into enquiries.';
   proposalData.heroSubheading = (existingProp && existingProp.heroSubheading) || tmplData.heroSubheading || '';
@@ -5835,7 +5857,6 @@ function renderSettings() {
   setElVal('settings-proposal-number', s.nextProposalNumber || 501);
   setElVal('settings-default-tax', s.defaultTaxRate || 0);
   setElVal('settings-default-currency', s.defaultCurrency || 'USD');
-  setElVal('settings-custom-domain', s.customDomain || 'novaraenexus.com');
   
   const requireProofDigitalEl = document.getElementById('settings-require-proof-digital');
   if (requireProofDigitalEl) {
@@ -8389,10 +8410,6 @@ function initForms() {
     state.settings.nextProposalNumber = parseInt(document.getElementById('settings-proposal-number').value);
     state.settings.defaultTaxRate = parseFloat(document.getElementById('settings-default-tax').value) || 0;
     state.settings.defaultCurrency = document.getElementById('settings-default-currency').value;
-    const customDomEl = document.getElementById('settings-custom-domain');
-    if (customDomEl) {
-      state.settings.customDomain = customDomEl.value.trim() || 'novaraenexus.com';
-    }
     
     const requireProofDigitalEl = document.getElementById('settings-require-proof-digital');
     if (requireProofDigitalEl) {

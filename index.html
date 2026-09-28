@@ -2677,13 +2677,6 @@
                         </select>
                       </div>
                     </div>
-                    <div class="form-row" style="margin-top: 10px;">
-                      <div class="form-group" style="width: 100%;">
-                        <label class="form-label" for="settings-custom-domain">Client Web & Portal Base Domain</label>
-                        <input type="text" class="form-input" id="settings-custom-domain" placeholder="novaraenexus.com">
-                        <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">Base domain for dedicated subdomains (e.g. https://[client_slug]-proposal.novaraenexus.com). Default: novaraenexus.com</span>
-                      </div>
-                    </div>
                     <div class="form-row" style="margin-top: 12px; margin-bottom: 12px;">
                       <div class="form-group" style="display: flex; align-items: center; gap: 8px; flex-direction: row;">
                         <input type="checkbox" id="settings-require-proof-digital" style="width: 16px; height: 16px; margin: 0; cursor: pointer;">
@@ -3429,7 +3422,7 @@
           <div id="proposal-website-view-mode" style="display: none;">
             <div class="nexus-web-link-box">
               <i class="fa-solid fa-link" style="color: var(--accent); font-size: 12px;"></i>
-              <span id="proposal-website-status" class="nexus-web-link-url">https://client-proposal.novaraenexus.com</span>
+              <span id="proposal-website-status" class="nexus-web-link-url">https://novaraenexus-invoice-web.vercel.app/proposal/client</span>
             </div>
             <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
               <button type="button" class="btn btn-secondary" onclick="copyWebProposalLink()" style="padding: 7px 12px; font-size: 13px;">
@@ -3451,7 +3444,7 @@
           <form id="form-proposal-website" onsubmit="saveProposalLink(event, 'website')" style="display: none; margin-top: 12px;">
             <div class="form-group" style="margin-bottom: 6px;">
               <label class="form-label" style="font-size: 11.5px; color: var(--text-muted);">Dedicated / Custom Proposal URL</label>
-              <input type="url" class="form-input" id="proposal-website-url" placeholder="https://client-proposal.novaraenexus.com" style="padding: 8px 12px; font-size: 13px;">
+              <input type="url" class="form-input" id="proposal-website-url" placeholder="https://novaraenexus-invoice-web.vercel.app/proposal/client" style="padding: 8px 12px; font-size: 13px;">
             </div>
             <div style="display: flex; gap: 8px; justify-content: flex-end;">
               <button type="button" class="btn btn-secondary" id="btn-cancel-proposal-website" style="padding: 6px 12px; font-size: 13px;">Cancel</button>
@@ -3482,7 +3475,7 @@
           <div id="proposal-portal-view-mode" style="display: none;">
             <div class="nexus-web-link-box">
               <i class="fa-solid fa-link" style="color: var(--accent); font-size: 12px;"></i>
-              <span id="proposal-portal-status" class="nexus-web-link-url">https://client-portal.novaraenexus.com</span>
+              <span id="proposal-portal-status" class="nexus-web-link-url">https://novaraenexus-invoice-web.vercel.app/portal/client</span>
             </div>
             <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
               <button type="button" class="btn btn-secondary" onclick="copyClientPortalLink()" style="padding: 7px 12px; font-size: 13px;">
@@ -3504,7 +3497,7 @@
           <form id="form-proposal-portal" onsubmit="saveProposalLink(event, 'portal')" style="display: none; margin-top: 12px;">
             <div class="form-group" style="margin-bottom: 6px;">
               <label class="form-label" style="font-size: 11.5px; color: var(--text-muted);">Dedicated / Custom Portal URL</label>
-              <input type="url" class="form-input" id="proposal-portal-url" placeholder="https://client-portal.novaraenexus.com" style="padding: 8px 12px; font-size: 13px;">
+              <input type="url" class="form-input" id="proposal-portal-url" placeholder="https://novaraenexus-invoice-web.vercel.app/portal/client" style="padding: 8px 12px; font-size: 13px;">
             </div>
             <div style="display: flex; gap: 8px; justify-content: flex-end;">
               <button type="button" class="btn btn-secondary" id="btn-cancel-proposal-portal" style="padding: 6px 12px; font-size: 13px;">Cancel</button>
