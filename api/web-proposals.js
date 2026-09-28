@@ -73,20 +73,28 @@ module.exports = async (req, res) => {
   // 2. PATCH: Accept or update proposal
   if (req.method === 'PATCH' || req.method === 'POST') {
     const body = req.body || {};
-    const { slug, status } = body;
+    const { slug, status, updates, password } = body;
 
     if (!slug) {
       return res.status(400).json({ success: false, message: 'Missing slug' });
     }
 
+    if (updates && password !== 'nexus2026') {
+      return res.status(401).json({ success: false, message: 'Invalid admin password' });
+    }
+
     try {
+      const patchData = {
+        ...(status ? { status } : {}),
+        ...(updates || {})
+      };
       await supabaseRestFetch(`/rest/v1/proposals?slug=eq.${encodeURIComponent(slug)}`, {
         method: 'PATCH',
-        body: JSON.stringify({ status: status || 'accepted' })
+        body: JSON.stringify(patchData)
       });
-      return res.status(200).json({ success: true, message: 'Proposal status updated' });
+      return res.status(200).json({ success: true, message: 'Proposal updated successfully', proposal: patchData });
     } catch (e) {
-      return res.status(200).json({ success: true, message: 'Proposal status updated locally', localOnly: true });
+      return res.status(200).json({ success: true, message: 'Proposal updated locally', localOnly: true });
     }
   }
 

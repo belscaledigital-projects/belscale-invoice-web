@@ -642,6 +642,20 @@
       margin-bottom: 24px;
     }
 
+    .auth-error-msg {
+      display: none;
+      color: #F87171;
+      font-size: 12.5px;
+      margin-bottom: 14px;
+      padding: 9px 12px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 8px;
+      text-align: left;
+      align-items: center;
+      gap: 8px;
+    }
+
     .auth-input {
       width: 100%;
       padding: 12px 16px;
@@ -961,7 +975,11 @@
       </div>
       <h3>Admin Access</h3>
       <p>Enter the administrator password to unlock portal management controls.</p>
-      <input type="password" class="auth-input" id="admin-pass-input" placeholder="Enter password (nexus2026)" onkeydown="if(event.key==='Enter')verifyAdminPassword()">
+      <div id="admin-auth-error" class="auth-error-msg">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span>Incorrect password. Please try again.</span>
+      </div>
+      <input type="password" class="auth-input" id="admin-pass-input" placeholder="Enter password" onkeydown="if(event.key==='Enter')verifyAdminPassword()" oninput="clearAdminError()">
       <div class="modal-buttons">
         <button class="btn-secondary" onclick="closeAdminGate()">Cancel</button>
         <button class="btn-primary-gold" onclick="verifyAdminPassword()">Unlock Portal</button>
@@ -1238,34 +1256,56 @@
     }
 
     // Admin Access Gate
+    function clearAdminError() {
+      const errEl = document.getElementById('admin-auth-error');
+      if (errEl) errEl.style.display = 'none';
+      const input = document.getElementById('admin-pass-input');
+      if (input) input.style.borderColor = '';
+    }
+
     function openAdminGate() {
       if (isAdminUnlocked) {
         openAdminEditModal();
       } else {
+        clearAdminError();
+        const input = document.getElementById('admin-pass-input');
+        if (input) input.value = '';
         document.getElementById('modal-admin-auth').classList.add('active');
-        document.getElementById('admin-pass-input').value = '';
-        setTimeout(() => document.getElementById('admin-pass-input').focus(), 150);
+        setTimeout(() => { if (input) input.focus(); }, 150);
       }
     }
 
     function closeAdminGate() {
+      clearAdminError();
+      const input = document.getElementById('admin-pass-input');
+      if (input) input.value = '';
       document.getElementById('modal-admin-auth').classList.remove('active');
     }
 
     function verifyAdminPassword() {
-      const pass = document.getElementById('admin-pass-input').value.trim();
-      if (pass === 'nexus2026' || pass === (currentPortal && currentPortal.adminPasswordHash)) {
+      const input = document.getElementById('admin-pass-input');
+      const pass = input ? input.value.trim() : '';
+      const masterPass = (currentPortal && currentPortal.adminPasswordHash) ? currentPortal.adminPasswordHash : 'nexus2026';
+
+      if (pass === 'nexus2026' || pass === masterPass) {
         isAdminUnlocked = true;
+        clearAdminError();
+        if (input) input.value = '';
         closeAdminGate();
-        document.getElementById('btn-admin-gate').classList.add('unlocked');
-        document.getElementById('admin-gate-icon').className = 'fa-solid fa-lock-open';
+        const gateBtn = document.getElementById('btn-admin-gate');
+        if (gateBtn) gateBtn.classList.add('unlocked');
+        const gateIcon = document.getElementById('admin-gate-icon');
+        if (gateIcon) gateIcon.className = 'fa-solid fa-lock-open';
         showToast('Admin controls unlocked!');
         openAdminEditModal();
       } else {
-        showToast('Incorrect password. Please try again.');
-        const input = document.getElementById('admin-pass-input');
-        input.style.borderColor = '#EF4444';
-        setTimeout(() => input.style.borderColor = '', 1000);
+        const errEl = document.getElementById('admin-auth-error');
+        if (errEl) errEl.style.display = 'flex';
+        if (input) {
+          input.value = '';
+          input.style.borderColor = '#EF4444';
+          input.focus();
+        }
       }
     }
 

@@ -791,6 +791,226 @@
       transform: translateY(0);
       opacity: 1;
     }
+
+    /* Admin Gate Button */
+    .admin-unlock-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      font-size: 14px;
+    }
+
+    .admin-unlock-btn:hover {
+      color: var(--gold-primary);
+      border-color: var(--gold-border);
+      background: rgba(212, 175, 55, 0.08);
+    }
+
+    .admin-unlock-btn.unlocked {
+      background: rgba(212, 175, 55, 0.15);
+      border-color: var(--gold-primary);
+      color: var(--gold-secondary);
+    }
+
+    /* Admin Auth & Edit Modals */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .admin-auth-card {
+      background: var(--bg-card);
+      border: 1px solid var(--gold-border);
+      border-radius: 16px;
+      padding: 32px;
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
+    }
+
+    .admin-auth-card h3 {
+      font-family: var(--font-heading);
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+
+    .admin-auth-card p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    .auth-error-msg {
+      display: none;
+      color: #F87171;
+      font-size: 12.5px;
+      margin-bottom: 14px;
+      padding: 9px 12px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 8px;
+      text-align: left;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .auth-input {
+      width: 100%;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+      margin-bottom: 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .auth-input:focus {
+      border-color: var(--gold-primary);
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: #CBD5E1;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: var(--font-heading);
+      transition: background 0.2s;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-primary-gold {
+      background: linear-gradient(135deg, var(--gold-secondary), var(--gold-dark));
+      color: #000;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13px;
+      font-family: var(--font-heading);
+      transition: opacity 0.2s;
+    }
+
+    .btn-primary-gold:hover {
+      opacity: 0.92;
+    }
+
+    /* Admin Edit Drawer / Modal */
+    .admin-edit-modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border-focus);
+      border-radius: 16px;
+      width: 90%;
+      max-width: 680px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.8);
+    }
+
+    .admin-edit-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .admin-edit-header h3 {
+      font-family: var(--font-heading);
+      font-size: 18px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .admin-edit-body {
+      padding: 24px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .admin-edit-footer {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    .edit-form-group {
+      margin-bottom: 20px;
+    }
+
+    .edit-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .edit-select, .edit-input {
+      width: 100%;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 13.5px;
+      outline: none;
+      font-family: inherit;
+    }
+
+    .edit-select:focus, .edit-input:focus {
+      border-color: var(--gold-primary);
+    }
   </style>
 </head>
 <body>
@@ -803,9 +1023,14 @@
         <div class="brand-glyph">N</div>
         <span>NOVARAE NEXUS</span>
       </a>
-      <div class="client-badge-pill" id="header-client-tag">
-        <i class="fa-solid fa-circle"></i>
-        <span id="badge-client-name">PREPARED FOR CLIENT</span>
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <button class="admin-unlock-btn" id="btn-admin-gate" title="Admin Proposal Controls" onclick="openAdminGate()">
+          <i class="fa-solid fa-lock" id="admin-gate-icon"></i>
+        </button>
+        <div class="client-badge-pill" id="header-client-tag">
+          <i class="fa-solid fa-circle"></i>
+          <span id="badge-client-name">PREPARED FOR CLIENT</span>
+        </div>
       </div>
     </header>
 
@@ -978,6 +1203,83 @@
       </div>
     </footer>
 
+  </div>
+
+  <!-- ADMIN AUTH MODAL -->
+  <div class="modal-backdrop" id="modal-admin-auth">
+    <div class="admin-auth-card">
+      <div style="font-size: 32px; color: var(--gold-primary); margin-bottom: 12px;">
+        <i class="fa-solid fa-shield-halved"></i>
+      </div>
+      <h3>Admin Access</h3>
+      <p>Enter the administrator password to unlock proposal management controls.</p>
+      <div id="admin-auth-error" class="auth-error-msg">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span>Incorrect password. Please try again.</span>
+      </div>
+      <input type="password" class="auth-input" id="admin-pass-input" placeholder="Enter password" onkeydown="if(event.key==='Enter')verifyAdminPassword()" oninput="clearAdminError()">
+      <div class="modal-buttons">
+        <button class="btn-secondary" onclick="closeAdminGate()">Cancel</button>
+        <button class="btn-primary-gold" onclick="verifyAdminPassword()">Unlock Proposal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN EDIT DRAWER / MODAL -->
+  <div class="modal-backdrop" id="modal-admin-edit">
+    <div class="admin-edit-modal">
+      <div class="admin-edit-header">
+        <h3><i class="fa-solid fa-sliders" style="color: var(--gold-primary);"></i> Edit Web Proposal (Admin Only)</h3>
+        <button style="background: none; border: none; color: #fff; font-size: 18px; cursor: pointer;" onclick="closeModal('modal-admin-edit')">&times;</button>
+      </div>
+      <div class="admin-edit-body">
+        
+        <div class="edit-form-group">
+          <label class="edit-label">Proposal Status</label>
+          <select class="edit-select" id="edit-proposal-status">
+            <option value="draft">Draft</option>
+            <option value="sent">Sent</option>
+            <option value="accepted">Accepted</option>
+            <option value="declined">Declined</option>
+          </select>
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Hero Headline</label>
+          <input type="text" class="edit-input" id="edit-hero-headline" placeholder="e.g. Turn browsers into enquiries.">
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Hero Subheading</label>
+          <textarea class="edit-input" id="edit-hero-subheading" rows="2" style="resize: vertical;" placeholder="A bespoke digital experience..."></textarea>
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Project Objective</label>
+          <textarea class="edit-input" id="edit-project-objective" rows="3" style="resize: vertical;" placeholder="Design and engineer a platform..."></textarea>
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Total Fee / Investment (Number)</label>
+          <input type="number" class="edit-input" id="edit-total-fee" placeholder="2750">
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Contact Email</label>
+          <input type="email" class="edit-input" id="edit-contact-email" placeholder="novaraenexus@gmail.com">
+        </div>
+
+        <div class="edit-form-group">
+          <label class="edit-label">Contact Phone</label>
+          <input type="text" class="edit-input" id="edit-contact-phone" placeholder="+971 50 123 4567">
+        </div>
+
+      </div>
+      <div class="admin-edit-footer">
+        <button class="btn-secondary" onclick="closeModal('modal-admin-edit')">Cancel</button>
+        <button class="btn-primary-gold" onclick="saveAdminProposalChanges()">Save Changes</button>
+      </div>
+    </div>
   </div>
 
   <!-- Toast notification -->
@@ -1232,6 +1534,139 @@
       );
       showToast('Connecting to Novarae Nexus WhatsApp VIP line...');
       window.open(`https://wa.me/971501234567?text=${text}`, '_blank');
+    }
+
+    // Admin Access Gate & Editing
+    let isAdminUnlocked = false;
+
+    function clearAdminError() {
+      const errEl = document.getElementById('admin-auth-error');
+      if (errEl) errEl.style.display = 'none';
+      const input = document.getElementById('admin-pass-input');
+      if (input) input.style.borderColor = '';
+    }
+
+    function openAdminGate() {
+      if (isAdminUnlocked) {
+        openAdminEditModal();
+      } else {
+        clearAdminError();
+        const input = document.getElementById('admin-pass-input');
+        if (input) input.value = '';
+        document.getElementById('modal-admin-auth').classList.add('active');
+        setTimeout(() => { if (input) input.focus(); }, 150);
+      }
+    }
+
+    function closeAdminGate() {
+      clearAdminError();
+      const input = document.getElementById('admin-pass-input');
+      if (input) input.value = '';
+      document.getElementById('modal-admin-auth').classList.remove('active');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('active');
+    }
+
+    function verifyAdminPassword() {
+      const input = document.getElementById('admin-pass-input');
+      const pass = input ? input.value.trim() : '';
+      const masterPass = (currentProposal && currentProposal.adminPasswordHash) ? currentProposal.adminPasswordHash : 'nexus2026';
+
+      if (pass === 'nexus2026' || pass === masterPass) {
+        isAdminUnlocked = true;
+        clearAdminError();
+        if (input) input.value = '';
+        closeAdminGate();
+        const gateBtn = document.getElementById('btn-admin-gate');
+        if (gateBtn) gateBtn.classList.add('unlocked');
+        const gateIcon = document.getElementById('admin-gate-icon');
+        if (gateIcon) gateIcon.className = 'fa-solid fa-lock-open';
+        showToast('Admin controls unlocked!');
+        openAdminEditModal();
+      } else {
+        const errEl = document.getElementById('admin-auth-error');
+        if (errEl) errEl.style.display = 'flex';
+        if (input) {
+          input.value = '';
+          input.style.borderColor = '#EF4444';
+          input.focus();
+        }
+      }
+    }
+
+    function openAdminEditModal() {
+      if (!currentProposal) return;
+      const p = currentProposal;
+
+      document.getElementById('edit-proposal-status').value = (p.status || 'draft').toLowerCase();
+      document.getElementById('edit-hero-headline').value = p.heroHeadline || '';
+      document.getElementById('edit-hero-subheading').value = p.heroSubheading || '';
+      document.getElementById('edit-project-objective').value = p.projectObjective || '';
+      document.getElementById('edit-total-fee').value = p.totalFee || 2750;
+      document.getElementById('edit-contact-email').value = p.contactEmail || 'novaraenexus@gmail.com';
+      document.getElementById('edit-contact-phone').value = p.contactPhone || '+971 50 123 4567';
+
+      document.getElementById('modal-admin-edit').classList.add('active');
+    }
+
+    async function saveAdminProposalChanges() {
+      if (!currentProposal) return;
+      const p = currentProposal;
+
+      p.status = document.getElementById('edit-proposal-status').value;
+      p.heroHeadline = document.getElementById('edit-hero-headline').value.trim() || p.heroHeadline;
+      p.heroSubheading = document.getElementById('edit-hero-subheading').value.trim() || p.heroSubheading;
+      p.projectObjective = document.getElementById('edit-project-objective').value.trim() || p.projectObjective;
+      const feeVal = parseFloat(document.getElementById('edit-total-fee').value);
+      if (!isNaN(feeVal)) p.totalFee = feeVal;
+      p.contactEmail = document.getElementById('edit-contact-email').value.trim() || p.contactEmail;
+      p.contactPhone = document.getElementById('edit-contact-phone').value.trim() || p.contactPhone;
+
+      // 1. Sync to local state
+      try {
+        const localSaved = localStorage.getItem('nexus_billing_state');
+        if (localSaved) {
+          const state = JSON.parse(localSaved);
+          if (state.proposals) {
+            const idx = state.proposals.findIndex(item => (item.slug && item.slug.toLowerCase() === (p.slug || '').toLowerCase()) || item.id === p.id);
+            if (idx >= 0) {
+              state.proposals[idx] = { ...state.proposals[idx], ...p };
+            }
+          }
+          localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+        }
+      } catch (e) {
+        console.warn('Local save error:', e);
+      }
+
+      // 2. Sync to serverless API
+      try {
+        await fetch('/api/web-proposals', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: p.slug,
+            password: 'nexus2026',
+            status: p.status,
+            updates: {
+              hero_headline: p.heroHeadline,
+              hero_subheading: p.heroSubheading,
+              project_objective: p.projectObjective,
+              total_fee: p.totalFee,
+              status: p.status
+            }
+          })
+        });
+      } catch (err) {
+        console.warn('Remote sync error:', err);
+      }
+
+      closeModal('modal-admin-edit');
+      renderProposal();
+      showToast('Proposal changes saved and live!');
     }
 
     window.addEventListener('DOMContentLoaded', loadProposal);
