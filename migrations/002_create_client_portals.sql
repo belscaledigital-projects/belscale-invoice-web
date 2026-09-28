@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS public.client_portals (
     overall_status TEXT DEFAULT 'Not Started',
     current_stage TEXT DEFAULT 'Onboarding & Discovery',
     day_progress TEXT DEFAULT 'Day 0 of 21 Business Days',
+    kickoff_date TIMESTAMP WITH TIME ZONE,
     deliverables_list JSONB DEFAULT '[]'::jsonb NOT NULL,
     timeline_steps JSONB DEFAULT '[]'::jsonb NOT NULL,
     payments JSONB DEFAULT '[]'::jsonb NOT NULL,
@@ -49,6 +50,8 @@ CREATE TABLE IF NOT EXISTS public.client_portals (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+ALTER TABLE public.client_portals ADD COLUMN IF NOT EXISTS kickoff_date TIMESTAMP WITH TIME ZONE;
 
 CREATE INDEX IF NOT EXISTS idx_client_portals_client_id ON public.client_portals(client_id);
 CREATE INDEX IF NOT EXISTS idx_client_portals_slug ON public.client_portals(slug);

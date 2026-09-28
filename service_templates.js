@@ -575,6 +575,8 @@
       overallStatus: p.overallStatus || 'Not Started',
       currentStage: p.currentStage || 'Project Onboarding',
       dayProgress: p.dayProgress || 'Day 0 of 21 Business Days',
+      kickoff_date: (p.overallStatus === 'In Progress') ? new Date().toISOString() : null,
+      kickoffDate: (p.overallStatus === 'In Progress') ? new Date().toISOString() : null,
       deliverablesList: p.deliverablesList || [],
       timelineSteps: p.timelineSteps || [],
       payments: p.payments || [],

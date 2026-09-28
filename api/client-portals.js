@@ -67,6 +67,8 @@ module.exports = async (req, res) => {
         portal.timelineSteps = portal.timeline_steps || portal.timelineSteps;
         portal.filesAndLinks = portal.files_and_links || portal.filesAndLinks;
         portal.projectTitle = portal.project_title || portal.projectTitle;
+        portal.kickoffDate = portal.kickoff_date || portal.kickoffDate || null;
+        portal.kickoff_date = portal.kickoff_date || portal.kickoffDate || null;
         return res.status(200).json({ success: true, portal });
       }
     } catch (e) {
@@ -89,6 +91,8 @@ module.exports = async (req, res) => {
           portal.timelineSteps = portal.timeline_steps || portal.timelineSteps;
           portal.filesAndLinks = portal.files_and_links || portal.filesAndLinks;
           portal.projectTitle = portal.project_title || portal.projectTitle;
+          portal.kickoffDate = portal.kickoff_date || portal.kickoffDate || null;
+          portal.kickoff_date = portal.kickoff_date || portal.kickoffDate || null;
           return res.status(200).json({ success: true, portal });
         }
       } catch (e) {}
@@ -123,6 +127,7 @@ module.exports = async (req, res) => {
       if (updates.overallStatus || updates.overall_status) payload.overall_status = updates.overallStatus || updates.overall_status;
       if (updates.currentStage || updates.current_stage) payload.current_stage = updates.currentStage || updates.current_stage;
       if (updates.dayProgress || updates.day_progress) payload.day_progress = updates.dayProgress || updates.day_progress;
+      if (updates.kickoffDate !== undefined || updates.kickoff_date !== undefined) payload.kickoff_date = updates.kickoffDate || updates.kickoff_date || null;
       if (updates.deliverablesList || updates.deliverables_list) payload.deliverables_list = updates.deliverablesList || updates.deliverables_list;
       if (updates.timelineSteps || updates.timeline_steps) payload.timeline_steps = updates.timelineSteps || updates.timeline_steps;
       if (updates.payments) payload.payments = updates.payments;

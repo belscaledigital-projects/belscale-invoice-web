@@ -141,6 +141,7 @@ CREATE TABLE public.client_portals (
     overall_status TEXT DEFAULT 'Not Started',
     current_stage TEXT DEFAULT 'Onboarding & Discovery',
     day_progress TEXT DEFAULT 'Day 0 of 21 Business Days',
+    kickoff_date TIMESTAMP WITH TIME ZONE,
     deliverables_list JSONB DEFAULT '[]'::jsonb NOT NULL,
     timeline_steps JSONB DEFAULT '[]'::jsonb NOT NULL,
     payments JSONB DEFAULT '[]'::jsonb NOT NULL,

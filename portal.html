@@ -777,7 +777,44 @@
       margin-bottom: 6px;
     }
 
-    .edit-select, .edit-input {
+    /* Dropdown Option Background & Text Contrast */
+    select, select option {
+      background-color: #161616 !important;
+      color: #ffffff !important;
+    }
+
+    select option:hover, select option:checked {
+      background-color: #242424 !important;
+      color: #D4AF37 !important;
+    }
+
+    .edit-select {
+      width: 100%;
+      padding: 10px 38px 10px 14px;
+      background-color: #161616 !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23D4AF37' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      background-size: 14px;
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: #ffffff !important;
+      font-size: 13.5px;
+      outline: none;
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .edit-select:focus {
+      border-color: var(--gold-primary) !important;
+      box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2);
+    }
+
+    .edit-input {
       width: 100%;
       padding: 10px 14px;
       background: rgba(255, 255, 255, 0.03);
@@ -786,9 +823,11 @@
       color: #fff;
       font-size: 13.5px;
       outline: none;
+      font-family: inherit;
+      transition: border-color 0.2s ease;
     }
 
-    .edit-select:focus, .edit-input:focus {
+    .edit-input:focus {
       border-color: var(--gold-primary);
     }
 
@@ -817,12 +856,27 @@
     }
 
     .edit-deliv-select {
-      background: #111;
-      color: #fff;
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      background-color: #161616 !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23D4AF37' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 10px;
+      color: #ffffff !important;
       border: 1px solid var(--border-subtle);
       border-radius: 6px;
-      padding: 6px 10px;
+      padding: 6px 26px 6px 10px;
       font-size: 12px;
+      cursor: pointer;
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.2s ease;
+    }
+
+    .edit-deliv-select:focus {
+      border-color: var(--gold-primary) !important;
     }
 
     .edit-pay-item {
@@ -1009,7 +1063,7 @@
         
         <div class="edit-form-group">
           <label class="edit-label">Overall Project Status</label>
-          <select class="edit-select" id="edit-overall-status">
+          <select class="edit-select" id="edit-overall-status" onchange="handleOverallStatusChange(this.value)">
             <option value="Not Started">Not Started</option>
             <option value="In Progress">In Progress</option>
             <option value="Completed">Completed</option>
@@ -1023,7 +1077,7 @@
 
         <div class="edit-form-group">
           <label class="edit-label">Day Progress Text</label>
-          <input type="text" class="edit-input" id="edit-day-progress" placeholder="e.g. Day 4 of 21 Business Days">
+          <input type="text" class="edit-input" id="edit-day-progress" placeholder="e.g. Day 4 of 21 Business Days" oninput="handleDayProgressManualInput(this.value)">
         </div>
 
         <div class="edit-form-group">
@@ -1162,6 +1216,8 @@
           overallStatus: 'Not Started',
           currentStage: 'Sprint Onboarding & Asset Collection',
           dayProgress: 'Day 0 of 21 Business Days',
+          kickoffDate: null,
+          kickoff_date: null,
           deliverablesList: [],
           timelineSteps: [],
           payments: [],
@@ -1188,6 +1244,20 @@
       statusBadge.className = `status-badge ${statusKey}`;
       statusText.textContent = (p.overallStatus || 'NOT STARTED').toUpperCase();
 
+      // Auto-increment day progress metric if In Progress and kickoff_date is set
+      if ((p.overallStatus || '').toLowerCase() === 'in progress' && (p.kickoff_date || p.kickoffDate)) {
+        const kickoff = p.kickoff_date || p.kickoffDate;
+        const elapsedDays = Math.max(1, Math.floor((new Date() - new Date(kickoff)) / (1000 * 60 * 60 * 24)) + 1);
+        const targetTotal = extractTargetTotalDays(p.dayProgress);
+        p.dayProgress = `Day ${elapsedDays} of ${targetTotal}`;
+      } else if ((p.overallStatus || '').toLowerCase() === 'not started' && (!p.dayProgress || p.dayProgress.toLowerCase().includes('day 0'))) {
+        const targetTotal = extractTargetTotalDays(p.dayProgress);
+        p.dayProgress = `Day 0 of ${targetTotal}`;
+      } else if ((p.overallStatus || '').toLowerCase() === 'completed' && (!p.dayProgress || p.dayProgress.toLowerCase().includes('day'))) {
+        const targetTotal = extractTargetTotalDays(p.dayProgress);
+        p.dayProgress = `Completed (${targetTotal})`;
+      }
+
       // Deliverables calculations
       const deliverables = p.deliverablesList || [];
       const totalDeliv = deliverables.length || 6;
@@ -1204,7 +1274,7 @@
       document.getElementById('metric-completion').textContent = `${completionPct}%`;
       document.getElementById('metric-completion-bar').style.width = `${completionPct}%`;
       document.getElementById('metric-deliverables').textContent = `${completedDeliv} / ${totalDeliv}`;
-      document.getElementById('metric-day-progress').textContent = p.dayProgress || 'Day 0 of 21 Days';
+      document.getElementById('metric-day-progress').textContent = p.dayProgress || 'Day 0 of 21 Business Days';
       document.getElementById('metric-paid-pct').textContent = `${paidPct}%`;
       document.getElementById('metric-paid-bar').style.width = `${paidPct}%`;
 
@@ -1396,13 +1466,72 @@
       }
     }
 
+    function extractTargetTotalDays(currentText) {
+      let targetTotal = '21 Business Days';
+      if (currentText) {
+        const match = currentText.match(/(?:of\s+|\()(\d+\s*(?:Business\s+Days|Days|business days|days)?)\)?/i);
+        if (match && match[1]) {
+          targetTotal = match[1].trim();
+          if (!/days/i.test(targetTotal)) targetTotal += ' Business Days';
+        }
+      }
+      return targetTotal;
+    }
+
+    function handleOverallStatusChange(newStatus) {
+      if (!currentPortal) return;
+      const dayInput = document.getElementById('edit-day-progress');
+      const currentText = dayInput ? dayInput.value : (currentPortal.dayProgress || '');
+      const targetTotal = extractTargetTotalDays(currentText);
+
+      if (newStatus === 'In Progress') {
+        if (!currentPortal.kickoff_date && !currentPortal.kickoffDate) {
+          const nowIso = new Date().toISOString();
+          currentPortal.kickoff_date = nowIso;
+          currentPortal.kickoffDate = nowIso;
+        }
+        const kickoff = currentPortal.kickoff_date || currentPortal.kickoffDate;
+        const elapsedDays = Math.max(1, Math.floor((new Date() - new Date(kickoff)) / (1000 * 60 * 60 * 24)) + 1);
+        const newProgressText = `Day ${elapsedDays} of ${targetTotal}`;
+        if (dayInput) dayInput.value = newProgressText;
+        const metricEl = document.getElementById('metric-day-progress');
+        if (metricEl) metricEl.textContent = newProgressText;
+      } else if (newStatus === 'Not Started') {
+        const newProgressText = `Day 0 of ${targetTotal}`;
+        if (dayInput) dayInput.value = newProgressText;
+        currentPortal.kickoff_date = null;
+        currentPortal.kickoffDate = null;
+        const metricEl = document.getElementById('metric-day-progress');
+        if (metricEl) metricEl.textContent = newProgressText;
+      } else if (newStatus === 'Completed') {
+        const newProgressText = `Completed (${targetTotal})`;
+        if (dayInput) dayInput.value = newProgressText;
+        const metricEl = document.getElementById('metric-day-progress');
+        if (metricEl) metricEl.textContent = newProgressText;
+      }
+    }
+
+    function handleDayProgressManualInput(val) {
+      const metricEl = document.getElementById('metric-day-progress');
+      if (metricEl && val) metricEl.textContent = val;
+    }
+
     function openAdminEditModal() {
       if (!currentPortal) return;
       const p = currentPortal;
 
       document.getElementById('edit-overall-status').value = p.overallStatus || 'Not Started';
       document.getElementById('edit-current-stage').value = p.currentStage || '';
-      document.getElementById('edit-day-progress').value = p.dayProgress || '';
+
+      // Auto-calculate day progress if In Progress and kickoff_date is set
+      if ((p.overallStatus || '').toLowerCase() === 'in progress' && (p.kickoff_date || p.kickoffDate)) {
+        const kickoff = p.kickoff_date || p.kickoffDate;
+        const elapsedDays = Math.max(1, Math.floor((new Date() - new Date(kickoff)) / (1000 * 60 * 60 * 24)) + 1);
+        const targetTotal = extractTargetTotalDays(p.dayProgress);
+        document.getElementById('edit-day-progress').value = `Day ${elapsedDays} of ${targetTotal}`;
+      } else {
+        document.getElementById('edit-day-progress').value = p.dayProgress || 'Day 0 of 21 Business Days';
+      }
 
       // Populate Deliverables Status Selectors
       const delivBox = document.getElementById('edit-deliverables-box');
@@ -1476,6 +1605,19 @@
       p.overallStatus = document.getElementById('edit-overall-status').value;
       p.currentStage = document.getElementById('edit-current-stage').value;
       p.dayProgress = document.getElementById('edit-day-progress').value;
+
+      if (p.overallStatus === 'In Progress') {
+        if (!p.kickoff_date && !p.kickoffDate) {
+          const nowIso = new Date().toISOString();
+          p.kickoff_date = nowIso;
+          p.kickoffDate = nowIso;
+        }
+      } else if (p.overallStatus === 'Not Started') {
+        p.kickoff_date = null;
+        p.kickoffDate = null;
+      }
+      p.kickoffDate = p.kickoffDate || p.kickoff_date || null;
+      p.kickoff_date = p.kickoff_date || p.kickoffDate || null;
 
       // Update deliverables
       (p.deliverablesList || []).forEach((d, idx) => {
