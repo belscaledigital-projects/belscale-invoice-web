@@ -20,6 +20,10 @@ function getElText(idOrEl) { const el = typeof idOrEl === 'string' ? document.ge
 const SUPABASE_URL = 'https://oygjuqdudgruljzprvji.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
 
+const supabase = (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function')
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
 function loadSupabaseSession() {
   const sessionData = localStorage.getItem('nexus_supabase_session');
   if (sessionData) {
@@ -3149,18 +3153,23 @@ async function openProposalWebsiteModal(proposalId) {
   // Open modal immediately so user sees responsive UI
   openModal('modal-proposal-website');
 
-  // 1. Web Proposal check against proposals table in Supabase
+  // 1. Asynchronously query Supabase for existing records
   let hasWeb = Boolean(p.isWebCreated && p.websiteUrl && p.websiteUrl.trim() !== '');
+  let hasPortal = false;
+  let portalRecord = null;
+
   try {
-    const res = await supabaseFetch(`/rest/v1/proposals?id=eq.${encodeURIComponent(proposalId)}&select=proposal_website_url,slug`);
-    if (res && res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        const row = data[0];
-        if (row.slug) p.slug = row.slug;
-        if (row.proposal_website_url && row.proposal_website_url.trim() !== '') {
+    if (supabase) {
+      const [proposalRes, portalRes] = await Promise.all([
+        p.id ? supabase.from('proposals').select('id, slug, proposal_website_url').eq('id', p.id).maybeSingle() : Promise.resolve({ data: null }),
+        p.clientId ? supabase.from('client_portals').select('id, slug, client_id, project_title').eq('client_id', p.clientId).maybeSingle() : Promise.resolve({ data: null })
+      ]);
+
+      if (proposalRes?.data) {
+        if (proposalRes.data.slug) p.slug = proposalRes.data.slug;
+        if (proposalRes.data.proposal_website_url && proposalRes.data.proposal_website_url.trim() !== '') {
           hasWeb = true;
-          p.websiteUrl = row.proposal_website_url;
+          p.websiteUrl = proposalRes.data.proposal_website_url;
           p.isWebCreated = true;
         } else {
           hasWeb = false;
@@ -3168,45 +3177,50 @@ async function openProposalWebsiteModal(proposalId) {
           p.isWebCreated = false;
         }
       }
-    }
-  } catch(err) {
-    console.warn('Database proposal check notice:', err);
-  }
 
-  // 2. INDEPENDENT existence check for Client Portal in client_portals table
-  // Do NOT rely on proposals or invoices; query client_portals independently
-  let hasPortal = false;
-  let portalRecord = null;
-  try {
-    let portalQueryParts = [];
-    if (p.clientId) portalQueryParts.push(`client_id.eq.${encodeURIComponent(p.clientId)}`);
-    if (cleanSlug) portalQueryParts.push(`slug.eq.${encodeURIComponent(cleanSlug)}`);
-    if (p.id) portalQueryParts.push(`id.eq.cp-${encodeURIComponent(p.clientId || p.id)}`);
-
-    const portalQuery = portalQueryParts.length > 1 
-      ? `or=(${portalQueryParts.join(',')})` 
-      : portalQueryParts[0];
-
-    const portRes = await supabaseFetch(`/rest/v1/client_portals?${portalQuery}&select=id,slug,client_id,project_title&limit=1`);
-    if (portRes && portRes.ok) {
-      const portRows = await portRes.json();
-      if (Array.isArray(portRows) && portRows.length > 0) {
-        hasPortal = true;
-        portalRecord = portRows[0];
-        p.isPortalCreated = true;
-        p.clientPortalUrl = `${origin}/portal/${portalRecord.slug || cleanSlug}`;
-      } else {
-        hasPortal = false;
-        p.isPortalCreated = false;
-        p.clientPortalUrl = '';
+      if (portalRes?.data) {
+        portalRecord = portalRes.data;
+      } else if (cleanSlug) {
+        // Also check by slug
+        const slugRes = await supabase.from('client_portals').select('id, slug, client_id, project_title').eq('slug', cleanSlug).maybeSingle();
+        if (slugRes?.data) {
+          portalRecord = slugRes.data;
+        }
       }
     }
   } catch(e) {
-    console.warn('Database client_portals check notice:', e);
+    console.warn('Supabase client check notice:', e);
   }
 
-  // If DB confirmed no portal, ensure state reflects uncreated
-  if (!hasPortal) {
+  // Fallback REST check if client did not find portal
+  if (!portalRecord) {
+    try {
+      let portalQueryParts = [];
+      if (p.clientId) portalQueryParts.push(`client_id.eq.${encodeURIComponent(p.clientId)}`);
+      if (cleanSlug) portalQueryParts.push(`slug.eq.${encodeURIComponent(cleanSlug)}`);
+
+      const portalQuery = portalQueryParts.length > 1 
+        ? `or=(${portalQueryParts.join(',')})` 
+        : portalQueryParts[0];
+
+      const portRes = await supabaseFetch(`/rest/v1/client_portals?${portalQuery}&select=id,slug,client_id,project_title&limit=1`);
+      if (portRes && portRes.ok) {
+        const portRows = await portRes.json();
+        if (Array.isArray(portRows) && portRows.length > 0) {
+          portalRecord = portRows[0];
+        }
+      }
+    } catch(e) {
+      console.warn('Database client_portals check notice:', e);
+    }
+  }
+
+  if (portalRecord && portalRecord.slug) {
+    hasPortal = true;
+    p.isPortalCreated = true;
+    p.clientPortalUrl = `${origin}/portal/${portalRecord.slug}`;
+  } else {
+    hasPortal = false;
     p.isPortalCreated = false;
     p.clientPortalUrl = '';
   }
@@ -3521,32 +3535,64 @@ async function generateClientPortalWebAction() {
     console.warn('Supabase sync notice:', err.message);
   }
 
-  // 2. Seed client_portals table in Supabase
+  // 2. Direct upsert to client_portals table in Supabase (onConflict: 'slug')
   const portalPayload = {
-    id: portalData.id || `cp-${p.clientId || p.id}`,
-    client_id: p.clientId || null,
-    slug: portalData.slug,
+    id: portalData.id || `cp-${slug}`,
+    client_id: (client && client.id) ? client.id : (p.clientId || null),
+    slug: portalData.slug || slug,
     project_title: portalData.projectTitle || `${clientName} — ${serviceType}`,
     subtitle: portalData.subtitle || 'Active project tracking · Novarae Nexus',
     admin_password_hash: 'nexus2026',
     overall_status: portalData.overallStatus || 'Not Started',
     current_stage: portalData.currentStage || 'Discovery & Blueprinting',
     day_progress: portalData.dayProgress || 'Day 0 of 21 Business Days',
-    kickoff_date: portalData.kickoff_date || null,
     deliverables_list: portalData.deliverablesList || [],
     timeline_steps: portalData.timelineSteps || [],
     payments: portalData.payments || [],
     files_and_links: portalData.filesAndLinks || []
   };
 
-  try {
-    await supabaseFetch(`/rest/v1/client_portals`, {
-      method: 'POST',
-      headers: { 'Prefer': 'resolution=merge-duplicates' },
-      body: JSON.stringify(portalPayload)
-    });
-  } catch(err) {
-    console.warn('Supabase client_portals seed err:', err);
+  let upsertOk = false;
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('client_portals')
+        .upsert(portalPayload, { onConflict: 'slug' });
+      if (!error) {
+        upsertOk = true;
+      } else {
+        console.warn('Supabase client upsert notice:', error.message);
+        if (error.code === '23503') {
+          // If FK violation on client_id, fallback with client_id: null
+          const retry = await supabase.from('client_portals').upsert({ ...portalPayload, client_id: null }, { onConflict: 'slug' });
+          if (!retry.error) upsertOk = true;
+        }
+      }
+    } catch(err) {
+      console.warn('Supabase client upsert exception:', err);
+    }
+  }
+
+  if (!upsertOk) {
+    try {
+      const res = await supabaseFetch(`/rest/v1/client_portals?on_conflict=slug`, {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates' },
+        body: JSON.stringify(portalPayload)
+      });
+      if (res && res.ok) {
+        upsertOk = true;
+      } else {
+        await supabaseFetch(`/rest/v1/client_portals?on_conflict=slug`, {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates' },
+          body: JSON.stringify({ ...portalPayload, client_id: null })
+        });
+        upsertOk = true;
+      }
+    } catch(err) {
+      console.warn('Supabase REST client_portals seed err:', err);
+    }
   }
 
   // 3. Seed to API
