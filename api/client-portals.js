@@ -59,7 +59,15 @@ module.exports = async (req, res) => {
     try {
       const rows = await supabaseRestFetch(`/rest/v1/client_portals?or=(slug.eq.${encodeURIComponent(queryTerm)},id.eq.${encodeURIComponent(queryTerm)})&limit=1`);
       if (Array.isArray(rows) && rows.length > 0) {
-        return res.status(200).json({ success: true, portal: rows[0] });
+        const portal = rows[0];
+        portal.overallStatus = portal.overall_status || portal.overallStatus;
+        portal.currentStage = portal.current_stage || portal.currentStage;
+        portal.dayProgress = portal.day_progress || portal.dayProgress;
+        portal.deliverablesList = portal.deliverables_list || portal.deliverablesList;
+        portal.timelineSteps = portal.timeline_steps || portal.timelineSteps;
+        portal.filesAndLinks = portal.files_and_links || portal.filesAndLinks;
+        portal.projectTitle = portal.project_title || portal.projectTitle;
+        return res.status(200).json({ success: true, portal });
       }
     } catch (e) {
       // If table does not exist or network error, fallback to PG or template
@@ -73,7 +81,15 @@ module.exports = async (req, res) => {
         const r = await pg.query('SELECT * FROM public.client_portals WHERE LOWER(slug) = $1 OR id = $1 LIMIT 1', [queryTerm]);
         await pg.end();
         if (r.rows.length > 0) {
-          return res.status(200).json({ success: true, portal: r.rows[0] });
+          const portal = r.rows[0];
+          portal.overallStatus = portal.overall_status || portal.overallStatus;
+          portal.currentStage = portal.current_stage || portal.currentStage;
+          portal.dayProgress = portal.day_progress || portal.dayProgress;
+          portal.deliverablesList = portal.deliverables_list || portal.deliverablesList;
+          portal.timelineSteps = portal.timeline_steps || portal.timelineSteps;
+          portal.filesAndLinks = portal.files_and_links || portal.filesAndLinks;
+          portal.projectTitle = portal.project_title || portal.projectTitle;
+          return res.status(200).json({ success: true, portal });
         }
       } catch (e) {}
     }
@@ -102,9 +118,18 @@ module.exports = async (req, res) => {
     // Try updating Supabase
     try {
       const payload = {
-        ...updates,
         updated_at: new Date().toISOString()
       };
+      if (updates.overallStatus || updates.overall_status) payload.overall_status = updates.overallStatus || updates.overall_status;
+      if (updates.currentStage || updates.current_stage) payload.current_stage = updates.currentStage || updates.current_stage;
+      if (updates.dayProgress || updates.day_progress) payload.day_progress = updates.dayProgress || updates.day_progress;
+      if (updates.deliverablesList || updates.deliverables_list) payload.deliverables_list = updates.deliverablesList || updates.deliverables_list;
+      if (updates.timelineSteps || updates.timeline_steps) payload.timeline_steps = updates.timelineSteps || updates.timeline_steps;
+      if (updates.payments) payload.payments = updates.payments;
+      if (updates.filesAndLinks || updates.files_and_links) payload.files_and_links = updates.filesAndLinks || updates.files_and_links;
+      if (updates.projectTitle || updates.project_title) payload.project_title = updates.projectTitle || updates.project_title;
+      if (updates.subtitle) payload.subtitle = updates.subtitle;
+
       await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}`, {
         method: 'PATCH',
         body: JSON.stringify(payload)

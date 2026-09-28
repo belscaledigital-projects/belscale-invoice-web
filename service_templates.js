@@ -141,7 +141,7 @@
         filesAndLinks: [
           { title: 'Google Drive Production Folder', file_type: 'drive', url: 'https://drive.google.com' },
           { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
-          { title: 'Brand Asset Submission Portal', file_type: 'drive', url: 'https://drive.google.com' }
+          { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
         ]
       }
     },
@@ -272,9 +272,9 @@
           { description: 'Final 50% Campaign Launch & Management Balance', amount: 1400, is_paid: false }
         ],
         filesAndLinks: [
-          { title: 'Google Drive Ad Creatives Folder', file_type: 'drive', url: 'https://drive.google.com' },
-          { title: 'Live Performance Metrics Dashboard', file_type: 'pdf', url: '#' },
-          { title: 'Signed Marketing Agreement', file_type: 'pdf', url: '#' }
+          { title: 'Google Drive Production Folder', file_type: 'drive', url: 'https://drive.google.com' },
+          { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
+          { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
         ]
       }
     },
@@ -353,9 +353,9 @@
           { description: 'Final 50% Distribution Balance', amount: 1250, is_paid: false }
         ],
         filesAndLinks: [
-          { title: 'Shared Content Assets Drive', file_type: 'drive', url: 'https://drive.google.com' },
-          { title: 'Interactive Content Calendar (Figma/Notion)', file_type: 'drive', url: 'https://notion.so' },
-          { title: 'Signed Social Retainer Agreement', file_type: 'pdf', url: '#' }
+          { title: 'Google Drive Production Folder', file_type: 'drive', url: 'https://drive.google.com' },
+          { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
+          { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
         ]
       }
     },
@@ -434,9 +434,9 @@
           { description: 'Final 50% Master File Release Balance', amount: 1275, is_paid: false }
         ],
         filesAndLinks: [
-          { title: 'Brand Assets Shared Folder', file_type: 'drive', url: 'https://drive.google.com' },
-          { title: 'Interactive Concept Board (Figma)', file_type: 'drive', url: 'https://figma.com' },
-          { title: 'Signed Brand Identity Agreement', file_type: 'pdf', url: '#' }
+          { title: 'Google Drive Production Folder', file_type: 'drive', url: 'https://drive.google.com' },
+          { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
+          { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
         ]
       }
     }

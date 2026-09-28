@@ -522,6 +522,17 @@
       transform: translateY(-2px);
     }
 
+    .file-card.no-link {
+      cursor: pointer;
+      opacity: 0.85;
+    }
+
+    .file-card.no-link:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.02);
+      transform: none;
+    }
+
     .file-icon {
       width: 40px;
       height: 40px;
@@ -1031,9 +1042,25 @@
 
         <div class="edit-form-group">
           <label class="edit-label">Shared Assets & Links</label>
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <input type="url" class="edit-input" id="edit-drive-url" placeholder="Google Drive Link (https://drive.google.com/...)">
-            <input type="url" class="edit-input" id="edit-pdf-url" placeholder="Agreement / PDF Link (https://...)">
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div>
+              <label class="edit-sublabel" for="edit-drive-url" style="display: block; font-size: 11.5px; color: var(--text-sub); margin-bottom: 5px; font-weight: 500;">
+                <i class="fa-brands fa-google-drive" style="color: var(--gold-primary); margin-right: 5px;"></i> Google Drive Production Folder URL
+              </label>
+              <input type="url" class="edit-input" id="edit-drive-url" placeholder="https://drive.google.com/...">
+            </div>
+            <div>
+              <label class="edit-sublabel" for="edit-pdf-url" style="display: block; font-size: 11.5px; color: var(--text-sub); margin-bottom: 5px; font-weight: 500;">
+                <i class="fa-solid fa-file-pdf" style="color: var(--gold-primary); margin-right: 5px;"></i> Project Agreement & Scope PDF URL
+              </label>
+              <input type="url" class="edit-input" id="edit-pdf-url" placeholder="https://... or PDF link">
+            </div>
+            <div>
+              <label class="edit-sublabel" for="edit-submission-url" style="display: block; font-size: 11.5px; color: var(--text-sub); margin-bottom: 5px; font-weight: 500;">
+                <i class="fa-solid fa-cloud-arrow-up" style="color: var(--gold-primary); margin-right: 5px;"></i> Brand Asset Submission Portal URL
+              </label>
+              <input type="url" class="edit-input" id="edit-submission-url" placeholder="https://...">
+            </div>
           </div>
         </div>
 
@@ -1234,21 +1261,81 @@
         payContainer.appendChild(el);
       });
 
-      // Render Files
+      // Render Files & Shared Assets (3 cards)
       const filesContainer = document.getElementById('portal-files-grid');
       filesContainer.innerHTML = '';
-      const files = p.filesAndLinks || [];
-      files.forEach(f => {
+      const rawFiles = p.filesAndLinks || p.files_and_links || [];
+
+      const driveItem = rawFiles.find(f => 
+        (f.title && f.title.toLowerCase().includes('drive') && !f.title.toLowerCase().includes('submission')) ||
+        f.title === 'Google Drive Production Folder'
+      ) || rawFiles[0];
+      const driveUrl = (driveItem && driveItem.url) ? driveItem.url : (p.driveUrl || p.drive_url || '');
+
+      const pdfItem = rawFiles.find(f => 
+        (f.title && (f.title.toLowerCase().includes('agreement') || f.title.toLowerCase().includes('pdf') || f.title.toLowerCase().includes('scope'))) ||
+        f.title === 'Project Agreement & Scope PDF' ||
+        f.file_type === 'pdf'
+      ) || rawFiles[1];
+      const pdfUrl = (pdfItem && pdfItem.url) ? pdfItem.url : (p.pdfUrl || p.pdf_url || '');
+
+      const submissionItem = rawFiles.find(f => 
+        (f.title && (f.title.toLowerCase().includes('submission') || f.title.toLowerCase().includes('brand asset'))) ||
+        f.title === 'Brand Asset Submission Portal'
+      ) || rawFiles[2];
+      const submissionUrl = (submissionItem && submissionItem.url) ? submissionItem.url : (p.submissionUrl || p.submission_url || '');
+
+      const assetCards = [
+        {
+          id: 'drive',
+          title: 'Google Drive Production Folder',
+          sub: 'Production Assets & Brand Kit',
+          icon: 'fa-brands fa-google-drive',
+          url: driveUrl
+        },
+        {
+          id: 'pdf',
+          title: 'Project Agreement & Scope PDF',
+          sub: 'Signed Scope & Master Service Agreement',
+          icon: 'fa-solid fa-file-pdf',
+          url: pdfUrl
+        },
+        {
+          id: 'submission',
+          title: 'Brand Asset Submission Portal',
+          sub: 'Client Upload & Asset Delivery',
+          icon: 'fa-solid fa-cloud-arrow-up',
+          url: submissionUrl
+        }
+      ];
+
+      assetCards.forEach(card => {
         const a = document.createElement('a');
         a.className = 'file-card';
-        a.href = f.url || '#';
-        a.target = '_blank';
-        const icon = f.file_type === 'drive' ? 'fa-brands fa-google-drive' : 'fa-solid fa-file-pdf';
+        const cleanUrl = (card.url || '').trim();
+        const isValid = cleanUrl !== '' && cleanUrl !== '#' && (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://'));
+
+        if (isValid) {
+          a.href = cleanUrl;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+        } else {
+          a.href = 'javascript:void(0);';
+          a.classList.add('no-link');
+          a.onclick = (e) => {
+            e.preventDefault();
+            showToast(`${card.title} link not configured yet.`);
+          };
+        }
+
         a.innerHTML = `
-          <div class="file-icon"><i class="${icon}"></i></div>
-          <div>
-            <div class="file-name">${f.title}</div>
-            <div class="file-type">${f.file_type === 'drive' ? 'Google Drive Link' : 'Secure Document'}</div>
+          <div class="file-icon"><i class="${card.icon}"></i></div>
+          <div style="flex: 1; min-width: 0;">
+            <div class="file-name" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${card.title}</div>
+            <div class="file-type" style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+              <span>${card.sub}</span>
+              ${isValid ? '<i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 10px; color: var(--gold-secondary); opacity: 0.85;"></i>' : '<span style="font-size: 10px; color: var(--text-muted);">(Pending)</span>'}
+            </div>
           </div>
         `;
         filesContainer.appendChild(a);
@@ -1349,11 +1436,35 @@
         payBox.appendChild(row);
       });
 
-      // Populate Links
-      const drive = (p.filesAndLinks || []).find(f => f.file_type === 'drive');
-      const pdf = (p.filesAndLinks || []).find(f => f.file_type === 'pdf');
-      document.getElementById('edit-drive-url').value = drive ? drive.url : '';
-      document.getElementById('edit-pdf-url').value = pdf ? pdf.url : '';
+      // Populate Shared Assets & Links (3 configurable inputs)
+      const rawFiles = p.filesAndLinks || p.files_and_links || [];
+      
+      const driveItem = rawFiles.find(f => 
+        (f.title && f.title.toLowerCase().includes('drive') && !f.title.toLowerCase().includes('submission')) ||
+        f.title === 'Google Drive Production Folder'
+      ) || rawFiles[0];
+      const driveUrl = (driveItem && driveItem.url) ? driveItem.url : (p.driveUrl || p.drive_url || '');
+
+      const pdfItem = rawFiles.find(f => 
+        (f.title && (f.title.toLowerCase().includes('agreement') || f.title.toLowerCase().includes('pdf') || f.title.toLowerCase().includes('scope'))) ||
+        f.title === 'Project Agreement & Scope PDF' ||
+        f.file_type === 'pdf'
+      ) || rawFiles[1];
+      const pdfUrl = (pdfItem && pdfItem.url) ? pdfItem.url : (p.pdfUrl || p.pdf_url || '');
+
+      const submissionItem = rawFiles.find(f => 
+        (f.title && (f.title.toLowerCase().includes('submission') || f.title.toLowerCase().includes('brand asset'))) ||
+        f.title === 'Brand Asset Submission Portal'
+      ) || rawFiles[2];
+      const submissionUrl = (submissionItem && submissionItem.url) ? submissionItem.url : (p.submissionUrl || p.submission_url || '');
+
+      const driveInput = document.getElementById('edit-drive-url');
+      const pdfInput = document.getElementById('edit-pdf-url');
+      const submissionInput = document.getElementById('edit-submission-url');
+
+      if (driveInput) driveInput.value = (driveUrl && driveUrl !== '#') ? driveUrl : '';
+      if (pdfInput) pdfInput.value = (pdfUrl && pdfUrl !== '#') ? pdfUrl : '';
+      if (submissionInput) submissionInput.value = (submissionUrl && submissionUrl !== '#') ? submissionUrl : '';
 
       document.getElementById('modal-admin-edit').classList.add('active');
     }
@@ -1378,20 +1489,37 @@
         if (chk) pay.is_paid = chk.checked;
       });
 
-      // Update links
-      const driveUrl = document.getElementById('edit-drive-url').value.trim();
-      const pdfUrl = document.getElementById('edit-pdf-url').value.trim();
-      if (!p.filesAndLinks) p.filesAndLinks = [];
-      if (driveUrl) {
-        const dObj = p.filesAndLinks.find(f => f.file_type === 'drive');
-        if (dObj) dObj.url = driveUrl;
-        else p.filesAndLinks.push({ title: 'Google Drive Production Folder', file_type: 'drive', url: driveUrl });
-      }
-      if (pdfUrl) {
-        const pObj = p.filesAndLinks.find(f => f.file_type === 'pdf');
-        if (pObj) pObj.url = pdfUrl;
-        else p.filesAndLinks.push({ title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: pdfUrl });
-      }
+      // Update links (all 3 configurable inputs)
+      const driveUrl = (document.getElementById('edit-drive-url')?.value || '').trim();
+      const pdfUrl = (document.getElementById('edit-pdf-url')?.value || '').trim();
+      const submissionUrl = (document.getElementById('edit-submission-url')?.value || '').trim();
+
+      const updatedFiles = [
+        {
+          title: 'Google Drive Production Folder',
+          file_type: 'drive',
+          url: driveUrl
+        },
+        {
+          title: 'Project Agreement & Scope PDF',
+          file_type: 'pdf',
+          url: pdfUrl
+        },
+        {
+          title: 'Brand Asset Submission Portal',
+          file_type: 'submission',
+          url: submissionUrl
+        }
+      ];
+
+      p.filesAndLinks = updatedFiles;
+      p.files_and_links = updatedFiles;
+      p.driveUrl = driveUrl;
+      p.pdfUrl = pdfUrl;
+      p.submissionUrl = submissionUrl;
+      p.drive_url = driveUrl;
+      p.pdf_url = pdfUrl;
+      p.submission_url = submissionUrl;
 
       // Save to localStorage
       try {
