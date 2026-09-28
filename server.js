@@ -61,6 +61,7 @@ function handleApiRequest(req, res, parsed, handler) {
 }
 
 const server = http.createServer(async (req, res) => {
+  const host = (req.headers.host || '').toLowerCase();
   const parsed = new URL(req.url, `http://${req.headers.host || 'localhost:' + PORT}`);
 
   // 1. APIs
@@ -74,7 +75,27 @@ const server = http.createServer(async (req, res) => {
     return handleApiRequest(req, res, parsed, webProposalsApi);
   }
 
-  // 2. Route rewrites: /sign/:id -> sign.html
+  // 2. Subdomain rewrites: {client}-proposal.* and {client}-portal.*
+  if (parsed.pathname === '/' || parsed.pathname === '/index.html') {
+    if (host.includes('-proposal.') || host.includes('proposal.vercel.app')) {
+      const filePath = path.join(rootDir, 'proposal.html');
+      if (fs.existsSync(filePath)) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        fs.createReadStream(filePath).pipe(res);
+        return;
+      }
+    }
+    if (host.includes('-portal.') || host.includes('portal.vercel.app')) {
+      const filePath = path.join(rootDir, 'portal.html');
+      if (fs.existsSync(filePath)) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        fs.createReadStream(filePath).pipe(res);
+        return;
+      }
+    }
+  }
+
+  // 3. Route rewrites: /sign/:id -> sign.html
   if (parsed.pathname.startsWith('/sign') || parsed.pathname.startsWith('/agreements/sign')) {
     const filePath = path.join(rootDir, 'sign.html');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -82,7 +103,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 3. Route rewrites: /proposal/:slug -> proposal.html
+  // 4. Route rewrites: /proposal/:slug -> proposal.html
   if (parsed.pathname.startsWith('/proposal')) {
     const filePath = path.join(rootDir, 'proposal.html');
     if (fs.existsSync(filePath)) {
@@ -92,7 +113,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 4. Route rewrites: /portal/:slug -> portal.html
+  // 5. Route rewrites: /portal/:slug -> portal.html
   if (parsed.pathname.startsWith('/portal')) {
     const filePath = path.join(rootDir, 'portal.html');
     if (fs.existsSync(filePath)) {

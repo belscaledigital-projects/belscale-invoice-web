@@ -3090,7 +3090,14 @@ async function openProposalWebsiteModal(proposalId) {
   
   document.getElementById('proposal-website-id').value = p.id;
   
-  const baseUrl = window.location.origin;
+  const client = state.clients.find(c => c.id === p.clientId);
+  const clientName = client ? (client.company || client.name) : 'Client';
+  const cleanSlug = (p.slug && p.slug !== 'null') 
+    ? (window.NexusTemplates ? window.NexusTemplates.generateSlug(p.slug) : p.slug) 
+    : (window.NexusTemplates ? window.NexusTemplates.generateSlug(clientName) : 'client');
+
+  const defaultPropUrl = window.NexusTemplates ? window.NexusTemplates.generateProposalUrl(cleanSlug) : `https://${cleanSlug}-proposal.novaraenexus.com`;
+  const defaultPortUrl = window.NexusTemplates ? window.NexusTemplates.generatePortalUrl(cleanSlug) : `https://${cleanSlug}-portal.novaraenexus.com`;
 
   // 1. Web Proposal Section
   const propGenMode = document.getElementById('proposal-web-generate-mode');
@@ -3100,13 +3107,24 @@ async function openProposalWebsiteModal(proposalId) {
   const propInput = document.getElementById('proposal-website-url');
   const btnOpenWeb = document.getElementById('btn-open-proposal-website');
 
-  const webUrl = p.websiteUrl ? (p.websiteUrl.startsWith('http') ? p.websiteUrl : `${baseUrl}${p.websiteUrl}`) : '';
+  let webUrl = p.websiteUrl ? p.websiteUrl.trim() : '';
+  if (webUrl && !webUrl.startsWith('http')) {
+    if (webUrl.startsWith('/proposal/')) {
+      const s = webUrl.replace('/proposal/', '');
+      webUrl = window.NexusTemplates ? window.NexusTemplates.generateProposalUrl(s) : `https://${s}-proposal.novaraenexus.com`;
+    } else {
+      webUrl = `https://${webUrl.replace(/^\/+/, '')}`;
+    }
+  }
 
   if (webUrl) {
     if (propGenMode) propGenMode.style.display = 'none';
     if (propViewMode) propViewMode.style.display = 'block';
     if (propStatus) propStatus.textContent = webUrl;
-    if (propInput) propInput.value = webUrl;
+    if (propInput) {
+      propInput.value = webUrl;
+      propInput.placeholder = defaultPropUrl;
+    }
     if (propBadge) {
       propBadge.className = 'badge badge-accepted';
       propBadge.textContent = 'LIVE WEB';
@@ -3119,7 +3137,10 @@ async function openProposalWebsiteModal(proposalId) {
   } else {
     if (propGenMode) propGenMode.style.display = 'block';
     if (propViewMode) propViewMode.style.display = 'none';
-    if (propInput) propInput.value = '';
+    if (propInput) {
+      propInput.value = '';
+      propInput.placeholder = defaultPropUrl;
+    }
     if (propBadge) {
       propBadge.className = 'badge badge-draft';
       propBadge.textContent = 'Not Generated';
@@ -3136,13 +3157,24 @@ async function openProposalWebsiteModal(proposalId) {
   const portInput = document.getElementById('proposal-portal-url');
   const btnOpenPort = document.getElementById('btn-open-proposal-portal');
 
-  const portalUrl = p.clientPortalUrl ? (p.clientPortalUrl.startsWith('http') ? p.clientPortalUrl : `${baseUrl}${p.clientPortalUrl}`) : '';
+  let portalUrl = p.clientPortalUrl ? p.clientPortalUrl.trim() : '';
+  if (portalUrl && !portalUrl.startsWith('http')) {
+    if (portalUrl.startsWith('/portal/')) {
+      const s = portalUrl.replace('/portal/', '');
+      portalUrl = window.NexusTemplates ? window.NexusTemplates.generatePortalUrl(s) : `https://${s}-portal.novaraenexus.com`;
+    } else {
+      portalUrl = `https://${portalUrl.replace(/^\/+/, '')}`;
+    }
+  }
 
   if (portalUrl) {
     if (portGenMode) portGenMode.style.display = 'none';
     if (portViewMode) portViewMode.style.display = 'block';
     if (portStatus) portStatus.textContent = portalUrl;
-    if (portInput) portInput.value = portalUrl;
+    if (portInput) {
+      portInput.value = portalUrl;
+      portInput.placeholder = defaultPortUrl;
+    }
     if (portBadge) {
       portBadge.className = 'badge badge-accepted';
       portBadge.textContent = 'LIVE PORTAL';
@@ -3155,7 +3187,10 @@ async function openProposalWebsiteModal(proposalId) {
   } else {
     if (portGenMode) portGenMode.style.display = 'block';
     if (portViewMode) portViewMode.style.display = 'none';
-    if (portInput) portInput.value = '';
+    if (portInput) {
+      portInput.value = '';
+      portInput.placeholder = defaultPortUrl;
+    }
     if (portBadge) {
       portBadge.className = 'badge badge-draft';
       portBadge.textContent = 'Not Generated';
@@ -3209,13 +3244,11 @@ async function generateProposalWebAction() {
   const serviceType = client ? (client.serviceType || client.packageTier) : 'Website Development';
 
   const t = window.NexusTemplates;
-  const webData = t ? t.generateProposalData(client, serviceType, p) : {
-    slug: (clientName || 'client').toLowerCase().replace(/[\s\W-]+/g, '-'),
-    websiteUrl: `/proposal/${(clientName || 'client').toLowerCase().replace(/[\s\W-]+/g, '-')}`
-  };
+  const slug = t ? t.generateSlug(clientName) : clientName.toLowerCase().replace(/['"]/g, '').replace(/[^a-z0-9]+/g, '');
+  const webData = t ? t.generateProposalData(client, serviceType, p) : {};
 
-  p.slug = webData.slug;
-  p.websiteUrl = webData.websiteUrl;
+  p.slug = slug;
+  p.websiteUrl = t ? t.generateProposalUrl(slug) : `https://${slug}-proposal.novaraenexus.com`;
   p.heroHeadline = webData.heroHeadline || p.heroHeadline;
   p.heroSubheading = webData.heroSubheading || p.heroSubheading;
   p.projectObjective = webData.projectObjective || p.projectObjective;
@@ -3270,12 +3303,13 @@ async function generateClientPortalWebAction() {
   const serviceType = client ? (client.serviceType || client.packageTier) : 'Website Development';
 
   const t = window.NexusTemplates;
+  const slug = t ? t.generateSlug(clientName) : clientName.toLowerCase().replace(/['"]/g, '').replace(/[^a-z0-9]+/g, '');
   const portalData = t ? t.generatePortalData(client, serviceType, p) : {
-    slug: (clientName || 'client').toLowerCase().replace(/[\s\W-]+/g, '-'),
+    slug: slug,
     projectTitle: `${clientName} — ${serviceType}`
   };
 
-  p.clientPortalUrl = `/portal/${portalData.slug}`;
+  p.clientPortalUrl = t ? t.generatePortalUrl(slug) : `https://${slug}-portal.novaraenexus.com`;
   
   if (!state.clientPortals) state.clientPortals = [];
   const existingIdx = state.clientPortals.findIndex(cp => cp.slug === portalData.slug);
@@ -3305,10 +3339,10 @@ async function generateClientPortalWebAction() {
 
 function copyWebProposalLink() {
   const el = document.getElementById('proposal-website-status');
-  const url = el ? el.textContent : '';
+  const url = el ? el.textContent.trim() : '';
   if (!url) return;
   navigator.clipboard.writeText(url).then(() => {
-    showToast('Web Proposal link copied to clipboard!');
+    showToast(`Web Proposal link copied: ${url}`);
   }).catch(() => {
     prompt('Copy link:', url);
   });
@@ -3316,10 +3350,10 @@ function copyWebProposalLink() {
 
 function copyClientPortalLink() {
   const el = document.getElementById('proposal-portal-status');
-  const url = el ? el.textContent : '';
+  const url = el ? el.textContent.trim() : '';
   if (!url) return;
   navigator.clipboard.writeText(url).then(() => {
-    showToast('Client Portal link copied to clipboard!');
+    showToast(`Client Portal link copied: ${url}`);
   }).catch(() => {
     prompt('Copy link:', url);
   });
@@ -3349,6 +3383,13 @@ async function saveProposalLink(e, type) {
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
     }
 
+    if (type === 'website') {
+      p.websiteUrl = url;
+    } else {
+      p.clientPortalUrl = url;
+    }
+    saveState();
+
     const payload = type === 'website' 
       ? { proposal_website_url: url } 
       : { client_portal_url: url };
@@ -3358,32 +3399,20 @@ async function saveProposalLink(e, type) {
         method: 'PATCH',
         body: JSON.stringify(payload)
       });
-      
-      if (type === 'website') {
-        p.websiteUrl = url;
-      } else {
-        p.clientPortalUrl = url;
-      }
-      saveState();
-      showToast(`${type === 'website' ? 'Proposal Website' : 'Client Portal'} link saved successfully!`);
-      
-      // Refresh modal to show updated view
-      await openProposalWebsiteModal(p.id);
-      renderProposals();
-    } catch (err) {
-      console.error(err);
-      showToast(`Saved locally: ${err.message}`, 'info');
-      if (type === 'website') p.websiteUrl = url;
-      else p.clientPortalUrl = url;
-      saveState();
-      await openProposalWebsiteModal(p.id);
-      renderProposals();
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = originalText;
-      }
+    } catch(err) {
+      console.warn('Supabase link save notice:', err.message);
     }
+
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = originalText;
+    }
+
+    showToast(`${type === 'website' ? 'Proposal' : 'Portal'} URL saved successfully!`);
+    const form = document.getElementById(type === 'website' ? 'form-proposal-website' : 'form-proposal-portal');
+    if (form) form.style.display = 'none';
+    await openProposalWebsiteModal(proposalId);
+    renderProposals();
   }
 }
 
@@ -3699,8 +3728,12 @@ function handleProposalSubmit(isDraft = false) {
     : {};
 
   proposalData.slug = slug;
-  proposalData.websiteUrl = (existingProp && existingProp.websiteUrl) ? existingProp.websiteUrl : `/proposal/${slug}`;
-  proposalData.clientPortalUrl = (existingProp && existingProp.clientPortalUrl) ? existingProp.clientPortalUrl : `/portal/${slug}`;
+  proposalData.websiteUrl = (existingProp && existingProp.websiteUrl) 
+    ? existingProp.websiteUrl 
+    : (window.NexusTemplates ? window.NexusTemplates.generateProposalUrl(slug) : `https://${slug}-proposal.novaraenexus.com`);
+  proposalData.clientPortalUrl = (existingProp && existingProp.clientPortalUrl) 
+    ? existingProp.clientPortalUrl 
+    : (window.NexusTemplates ? window.NexusTemplates.generatePortalUrl(slug) : `https://${slug}-portal.novaraenexus.com`);
   proposalData.serviceType = (clientObj && clientObj.serviceType) || 'Website Development';
   proposalData.heroHeadline = (existingProp && existingProp.heroHeadline) || tmplData.heroHeadline || 'Turn browsers into enquiries.';
   proposalData.heroSubheading = (existingProp && existingProp.heroSubheading) || tmplData.heroSubheading || '';
@@ -5802,6 +5835,7 @@ function renderSettings() {
   setElVal('settings-proposal-number', s.nextProposalNumber || 501);
   setElVal('settings-default-tax', s.defaultTaxRate || 0);
   setElVal('settings-default-currency', s.defaultCurrency || 'USD');
+  setElVal('settings-custom-domain', s.customDomain || 'novaraenexus.com');
   
   const requireProofDigitalEl = document.getElementById('settings-require-proof-digital');
   if (requireProofDigitalEl) {
@@ -8355,6 +8389,10 @@ function initForms() {
     state.settings.nextProposalNumber = parseInt(document.getElementById('settings-proposal-number').value);
     state.settings.defaultTaxRate = parseFloat(document.getElementById('settings-default-tax').value) || 0;
     state.settings.defaultCurrency = document.getElementById('settings-default-currency').value;
+    const customDomEl = document.getElementById('settings-custom-domain');
+    if (customDomEl) {
+      state.settings.customDomain = customDomEl.value.trim() || 'novaraenexus.com';
+    }
     
     const requireProofDigitalEl = document.getElementById('settings-require-proof-digital');
     if (requireProofDigitalEl) {

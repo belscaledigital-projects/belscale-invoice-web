@@ -442,12 +442,45 @@
     }
   };
 
+  const DEFAULT_CUSTOM_DOMAIN = 'novaraenexus.com';
+
+  function getCustomBaseDomain() {
+    if (typeof window !== 'undefined') {
+      if (window.VITE_CUSTOM_DOMAIN) return window.VITE_CUSTOM_DOMAIN;
+      if (window.NEXUS_CUSTOM_DOMAIN) return window.NEXUS_CUSTOM_DOMAIN;
+      if (window.state && window.state.settings && window.state.settings.customDomain) {
+        return window.state.settings.customDomain.trim();
+      }
+    }
+    if (typeof process !== 'undefined' && process.env) {
+      if (process.env.VITE_CUSTOM_DOMAIN) return process.env.VITE_CUSTOM_DOMAIN;
+      if (process.env.CUSTOM_DOMAIN) return process.env.CUSTOM_DOMAIN;
+    }
+    return DEFAULT_CUSTOM_DOMAIN;
+  }
+
   function generateSlug(text) {
-    if (!text) return 'client-' + Math.random().toString(36).substring(2, 7);
+    if (!text) return 'client';
     return text.toString().toLowerCase()
       .trim()
-      .replace(/[\s\W-]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'client';
+      .replace(/['"]/g, '')
+      .replace(/[^a-z0-9]+/g, '') || 'client';
+  }
+
+  function generateProposalUrl(clientOrSlug, baseDomain = null) {
+    const slug = typeof clientOrSlug === 'object' 
+      ? generateSlug((clientOrSlug && (clientOrSlug.company || clientOrSlug.name)) || 'client') 
+      : generateSlug(clientOrSlug);
+    const domain = baseDomain || getCustomBaseDomain();
+    return `https://${slug}-proposal.${domain}`;
+  }
+
+  function generatePortalUrl(clientOrSlug, baseDomain = null) {
+    const slug = typeof clientOrSlug === 'object' 
+      ? generateSlug((clientOrSlug && (clientOrSlug.company || clientOrSlug.name)) || 'client') 
+      : generateSlug(clientOrSlug);
+    const domain = baseDomain || getCustomBaseDomain();
+    return `https://${slug}-portal.${domain}`;
   }
 
   function normalizeServiceType(rawType) {
@@ -518,8 +551,8 @@
       contactEmail: 'novaraenexus@gmail.com',
       contactPhone: '+971 50 123 4567',
       status: (existingProposal && existingProposal.status) ? existingProposal.status.toLowerCase() : 'draft',
-      websiteUrl: `/proposal/${slug}`,
-      clientPortalUrl: `/portal/${slug}`
+      websiteUrl: (existingProposal && existingProposal.websiteUrl) ? existingProposal.websiteUrl : generateProposalUrl(slug),
+      clientPortalUrl: (existingProposal && existingProposal.clientPortalUrl) ? existingProposal.clientPortalUrl : generatePortalUrl(slug)
     };
   }
 
@@ -557,7 +590,11 @@
 
   return {
     SERVICE_TEMPLATES,
+    DEFAULT_CUSTOM_DOMAIN,
+    getCustomBaseDomain,
     generateSlug,
+    generateProposalUrl,
+    generatePortalUrl,
     normalizeServiceType,
     generateProposalData,
     generatePortalData

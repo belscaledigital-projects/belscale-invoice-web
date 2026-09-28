@@ -1035,11 +1035,24 @@
     let isAdminUnlocked = false;
 
     function getSlugFromUrl() {
+      // 1. Check subdomain (e.g. vcode-portal.novaraenexus.com or vcodeportal.vercel.app)
+      const hostname = window.location.hostname.toLowerCase();
+      if (hostname.includes('-portal.')) {
+        return hostname.split('-portal.')[0].trim();
+      }
+      if (hostname.endsWith('portal.vercel.app')) {
+        const sub = hostname.replace('portal.vercel.app', '').trim();
+        if (sub) return sub;
+      }
+
+      // 2. Check path (/portal/:slug)
       const pathname = window.location.pathname;
       const parts = pathname.split('/').filter(Boolean);
       if (parts.length >= 2 && parts[0] === 'portal') {
         return parts[1];
       }
+
+      // 3. Check query param (?slug=vcode)
       const urlParams = new URLSearchParams(window.location.search);
       return urlParams.get('slug') || urlParams.get('id') || 'vcode';
     }
