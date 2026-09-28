@@ -938,24 +938,25 @@
 
     /* Admin Edit Drawer / Modal */
     .admin-edit-modal {
-      background: var(--bg-card);
+      background: #111113;
       border: 1px solid var(--border-focus);
       border-radius: 16px;
-      width: 90%;
-      max-width: 680px;
-      max-height: 85vh;
+      width: 95%;
+      max-width: 880px;
+      max-height: 90vh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      box-shadow: 0 25px 50px rgba(0,0,0,0.8);
+      box-shadow: 0 25px 60px rgba(0,0,0,0.9);
     }
 
     .admin-edit-header {
-      padding: 20px 24px;
+      padding: 18px 24px;
       border-bottom: 1px solid var(--border-subtle);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      background: rgba(0, 0, 0, 0.4);
     }
 
     .admin-edit-header h3 {
@@ -964,7 +965,42 @@
       color: #fff;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+    }
+
+    .admin-tab-nav {
+      display: flex;
+      gap: 4px;
+      padding: 10px 20px 0 20px;
+      background: rgba(0, 0, 0, 0.35);
+      border-bottom: 1px solid var(--border-subtle);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .admin-tab-nav::-webkit-scrollbar { display: none; }
+
+    .admin-tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 9px 15px;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .admin-tab-btn:hover {
+      color: #fff;
+    }
+    .admin-tab-btn.active {
+      color: var(--gold-primary);
+      border-bottom-color: var(--gold-primary);
     }
 
     .admin-edit-body {
@@ -973,27 +1009,195 @@
       flex: 1;
     }
 
+    .admin-tab-pane {
+      display: none;
+    }
+    .admin-tab-pane.active {
+      display: block;
+    }
+
     .admin-edit-footer {
       padding: 16px 24px;
       border-top: 1px solid var(--border-subtle);
       display: flex;
-      justify-content: flex-end;
-      gap: 12px;
-      background: rgba(0, 0, 0, 0.2);
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.4);
     }
 
     .edit-form-group {
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .edit-label {
       display: block;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--text-muted);
       margin-bottom: 6px;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 640px) {
+      .form-grid-2, .form-grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .admin-list-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .admin-repeater-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 14px;
+      position: relative;
+      transition: border-color 0.2s ease;
+    }
+    .admin-repeater-card:hover {
+      border-color: rgba(212, 175, 55, 0.3);
+    }
+
+    .admin-repeater-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .admin-repeater-header span {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold-secondary);
+    }
+
+    .btn-add-repeater {
+      background: rgba(212, 175, 55, 0.08);
+      border: 1px dashed var(--gold-border);
+      color: var(--gold-primary);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      margin-top: 10px;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+    .btn-add-repeater:hover {
+      background: rgba(212, 175, 55, 0.16);
+      border-color: var(--gold-primary);
+    }
+
+    .btn-del-repeater {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      color: #F87171;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .btn-del-repeater:hover {
+      background: rgba(239, 68, 68, 0.25);
+      color: #fff;
+    }
+
+    /* Floating Admin Bar */
+    .floating-admin-bar {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: rgba(14, 14, 16, 0.94);
+      border: 1px solid var(--gold-border);
+      backdrop-filter: blur(12px);
+      padding: 8px 14px;
+      border-radius: 50px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 20px rgba(212, 175, 55, 0.18);
+      z-index: 999;
+    }
+    .floating-admin-bar.active {
+      display: flex;
+    }
+    .admin-badge-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold-primary);
+      padding-right: 8px;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .btn-floating-edit {
+      background: linear-gradient(135deg, var(--gold-secondary), var(--gold-dark));
+      color: #080808;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+      transition: transform 0.15s ease;
+    }
+    .btn-floating-edit:hover {
+      transform: scale(1.04);
+    }
+    .btn-floating-lock {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+      transition: all 0.2s ease;
+    }
+    .btn-floating-lock:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.25);
     }
 
     /* Dropdown Option Background & Text Contrast */
@@ -1061,10 +1265,14 @@
         <div class="brand-glyph">N</div>
         <span>NOVARAE NEXUS</span>
       </a>
-      <div style="display: flex; align-items: center; gap: 12px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
         <button class="admin-unlock-btn" id="btn-admin-gate" title="Admin Proposal Controls" onclick="openAdminGate()">
           <i class="fa-solid fa-lock" id="admin-gate-icon"></i>
         </button>
+        <div class="client-badge-pill" id="proposal-status-pill" style="display: none; border-color: rgba(212, 175, 55, 0.4); background: rgba(212, 175, 55, 0.08); color: var(--gold-primary);">
+          <i class="fa-solid fa-tag"></i>
+          <span id="badge-proposal-status">DRAFT</span>
+        </div>
         <div class="client-badge-pill" id="header-client-tag">
           <i class="fa-solid fa-circle"></i>
           <span id="badge-client-name">PREPARED FOR CLIENT</span>
@@ -1074,6 +1282,7 @@
 
     <!-- Hero Section -->
     <section class="hero-section">
+      <div class="hero-eyebrow" id="proposal-hero-eyebrow" style="font-size: 12px; font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; color: var(--gold-primary); margin-bottom: 14px;">NOVARAE NEXUS</div>
       <h1 class="hero-title" id="proposal-hero-headline">
         Turn browsers into <span class="gold-emphasis">enquiries.</span>
       </h1>
@@ -1111,8 +1320,8 @@
         <h2 class="section-title">Project Objective</h2>
       </div>
       <div class="objective-box">
-        <div class="objective-label">
-          <i class="fa-solid fa-bullseye"></i> Target Strategic Outcome
+        <div class="objective-label" id="proposal-objective-label">
+          <i class="fa-solid fa-bullseye"></i> <span id="proposal-objective-subtext">Target Strategic Outcome</span>
         </div>
         <p class="objective-text" id="proposal-objective-text">
           Design and engineer a luxury-grade digital showcase platform to establish instant market authority, present collections with cinematic detail, and funnel high-intent visitors directly into qualified enquiries and revenue.
@@ -1219,7 +1428,7 @@
     <!-- Footer CTA -->
     <footer class="footer-cta">
       <h2 class="cta-headline" id="proposal-footer-headline">Let's build your new home online.</h2>
-      <p class="cta-subtext">Confirm this proposal now to reserve your production sprint and receive onboarding access within 24 hours.</p>
+      <p class="cta-subtext" id="proposal-footer-subtext">Confirm this proposal now to reserve your production sprint and receive onboarding access within 24 hours.</p>
 
       <div class="cta-buttons-row">
         <button class="btn-solid-gold" onclick="acceptProposalViaEmail()">
@@ -1236,7 +1445,7 @@
         <div><i class="fa-solid fa-globe" style="color: var(--gold-primary); margin-right: 6px;"></i> Dubai, United Arab Emirates</div>
       </div>
 
-      <div class="footer-disclaimer">
+      <div class="footer-disclaimer" id="proposal-footer-disclaimer">
         © 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.
       </div>
     </footer>
@@ -1263,61 +1472,246 @@
     </div>
   </div>
 
-  <!-- ADMIN EDIT DRAWER / MODAL -->
+  <!-- ADMIN EDIT MODAL (Comprehensive 6-Tab Full Page Content Editor) -->
   <div class="modal-backdrop" id="modal-admin-edit">
     <div class="admin-edit-modal">
       <div class="admin-edit-header">
         <h3><i class="fa-solid fa-sliders" style="color: var(--gold-primary);"></i> Edit Web Proposal (Admin Only)</h3>
-        <button style="background: none; border: none; color: #fff; font-size: 18px; cursor: pointer;" onclick="closeModal('modal-admin-edit')">&times;</button>
+        <button style="background: none; border: none; color: #fff; font-size: 20px; cursor: pointer; line-height: 1;" onclick="closeModal('modal-admin-edit')">&times;</button>
       </div>
+
+      <!-- Navigation Tabs -->
+      <div class="admin-tab-nav">
+        <button class="admin-tab-btn active" onclick="switchProposalTab('general', this)">
+          <i class="fa-solid fa-circle-info"></i> General & Hero
+        </button>
+        <button class="admin-tab-btn" onclick="switchProposalTab('scope', this)">
+          <i class="fa-solid fa-list-check"></i> Scope of Work
+        </button>
+        <button class="admin-tab-btn" onclick="switchProposalTab('why-timeline', this)">
+          <i class="fa-solid fa-timeline"></i> Why Us & Timeline
+        </button>
+        <button class="admin-tab-btn" onclick="switchProposalTab('financials', this)">
+          <i class="fa-solid fa-coins"></i> Financials & Terms
+        </button>
+        <button class="admin-tab-btn" onclick="switchProposalTab('deliverables', this)">
+          <i class="fa-solid fa-box-open"></i> Deliverables & Steps
+        </button>
+        <button class="admin-tab-btn" onclick="switchProposalTab('cta-contact', this)">
+          <i class="fa-solid fa-paper-plane"></i> CTA & Contact
+        </button>
+      </div>
+
       <div class="admin-edit-body">
-        
-        <div class="edit-form-group">
-          <label class="edit-label">Proposal Status</label>
-          <select class="edit-select" id="edit-proposal-status">
-            <option value="draft">Draft</option>
-            <option value="sent">Sent</option>
-            <option value="accepted">Accepted</option>
-            <option value="declined">Declined</option>
-          </select>
+        <!-- Tab 1: General & Hero -->
+        <div class="admin-tab-pane active" id="tab-pane-general">
+          <div class="form-grid-3">
+            <div class="edit-form-group">
+              <label class="edit-label">Prepared For (Client)</label>
+              <input type="text" class="edit-input" id="edit-client-name" placeholder="e.g. VCODE">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">Proposal Date</label>
+              <input type="text" class="edit-input" id="edit-proposal-date" placeholder="e.g. 16 Sept 2026">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">Proposal Status</label>
+              <select class="edit-select" id="edit-proposal-status">
+                <option value="draft">Draft</option>
+                <option value="sent">Sent</option>
+                <option value="accepted">Accepted</option>
+                <option value="revision">Revision</option>
+                <option value="declined">Declined</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="edit-form-group">
+            <label class="edit-label">Hero Eyebrow / Tagline</label>
+            <input type="text" class="edit-input" id="edit-hero-eyebrow" placeholder="NOVARAE NEXUS">
+          </div>
+
+          <div class="edit-form-group">
+            <label class="edit-label">Hero Headline</label>
+            <input type="text" class="edit-input" id="edit-hero-headline" placeholder="Turn browsers into enquiries.">
+          </div>
+
+          <div class="edit-form-group">
+            <label class="edit-label">Hero Subheading</label>
+            <textarea class="edit-input" id="edit-hero-subheading" rows="2" style="resize: vertical;" placeholder="A bespoke, high-converting digital storefront..."></textarea>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="edit-form-group">
+              <label class="edit-label">Project Objective Label / Eyebrow</label>
+              <input type="text" class="edit-input" id="edit-objective-subtitle" placeholder="Target Strategic Outcome">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">Currency Selector</label>
+              <select class="edit-select" id="edit-currency-select" onchange="syncCurrencyInput(this.value)">
+                <option value="AED">AED (United Arab Emirates Dirham)</option>
+                <option value="USD">USD (US Dollar)</option>
+                <option value="EUR">EUR (Euro)</option>
+                <option value="GBP">GBP (British Pound)</option>
+                <option value="SAR">SAR (Saudi Riyal)</option>
+                <option value="custom">Custom / Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="edit-form-group">
+            <label class="edit-label">Project Objective Narrative</label>
+            <textarea class="edit-input" id="edit-project-objective" rows="3" style="resize: vertical;" placeholder="Design and engineer a luxury-grade digital showcase platform..."></textarea>
+          </div>
         </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Hero Headline</label>
-          <input type="text" class="edit-input" id="edit-hero-headline" placeholder="e.g. Turn browsers into enquiries.">
+        <!-- Tab 2: Scope of Work -->
+        <div class="admin-tab-pane" id="tab-pane-scope">
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">Add, edit, or remove the scope of work modules presented to the client.</p>
+          <div class="admin-list-group" id="editor-scope-list">
+            <!-- Dynamic scope items -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addScopeItemRow()">
+            <i class="fa-solid fa-plus"></i> Add Scope Module
+          </button>
         </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Hero Subheading</label>
-          <textarea class="edit-input" id="edit-hero-subheading" rows="2" style="resize: vertical;" placeholder="A bespoke digital experience..."></textarea>
+        <!-- Tab 3: Why Us & Timeline -->
+        <div class="admin-tab-pane" id="tab-pane-why-timeline">
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
+            <i class="fa-solid fa-award"></i> "Why Work With Us" Value Proposition Cards
+          </h4>
+          <div class="admin-list-group" id="editor-why-list">
+            <!-- Dynamic why us cards -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addWhyItemRow()" style="margin-bottom: 24px;">
+            <i class="fa-solid fa-plus"></i> Add Value Proposition Card
+          </button>
+
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
+            <i class="fa-solid fa-timeline"></i> Project Timeline & Sprint Phasing
+          </h4>
+          <div class="admin-list-group" id="editor-timeline-list">
+            <!-- Dynamic timeline phases -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addTimelinePhaseRow()">
+            <i class="fa-solid fa-plus"></i> Add Timeline Phase
+          </button>
         </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Project Objective</label>
-          <textarea class="edit-input" id="edit-project-objective" rows="3" style="resize: vertical;" placeholder="Design and engineer a platform..."></textarea>
+        <!-- Tab 4: Financials & Terms -->
+        <div class="admin-tab-pane" id="tab-pane-financials">
+          <div class="form-grid-2" style="margin-bottom: 16px;">
+            <div class="edit-form-group">
+              <label class="edit-label">Total Project Investment (Total Fee)</label>
+              <input type="number" class="edit-input" id="edit-total-fee" placeholder="2750">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">Currency Symbol / Code</label>
+              <input type="text" class="edit-input" id="edit-fee-currency" placeholder="AED">
+            </div>
+          </div>
+
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
+            <i class="fa-solid fa-table-list"></i> Itemized Investment Breakdown Table
+          </h4>
+          <div class="admin-list-group" id="editor-breakdown-list">
+            <!-- Dynamic itemized items -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addBreakdownRow()" style="margin-bottom: 24px;">
+            <i class="fa-solid fa-plus"></i> Add Itemized Deliverable / Service
+          </button>
+
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
+            <i class="fa-solid fa-shield-halved"></i> Staged Payment Terms
+          </h4>
+          <div class="admin-list-group" id="editor-payment-terms-list">
+            <!-- Dynamic payment terms -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addPaymentTermRow()">
+            <i class="fa-solid fa-plus"></i> Add Payment Milestone Term
+          </button>
         </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Total Fee / Investment (Number)</label>
-          <input type="number" class="edit-input" id="edit-total-fee" placeholder="2750">
+        <!-- Tab 5: Deliverables & Steps -->
+        <div class="admin-tab-pane" id="tab-pane-deliverables">
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
+            <i class="fa-solid fa-box-archive"></i> Guaranteed Handover Deliverables
+          </h4>
+          <div class="admin-list-group" id="editor-deliverables-list">
+            <!-- Dynamic deliverables rows -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addDeliverableRow()" style="margin-bottom: 24px;">
+            <i class="fa-solid fa-plus"></i> Add Guaranteed Deliverable
+          </button>
+
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
+            <i class="fa-solid fa-arrow-right-arrow-left"></i> Onboarding Roadmap (Next Steps)
+          </h4>
+          <div class="admin-list-group" id="editor-nextsteps-list">
+            <!-- Dynamic next steps -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addNextStepRow()">
+            <i class="fa-solid fa-plus"></i> Add Onboarding Step
+          </button>
         </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Contact Email</label>
-          <input type="email" class="edit-input" id="edit-contact-email" placeholder="novaraenexus@gmail.com">
-        </div>
+        <!-- Tab 6: CTA & Contact -->
+        <div class="admin-tab-pane" id="tab-pane-cta-contact">
+          <div class="edit-form-group">
+            <label class="edit-label">Closing CTA Headline</label>
+            <input type="text" class="edit-input" id="edit-cta-headline" placeholder="Let's build your new home online.">
+          </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Contact Phone</label>
-          <input type="text" class="edit-input" id="edit-contact-phone" placeholder="+971 54 271 3775">
-        </div>
+          <div class="edit-form-group">
+            <label class="edit-label">Closing CTA Subtext</label>
+            <textarea class="edit-input" id="edit-cta-subtext" rows="2" style="resize: vertical;" placeholder="Confirm this proposal now to reserve your production sprint..."></textarea>
+          </div>
 
+          <div class="form-grid-2">
+            <div class="edit-form-group">
+              <label class="edit-label">Contact Email</label>
+              <input type="email" class="edit-input" id="edit-contact-email" placeholder="novaraenexus@gmail.com">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">Contact Phone</label>
+              <input type="text" class="edit-input" id="edit-contact-phone" placeholder="+971 54 271 3775">
+            </div>
+          </div>
+
+          <div class="edit-form-group">
+            <label class="edit-label">WhatsApp Acceptance Message Template</label>
+            <textarea class="edit-input" id="edit-whatsapp-template" rows="2" style="resize: vertical;" placeholder="Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name})."></textarea>
+            <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">Dynamic tokens: <code>{client_name}</code>, <code>{project_name}</code></span>
+          </div>
+
+          <div class="edit-form-group">
+            <label class="edit-label">Footer Disclaimer Text</label>
+            <input type="text" class="edit-input" id="edit-footer-disclaimer" placeholder="© 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.">
+          </div>
+        </div>
       </div>
+
       <div class="admin-edit-footer">
         <button class="btn-secondary" onclick="closeModal('modal-admin-edit')">Cancel</button>
         <button class="btn-primary-gold" onclick="saveAdminProposalChanges()">Save Changes</button>
       </div>
     </div>
+  </div>
+
+  <!-- FLOATING ADMIN PANEL -->
+  <div class="floating-admin-bar" id="floating-admin-panel">
+    <div class="admin-badge-pill">
+      <i class="fa-solid fa-shield-halved"></i>
+      <span>Admin Active</span>
+    </div>
+    <button class="btn-floating-edit" onclick="openAdminEditModal()">
+      <i class="fa-solid fa-pen-to-square"></i>
+      <span>Edit Content</span>
+    </button>
+    <button class="btn-floating-lock" title="Lock Admin Mode" onclick="lockAdminMode()">
+      <i class="fa-solid fa-lock"></i>
+    </button>
   </div>
 
   <!-- Toast notification -->
@@ -1407,6 +1801,250 @@
       renderProposal();
     }
 
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function switchProposalTab(tabId, btn) {
+      document.querySelectorAll('#modal-admin-edit .admin-tab-pane').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('#modal-admin-edit .admin-tab-btn').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById('tab-pane-' + tabId);
+      if (target) target.classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    function syncCurrencyInput(val) {
+      const feeInput = document.getElementById('edit-fee-currency');
+      if (val !== 'custom') {
+        feeInput.value = val;
+      } else {
+        feeInput.value = '';
+        feeInput.focus();
+      }
+    }
+
+    /* Repeater Editors */
+    function renderScopeEditor(scopeList) {
+      const container = document.getElementById('editor-scope-list');
+      container.innerHTML = '';
+      (scopeList || []).forEach(item => addScopeItemRow(item.title, item.description));
+    }
+
+    function addScopeItemRow(title = '', desc = '') {
+      const container = document.getElementById('editor-scope-list');
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card';
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <span>Scope Module</span>
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete Module">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+        <div class="edit-form-group">
+          <label class="edit-label">Module Title</label>
+          <input type="text" class="edit-input scope-item-title" value="${escapeHtml(title)}" placeholder="e.g. Cinematic Brand Showcase Architecture">
+        </div>
+        <div class="edit-form-group" style="margin-bottom: 0;">
+          <label class="edit-label">Module Description</label>
+          <textarea class="edit-input scope-item-desc" rows="2" style="resize: vertical;" placeholder="Detailed scope deliverable breakdown...">${escapeHtml(desc)}</textarea>
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
+    function renderWhyEditor(whyList) {
+      const container = document.getElementById('editor-why-list');
+      container.innerHTML = '';
+      (whyList || []).forEach(item => addWhyItemRow(item.title, item.description));
+    }
+
+    function addWhyItemRow(title = '', desc = '') {
+      const container = document.getElementById('editor-why-list');
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card';
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <span>Value Proposition</span>
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete Card">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+        <div class="edit-form-group">
+          <label class="edit-label">Card Title</label>
+          <input type="text" class="edit-input why-item-title" value="${escapeHtml(title)}" placeholder="e.g. Engineered For Distinction">
+        </div>
+        <div class="edit-form-group" style="margin-bottom: 0;">
+          <label class="edit-label">Card Description</label>
+          <textarea class="edit-input why-item-desc" rows="2" style="resize: vertical;" placeholder="Value proposition explanation...">${escapeHtml(desc)}</textarea>
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
+    function renderTimelineEditor(timelinePhases) {
+      const container = document.getElementById('editor-timeline-list');
+      container.innerHTML = '';
+      (timelinePhases || []).forEach(phase => addTimelinePhaseRow(phase.phase, phase.days, phase.title, phase.description));
+    }
+
+    function addTimelinePhaseRow(phase = '', days = '', title = '', desc = '') {
+      const container = document.getElementById('editor-timeline-list');
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card';
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <span>Timeline Phase</span>
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete Phase">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+        <div class="form-grid-2">
+          <div class="edit-form-group">
+            <label class="edit-label">Phase Label</label>
+            <input type="text" class="edit-input timeline-item-phase" value="${escapeHtml(phase)}" placeholder="e.g. Phase 01">
+          </div>
+          <div class="edit-form-group">
+            <label class="edit-label">Duration / Days</label>
+            <input type="text" class="edit-input timeline-item-days" value="${escapeHtml(days)}" placeholder="e.g. Days 01 – 04">
+          </div>
+        </div>
+        <div class="edit-form-group">
+          <label class="edit-label">Phase Title</label>
+          <input type="text" class="edit-input timeline-item-title" value="${escapeHtml(title)}" placeholder="e.g. Strategic Architecture & Blueprinting">
+        </div>
+        <div class="edit-form-group" style="margin-bottom: 0;">
+          <label class="edit-label">Scope Description</label>
+          <textarea class="edit-input timeline-item-desc" rows="2" style="resize: vertical;" placeholder="Detailed phase tasks and milestones...">${escapeHtml(desc)}</textarea>
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
+    function renderBreakdownEditor(breakdown) {
+      const container = document.getElementById('editor-breakdown-list');
+      container.innerHTML = '';
+      (breakdown || []).forEach(item => addBreakdownRow(item.item, item.amount, item.is_free, item.is_discount));
+    }
+
+    function addBreakdownRow(item = '', amount = '', isFree = false, isDiscount = false) {
+      const container = document.getElementById('editor-breakdown-list');
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card';
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <span>Deliverable / Line Item</span>
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete Item">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+        <div class="form-grid-2">
+          <div class="edit-form-group">
+            <label class="edit-label">Item / Service Name</label>
+            <input type="text" class="edit-input breakdown-item-name" value="${escapeHtml(item)}" placeholder="e.g. Custom Digital Platform Architecture">
+          </div>
+          <div class="edit-form-group">
+            <label class="edit-label">Amount</label>
+            <input type="number" class="edit-input breakdown-item-amount" value="${amount !== undefined && amount !== null ? amount : ''}" placeholder="2750">
+          </div>
+        </div>
+        <div style="display: flex; gap: 20px; align-items: center; margin-top: 4px;">
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer;">
+            <input type="checkbox" class="breakdown-item-free" ${isFree ? 'checked' : ''}> Mark as Complimentary / FREE
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer;">
+            <input type="checkbox" class="breakdown-item-discount" ${isDiscount ? 'checked' : ''}> Mark as Discounted
+          </label>
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
+    function renderPaymentTermsEditor(terms) {
+      const container = document.getElementById('editor-payment-terms-list');
+      container.innerHTML = '';
+      (terms || []).forEach(term => addPaymentTermRow(term.label, term.amount, term.timing));
+    }
+
+    function addPaymentTermRow(label = '', amount = '', timing = '') {
+      const container = document.getElementById('editor-payment-terms-list');
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card';
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <span>Payment Stage</span>
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete Stage">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+        <div class="form-grid-2">
+          <div class="edit-form-group">
+            <label class="edit-label">Milestone Label (Percentage/Phase)</label>
+            <input type="text" class="edit-input term-item-label" value="${escapeHtml(label)}" placeholder="e.g. Initial Commitment Deposit (50%)">
+          </div>
+          <div class="edit-form-group">
+            <label class="edit-label">Amount</label>
+            <input type="number" class="edit-input term-item-amount" value="${amount !== undefined && amount !== null ? amount : ''}" placeholder="1375">
+          </div>
+        </div>
+        <div class="edit-form-group" style="margin-bottom: 0;">
+          <label class="edit-label">Due Timing / Trigger</label>
+          <input type="text" class="edit-input term-item-timing" value="${escapeHtml(timing)}" placeholder="e.g. Due immediately upon proposal acceptance">
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
+    function renderDeliverablesEditor(deliverables) {
+      const container = document.getElementById('editor-deliverables-list');
+      container.innerHTML = '';
+      (deliverables || []).forEach(d => addDeliverableRow(d));
+    }
+
+    function addDeliverableRow(text = '') {
+      const container = document.getElementById('editor-deliverables-list');
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card';
+      card.style.padding = '10px 14px';
+      card.innerHTML = `
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <input type="text" class="edit-input deliv-item-text" value="${escapeHtml(text)}" placeholder="e.g. Complete source code repository with dual deployment">
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
+    function renderNextStepsEditor(nextSteps) {
+      const container = document.getElementById('editor-nextsteps-list');
+      container.innerHTML = '';
+      (nextSteps || []).forEach(s => addNextStepRow(s));
+    }
+
+    function addNextStepRow(text = '') {
+      const container = document.getElementById('editor-nextsteps-list');
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card';
+      card.style.padding = '10px 14px';
+      card.innerHTML = `
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <input type="text" class="edit-input nextstep-item-text" value="${escapeHtml(text)}" placeholder="e.g. Confirm this proposal via WhatsApp or Email acceptance">
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
     function renderProposal() {
       if (!currentProposal) return;
       const p = currentProposal;
@@ -1419,7 +2057,19 @@
       document.getElementById('meta-client-name').textContent = clientName;
       document.getElementById('meta-proposal-date').textContent = p.date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
-      // Hero
+      // Proposal Status Pill in Header
+      const statusPill = document.getElementById('proposal-status-pill');
+      const statusBadge = document.getElementById('badge-proposal-status');
+      if (statusPill && statusBadge) {
+        const st = (p.status || 'draft').toUpperCase();
+        statusBadge.textContent = st;
+        statusPill.style.display = 'inline-flex';
+      }
+
+      // Hero Eyebrow, Headline, Subheading
+      const eyebrowEl = document.getElementById('proposal-hero-eyebrow');
+      if (eyebrowEl) eyebrowEl.textContent = p.heroEyebrow || 'NOVARAE NEXUS';
+
       if (p.heroHeadline) {
         const parts = p.heroHeadline.split('into');
         if (parts.length > 1) {
@@ -1432,7 +2082,10 @@
         document.getElementById('proposal-hero-subheading').textContent = p.heroSubheading;
       }
 
-      // Objective
+      // Objective Eyebrow & Narrative
+      const objSubEl = document.getElementById('proposal-objective-subtext');
+      if (objSubEl) objSubEl.textContent = p.objectiveSubtitle || 'Target Strategic Outcome';
+
       if (p.projectObjective) {
         document.getElementById('proposal-objective-text').textContent = p.projectObjective;
       }
@@ -1475,7 +2128,7 @@
         row.innerHTML = `
           <div class="timeline-marker"><div class="timeline-marker-inner"></div></div>
           <div class="timeline-content">
-            <div class="timeline-tag">${phase.phase} • ${phase.days || ''}</div>
+            <div class="timeline-tag">${phase.phase || 'Phase'} • ${phase.days || ''}</div>
             <h4 class="timeline-title">${phase.title}</h4>
             <p class="timeline-desc">${phase.description}</p>
           </div>
@@ -1484,7 +2137,8 @@
       });
 
       // Investment & Pricing
-      document.getElementById('pricing-currency').textContent = p.currency || 'AED';
+      const curr = p.currency || 'AED';
+      document.getElementById('pricing-currency').textContent = curr;
       document.getElementById('pricing-total-amount').textContent = Number(p.totalFee || 2750).toLocaleString();
 
       const itemizedList = document.getElementById('pricing-itemized-list');
@@ -1494,7 +2148,7 @@
         li.className = `itemized-row ${item.is_free ? 'free-item' : ''}`;
         li.innerHTML = `
           <span>${item.item}</span>
-          <span>${item.is_free ? '<span class="free-pill">FREE</span>' : `${p.currency || 'AED'} ${Number(item.amount).toLocaleString()}`}</span>
+          <span>${item.is_free ? '<span class="free-pill">FREE</span>' : `${curr} ${Number(item.amount).toLocaleString()}`}</span>
         `;
         itemizedList.appendChild(li);
       });
@@ -1508,7 +2162,7 @@
         div.innerHTML = `
           <div class="payment-term-label">
             <span>${term.label}</span>
-            <span style="color: var(--gold-secondary);">${p.currency || 'AED'} ${Number(term.amount).toLocaleString()}</span>
+            <span style="color: var(--gold-secondary);">${curr} ${Number(term.amount).toLocaleString()}</span>
           </div>
           <div class="payment-term-timing">${term.timing}</div>
         `;
@@ -1538,8 +2192,10 @@
         nextList.appendChild(row);
       });
 
-      // Footer CTA headline
-      document.getElementById('proposal-footer-headline').textContent = `Let's build ${clientName}'s new home online.`;
+      // Footer CTA headline & subtext
+      document.getElementById('proposal-footer-headline').textContent = p.ctaHeadline || `Let's build ${clientName}'s new home online.`;
+      const ctaSubEl = document.getElementById('proposal-footer-subtext');
+      if (ctaSubEl && p.ctaSubtext) ctaSubEl.textContent = p.ctaSubtext;
 
       // Footer Contact Info
       if (p.contactPhone) {
@@ -1556,6 +2212,8 @@
           emailEl.href = `mailto:${p.contactEmail}`;
         }
       }
+      const discEl = document.getElementById('proposal-footer-disclaimer');
+      if (discEl && p.footerDisclaimer) discEl.textContent = p.footerDisclaimer;
     }
 
     function showToast(msg) {
@@ -1578,7 +2236,7 @@
         `${clientName}`
       );
       showToast('Opening email client to confirm acceptance...');
-      window.location.href = `mailto:novaraenexus@gmail.com?subject=${subject}&body=${body}`;
+      window.location.href = `mailto:${(currentProposal && currentProposal.contactEmail) ? currentProposal.contactEmail : 'novaraenexus@gmail.com'}?subject=${subject}&body=${body}`;
     }
 
     function acceptProposalViaWhatsApp() {
@@ -1586,11 +2244,17 @@
       const projectName = (currentProposal && (currentProposal.serviceType || currentProposal.projectTitle))
         ? (currentProposal.serviceType || currentProposal.projectTitle)
         : 'Website Development';
-      const text = encodeURIComponent(
-        `Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *${clientName}* (${projectName}). Please share the next onboarding steps.`
-      );
+      let tpl = (currentProposal && currentProposal.whatsappTemplate)
+        ? currentProposal.whatsappTemplate
+        : 'Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.';
+      
+      const rawText = tpl.replace(/{client_name}/g, clientName).replace(/{project_name}/g, projectName);
+      const text = encodeURIComponent(rawText);
+      const phone = (currentProposal && currentProposal.contactPhone)
+        ? currentProposal.contactPhone.replace(/\D/g, '')
+        : '971542713775';
       showToast('Connecting to Novarae Nexus WhatsApp VIP line...');
-      window.open(`https://wa.me/971542713775?text=${text}`, '_blank');
+      window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
     }
 
     // Admin Access Gate & Editing
@@ -1627,6 +2291,17 @@
       if (el) el.classList.remove('active');
     }
 
+    function lockAdminMode() {
+      isAdminUnlocked = false;
+      const floatingPanel = document.getElementById('floating-admin-panel');
+      if (floatingPanel) floatingPanel.classList.remove('active');
+      const gateBtn = document.getElementById('btn-admin-gate');
+      if (gateBtn) gateBtn.classList.remove('unlocked');
+      const gateIcon = document.getElementById('admin-gate-icon');
+      if (gateIcon) gateIcon.className = 'fa-solid fa-lock';
+      showToast('Admin mode locked.');
+    }
+
     function verifyAdminPassword() {
       const input = document.getElementById('admin-pass-input');
       const pass = input ? input.value.trim() : '';
@@ -1641,6 +2316,11 @@
         if (gateBtn) gateBtn.classList.add('unlocked');
         const gateIcon = document.getElementById('admin-gate-icon');
         if (gateIcon) gateIcon.className = 'fa-solid fa-lock-open';
+        
+        // Show persistent floating admin panel
+        const floatingPanel = document.getElementById('floating-admin-panel');
+        if (floatingPanel) floatingPanel.classList.add('active');
+
         showToast('Admin controls unlocked!');
         openAdminEditModal();
       } else {
@@ -1658,13 +2338,49 @@
       if (!currentProposal) return;
       const p = currentProposal;
 
+      // Tab 1: General & Hero
+      document.getElementById('edit-client-name').value = p.clientName || '';
+      document.getElementById('edit-proposal-date').value = p.date || '';
       document.getElementById('edit-proposal-status').value = (p.status || 'draft').toLowerCase();
+      document.getElementById('edit-hero-eyebrow').value = p.heroEyebrow || 'NOVARAE NEXUS';
       document.getElementById('edit-hero-headline').value = p.heroHeadline || '';
       document.getElementById('edit-hero-subheading').value = p.heroSubheading || '';
+      document.getElementById('edit-objective-subtitle').value = p.objectiveSubtitle || 'Target Strategic Outcome';
+      
+      const curr = p.currency || 'AED';
+      const sel = document.getElementById('edit-currency-select');
+      const supported = ['AED', 'USD', 'EUR', 'GBP', 'SAR'];
+      if (supported.includes(curr)) {
+        sel.value = curr;
+      } else {
+        sel.value = 'custom';
+      }
+      document.getElementById('edit-fee-currency').value = curr;
       document.getElementById('edit-project-objective').value = p.projectObjective || '';
+
+      // Tab 2: Scope
+      renderScopeEditor(p.scopeOfWork || []);
+
+      // Tab 3: Why Us & Timeline
+      renderWhyEditor(p.whyWorkWithUs || []);
+      renderTimelineEditor(p.timelinePhases || []);
+
+      // Tab 4: Financials & Terms
       document.getElementById('edit-total-fee').value = p.totalFee || 2750;
+      renderBreakdownEditor(p.investmentBreakdown || []);
+      renderPaymentTermsEditor(p.paymentTerms || []);
+
+      // Tab 5: Deliverables & Steps
+      renderDeliverablesEditor(p.deliverables || []);
+      renderNextStepsEditor(p.nextSteps || []);
+
+      // Tab 6: CTA & Contact
+      document.getElementById('edit-cta-headline').value = p.ctaHeadline || '';
+      document.getElementById('edit-cta-subtext').value = p.ctaSubtext || '';
       document.getElementById('edit-contact-email').value = p.contactEmail || 'novaraenexus@gmail.com';
       document.getElementById('edit-contact-phone').value = p.contactPhone || '+971 54 271 3775';
+      document.getElementById('edit-whatsapp-template').value = p.whatsappTemplate || 'Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.';
+      document.getElementById('edit-footer-disclaimer').value = p.footerDisclaimer || '© 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.';
 
       document.getElementById('modal-admin-edit').classList.add('active');
     }
@@ -1673,14 +2389,78 @@
       if (!currentProposal) return;
       const p = currentProposal;
 
+      // Tab 1: General & Hero
+      p.clientName = document.getElementById('edit-client-name').value.trim() || p.clientName;
+      p.date = document.getElementById('edit-proposal-date').value.trim() || p.date;
       p.status = document.getElementById('edit-proposal-status').value;
+      p.heroEyebrow = document.getElementById('edit-hero-eyebrow').value.trim() || 'NOVARAE NEXUS';
       p.heroHeadline = document.getElementById('edit-hero-headline').value.trim() || p.heroHeadline;
       p.heroSubheading = document.getElementById('edit-hero-subheading').value.trim() || p.heroSubheading;
+      p.objectiveSubtitle = document.getElementById('edit-objective-subtitle').value.trim() || 'Target Strategic Outcome';
+      p.currency = document.getElementById('edit-fee-currency').value.trim() || 'AED';
       p.projectObjective = document.getElementById('edit-project-objective').value.trim() || p.projectObjective;
+
+      // Tab 2: Scope
+      const scopeCards = document.querySelectorAll('#editor-scope-list .admin-repeater-card');
+      p.scopeOfWork = Array.from(scopeCards).map(c => ({
+        title: c.querySelector('.scope-item-title').value.trim(),
+        description: c.querySelector('.scope-item-desc').value.trim()
+      })).filter(x => x.title);
+
+      // Tab 3: Why Us & Timeline
+      const whyCards = document.querySelectorAll('#editor-why-list .admin-repeater-card');
+      p.whyWorkWithUs = Array.from(whyCards).map(c => ({
+        title: c.querySelector('.why-item-title').value.trim(),
+        description: c.querySelector('.why-item-desc').value.trim()
+      })).filter(x => x.title);
+
+      const timeCards = document.querySelectorAll('#editor-timeline-list .admin-repeater-card');
+      p.timelinePhases = Array.from(timeCards).map(c => ({
+        phase: c.querySelector('.timeline-item-phase').value.trim(),
+        days: c.querySelector('.timeline-item-days').value.trim(),
+        title: c.querySelector('.timeline-item-title').value.trim(),
+        description: c.querySelector('.timeline-item-desc').value.trim()
+      })).filter(x => x.title || x.phase);
+
+      // Tab 4: Financials & Terms
       const feeVal = parseFloat(document.getElementById('edit-total-fee').value);
       if (!isNaN(feeVal)) p.totalFee = feeVal;
+
+      const bdCards = document.querySelectorAll('#editor-breakdown-list .admin-repeater-card');
+      p.investmentBreakdown = Array.from(bdCards).map(c => {
+        const amt = parseFloat(c.querySelector('.breakdown-item-amount').value);
+        return {
+          item: c.querySelector('.breakdown-item-name').value.trim(),
+          amount: isNaN(amt) ? 0 : amt,
+          is_free: c.querySelector('.breakdown-item-free').checked,
+          is_discount: c.querySelector('.breakdown-item-discount').checked
+        };
+      }).filter(x => x.item);
+
+      const ptCards = document.querySelectorAll('#editor-payment-terms-list .admin-repeater-card');
+      p.paymentTerms = Array.from(ptCards).map(c => {
+        const amt = parseFloat(c.querySelector('.term-item-amount').value);
+        return {
+          label: c.querySelector('.term-item-label').value.trim(),
+          amount: isNaN(amt) ? 0 : amt,
+          timing: c.querySelector('.term-item-timing').value.trim()
+        };
+      }).filter(x => x.label);
+
+      // Tab 5: Deliverables & Steps
+      const delCards = document.querySelectorAll('#editor-deliverables-list .deliv-item-text');
+      p.deliverables = Array.from(delCards).map(i => i.value.trim()).filter(Boolean);
+
+      const nsCards = document.querySelectorAll('#editor-nextsteps-list .nextstep-item-text');
+      p.nextSteps = Array.from(nsCards).map(i => i.value.trim()).filter(Boolean);
+
+      // Tab 6: CTA & Contact
+      p.ctaHeadline = document.getElementById('edit-cta-headline').value.trim() || p.ctaHeadline;
+      p.ctaSubtext = document.getElementById('edit-cta-subtext').value.trim() || p.ctaSubtext;
       p.contactEmail = document.getElementById('edit-contact-email').value.trim() || p.contactEmail;
       p.contactPhone = document.getElementById('edit-contact-phone').value.trim() || p.contactPhone;
+      p.whatsappTemplate = document.getElementById('edit-whatsapp-template').value.trim() || p.whatsappTemplate;
+      p.footerDisclaimer = document.getElementById('edit-footer-disclaimer').value.trim() || p.footerDisclaimer;
 
       // 1. Sync to local state
       try {
@@ -1709,11 +2489,29 @@
             password: 'nexus2026',
             status: p.status,
             updates: {
+              client_name: p.clientName,
+              date: p.date,
+              status: p.status,
+              hero_eyebrow: p.heroEyebrow,
               hero_headline: p.heroHeadline,
               hero_subheading: p.heroSubheading,
+              objective_subtitle: p.objectiveSubtitle,
               project_objective: p.projectObjective,
+              scope_of_work: p.scopeOfWork,
+              why_work_with_us: p.whyWorkWithUs,
+              timeline_phases: p.timelinePhases,
               total_fee: p.totalFee,
-              status: p.status
+              currency: p.currency,
+              investment_breakdown: p.investmentBreakdown,
+              payment_terms: p.paymentTerms,
+              deliverables: p.deliverables,
+              next_steps: p.nextSteps,
+              cta_headline: p.ctaHeadline,
+              cta_subtext: p.ctaSubtext,
+              contact_email: p.contactEmail,
+              contact_phone: p.contactPhone,
+              whatsapp_template: p.whatsappTemplate,
+              footer_disclaimer: p.footerDisclaimer
             }
           })
         });

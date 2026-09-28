@@ -69,6 +69,12 @@ module.exports = async (req, res) => {
         portal.projectTitle = portal.project_title || portal.projectTitle;
         portal.kickoffDate = portal.kickoff_date || portal.kickoffDate || null;
         portal.kickoff_date = portal.kickoff_date || portal.kickoffDate || null;
+        portal.ctaTitle = portal.cta_title || portal.ctaTitle;
+        portal.ctaDesc = portal.cta_desc || portal.ctaDesc;
+        portal.whatsappTemplate = portal.whatsapp_template || portal.whatsappTemplate;
+        portal.contactPhone = portal.contact_phone || portal.contactPhone;
+        portal.completionPctOverride = portal.completion_pct_override !== undefined ? portal.completion_pct_override : portal.completionPctOverride;
+        portal.completedDelivOverride = portal.completed_deliv_override !== undefined ? portal.completed_deliv_override : portal.completedDelivOverride;
         return res.status(200).json({ success: true, portal });
       }
     } catch (e) {
@@ -134,6 +140,16 @@ module.exports = async (req, res) => {
       if (updates.filesAndLinks || updates.files_and_links) payload.files_and_links = updates.filesAndLinks || updates.files_and_links;
       if (updates.projectTitle || updates.project_title) payload.project_title = updates.projectTitle || updates.project_title;
       if (updates.subtitle) payload.subtitle = updates.subtitle;
+      if (updates.ctaTitle || updates.cta_title) payload.cta_title = updates.ctaTitle || updates.cta_title;
+      if (updates.ctaDesc || updates.cta_desc) payload.cta_desc = updates.ctaDesc || updates.cta_desc;
+      if (updates.whatsappTemplate || updates.whatsapp_template) payload.whatsapp_template = updates.whatsappTemplate || updates.whatsapp_template;
+      if (updates.contactPhone || updates.contact_phone) payload.contact_phone = updates.contactPhone || updates.contact_phone;
+      if (updates.completionPctOverride !== undefined || updates.completion_pct_override !== undefined) {
+        payload.completion_pct_override = updates.completionPctOverride !== undefined ? updates.completionPctOverride : updates.completion_pct_override;
+      }
+      if (updates.completedDelivOverride !== undefined || updates.completed_deliv_override !== undefined) {
+        payload.completed_deliv_override = updates.completedDelivOverride !== undefined ? updates.completedDelivOverride : updates.completed_deliv_override;
+      }
 
       await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}`, {
         method: 'PATCH',

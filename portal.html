@@ -719,24 +719,25 @@
 
     /* Admin Edit Drawer / Modal */
     .admin-edit-modal {
-      background: var(--bg-card);
+      background: #111113;
       border: 1px solid var(--border-focus);
       border-radius: 16px;
-      width: 90%;
-      max-width: 680px;
-      max-height: 85vh;
+      width: 95%;
+      max-width: 880px;
+      max-height: 90vh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      box-shadow: 0 25px 50px rgba(0,0,0,0.8);
+      box-shadow: 0 25px 60px rgba(0,0,0,0.9);
     }
 
     .admin-edit-header {
-      padding: 20px 24px;
+      padding: 18px 24px;
       border-bottom: 1px solid var(--border-subtle);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      background: rgba(0, 0, 0, 0.4);
     }
 
     .admin-edit-header h3 {
@@ -745,7 +746,42 @@
       color: var(--text-white);
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+    }
+
+    .admin-tab-nav {
+      display: flex;
+      gap: 4px;
+      padding: 10px 20px 0 20px;
+      background: rgba(0, 0, 0, 0.35);
+      border-bottom: 1px solid var(--border-subtle);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .admin-tab-nav::-webkit-scrollbar { display: none; }
+
+    .admin-tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 9px 15px;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .admin-tab-btn:hover {
+      color: #fff;
+    }
+    .admin-tab-btn.active {
+      color: var(--gold-primary);
+      border-bottom-color: var(--gold-primary);
     }
 
     .admin-edit-body {
@@ -754,13 +790,181 @@
       flex: 1;
     }
 
+    .admin-tab-pane {
+      display: none;
+    }
+    .admin-tab-pane.active {
+      display: block;
+    }
+
     .admin-edit-footer {
       padding: 16px 24px;
       border-top: 1px solid var(--border-subtle);
       display: flex;
-      justify-content: flex-end;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.4);
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
       gap: 12px;
-      background: rgba(0, 0, 0, 0.2);
+    }
+    @media (max-width: 640px) {
+      .form-grid-2, .form-grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .admin-list-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .admin-repeater-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 14px;
+      position: relative;
+      transition: border-color 0.2s ease;
+    }
+    .admin-repeater-card:hover {
+      border-color: rgba(212, 175, 55, 0.3);
+    }
+
+    .admin-repeater-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .admin-repeater-header span {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold-secondary);
+    }
+
+    .btn-add-repeater {
+      background: rgba(212, 175, 55, 0.08);
+      border: 1px dashed var(--gold-border);
+      color: var(--gold-primary);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      margin-top: 10px;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+    .btn-add-repeater:hover {
+      background: rgba(212, 175, 55, 0.16);
+      border-color: var(--gold-primary);
+    }
+
+    .btn-del-repeater {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      color: #F87171;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .btn-del-repeater:hover {
+      background: rgba(239, 68, 68, 0.25);
+      color: #fff;
+    }
+
+    /* Floating Admin Bar */
+    .floating-admin-bar {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: rgba(14, 14, 16, 0.94);
+      border: 1px solid var(--gold-border);
+      backdrop-filter: blur(12px);
+      padding: 8px 14px;
+      border-radius: 50px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 20px rgba(212, 175, 55, 0.18);
+      z-index: 999;
+    }
+    .floating-admin-bar.active {
+      display: flex;
+    }
+    .admin-badge-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold-primary);
+      padding-right: 8px;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .btn-floating-edit {
+      background: linear-gradient(135deg, var(--gold-secondary), var(--gold-dark));
+      color: #080808;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+      transition: transform 0.15s ease;
+    }
+    .btn-floating-edit:hover {
+      transform: scale(1.04);
+    }
+    .btn-floating-lock {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+      transition: all 0.2s ease;
+    }
+    .btn-floating-lock:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.25);
     }
 
     .edit-form-group {
@@ -1021,8 +1225,8 @@
     <!-- 5. "Need something added or changed?" CTA Banner -->
     <div class="request-banner">
       <div class="request-text">
-        <h3>Need something added or changed?</h3>
-        <p>Our dedicated team is on standby to adjust deliverables, answer questions, or schedule a strategy review.</p>
+        <h3 id="portal-cta-title">Need something added or changed?</h3>
+        <p id="portal-cta-desc">Our dedicated team is on standby to adjust deliverables, answer questions, or schedule a strategy review.</p>
       </div>
       <button class="btn-send-request" onclick="sendProjectRequest()">
         <span>Send a Request</span>
@@ -1052,78 +1256,190 @@
     </div>
   </div>
 
-  <!-- ADMIN EDIT DRAWER / MODAL -->
+  <!-- ADMIN EDIT MODAL (Comprehensive 5-Tab Full Page Content Editor) -->
   <div class="modal-backdrop" id="modal-admin-edit">
     <div class="admin-edit-modal">
       <div class="admin-edit-header">
         <h3><i class="fa-solid fa-sliders" style="color: var(--gold-primary);"></i> Edit Portal (Admin Only)</h3>
-        <button style="background: none; border: none; color: #fff; font-size: 18px; cursor: pointer;" onclick="closeModal('modal-admin-edit')">&times;</button>
+        <button style="background: none; border: none; color: #fff; font-size: 20px; cursor: pointer; line-height: 1;" onclick="closeModal('modal-admin-edit')">&times;</button>
       </div>
+
+      <!-- Navigation Tabs -->
+      <div class="admin-tab-nav">
+        <button class="admin-tab-btn active" onclick="switchPortalTab('info', this)">
+          <i class="fa-solid fa-circle-info"></i> Project Info & Metrics
+        </button>
+        <button class="admin-tab-btn" onclick="switchPortalTab('deliverables', this)">
+          <i class="fa-solid fa-list-check"></i> Deliverables Checklist
+        </button>
+        <button class="admin-tab-btn" onclick="switchPortalTab('timeline', this)">
+          <i class="fa-solid fa-timeline"></i> Timeline & Milestones
+        </button>
+        <button class="admin-tab-btn" onclick="switchPortalTab('payments', this)">
+          <i class="fa-solid fa-credit-card"></i> Payment Schedule
+        </button>
+        <button class="admin-tab-btn" onclick="switchPortalTab('assets-cta', this)">
+          <i class="fa-solid fa-folder-open"></i> Assets & CTA
+        </button>
+      </div>
+
       <div class="admin-edit-body">
-        
-        <div class="edit-form-group">
-          <label class="edit-label">Overall Project Status</label>
-          <select class="edit-select" id="edit-overall-status" onchange="handleOverallStatusChange(this.value)">
-            <option value="Not Started">Not Started</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option>
-          </select>
-        </div>
+        <!-- Tab 1: Project Info & Metrics -->
+        <div class="admin-tab-pane active" id="tab-pane-info">
+          <div class="form-grid-2">
+            <div class="edit-form-group">
+              <label class="edit-label">Project Title</label>
+              <input type="text" class="edit-input" id="edit-project-title" placeholder="e.g. VCODE — Website Development">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">Overall Project Status</label>
+              <select class="edit-select" id="edit-overall-status" onchange="handleOverallStatusChange(this.value)">
+                <option value="Not Started">Not Started</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Review">Review</option>
+                <option value="Completed">Completed</option>
+              </select>
+            </div>
+          </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Current Stage / Milestone Focus</label>
-          <input type="text" class="edit-input" id="edit-current-stage" placeholder="e.g. Design Review & Approval">
-        </div>
+          <div class="edit-form-group">
+            <label class="edit-label">Project Subtitle / Badge</label>
+            <input type="text" class="edit-input" id="edit-project-subtitle" placeholder="e.g. Premium eyewear showcase website · Production Sprint">
+          </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Day Progress Text</label>
-          <input type="text" class="edit-input" id="edit-day-progress" placeholder="e.g. Day 4 of 21 Business Days" oninput="handleDayProgressManualInput(this.value)">
-        </div>
+          <div class="form-grid-2">
+            <div class="edit-form-group">
+              <label class="edit-label">Day Progress Text</label>
+              <input type="text" class="edit-input" id="edit-day-progress" placeholder="e.g. Day 4 of 21 Business Days" oninput="handleDayProgressManualInput(this.value)">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">Kickoff Date (Auto or Manual)</label>
+              <input type="text" class="edit-input" id="edit-kickoff-date" placeholder="YYYY-MM-DD or leave blank for auto">
+            </div>
+          </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Deliverable Status Updates</label>
-          <div class="edit-items-box" id="edit-deliverables-box">
-            <!-- Dynamically populated -->
+          <div class="form-grid-2">
+            <div class="edit-form-group">
+              <label class="edit-label">Overall Completion % Override</label>
+              <input type="number" class="edit-input" id="edit-completion-override" placeholder="Auto-calculated (leave empty) or 0-100">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">Deliverables Done Override</label>
+              <input type="text" class="edit-input" id="edit-deliv-override" placeholder="Auto-calculated (leave empty) or e.g. 5 / 6">
+            </div>
           </div>
         </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Milestone Payments (Mark Paid / Due)</label>
-          <div class="edit-items-box" id="edit-payments-box">
-            <!-- Dynamically populated -->
+        <!-- Tab 2: Deliverables Checklist -->
+        <div class="admin-tab-pane" id="tab-pane-deliverables">
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">Add, edit, or delete deliverables with title, specs, status, and milestone note.</p>
+          <div class="admin-list-group" id="editor-portal-deliv-list">
+            <!-- Dynamic deliverables items -->
           </div>
+          <button type="button" class="btn-add-repeater" onclick="addPortalDelivRow()">
+            <i class="fa-solid fa-plus"></i> Add Deliverable
+          </button>
         </div>
 
-        <div class="edit-form-group">
-          <label class="edit-label">Shared Assets & Links</label>
-          <div style="display: flex; flex-direction: column; gap: 12px;">
+        <!-- Tab 3: Timeline & Milestones -->
+        <div class="admin-tab-pane" id="tab-pane-timeline">
+          <div class="edit-form-group" style="margin-bottom: 16px;">
+            <label class="edit-label">Current Stage / Focus Badge</label>
+            <input type="text" class="edit-input" id="edit-current-stage" placeholder="e.g. Design Review & Approval">
+          </div>
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
+            <i class="fa-solid fa-timeline"></i> Project Timeline Milestones
+          </h4>
+          <div class="admin-list-group" id="editor-portal-timeline-list">
+            <!-- Dynamic timeline steps -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addPortalTimelineRow()">
+            <i class="fa-solid fa-plus"></i> Add Milestone Step
+          </button>
+        </div>
+
+        <!-- Tab 4: Payment Schedule -->
+        <div class="admin-tab-pane" id="tab-pane-payments">
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">Manage payment milestones, amounts, and toggle paid status.</p>
+          <div class="admin-list-group" id="editor-portal-payments-list">
+            <!-- Dynamic payments items -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addPortalPaymentRow()">
+            <i class="fa-solid fa-plus"></i> Add Payment Milestone
+          </button>
+        </div>
+
+        <!-- Tab 5: Assets & CTA -->
+        <div class="admin-tab-pane" id="tab-pane-assets-cta">
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
+            <i class="fa-solid fa-folder-open"></i> Shared Assets & Production Documents
+          </h4>
+          <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px;">
             <div>
-              <label class="edit-sublabel" for="edit-drive-url" style="display: block; font-size: 11.5px; color: var(--text-sub); margin-bottom: 5px; font-weight: 500;">
+              <label class="edit-label" for="edit-drive-url">
                 <i class="fa-brands fa-google-drive" style="color: var(--gold-primary); margin-right: 5px;"></i> Google Drive Production Folder URL
               </label>
               <input type="url" class="edit-input" id="edit-drive-url" placeholder="https://drive.google.com/...">
             </div>
             <div>
-              <label class="edit-sublabel" for="edit-pdf-url" style="display: block; font-size: 11.5px; color: var(--text-sub); margin-bottom: 5px; font-weight: 500;">
+              <label class="edit-label" for="edit-pdf-url">
                 <i class="fa-solid fa-file-pdf" style="color: var(--gold-primary); margin-right: 5px;"></i> Project Agreement & Scope PDF URL
               </label>
               <input type="url" class="edit-input" id="edit-pdf-url" placeholder="https://... or PDF link">
             </div>
             <div>
-              <label class="edit-sublabel" for="edit-submission-url" style="display: block; font-size: 11.5px; color: var(--text-sub); margin-bottom: 5px; font-weight: 500;">
+              <label class="edit-label" for="edit-submission-url">
                 <i class="fa-solid fa-cloud-arrow-up" style="color: var(--gold-primary); margin-right: 5px;"></i> Brand Asset Submission Portal URL
               </label>
               <input type="url" class="edit-input" id="edit-submission-url" placeholder="https://...">
             </div>
           </div>
-        </div>
 
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
+            <i class="fa-solid fa-paper-plane"></i> Support & Client Request CTA
+          </h4>
+          <div class="edit-form-group">
+            <label class="edit-label">CTA Banner Headline</label>
+            <input type="text" class="edit-input" id="edit-cta-title" placeholder="Need something added or changed?">
+          </div>
+          <div class="edit-form-group">
+            <label class="edit-label">CTA Banner Body Text</label>
+            <textarea class="edit-input" id="edit-cta-desc" rows="2" style="resize: vertical;" placeholder="Our dedicated team is on standby to adjust deliverables..."></textarea>
+          </div>
+          <div class="form-grid-2">
+            <div class="edit-form-group">
+              <label class="edit-label">Agency WhatsApp Phone</label>
+              <input type="text" class="edit-input" id="edit-contact-phone" placeholder="+971 54 271 3775">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">WhatsApp Query Message Template</label>
+              <textarea class="edit-input" id="edit-whatsapp-template" rows="2" style="resize: vertical;" placeholder="Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing {project_name} ({client_name})."></textarea>
+              <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">Dynamic tokens: <code>{project_name}</code>, <code>{client_name}</code></span>
+            </div>
+          </div>
+        </div>
       </div>
+
       <div class="admin-edit-footer">
         <button class="btn-secondary" onclick="closeModal('modal-admin-edit')">Cancel</button>
         <button class="btn-primary-gold" onclick="saveAdminChanges()">Save Changes</button>
       </div>
     </div>
+  </div>
+
+  <!-- FLOATING ADMIN PANEL -->
+  <div class="floating-admin-bar" id="floating-admin-panel">
+    <div class="admin-badge-pill">
+      <i class="fa-solid fa-shield-halved"></i>
+      <span>Admin Active</span>
+    </div>
+    <button class="btn-floating-edit" onclick="openAdminEditModal()">
+      <i class="fa-solid fa-pen-to-square"></i>
+      <span>Edit Content</span>
+    </button>
+    <button class="btn-floating-lock" title="Lock Admin Mode" onclick="lockAdminMode()">
+      <i class="fa-solid fa-lock"></i>
+    </button>
   </div>
 
   <!-- Toast notification -->
@@ -1227,6 +1543,141 @@
       renderPortal();
     }
 
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function switchPortalTab(tabId, btn) {
+      document.querySelectorAll('#modal-admin-edit .admin-tab-pane').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('#modal-admin-edit .admin-tab-btn').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById('tab-pane-' + tabId);
+      if (target) target.classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    /* Deliverables Repeater */
+    function renderPortalDelivEditor(deliverables) {
+      const container = document.getElementById('editor-portal-deliv-list');
+      container.innerHTML = '';
+      (deliverables || []).forEach(d => addPortalDelivRow(d.name, d.details, d.note, d.status));
+    }
+
+    function addPortalDelivRow(name = '', details = '', note = '', status = 'PENDING') {
+      const container = document.getElementById('editor-portal-deliv-list');
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card portal-deliv-row';
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <span>Deliverable Item</span>
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete Deliverable">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+        <div class="form-grid-2">
+          <div class="edit-form-group">
+            <label class="edit-label">Deliverable Name / Title</label>
+            <input type="text" class="edit-input deliv-item-name" value="${escapeHtml(name)}" placeholder="e.g. High-Fidelity UI Design System">
+          </div>
+          <div class="edit-form-group">
+            <label class="edit-label">Status</label>
+            <select class="edit-select deliv-item-status">
+              <option value="PENDING" ${status === 'PENDING' ? 'selected' : ''}>Pending</option>
+              <option value="IN_PROGRESS" ${status === 'IN_PROGRESS' ? 'selected' : ''}>In Progress</option>
+              <option value="COMPLETED" ${status === 'COMPLETED' ? 'selected' : ''}>Completed</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2" style="margin-bottom: 0;">
+          <div class="edit-form-group" style="margin-bottom: 0;">
+            <label class="edit-label">Details / Specifications</label>
+            <input type="text" class="edit-input deliv-item-details" value="${escapeHtml(details)}" placeholder="e.g. 100% custom boutique components">
+          </div>
+          <div class="edit-form-group" style="margin-bottom: 0;">
+            <label class="edit-label">Note / Date</label>
+            <input type="text" class="edit-input deliv-item-note" value="${escapeHtml(note)}" placeholder="e.g. Sprint Day 4">
+          </div>
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
+    /* Timeline Repeater */
+    function renderPortalTimelineEditor(timelineSteps) {
+      const container = document.getElementById('editor-portal-timeline-list');
+      container.innerHTML = '';
+      (timelineSteps || []).forEach(step => addPortalTimelineRow(step.days, step.title, step.description));
+    }
+
+    function addPortalTimelineRow(days = '', title = '', desc = '') {
+      const container = document.getElementById('editor-portal-timeline-list');
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card portal-timeline-row';
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <span>Milestone Phase</span>
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete Milestone">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+        <div class="form-grid-2">
+          <div class="edit-form-group">
+            <label class="edit-label">Days / Timeframe</label>
+            <input type="text" class="edit-input timeline-item-days" value="${escapeHtml(days)}" placeholder="e.g. Days 01 – 04">
+          </div>
+          <div class="edit-form-group">
+            <label class="edit-label">Milestone Title</label>
+            <input type="text" class="edit-input timeline-item-title" value="${escapeHtml(title)}" placeholder="e.g. Discovery & Blueprinting">
+          </div>
+        </div>
+        <div class="edit-form-group" style="margin-bottom: 0;">
+          <label class="edit-label">Scope Tasks / Deliverables</label>
+          <textarea class="edit-input timeline-item-desc" rows="2" style="resize: vertical;" placeholder="Phase description...">${escapeHtml(desc)}</textarea>
+        </div>
+      `;
+      container.appendChild(card);
+    }
+
+    /* Payments Repeater */
+    function renderPortalPaymentsEditor(payments) {
+      const container = document.getElementById('editor-portal-payments-list');
+      container.innerHTML = '';
+      (payments || []).forEach(pay => addPortalPaymentRow(pay.description, pay.amount, pay.is_paid));
+    }
+
+    function addPortalPaymentRow(desc = '', amount = '', isPaid = false) {
+      const container = document.getElementById('editor-portal-payments-list');
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card portal-payment-row';
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <span>Payment Milestone</span>
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete Payment">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+        <div class="form-grid-2">
+          <div class="edit-form-group">
+            <label class="edit-label">Milestone Description</label>
+            <input type="text" class="edit-input pay-item-desc" value="${escapeHtml(desc)}" placeholder="e.g. Milestone 1: 50% Kickoff Deposit">
+          </div>
+          <div class="edit-form-group">
+            <label class="edit-label">Amount (AED)</label>
+            <input type="number" class="edit-input pay-item-amount" value="${amount !== undefined && amount !== null ? amount : ''}" placeholder="1375">
+          </div>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--gold-secondary); font-size: 12.5px;">
+          <input type="checkbox" class="pay-item-paid" ${isPaid ? 'checked' : ''}> Mark as Paid
+        </label>
+      `;
+      container.appendChild(card);
+    }
+
     function renderPortal() {
       if (!currentPortal) return;
       const p = currentPortal;
@@ -1262,7 +1713,19 @@
       const deliverables = p.deliverablesList || [];
       const totalDeliv = deliverables.length || 6;
       const completedDeliv = deliverables.filter(d => (d.status || '').toUpperCase() === 'COMPLETED').length;
-      const completionPct = totalDeliv > 0 ? Math.round((completedDeliv / totalDeliv) * 100) : 0;
+      let completionPct = totalDeliv > 0 ? Math.round((completedDeliv / totalDeliv) * 100) : 0;
+      let delivCountText = `${completedDeliv} / ${totalDeliv}`;
+      let delivSummaryText = `${completedDeliv} of ${totalDeliv} items completed`;
+
+      // Overrides
+      if (p.completionPctOverride !== undefined && p.completionPctOverride !== null && p.completionPctOverride !== '') {
+        const parsed = parseInt(p.completionPctOverride, 10);
+        if (!isNaN(parsed)) completionPct = parsed;
+      }
+      if (p.completedDelivOverride) {
+        delivCountText = p.completedDelivOverride;
+        delivSummaryText = `${p.completedDelivOverride} completed`;
+      }
 
       // Payments calculations
       const payments = p.payments || [];
@@ -1273,12 +1736,12 @@
       // Metric Strip
       document.getElementById('metric-completion').textContent = `${completionPct}%`;
       document.getElementById('metric-completion-bar').style.width = `${completionPct}%`;
-      document.getElementById('metric-deliverables').textContent = `${completedDeliv} / ${totalDeliv}`;
+      document.getElementById('metric-deliverables').textContent = delivCountText;
       document.getElementById('metric-day-progress').textContent = p.dayProgress || 'Day 0 of 21 Business Days';
       document.getElementById('metric-paid-pct').textContent = `${paidPct}%`;
       document.getElementById('metric-paid-bar').style.width = `${paidPct}%`;
 
-      document.getElementById('deliv-summary-tag').textContent = `${completedDeliv} of ${totalDeliv} items completed`;
+      document.getElementById('deliv-summary-tag').textContent = delivSummaryText;
       document.getElementById('portal-stage-badge').textContent = `Current: ${p.currentStage || 'Project Sprint'}`;
 
       // Render Deliverables
@@ -1410,6 +1873,16 @@
         `;
         filesContainer.appendChild(a);
       });
+
+      // Update CTA banner headline & body
+      if (p.ctaTitle) {
+        const ctaTitleEl = document.getElementById('portal-cta-title');
+        if (ctaTitleEl) ctaTitleEl.textContent = p.ctaTitle;
+      }
+      if (p.ctaDesc) {
+        const ctaDescEl = document.getElementById('portal-cta-desc');
+        if (ctaDescEl) ctaDescEl.textContent = p.ctaDesc;
+      }
     }
 
     // Admin Access Gate
@@ -1439,6 +1912,17 @@
       document.getElementById('modal-admin-auth').classList.remove('active');
     }
 
+    function lockAdminMode() {
+      isAdminUnlocked = false;
+      const floatingPanel = document.getElementById('floating-admin-panel');
+      if (floatingPanel) floatingPanel.classList.remove('active');
+      const gateBtn = document.getElementById('btn-admin-gate');
+      if (gateBtn) gateBtn.classList.remove('unlocked');
+      const gateIcon = document.getElementById('admin-gate-icon');
+      if (gateIcon) gateIcon.className = 'fa-solid fa-lock';
+      showToast('Admin mode locked.');
+    }
+
     function verifyAdminPassword() {
       const input = document.getElementById('admin-pass-input');
       const pass = input ? input.value.trim() : '';
@@ -1453,6 +1937,11 @@
         if (gateBtn) gateBtn.classList.add('unlocked');
         const gateIcon = document.getElementById('admin-gate-icon');
         if (gateIcon) gateIcon.className = 'fa-solid fa-lock-open';
+        
+        // Show floating admin panel
+        const floatingPanel = document.getElementById('floating-admin-panel');
+        if (floatingPanel) floatingPanel.classList.add('active');
+
         showToast('Admin controls unlocked!');
         openAdminEditModal();
       } else {
@@ -1520,8 +2009,10 @@
       if (!currentPortal) return;
       const p = currentPortal;
 
+      // Tab 1: Project Info & Metrics
+      document.getElementById('edit-project-title').value = p.projectTitle || '';
       document.getElementById('edit-overall-status').value = p.overallStatus || 'Not Started';
-      document.getElementById('edit-current-stage').value = p.currentStage || '';
+      document.getElementById('edit-project-subtitle').value = p.subtitle || '';
 
       // Auto-calculate day progress if In Progress and kickoff_date is set
       if ((p.overallStatus || '').toLowerCase() === 'in progress' && (p.kickoff_date || p.kickoffDate)) {
@@ -1532,42 +2023,22 @@
       } else {
         document.getElementById('edit-day-progress').value = p.dayProgress || 'Day 0 of 21 Business Days';
       }
+      document.getElementById('edit-kickoff-date').value = p.kickoff_date || p.kickoffDate || '';
+      document.getElementById('edit-completion-override').value = p.completionPctOverride !== undefined && p.completionPctOverride !== null ? p.completionPctOverride : '';
+      document.getElementById('edit-deliv-override').value = p.completedDelivOverride || '';
 
-      // Populate Deliverables Status Selectors
-      const delivBox = document.getElementById('edit-deliverables-box');
-      delivBox.innerHTML = '';
-      (p.deliverablesList || []).forEach((d, idx) => {
-        const row = document.createElement('div');
-        row.className = 'edit-deliv-item';
-        row.innerHTML = `
-          <span>${d.name}</span>
-          <select class="edit-deliv-select" id="edit-deliv-status-${idx}">
-            <option value="PENDING" ${d.status === 'PENDING' ? 'selected' : ''}>Pending</option>
-            <option value="IN_PROGRESS" ${d.status === 'IN_PROGRESS' ? 'selected' : ''}>In Progress</option>
-            <option value="COMPLETED" ${d.status === 'COMPLETED' ? 'selected' : ''}>Completed</option>
-          </select>
-        `;
-        delivBox.appendChild(row);
-      });
+      // Tab 2: Deliverables
+      renderPortalDelivEditor(p.deliverablesList || []);
 
-      // Populate Payments Paid Toggles
-      const payBox = document.getElementById('edit-payments-box');
-      payBox.innerHTML = '';
-      (p.payments || []).forEach((pay, idx) => {
-        const row = document.createElement('div');
-        row.className = 'edit-pay-item';
-        row.innerHTML = `
-          <span>${pay.description} (AED ${pay.amount})</span>
-          <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--gold-secondary);">
-            <input type="checkbox" id="edit-pay-checkbox-${idx}" ${pay.is_paid ? 'checked' : ''}> Mark as Paid
-          </label>
-        `;
-        payBox.appendChild(row);
-      });
+      // Tab 3: Timeline & Milestones
+      document.getElementById('edit-current-stage').value = p.currentStage || '';
+      renderPortalTimelineEditor(p.timelineSteps || []);
 
-      // Populate Shared Assets & Links (3 configurable inputs)
+      // Tab 4: Payments
+      renderPortalPaymentsEditor(p.payments || []);
+
+      // Tab 5: Assets & CTA
       const rawFiles = p.filesAndLinks || p.files_and_links || [];
-      
       const driveItem = rawFiles.find(f => 
         (f.title && f.title.toLowerCase().includes('drive') && !f.title.toLowerCase().includes('submission')) ||
         f.title === 'Google Drive Production Folder'
@@ -1595,6 +2066,11 @@
       if (pdfInput) pdfInput.value = (pdfUrl && pdfUrl !== '#') ? pdfUrl : '';
       if (submissionInput) submissionInput.value = (submissionUrl && submissionUrl !== '#') ? submissionUrl : '';
 
+      document.getElementById('edit-cta-title').value = p.ctaTitle || 'Need something added or changed?';
+      document.getElementById('edit-cta-desc').value = p.ctaDesc || 'Our dedicated team is on standby to adjust deliverables, answer questions, or schedule a strategy review.';
+      document.getElementById('edit-contact-phone').value = p.contactPhone || '+971 54 271 3775';
+      document.getElementById('edit-whatsapp-template').value = p.whatsappTemplate || 'Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing {project_name} ({client_name}).';
+
       document.getElementById('modal-admin-edit').classList.add('active');
     }
 
@@ -1602,36 +2078,60 @@
       if (!currentPortal) return;
       const p = currentPortal;
 
+      // Tab 1: Project Info & Metrics
+      p.projectTitle = document.getElementById('edit-project-title').value.trim() || p.projectTitle;
       p.overallStatus = document.getElementById('edit-overall-status').value;
-      p.currentStage = document.getElementById('edit-current-stage').value;
-      p.dayProgress = document.getElementById('edit-day-progress').value;
-
-      if (p.overallStatus === 'In Progress') {
-        if (!p.kickoff_date && !p.kickoffDate) {
-          const nowIso = new Date().toISOString();
-          p.kickoff_date = nowIso;
-          p.kickoffDate = nowIso;
-        }
-      } else if (p.overallStatus === 'Not Started') {
+      p.subtitle = document.getElementById('edit-project-subtitle').value.trim() || p.subtitle;
+      p.dayProgress = document.getElementById('edit-day-progress').value.trim() || p.dayProgress;
+      const customKickoff = document.getElementById('edit-kickoff-date').value.trim();
+      if (customKickoff) {
+        p.kickoff_date = customKickoff;
+        p.kickoffDate = customKickoff;
+      } else if (p.overallStatus === 'In Progress' && !p.kickoff_date && !p.kickoffDate) {
+        const nowIso = new Date().toISOString();
+        p.kickoff_date = nowIso;
+        p.kickoffDate = nowIso;
+      } else if (p.overallStatus === 'Not Started' && !customKickoff) {
         p.kickoff_date = null;
         p.kickoffDate = null;
       }
-      p.kickoffDate = p.kickoffDate || p.kickoff_date || null;
-      p.kickoff_date = p.kickoff_date || p.kickoffDate || null;
 
-      // Update deliverables
-      (p.deliverablesList || []).forEach((d, idx) => {
-        const sel = document.getElementById(`edit-deliv-status-${idx}`);
-        if (sel) d.status = sel.value;
-      });
+      const compOverrideVal = document.getElementById('edit-completion-override').value.trim();
+      p.completionPctOverride = compOverrideVal !== '' ? parseInt(compOverrideVal, 10) : null;
 
-      // Update payments
-      (p.payments || []).forEach((pay, idx) => {
-        const chk = document.getElementById(`edit-pay-checkbox-${idx}`);
-        if (chk) pay.is_paid = chk.checked;
-      });
+      const delivOverrideVal = document.getElementById('edit-deliv-override').value.trim();
+      p.completedDelivOverride = delivOverrideVal !== '' ? delivOverrideVal : null;
 
-      // Update links (all 3 configurable inputs)
+      // Tab 2: Deliverables
+      const delivRows = document.querySelectorAll('#editor-portal-deliv-list .portal-deliv-row');
+      p.deliverablesList = Array.from(delivRows).map(row => ({
+        name: row.querySelector('.deliv-item-name').value.trim(),
+        status: row.querySelector('.deliv-item-status').value,
+        details: row.querySelector('.deliv-item-details').value.trim(),
+        note: row.querySelector('.deliv-item-note').value.trim()
+      })).filter(x => x.name);
+
+      // Tab 3: Timeline & Milestones
+      p.currentStage = document.getElementById('edit-current-stage').value.trim() || p.currentStage;
+      const timelineRows = document.querySelectorAll('#editor-portal-timeline-list .portal-timeline-row');
+      p.timelineSteps = Array.from(timelineRows).map(row => ({
+        days: row.querySelector('.timeline-item-days').value.trim(),
+        title: row.querySelector('.timeline-item-title').value.trim(),
+        description: row.querySelector('.timeline-item-desc').value.trim()
+      })).filter(x => x.title || x.days);
+
+      // Tab 4: Payments
+      const payRows = document.querySelectorAll('#editor-portal-payments-list .portal-payment-row');
+      p.payments = Array.from(payRows).map(row => {
+        const amt = parseFloat(row.querySelector('.pay-item-amount').value);
+        return {
+          description: row.querySelector('.pay-item-desc').value.trim(),
+          amount: isNaN(amt) ? 0 : amt,
+          is_paid: row.querySelector('.pay-item-paid').checked
+        };
+      }).filter(x => x.description);
+
+      // Tab 5: Assets & CTA
       const driveUrl = (document.getElementById('edit-drive-url')?.value || '').trim();
       const pdfUrl = (document.getElementById('edit-pdf-url')?.value || '').trim();
       const submissionUrl = (document.getElementById('edit-submission-url')?.value || '').trim();
@@ -1663,6 +2163,11 @@
       p.pdf_url = pdfUrl;
       p.submission_url = submissionUrl;
 
+      p.ctaTitle = document.getElementById('edit-cta-title').value.trim() || p.ctaTitle;
+      p.ctaDesc = document.getElementById('edit-cta-desc').value.trim() || p.ctaDesc;
+      p.contactPhone = document.getElementById('edit-contact-phone').value.trim() || p.contactPhone;
+      p.whatsappTemplate = document.getElementById('edit-whatsapp-template').value.trim() || p.whatsappTemplate;
+
       // Save to localStorage
       try {
         const localSaved = localStorage.getItem('nexus_billing_state');
@@ -1686,7 +2191,24 @@
           body: JSON.stringify({
             slug: p.slug,
             password: 'nexus2026',
-            updates: p
+            updates: {
+              project_title: p.projectTitle,
+              subtitle: p.subtitle,
+              overall_status: p.overallStatus,
+              current_stage: p.currentStage,
+              day_progress: p.dayProgress,
+              kickoff_date: p.kickoff_date || p.kickoffDate,
+              completion_pct_override: p.completionPctOverride,
+              completed_deliv_override: p.completedDelivOverride,
+              deliverables_list: p.deliverablesList,
+              timeline_steps: p.timelineSteps,
+              payments: p.payments,
+              files_and_links: p.filesAndLinks,
+              cta_title: p.ctaTitle,
+              cta_desc: p.ctaDesc,
+              contact_phone: p.contactPhone,
+              whatsapp_template: p.whatsappTemplate
+            }
           })
         });
       } catch (err) {
@@ -1731,8 +2253,16 @@
           }
         }
       }
-      const text = encodeURIComponent(`Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing ${projectName} (${clientName}).`);
-      window.open(`https://wa.me/971542713775?text=${text}`, '_blank');
+      let tpl = (currentPortal && currentPortal.whatsappTemplate)
+        ? currentPortal.whatsappTemplate
+        : 'Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing {project_name} ({client_name}).';
+
+      const rawText = tpl.replace(/{project_name}/g, projectName).replace(/{client_name}/g, clientName);
+      const text = encodeURIComponent(rawText);
+      const phone = (currentPortal && currentPortal.contactPhone)
+        ? currentPortal.contactPhone.replace(/\D/g, '')
+        : '971542713775';
+      window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
     }
 
     window.addEventListener('DOMContentLoaded', loadPortal);

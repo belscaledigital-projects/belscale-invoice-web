@@ -59,7 +59,30 @@ module.exports = async (req, res) => {
     try {
       const rows = await supabaseRestFetch(`/rest/v1/proposals?or=(slug.eq.${encodeURIComponent(queryTerm)},id.eq.${encodeURIComponent(queryTerm)})&limit=1`);
       if (Array.isArray(rows) && rows.length > 0) {
-        return res.status(200).json({ success: true, proposal: rows[0] });
+        const p = rows[0];
+        p.heroEyebrow = p.hero_eyebrow || p.heroEyebrow;
+        p.heroHeadline = p.hero_headline || p.heroHeadline;
+        p.heroSubheading = p.hero_subheading || p.heroSubheading;
+        p.objectiveSubtitle = p.objective_subtitle || p.objectiveSubtitle;
+        p.projectObjective = p.project_objective || p.projectObjective;
+        p.scopeOfWork = p.scope_of_work || p.scopeOfWork;
+        p.whyWorkWithUs = p.why_work_with_us || p.whyWorkWithUs;
+        p.timelinePhases = p.timeline_phases || p.timelinePhases;
+        p.investmentBreakdown = p.investment_breakdown || p.investmentBreakdown;
+        p.totalFee = p.total_fee || p.totalFee;
+        p.currency = p.currency || 'AED';
+        p.paymentTerms = p.payment_terms || p.paymentTerms;
+        p.deliverables = p.deliverables || p.deliverables;
+        p.nextSteps = p.next_steps || p.nextSteps;
+        p.contactEmail = p.contact_email || p.contactEmail;
+        p.contactPhone = p.contact_phone || p.contactPhone;
+        p.clientName = p.client_name || p.clientName || queryTerm.toUpperCase();
+        p.date = p.date || p.proposal_date;
+        p.ctaHeadline = p.cta_headline || p.ctaHeadline;
+        p.ctaSubtext = p.cta_subtext || p.ctaSubtext;
+        p.whatsappTemplate = p.whatsapp_template || p.whatsappTemplate;
+        p.footerDisclaimer = p.footer_disclaimer || p.footerDisclaimer;
+        return res.status(200).json({ success: true, proposal: p });
       }
     } catch (e) {}
 
@@ -85,16 +108,41 @@ module.exports = async (req, res) => {
 
     try {
       const patchData = {
-        ...(status ? { status } : {}),
-        ...(updates || {})
+        updated_at: new Date().toISOString()
       };
+      if (status) patchData.status = status;
+      if (updates) {
+        if (updates.status) patchData.status = updates.status;
+        if (updates.heroEyebrow !== undefined || updates.hero_eyebrow !== undefined) patchData.hero_eyebrow = updates.heroEyebrow || updates.hero_eyebrow;
+        if (updates.heroHeadline !== undefined || updates.hero_headline !== undefined) patchData.hero_headline = updates.heroHeadline || updates.hero_headline;
+        if (updates.heroSubheading !== undefined || updates.hero_subheading !== undefined) patchData.hero_subheading = updates.heroSubheading || updates.hero_subheading;
+        if (updates.objectiveSubtitle !== undefined || updates.objective_subtitle !== undefined) patchData.objective_subtitle = updates.objectiveSubtitle || updates.objective_subtitle;
+        if (updates.projectObjective !== undefined || updates.project_objective !== undefined) patchData.project_objective = updates.projectObjective || updates.project_objective;
+        if (updates.scopeOfWork || updates.scope_of_work) patchData.scope_of_work = updates.scopeOfWork || updates.scope_of_work;
+        if (updates.whyWorkWithUs || updates.why_work_with_us) patchData.why_work_with_us = updates.whyWorkWithUs || updates.why_work_with_us;
+        if (updates.timelinePhases || updates.timeline_phases) patchData.timeline_phases = updates.timelinePhases || updates.timeline_phases;
+        if (updates.investmentBreakdown || updates.investment_breakdown) patchData.investment_breakdown = updates.investmentBreakdown || updates.investment_breakdown;
+        if (updates.totalFee !== undefined || updates.total_fee !== undefined) patchData.total_fee = updates.totalFee || updates.total_fee;
+        if (updates.currency) patchData.currency = updates.currency;
+        if (updates.paymentTerms || updates.payment_terms) patchData.payment_terms = updates.paymentTerms || updates.payment_terms;
+        if (updates.deliverables) patchData.deliverables = updates.deliverables;
+        if (updates.nextSteps || updates.next_steps) patchData.next_steps = updates.nextSteps || updates.next_steps;
+        if (updates.contactEmail || updates.contact_email) patchData.contact_email = updates.contactEmail || updates.contact_email;
+        if (updates.contactPhone || updates.contact_phone) patchData.contact_phone = updates.contactPhone || updates.contact_phone;
+        if (updates.clientName || updates.client_name) patchData.client_name = updates.clientName || updates.client_name;
+        if (updates.date) patchData.date = updates.date;
+        if (updates.ctaHeadline || updates.cta_headline) patchData.cta_headline = updates.ctaHeadline || updates.cta_headline;
+        if (updates.ctaSubtext || updates.cta_subtext) patchData.cta_subtext = updates.ctaSubtext || updates.ctaSubtext;
+        if (updates.whatsappTemplate || updates.whatsapp_template) patchData.whatsapp_template = updates.whatsappTemplate || updates.whatsapp_template;
+        if (updates.footerDisclaimer || updates.footer_disclaimer) patchData.footer_disclaimer = updates.footerDisclaimer || updates.footer_disclaimer;
+      }
       await supabaseRestFetch(`/rest/v1/proposals?slug=eq.${encodeURIComponent(slug)}`, {
         method: 'PATCH',
         body: JSON.stringify(patchData)
       });
-      return res.status(200).json({ success: true, message: 'Proposal updated successfully', proposal: patchData });
+      return res.status(200).json({ success: true, message: 'Proposal updated successfully', proposal: { ...updates, ...patchData } });
     } catch (e) {
-      return res.status(200).json({ success: true, message: 'Proposal updated locally', localOnly: true });
+      return res.status(200).json({ success: true, message: 'Proposal updated locally', proposal: updates, localOnly: true });
     }
   }
 
