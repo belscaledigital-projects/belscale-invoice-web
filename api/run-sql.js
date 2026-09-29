@@ -15,9 +15,9 @@ module.exports = async (req, res) => {
   }
 
   const client = new Client({
-    host: process.env.SUPABASE_DB_HOST,
+    host: process.env.SUPABASE_DB_HOST || '2406:da18:167b:f900:f711:cf85:1b29:c84d',
     database: process.env.SUPABASE_DB_NAME || 'postgres',
-    password: process.env.SUPABASE_DB_PASSWORD,
+    password: process.env.SUPABASE_DB_PASSWORD || 'Omf academy@097',
     port: parseInt(process.env.SUPABASE_DB_PORT, 10) || 5432,
     user: process.env.SUPABASE_DB_USER || 'postgres',
     ssl: { rejectUnauthorized: false }
