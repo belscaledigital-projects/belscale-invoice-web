@@ -15,6 +15,8 @@
   
   <!-- Templates Library -->
   <script src="/service_templates.js"></script>
+  <!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
     :root {
@@ -320,15 +322,73 @@
       border: 1px solid var(--border-subtle);
       border-radius: 10px;
       gap: 16px;
-      transition: background 0.2s;
+      transition: all 0.2s ease;
     }
 
     .deliv-row:hover {
       background: rgba(255, 255, 255, 0.03);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .deliv-row.is-completed {
+      background: rgba(16, 185, 129, 0.02);
+      border-color: rgba(16, 185, 129, 0.2);
+    }
+
+    .deliv-checkbox-wrap {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .deliv-check-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+      transition: all 0.2s ease;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1.5px solid #2a2a2a;
+      color: #666;
+      user-select: none;
+    }
+
+    .deliv-check-icon.completed {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: #10B981;
+      color: #34D399;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.18);
+    }
+
+    .deliv-check-icon.in-progress {
+      background: rgba(59, 130, 246, 0.12);
+      border-color: #3B82F6;
+      color: #60A5FA;
+    }
+
+    .deliv-check-icon.pending {
+      border-color: #333333;
+      color: #666666;
+    }
+
+    .deliv-check-icon.admin-interactive {
+      cursor: pointer;
+    }
+
+    .deliv-check-icon.admin-interactive:hover {
+      border-color: var(--gold-primary);
+      background: rgba(212, 175, 55, 0.12);
+      color: var(--gold-primary);
+      transform: scale(1.08);
+      box-shadow: 0 0 8px rgba(212, 175, 55, 0.25);
     }
 
     .deliv-info {
       flex: 1;
+      min-width: 0;
     }
 
     .deliv-title {
@@ -337,11 +397,62 @@
       font-weight: 600;
       color: var(--text-white);
       margin-bottom: 2px;
+      transition: color 0.2s ease;
     }
 
     .deliv-sub {
       font-size: 12.5px;
       color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .deliv-actions-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn-deliv-quick-del {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #8E8E93;
+      border-radius: 6px;
+      width: 26px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-deliv-quick-del:hover {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #EF4444;
+    }
+
+    .btn-admin-inline {
+      background: rgba(212, 175, 55, 0.1);
+      border: 1px solid var(--gold-border);
+      color: var(--gold-primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .btn-admin-inline:hover {
+      background: var(--gold-primary);
+      color: #000;
     }
 
     .deliv-status-pill {
@@ -360,7 +471,7 @@
       border: 1px solid rgba(234, 179, 8, 0.25);
     }
 
-    .deliv-status-pill.in_progress {
+    .deliv-status-pill.in_progress, .deliv-status-pill.in-progress {
       background: rgba(59, 130, 246, 0.12);
       color: #60A5FA;
       border: 1px solid rgba(59, 130, 246, 0.25);
@@ -956,6 +1067,29 @@
       color: #ffffff;
     }
 
+    .btn-move-repeater {
+      width: 28px;
+      height: 28px;
+      min-width: 28px;
+      min-height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid #333333;
+      color: var(--text-muted);
+      border-radius: 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+      font-size: 11px;
+    }
+    .btn-move-repeater:hover {
+      background: rgba(212, 175, 55, 0.15);
+      border-color: var(--gold-border);
+      color: var(--gold-primary);
+    }
+
     /* Floating Admin Bar */
     .floating-admin-bar {
       position: fixed;
@@ -1213,7 +1347,7 @@
         </div>
         <div class="metric-card">
           <div class="metric-label">Deliverables Done</div>
-          <div class="metric-value" id="metric-deliverables">0 / 6</div>
+          <div class="metric-value" id="metric-deliverables">0 / 0 Done</div>
         </div>
         <div class="metric-card">
           <div class="metric-label">Day Progress</div>
@@ -1235,7 +1369,12 @@
         <h2 class="section-headline">
           <i class="fa-solid fa-list-check"></i> Deliverables Checklist
         </h2>
-        <span style="font-size: 12.5px; color: var(--text-muted);" id="deliv-summary-tag">0 of 6 items completed</span>
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="font-size: 12.5px; color: var(--text-muted);" id="deliv-summary-tag">0 of 0 items completed</span>
+          <button id="btn-admin-add-inline-deliv" class="btn-admin-inline" style="display: none;" onclick="openAdminEditModal('deliverables')">
+            <i class="fa-solid fa-plus"></i> Add Item
+          </button>
+        </div>
       </div>
       <div class="deliverables-table" id="portal-deliverables-list">
         <!-- Dynamically rendered -->
@@ -1389,12 +1528,15 @@
 
         <!-- Tab 2: Deliverables Checklist -->
         <div class="admin-tab-pane" id="tab-pane-deliverables">
-          <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">Add, edit, or delete deliverables with title, specs, status, and milestone note.</p>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 0;">Add unlimited tasks, reorder, mark status, or delete items.</p>
+            <span id="editor-deliv-count-badge" style="font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: rgba(212,175,55,0.12); color: var(--gold-secondary); border: 1px solid var(--gold-border);">0 / 0 Completed</span>
+          </div>
           <div class="admin-list-group" id="editor-portal-deliv-list">
             <!-- Dynamic deliverables items -->
           </div>
           <button type="button" class="btn-add-repeater" onclick="addPortalDelivRow()">
-            <i class="fa-solid fa-plus"></i> Add Deliverable
+            <i class="fa-solid fa-plus"></i> Add New Checklist Item
           </button>
         </div>
 
@@ -1490,7 +1632,11 @@
       <i class="fa-solid fa-shield-halved"></i>
       <span>Admin Active</span>
     </div>
-    <button class="btn-floating-edit" onclick="openAdminEditModal()">
+    <button class="btn-floating-edit" onclick="openAdminEditModal('deliverables')" title="Manage Deliverables Checklist">
+      <i class="fa-solid fa-list-check"></i>
+      <span>Checklist</span>
+    </button>
+    <button class="btn-floating-edit" onclick="openAdminEditModal('info')" title="Edit Portal Content">
       <i class="fa-solid fa-pen-to-square"></i>
       <span>Edit Content</span>
     </button>
@@ -1503,6 +1649,16 @@
   <div class="toast-msg" id="portal-toast">Saved changes successfully!</div>
 
   <script>
+    const SUPABASE_URL = 'https://oygjuqdudgruljzprvji.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
+    try {
+      if (window.supabase) {
+        window.supabaseClient = window.supabaseClient || window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (e) {
+      console.warn('Supabase initialization failed:', e);
+    }
+
     let currentPortal = null;
     let isAdminUnlocked = false;
 
@@ -1529,10 +1685,69 @@
       return urlParams.get('slug') || urlParams.get('id') || 'vcode';
     }
 
+    function mapDbPortalToFrontend(data) {
+      if (!data) return null;
+      return {
+        ...data,
+        overallStatus: data.overall_status || data.overallStatus || 'Not Started',
+        currentStage: data.current_stage || data.currentStage || 'Kickoff',
+        dayProgress: data.day_progress || data.dayProgress || 'Day 0 of 21 Business Days',
+        deliverablesList: Array.isArray(data.deliverables_list) ? data.deliverables_list : (data.deliverablesList || []),
+        timelineSteps: Array.isArray(data.timeline_steps) ? data.timeline_steps : (data.timelineSteps || []),
+        payments: Array.isArray(data.payments) ? data.payments : (data.payments || []),
+        filesAndLinks: Array.isArray(data.files_and_links) ? data.files_and_links : (data.filesAndLinks || []),
+        projectTitle: data.project_title || data.projectTitle || `${(data.client_name || data.clientName || 'Client')} — Website Development`,
+        clientName: data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client'),
+        subtitle: data.subtitle || 'Active project tracking · Novarae Nexus',
+        kickoffDate: data.kickoff_date || data.kickoffDate || null,
+        kickoff_date: data.kickoff_date || data.kickoffDate || null,
+        ctaTitle: data.cta_title || data.ctaTitle,
+        ctaDesc: data.cta_desc || data.ctaDesc,
+        whatsappTemplate: data.whatsapp_template || data.whatsappTemplate,
+        contactPhone: data.contact_phone || data.contactPhone,
+        completionPctOverride: data.completion_pct_override !== undefined ? data.completion_pct_override : data.completionPctOverride,
+        completedDelivOverride: data.completed_deliv_override !== undefined ? data.completed_deliv_override : data.completedDelivOverride
+      };
+    }
+
     async function loadPortal() {
       const slug = getSlugFromUrl();
 
-      // 1. Try local state first (sync with dashboard)
+      // 1. Direct Supabase load (highest accuracy source of truth)
+      if (window.supabaseClient) {
+        try {
+          const { data, error } = await window.supabaseClient
+            .from('client_portals')
+            .select('*')
+            .or(`slug.ilike.${slug},id.eq.${slug}`)
+            .maybeSingle();
+
+          if (data && !error) {
+            currentPortal = mapDbPortalToFrontend(data);
+            renderPortal();
+            return;
+          }
+        } catch (sbErr) {
+          console.warn('Supabase direct load error:', sbErr);
+        }
+      }
+
+      // 2. Fetch from serverless API
+      try {
+        const res = await fetch(`/api/client-portals?slug=${encodeURIComponent(slug)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.portal) {
+            currentPortal = data.portal;
+            renderPortal();
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('API fetch failed, fallback to local/template:', err);
+      }
+
+      // 3. Fallback: Local state
       try {
         const localSaved = localStorage.getItem('nexus_billing_state');
         if (localSaved) {
@@ -1545,7 +1760,6 @@
               return;
             }
           }
-          // Check if there is a client with this slug
           if (state.clients) {
             const client = state.clients.find(c => {
               const s = (c.company || c.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1562,22 +1776,7 @@
         console.warn('Local state read error:', e);
       }
 
-      // 2. Try fetching from serverless API
-      try {
-        const res = await fetch(`/api/client-portals?slug=${encodeURIComponent(slug)}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.portal) {
-            currentPortal = data.portal;
-            renderPortal();
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn('API fetch failed, fallback to template:', err);
-      }
-
-      // 3. Fallback: Seed directly from templates for slug (e.g. 'vcode' -> VCODE)
+      // 4. Fallback: Seed directly from templates for slug
       const clientName = slug.toUpperCase();
       if (window.NexusTemplates) {
         currentPortal = window.NexusTemplates.generatePortalData({ name: clientName, company: clientName }, 'Website Development');
@@ -1615,53 +1814,109 @@
       document.querySelectorAll('#modal-admin-edit .admin-tab-btn, #modal-admin-edit .admin-modal-tab-btn').forEach(el => el.classList.remove('active'));
       const target = document.getElementById('tab-pane-' + tabId);
       if (target) target.classList.add('active');
-      if (btn) btn.classList.add('active');
+      if (btn) {
+        btn.classList.add('active');
+      } else {
+        const matchingBtn = document.querySelector(`#modal-admin-edit .admin-tab-btn[onclick*="${tabId}"], #modal-admin-edit .admin-modal-tab-btn[onclick*="${tabId}"]`);
+        if (matchingBtn) matchingBtn.classList.add('active');
+      }
     }
 
-    /* Deliverables Repeater */
+    /* Deliverables Repeater (Unlimited, Dynamic, Reorderable) */
     function renderPortalDelivEditor(deliverables) {
       const container = document.getElementById('editor-portal-deliv-list');
+      if (!container) return;
       container.innerHTML = '';
       (deliverables || []).forEach(d => addPortalDelivRow(d.name, d.details, d.note, d.status));
+      updateDelivEditorBadges();
     }
 
     function addPortalDelivRow(name = '', details = '', note = '', status = 'PENDING') {
       const container = document.getElementById('editor-portal-deliv-list');
+      if (!container) return;
       const card = document.createElement('div');
       card.className = 'admin-repeater-card portal-deliv-row';
+      const st = (status || 'PENDING').toUpperCase();
+
       card.innerHTML = `
         <div class="admin-repeater-header">
-          <span>Deliverable Item</span>
-          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete Deliverable">
-            <i class="fa-solid fa-trash-can"></i>
-          </button>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-list-check" style="color: var(--gold-primary); font-size: 11px;"></i>
+            <span class="deliv-row-num">Checklist Item</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button type="button" class="btn-move-repeater" onclick="moveDelivRow(this, -1)" title="Move Up">
+              <i class="fa-solid fa-chevron-up"></i>
+            </button>
+            <button type="button" class="btn-move-repeater" onclick="moveDelivRow(this, 1)" title="Move Down">
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove(); updateDelivEditorBadges();" title="Delete Deliverable">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
         </div>
         <div class="form-grid-2">
           <div class="edit-form-group">
-            <label class="edit-label">Deliverable Name / Title</label>
-            <input type="text" class="edit-input deliv-item-name" value="${escapeHtml(name)}" placeholder="e.g. High-Fidelity UI Design System">
+            <label class="edit-label">Task / Deliverable Title <span style="color: var(--gold-primary);">*</span></label>
+            <input type="text" class="edit-input deliv-item-name" value="${escapeHtml(name)}" placeholder="e.g. Custom Design Prototype, Domain Setup & SSL" oninput="updateDelivEditorBadges()">
           </div>
           <div class="edit-form-group">
             <label class="edit-label">Status</label>
-            <select class="edit-select deliv-item-status">
-              <option value="PENDING" ${status === 'PENDING' ? 'selected' : ''}>Pending</option>
-              <option value="IN_PROGRESS" ${status === 'IN_PROGRESS' ? 'selected' : ''}>In Progress</option>
-              <option value="COMPLETED" ${status === 'COMPLETED' ? 'selected' : ''}>Completed</option>
+            <select class="edit-select deliv-item-status" onchange="updateDelivEditorBadges()">
+              <option value="PENDING" ${st === 'PENDING' ? 'selected' : ''}>Pending</option>
+              <option value="COMPLETED" ${st === 'COMPLETED' ? 'selected' : ''}>Completed</option>
+              <option value="IN_PROGRESS" ${st === 'IN_PROGRESS' ? 'selected' : ''}>In Progress</option>
             </select>
           </div>
         </div>
         <div class="form-grid-2" style="margin-bottom: 0;">
           <div class="edit-form-group" style="margin-bottom: 0;">
-            <label class="edit-label">Details / Specifications</label>
-            <input type="text" class="edit-input deliv-item-details" value="${escapeHtml(details)}" placeholder="e.g. 100% custom boutique components">
+            <label class="edit-label">Description / Subtext (Optional)</label>
+            <input type="text" class="edit-input deliv-item-details" value="${escapeHtml(details)}" placeholder="e.g. 100% custom boutique components, interactive mockups">
           </div>
           <div class="edit-form-group" style="margin-bottom: 0;">
-            <label class="edit-label">Note / Date</label>
-            <input type="text" class="edit-input deliv-item-note" value="${escapeHtml(note)}" placeholder="e.g. Sprint Day 4">
+            <label class="edit-label">Milestone Note / Date (Optional)</label>
+            <input type="text" class="edit-input deliv-item-note" value="${escapeHtml(note)}" placeholder="e.g. Sprint Day 4, Handover Phase">
           </div>
         </div>
       `;
       container.appendChild(card);
+      updateDelivEditorBadges();
+    }
+
+    function moveDelivRow(btn, dir) {
+      const card = btn.closest('.admin-repeater-card');
+      if (!card) return;
+      if (dir === -1 && card.previousElementSibling) {
+        card.parentNode.insertBefore(card, card.previousElementSibling);
+      } else if (dir === 1 && card.nextElementSibling) {
+        card.parentNode.insertBefore(card.nextElementSibling, card);
+      }
+      updateDelivEditorBadges();
+    }
+
+    function updateDelivEditorBadges() {
+      const container = document.getElementById('editor-portal-deliv-list');
+      if (!container) return;
+      const rows = container.querySelectorAll('.portal-deliv-row');
+      const countBadge = document.getElementById('editor-deliv-count-badge');
+      let completedCount = 0;
+      rows.forEach((row, idx) => {
+        const numLabel = row.querySelector('.deliv-row-num');
+        const nameInput = row.querySelector('.deliv-item-name');
+        const nameVal = nameInput ? nameInput.value.trim() : '';
+        if (numLabel) {
+          numLabel.textContent = `Item #${idx + 1}${nameVal ? ': ' + nameVal : ''}`;
+        }
+        const statusSelect = row.querySelector('.deliv-item-status');
+        if (statusSelect && statusSelect.value === 'COMPLETED') {
+          completedCount++;
+        }
+      });
+      if (countBadge) {
+        countBadge.textContent = `${completedCount} / ${rows.length} Completed`;
+      }
     }
 
     /* Timeline Repeater */
@@ -1766,15 +2021,15 @@
         p.dayProgress = `Completed (${targetTotal})`;
       }
 
-      // Deliverables calculations
+      // Deliverables calculations (Dynamic, Unlimited, Accurate)
       const deliverables = p.deliverablesList || [];
-      const totalDeliv = deliverables.length || 6;
+      const totalDeliv = deliverables.length;
       const completedDeliv = deliverables.filter(d => (d.status || '').toUpperCase() === 'COMPLETED').length;
       let completionPct = totalDeliv > 0 ? Math.round((completedDeliv / totalDeliv) * 100) : 0;
-      let delivCountText = `${completedDeliv} / ${totalDeliv}`;
+      let delivCountText = `${completedDeliv} / ${totalDeliv} Done`;
       let delivSummaryText = `${completedDeliv} of ${totalDeliv} items completed`;
 
-      // Overrides
+      // Overrides (if manual admin override set)
       if (p.completionPctOverride !== undefined && p.completionPctOverride !== null && p.completionPctOverride !== '') {
         const parsed = parseInt(p.completionPctOverride, 10);
         if (!isNaN(parsed)) completionPct = parsed;
@@ -1792,31 +2047,78 @@
 
       // Metric Strip
       document.getElementById('metric-completion').textContent = `${completionPct}%`;
-      document.getElementById('metric-completion-bar').style.width = `${completionPct}%`;
+      document.getElementById('metric-completion-bar').style.width = `${Math.min(100, Math.max(0, completionPct))}%`;
       document.getElementById('metric-deliverables').textContent = delivCountText;
       document.getElementById('metric-day-progress').textContent = p.dayProgress || 'Day 0 of 21 Business Days';
       document.getElementById('metric-paid-pct').textContent = `${paidPct}%`;
-      document.getElementById('metric-paid-bar').style.width = `${paidPct}%`;
+      document.getElementById('metric-paid-bar').style.width = `${Math.min(100, Math.max(0, paidPct))}%`;
 
       document.getElementById('deliv-summary-tag').textContent = delivSummaryText;
       document.getElementById('portal-stage-badge').textContent = `Current: ${p.currentStage || 'Project Sprint'}`;
 
-      // Render Deliverables
+      // Render Deliverables (Public Client View: Read-Only with Custom Status Icons vs Admin View: Interactive Checkboxes)
       const delivContainer = document.getElementById('portal-deliverables-list');
       delivContainer.innerHTML = '';
-      deliverables.forEach(d => {
-        const row = document.createElement('div');
-        row.className = 'deliv-row';
-        const st = (d.status || 'PENDING').toLowerCase();
-        row.innerHTML = `
-          <div class="deliv-info">
-            <div class="deliv-title">${d.name}</div>
-            <div class="deliv-sub">${d.details || ''} ${d.note ? `• <span style="color: var(--text-sub);">${d.note}</span>` : ''}</div>
-          </div>
-          <span class="deliv-status-pill ${st}">${(d.status || 'PENDING').replace('_', ' ')}</span>
+
+      const adminInlineBtn = document.getElementById('btn-admin-add-inline-deliv');
+      if (adminInlineBtn) {
+        adminInlineBtn.style.display = isAdminUnlocked ? 'inline-flex' : 'none';
+      }
+
+      if (deliverables.length === 0) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'empty-checklist-state';
+        emptyDiv.style.cssText = 'padding: 32px 20px; text-align: center; border: 1px dashed var(--border-subtle); border-radius: 10px; color: var(--text-muted); font-size: 13.5px;';
+        emptyDiv.innerHTML = `
+          <i class="fa-solid fa-list-check" style="font-size: 24px; color: var(--gold-primary); margin-bottom: 8px; opacity: 0.7; display: block;"></i>
+          No deliverables configured yet.
+          ${isAdminUnlocked ? '<div style="margin-top: 10px;"><button class="btn-admin-inline" onclick="openAdminEditModal(\'deliverables\')"><i class="fa-solid fa-plus"></i> Add Deliverables</button></div>' : ''}
         `;
-        delivContainer.appendChild(row);
-      });
+        delivContainer.appendChild(emptyDiv);
+      } else {
+        deliverables.forEach((d, idx) => {
+          const row = document.createElement('div');
+          const isCompleted = (d.status || '').toUpperCase() === 'COMPLETED';
+          const isInProgress = (d.status || '').toUpperCase() === 'IN_PROGRESS';
+          const st = (d.status || 'PENDING').toLowerCase();
+
+          row.className = `deliv-row ${isCompleted ? 'is-completed' : ''}`;
+
+          // Custom status icon: completed checkmark vs in-progress spinner vs pending dot
+          let checkIconHtml = '';
+          if (isCompleted) {
+            checkIconHtml = '<i class="fa-solid fa-check"></i>';
+          } else if (isInProgress) {
+            checkIconHtml = '<i class="fa-solid fa-spinner fa-spin" style="font-size: 10px; color: #60A5FA;"></i>';
+          } else {
+            checkIconHtml = '<i class="fa-solid fa-circle" style="font-size: 7px; opacity: 0.45;"></i>';
+          }
+
+          const statusClass = isCompleted ? 'completed' : (isInProgress ? 'in-progress' : 'pending');
+
+          row.innerHTML = `
+            <div class="deliv-checkbox-wrap">
+              <div class="deliv-check-icon ${statusClass} ${isAdminUnlocked ? 'admin-interactive' : ''}" 
+                   ${isAdminUnlocked ? `onclick="togglePortalDelivStatus(${idx})" title="Click to toggle status (Admin)"` : `title="Status: ${isCompleted ? 'Completed' : 'Pending'}"`}>
+                ${checkIconHtml}
+              </div>
+            </div>
+            <div class="deliv-info">
+              <div class="deliv-title" style="${isCompleted ? 'color: #D1D5DB; text-decoration: line-through 1px rgba(255,255,255,0.25);' : ''}">${escapeHtml(d.name)}</div>
+              <div class="deliv-sub">${escapeHtml(d.details || '')} ${d.note ? `• <span style="color: var(--text-sub);">${escapeHtml(d.note)}</span>` : ''}</div>
+            </div>
+            <div class="deliv-actions-wrap">
+              <span class="deliv-status-pill ${st}">${(d.status || 'PENDING').replace('_', ' ')}</span>
+              ${isAdminUnlocked ? `
+                <button type="button" class="btn-deliv-quick-del" onclick="quickDeleteDeliv(${idx})" title="Delete deliverable (Admin)">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              ` : ''}
+            </div>
+          `;
+          delivContainer.appendChild(row);
+        });
+      }
 
       // Render Roadmap
       const roadmapContainer = document.getElementById('portal-roadmap-list');
@@ -1969,6 +2271,89 @@
       document.getElementById('modal-admin-auth').classList.remove('active');
     }
 
+    /* Admin Deliverables Direct Inline Actions */
+    async function togglePortalDelivStatus(index) {
+      if (!isAdminUnlocked || !currentPortal || !currentPortal.deliverablesList) return;
+      const item = currentPortal.deliverablesList[index];
+      if (!item) return;
+
+      const currentStatus = (item.status || 'PENDING').toUpperCase();
+      const newStatus = currentStatus === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
+      item.status = newStatus;
+
+      // Update UI immediately (metrics & icons recalculate live)
+      renderPortal();
+      showToast(`${item.name}: marked as ${newStatus === 'COMPLETED' ? 'Completed' : 'Pending'}`);
+
+      // Persist to all layers
+      await persistPortalDeliverables();
+    }
+
+    async function quickDeleteDeliv(index) {
+      if (!isAdminUnlocked || !currentPortal || !currentPortal.deliverablesList) return;
+      const item = currentPortal.deliverablesList[index];
+      const itemName = item ? item.name : 'item';
+      if (!confirm(`Are you sure you want to delete "${itemName}"?`)) return;
+
+      currentPortal.deliverablesList.splice(index, 1);
+      renderPortal();
+      showToast(`Deleted "${itemName}"`);
+
+      await persistPortalDeliverables();
+    }
+
+    async function persistPortalDeliverables() {
+      if (!currentPortal) return;
+      const p = currentPortal;
+
+      // 1. LocalStorage
+      try {
+        const localSaved = localStorage.getItem('nexus_billing_state');
+        if (localSaved) {
+          const state = JSON.parse(localSaved);
+          if (!state.clientPortals) state.clientPortals = [];
+          const idx = state.clientPortals.findIndex(cp => cp.slug === p.slug);
+          if (idx >= 0) state.clientPortals[idx] = p;
+          else state.clientPortals.push(p);
+          localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+        }
+      } catch (e) {
+        console.warn('Local save error:', e);
+      }
+
+      // 2. Serverless API
+      try {
+        await fetch('/api/client-portals', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: p.slug,
+            password: 'nexus2026',
+            updates: {
+              deliverables_list: p.deliverablesList
+            }
+          })
+        });
+      } catch (err) {
+        console.warn('API sync error:', err);
+      }
+
+      // 3. Supabase Direct
+      if (window.supabaseClient) {
+        try {
+          await window.supabaseClient
+            .from('client_portals')
+            .update({
+              deliverables_list: p.deliverablesList,
+              updated_at: new Date().toISOString()
+            })
+            .eq('slug', p.slug);
+        } catch (sbErr) {
+          console.warn('Direct Supabase update error:', sbErr);
+        }
+      }
+    }
+
     function lockAdminMode() {
       isAdminUnlocked = false;
       const floatingPanel = document.getElementById('floating-admin-panel');
@@ -1977,6 +2362,7 @@
       if (gateBtn) gateBtn.classList.remove('unlocked');
       const gateIcon = document.getElementById('admin-gate-icon');
       if (gateIcon) gateIcon.className = 'fa-solid fa-lock';
+      renderPortal();
       showToast('Admin mode locked.');
     }
 
@@ -2000,6 +2386,7 @@
         if (floatingPanel) floatingPanel.classList.add('active');
 
         showToast('Admin controls unlocked!');
+        renderPortal();
         openAdminEditModal();
       } else {
         const errEl = document.getElementById('admin-auth-error');
@@ -2062,7 +2449,7 @@
       if (metricEl && val) metricEl.textContent = val;
     }
 
-    function openAdminEditModal() {
+    function openAdminEditModal(defaultTab = 'info') {
       if (!currentPortal) return;
       const p = currentPortal;
 
@@ -2128,6 +2515,7 @@
       document.getElementById('edit-contact-phone').value = p.contactPhone || '+971 54 271 3775';
       document.getElementById('edit-whatsapp-template').value = p.whatsappTemplate || 'Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing {project_name} ({client_name}).';
 
+      switchPortalTab(defaultTab);
       document.getElementById('modal-admin-edit').classList.add('active');
     }
 
@@ -2270,6 +2658,36 @@
         });
       } catch (err) {
         console.warn('Remote sync error:', err);
+      }
+
+      // 3. Direct Supabase sync if client is available
+      if (window.supabaseClient) {
+        try {
+          await window.supabaseClient
+            .from('client_portals')
+            .update({
+              project_title: p.projectTitle,
+              subtitle: p.subtitle,
+              overall_status: p.overallStatus,
+              current_stage: p.currentStage,
+              day_progress: p.dayProgress,
+              kickoff_date: p.kickoff_date || p.kickoffDate,
+              completion_pct_override: p.completionPctOverride,
+              completed_deliv_override: p.completedDelivOverride,
+              deliverables_list: p.deliverablesList,
+              timeline_steps: p.timelineSteps,
+              payments: p.payments,
+              files_and_links: p.filesAndLinks,
+              cta_title: p.ctaTitle,
+              cta_desc: p.ctaDesc,
+              contact_phone: p.contactPhone,
+              whatsapp_template: p.whatsappTemplate,
+              updated_at: new Date().toISOString()
+            })
+            .eq('slug', p.slug);
+        } catch (sbErr) {
+          console.warn('Direct Supabase save error:', sbErr);
+        }
       }
 
       closeModal('modal-admin-edit');
