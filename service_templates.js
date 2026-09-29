@@ -578,6 +578,14 @@
       kickoff_date: (p.overallStatus === 'In Progress') ? new Date().toISOString() : null,
       kickoffDate: (p.overallStatus === 'In Progress') ? new Date().toISOString() : null,
       deliverablesList: p.deliverablesList || [],
+      tasksChecklist: (p.tasksChecklist && p.tasksChecklist.length > 0) ? p.tasksChecklist : [
+        { id: 'task-1', title: 'Custom Website Design & Wireframes', subtext: 'High-fidelity Figma desktop and mobile layouts', completed: true },
+        { id: 'task-2', title: 'Product Catalog & Dynamic Inventory Schema', subtext: 'E-commerce and product architecture setup', completed: true },
+        { id: 'task-3', title: 'Advanced Product Filtering & Search Engine', subtext: 'Instant facet filters, category sorting and search bar', completed: false },
+        { id: 'task-4', title: 'WhatsApp Direct Checkout & Order Routing', subtext: '1-click ordering mechanism and enquiry webhook capture', completed: false },
+        { id: 'task-5', title: 'Basic On-Page SEO & Meta Tags', subtext: 'Keyword tags, OpenGraph sharing cards and sitemap generation', completed: false },
+        { id: 'task-6', title: 'Testing, Cloud Edge Deployment & SSL Handover', subtext: 'Cross-browser audit, Core Web Vitals optimization and DNS point', completed: false }
+      ],
       timelineSteps: p.timelineSteps || [],
       payments: p.payments || [],
       filesAndLinks: p.filesAndLinks || [],

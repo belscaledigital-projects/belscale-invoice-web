@@ -64,6 +64,7 @@ module.exports = async (req, res) => {
         portal.currentStage = portal.current_stage || portal.currentStage;
         portal.dayProgress = portal.day_progress || portal.dayProgress;
         portal.deliverablesList = portal.deliverables_list || portal.deliverablesList;
+        portal.tasksChecklist = portal.tasks_checklist || portal.tasksChecklist || [];
         portal.timelineSteps = portal.timeline_steps || portal.timelineSteps;
         portal.filesAndLinks = portal.files_and_links || portal.filesAndLinks;
         portal.projectTitle = portal.project_title || portal.projectTitle;
@@ -94,6 +95,7 @@ module.exports = async (req, res) => {
           portal.currentStage = portal.current_stage || portal.currentStage;
           portal.dayProgress = portal.day_progress || portal.dayProgress;
           portal.deliverablesList = portal.deliverables_list || portal.deliverablesList;
+          portal.tasksChecklist = portal.tasks_checklist || portal.tasksChecklist || [];
           portal.timelineSteps = portal.timeline_steps || portal.timelineSteps;
           portal.filesAndLinks = portal.files_and_links || portal.filesAndLinks;
           portal.projectTitle = portal.project_title || portal.projectTitle;
@@ -108,6 +110,7 @@ module.exports = async (req, res) => {
     const clientName = queryTerm.toUpperCase();
     const demoPortal = templates.generatePortalData({ name: clientName, company: clientName }, 'Website Development');
     demoPortal.slug = queryTerm;
+    demoPortal.tasksChecklist = demoPortal.tasksChecklist || [];
     return res.status(200).json({ success: true, portal: demoPortal, isFallback: true });
   }
 
@@ -135,6 +138,9 @@ module.exports = async (req, res) => {
       if (updates.dayProgress || updates.day_progress) payload.day_progress = updates.dayProgress || updates.day_progress;
       if (updates.kickoffDate !== undefined || updates.kickoff_date !== undefined) payload.kickoff_date = updates.kickoffDate || updates.kickoff_date || null;
       if (updates.deliverablesList || updates.deliverables_list) payload.deliverables_list = updates.deliverablesList || updates.deliverables_list;
+      if (updates.tasksChecklist !== undefined || updates.tasks_checklist !== undefined) {
+        payload.tasks_checklist = updates.tasksChecklist !== undefined ? updates.tasksChecklist : updates.tasks_checklist;
+      }
       if (updates.timelineSteps || updates.timeline_steps) payload.timeline_steps = updates.timelineSteps || updates.timeline_steps;
       if (updates.payments) payload.payments = updates.payments;
       if (updates.filesAndLinks || updates.files_and_links) payload.files_and_links = updates.filesAndLinks || updates.files_and_links;

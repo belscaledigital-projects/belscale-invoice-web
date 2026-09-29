@@ -307,6 +307,7 @@
     }
 
     /* Deliverables List */
+    /* Deliverables List (High-Level Overview) */
     .deliverables-table {
       display: flex;
       flex-direction: column;
@@ -317,10 +318,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 14px 18px;
+      padding: 16px 20px;
       background: rgba(255, 255, 255, 0.015);
       border: 1px solid var(--border-subtle);
-      border-radius: 10px;
+      border-radius: 12px;
       gap: 16px;
       transition: all 0.2s ease;
     }
@@ -335,57 +336,6 @@
       border-color: rgba(16, 185, 129, 0.2);
     }
 
-    .deliv-checkbox-wrap {
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-    }
-
-    .deliv-check-icon {
-      width: 26px;
-      height: 26px;
-      border-radius: 7px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11.5px;
-      transition: all 0.2s ease;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1.5px solid #2a2a2a;
-      color: #666;
-      user-select: none;
-    }
-
-    .deliv-check-icon.completed {
-      background: rgba(16, 185, 129, 0.15);
-      border-color: #10B981;
-      color: #34D399;
-      box-shadow: 0 0 10px rgba(16, 185, 129, 0.18);
-    }
-
-    .deliv-check-icon.in-progress {
-      background: rgba(59, 130, 246, 0.12);
-      border-color: #3B82F6;
-      color: #60A5FA;
-    }
-
-    .deliv-check-icon.pending {
-      border-color: #333333;
-      color: #666666;
-    }
-
-    .deliv-check-icon.admin-interactive {
-      cursor: pointer;
-    }
-
-    .deliv-check-icon.admin-interactive:hover {
-      border-color: var(--gold-primary);
-      background: rgba(212, 175, 55, 0.12);
-      color: var(--gold-primary);
-      transform: scale(1.08);
-      box-shadow: 0 0 8px rgba(212, 175, 55, 0.25);
-    }
-
     .deliv-info {
       flex: 1;
       min-width: 0;
@@ -393,10 +343,10 @@
 
     .deliv-title {
       font-family: var(--font-heading);
-      font-size: 14.5px;
+      font-size: 15px;
       font-weight: 600;
       color: var(--text-white);
-      margin-bottom: 2px;
+      margin-bottom: 3px;
       transition: color 0.2s ease;
     }
 
@@ -413,7 +363,136 @@
       flex-shrink: 0;
     }
 
-    .btn-deliv-quick-del {
+    .deliv-status-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 5px 12px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .deliv-status-pill.pending {
+      background: rgba(234, 179, 8, 0.12);
+      color: #FACC15;
+      border: 1px solid rgba(234, 179, 8, 0.25);
+    }
+
+    .deliv-status-pill.in_progress, .deliv-status-pill.in-progress {
+      background: rgba(59, 130, 246, 0.12);
+      color: #60A5FA;
+      border: 1px solid rgba(59, 130, 246, 0.25);
+    }
+
+    .deliv-status-pill.completed {
+      background: rgba(16, 185, 129, 0.12);
+      color: #34D399;
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+
+    /* Dedicated Project Checklist */
+    .checklist-table {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .checklist-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 18px;
+      background: rgba(255, 255, 255, 0.015);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      gap: 14px;
+      transition: all 0.2s ease;
+    }
+
+    .checklist-row:hover {
+      background: rgba(255, 255, 255, 0.03);
+      border-color: rgba(255, 255, 255, 0.09);
+    }
+
+    .checklist-row.is-completed {
+      background: rgba(16, 185, 129, 0.02);
+      border-color: rgba(16, 185, 129, 0.2);
+    }
+
+    .checklist-check-wrap {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .checklist-check-box {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      transition: all 0.2s ease;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1.5px solid #2e2e30;
+      color: transparent;
+      user-select: none;
+    }
+
+    .checklist-check-box.checked {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: #10B981;
+      color: #34D399;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+    }
+
+    .checklist-check-box.admin-interactive {
+      cursor: pointer;
+    }
+
+    .checklist-check-box.admin-interactive:hover {
+      border-color: var(--gold-primary);
+      background: rgba(212, 175, 55, 0.12);
+      color: var(--gold-primary);
+      transform: scale(1.08);
+      box-shadow: 0 0 8px rgba(212, 175, 55, 0.25);
+    }
+
+    .checklist-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .checklist-title {
+      font-family: var(--font-heading);
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-white);
+      margin-bottom: 2px;
+      transition: all 0.2s ease;
+    }
+
+    .checklist-row.is-completed .checklist-title {
+      color: #9CA3AF;
+      text-decoration: line-through 1px rgba(255, 255, 255, 0.25);
+    }
+
+    .checklist-subtext {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .checklist-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-checklist-del {
       background: transparent;
       border: 1px solid rgba(255, 255, 255, 0.08);
       color: #8E8E93;
@@ -428,7 +507,7 @@
       transition: all 0.15s ease;
     }
 
-    .btn-deliv-quick-del:hover {
+    .btn-checklist-del:hover {
       background: rgba(239, 68, 68, 0.15);
       border-color: rgba(239, 68, 68, 0.35);
       color: #EF4444;
@@ -453,34 +532,6 @@
     .btn-admin-inline:hover {
       background: var(--gold-primary);
       color: #000;
-    }
-
-    .deliv-status-pill {
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      padding: 4px 10px;
-      border-radius: 6px;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-
-    .deliv-status-pill.pending {
-      background: rgba(234, 179, 8, 0.12);
-      color: #FACC15;
-      border: 1px solid rgba(234, 179, 8, 0.25);
-    }
-
-    .deliv-status-pill.in_progress, .deliv-status-pill.in-progress {
-      background: rgba(59, 130, 246, 0.12);
-      color: #60A5FA;
-      border: 1px solid rgba(59, 130, 246, 0.25);
-    }
-
-    .deliv-status-pill.completed {
-      background: rgba(16, 185, 129, 0.12);
-      color: #34D399;
-      border: 1px solid rgba(16, 185, 129, 0.25);
     }
 
     /* Timeline Roadmap */
@@ -1363,20 +1414,38 @@
       </div>
     </div>
 
-    <!-- 1. Deliverables Checklist -->
-    <section class="portal-section">
+    <!-- 1. Key Deliverables -->
+    <section class="portal-section" id="portal-deliverables-section">
       <div class="portal-section-header">
         <h2 class="section-headline">
-          <i class="fa-solid fa-list-check"></i> Deliverables Checklist
+          <i class="fa-solid fa-box-archive"></i> Project Deliverables
         </h2>
         <div style="display: flex; align-items: center; gap: 12px;">
-          <span style="font-size: 12.5px; color: var(--text-muted);" id="deliv-summary-tag">0 of 0 items completed</span>
-          <button id="btn-admin-add-inline-deliv" class="btn-admin-inline" style="display: none;" onclick="openAdminEditModal('deliverables')">
-            <i class="fa-solid fa-plus"></i> Add Item
+          <span style="font-size: 12.5px; color: var(--text-muted);" id="deliv-summary-tag">0 / 0 Done</span>
+          <button id="btn-admin-edit-deliv" class="btn-admin-inline" style="display: none;" onclick="openAdminEditModal('deliverables')">
+            <i class="fa-solid fa-pen-to-square"></i> Edit Deliverables
           </button>
         </div>
       </div>
       <div class="deliverables-table" id="portal-deliverables-list">
+        <!-- Dynamically rendered -->
+      </div>
+    </section>
+
+    <!-- 2. Dedicated Project Checklist -->
+    <section class="portal-section" id="portal-checklist-section">
+      <div class="portal-section-header">
+        <h2 class="section-headline">
+          <i class="fa-solid fa-square-check"></i> Project Checklist
+        </h2>
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="font-size: 12.5px; color: var(--text-muted);" id="checklist-summary-tag">0 of 0 completed</span>
+          <button id="btn-admin-add-checklist-task" class="btn-admin-inline" style="display: none;" onclick="openAdminEditModal('checklist', true)">
+            <i class="fa-solid fa-plus"></i> Add Task
+          </button>
+        </div>
+      </div>
+      <div class="checklist-table" id="portal-checklist-list">
         <!-- Dynamically rendered -->
       </div>
     </section>
@@ -1466,7 +1535,10 @@
           <i class="fa-solid fa-circle-info"></i> Project Info & Metrics
         </button>
         <button class="admin-modal-tab-btn admin-tab-btn" onclick="switchPortalTab('deliverables', this)">
-          <i class="fa-solid fa-list-check"></i> Deliverables Checklist
+          <i class="fa-solid fa-box-archive"></i> Deliverables
+        </button>
+        <button class="admin-modal-tab-btn admin-tab-btn" onclick="switchPortalTab('checklist', this)">
+          <i class="fa-solid fa-square-check"></i> Project Checklist
         </button>
         <button class="admin-modal-tab-btn admin-tab-btn" onclick="switchPortalTab('timeline', this)">
           <i class="fa-solid fa-timeline"></i> Timeline & Milestones
@@ -1526,16 +1598,30 @@
           </div>
         </div>
 
-        <!-- Tab 2: Deliverables Checklist -->
+        <!-- Tab 2: Project Deliverables -->
         <div class="admin-tab-pane" id="tab-pane-deliverables">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-            <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 0;">Add unlimited tasks, reorder, mark status, or delete items.</p>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 0;">Manage high-level project deliverables, scope notes, and completion status.</p>
             <span id="editor-deliv-count-badge" style="font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: rgba(212,175,55,0.12); color: var(--gold-secondary); border: 1px solid var(--gold-border);">0 / 0 Completed</span>
           </div>
           <div class="admin-list-group" id="editor-portal-deliv-list">
             <!-- Dynamic deliverables items -->
           </div>
           <button type="button" class="btn-add-repeater" onclick="addPortalDelivRow()">
+            <i class="fa-solid fa-plus"></i> Add New Deliverable
+          </button>
+        </div>
+
+        <!-- Tab 3: Dedicated Project Checklist -->
+        <div class="admin-tab-pane" id="tab-pane-checklist">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 0;">Manage granular project tasks and checklist items with status checkboxes.</p>
+            <span id="editor-checklist-count-badge" style="font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: rgba(16,185,129,0.12); color: #34D399; border: 1px solid rgba(16,185,129,0.25);">0 / 0 Completed</span>
+          </div>
+          <div class="admin-list-group" id="editor-portal-checklist-list">
+            <!-- Dynamic checklist items -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addPortalChecklistRow()">
             <i class="fa-solid fa-plus"></i> Add New Checklist Item
           </button>
         </div>
@@ -1632,8 +1718,12 @@
       <i class="fa-solid fa-shield-halved"></i>
       <span>Admin Active</span>
     </div>
-    <button class="btn-floating-edit" onclick="openAdminEditModal('deliverables')" title="Manage Deliverables Checklist">
-      <i class="fa-solid fa-list-check"></i>
+    <button class="btn-floating-edit" onclick="openAdminEditModal('deliverables')" title="Manage Deliverables">
+      <i class="fa-solid fa-box-archive"></i>
+      <span>Deliverables</span>
+    </button>
+    <button class="btn-floating-edit" onclick="openAdminEditModal('checklist')" title="Manage Project Checklist">
+      <i class="fa-solid fa-square-check"></i>
       <span>Checklist</span>
     </button>
     <button class="btn-floating-edit" onclick="openAdminEditModal('info')" title="Edit Portal Content">
@@ -1685,14 +1775,36 @@
       return urlParams.get('slug') || urlParams.get('id') || 'vcode';
     }
 
+    const DEFAULT_DELIVERABLES = [
+      { id: 'del-1', name: 'Brand & Asset Onboarding', details: 'High-res logos, typography, product media, and copy collection', status: 'PENDING', note: 'Pending kickoff questionnaire' },
+      { id: 'del-2', name: 'UI/UX Visual Prototypes', details: 'Figma interactive desktop & mobile layout mockups', status: 'PENDING', note: 'Scheduled for Sprint Phase 2' },
+      { id: 'del-3', name: 'Core Responsive Engine', details: 'Frontend engineering with dynamic catalog and lightning load speed', status: 'PENDING', note: 'Awaiting visual sign-off' },
+      { id: 'del-4', name: 'CMS & Dynamic Inventory Setup', details: 'Product upload system and editable marketing sections', status: 'PENDING', note: 'Sprint Phase 3' },
+      { id: 'del-5', name: 'WhatsApp & Lead Integration', details: '1-click checkout and enquiry capture routing', status: 'PENDING', note: 'Sprint Phase 3' },
+      { id: 'del-6', name: 'Live Deployment & Domain Handover', details: 'DNS routing, SSL security, speed audits, and live launch', status: 'PENDING', note: 'Final milestone' }
+    ];
+
+    const DEFAULT_CHECKLIST_TASKS = [
+      { id: 'task-1', title: 'Custom Website Design & Wireframes', subtext: 'High-fidelity Figma desktop and mobile layouts', completed: true },
+      { id: 'task-2', title: 'Product Catalog & Dynamic Inventory Schema', subtext: 'E-commerce and product architecture setup', completed: true },
+      { id: 'task-3', title: 'Advanced Product Filtering & Search Engine', subtext: 'Instant facet filters, category sorting and search bar', completed: false },
+      { id: 'task-4', title: 'WhatsApp Direct Checkout & Order Routing', subtext: '1-click ordering mechanism and enquiry webhook capture', completed: false },
+      { id: 'task-5', title: 'Basic On-Page SEO & Meta Tags', subtext: 'Keyword tags, OpenGraph sharing cards and sitemap generation', completed: false },
+      { id: 'task-6', title: 'Testing, Cloud Edge Deployment & SSL Handover', subtext: 'Cross-browser audit, Core Web Vitals optimization and DNS point', completed: false }
+    ];
+
     function mapDbPortalToFrontend(data) {
       if (!data) return null;
+      const rawDeliv = Array.isArray(data.deliverables_list) ? data.deliverables_list : (Array.isArray(data.deliverablesList) ? data.deliverablesList : []);
+      const rawTasks = Array.isArray(data.tasks_checklist) ? data.tasks_checklist : (Array.isArray(data.tasksChecklist) ? data.tasksChecklist : []);
+
       return {
         ...data,
         overallStatus: data.overall_status || data.overallStatus || 'Not Started',
         currentStage: data.current_stage || data.currentStage || 'Kickoff',
         dayProgress: data.day_progress || data.dayProgress || 'Day 0 of 21 Business Days',
-        deliverablesList: Array.isArray(data.deliverables_list) ? data.deliverables_list : (data.deliverablesList || []),
+        deliverablesList: rawDeliv.length > 0 ? rawDeliv : DEFAULT_DELIVERABLES,
+        tasksChecklist: rawTasks.length > 0 ? rawTasks : DEFAULT_CHECKLIST_TASKS,
         timelineSteps: Array.isArray(data.timeline_steps) ? data.timeline_steps : (data.timelineSteps || []),
         payments: Array.isArray(data.payments) ? data.payments : (data.payments || []),
         filesAndLinks: Array.isArray(data.files_and_links) ? data.files_and_links : (data.filesAndLinks || []),
@@ -1738,7 +1850,7 @@
         if (res.ok) {
           const data = await res.json();
           if (data && data.portal) {
-            currentPortal = data.portal;
+            currentPortal = mapDbPortalToFrontend(data.portal);
             renderPortal();
             return;
           }
@@ -1755,7 +1867,7 @@
           if (state.clientPortals && state.clientPortals.length > 0) {
             const found = state.clientPortals.find(cp => cp.slug && cp.slug.toLowerCase() === slug.toLowerCase());
             if (found) {
-              currentPortal = found;
+              currentPortal = mapDbPortalToFrontend(found);
               renderPortal();
               return;
             }
@@ -1766,7 +1878,8 @@
               return s === slug.toLowerCase().replace(/[^a-z0-9]/g, '');
             });
             if (client && window.NexusTemplates) {
-              currentPortal = window.NexusTemplates.generatePortalData(client, client.serviceType || 'Website Development');
+              const gen = window.NexusTemplates.generatePortalData(client, client.serviceType || 'Website Development');
+              currentPortal = mapDbPortalToFrontend(gen);
               renderPortal();
               return;
             }
@@ -1779,7 +1892,8 @@
       // 4. Fallback: Seed directly from templates for slug
       const clientName = slug.toUpperCase();
       if (window.NexusTemplates) {
-        currentPortal = window.NexusTemplates.generatePortalData({ name: clientName, company: clientName }, 'Website Development');
+        const gen = window.NexusTemplates.generatePortalData({ name: clientName, company: clientName }, 'Website Development');
+        currentPortal = mapDbPortalToFrontend(gen);
       } else {
         currentPortal = {
           clientName: clientName,
@@ -1790,7 +1904,8 @@
           dayProgress: 'Day 0 of 21 Business Days',
           kickoffDate: null,
           kickoff_date: null,
-          deliverablesList: [],
+          deliverablesList: DEFAULT_DELIVERABLES,
+          tasksChecklist: DEFAULT_CHECKLIST_TASKS,
           timelineSteps: [],
           payments: [],
           filesAndLinks: []
@@ -1841,8 +1956,8 @@
       card.innerHTML = `
         <div class="admin-repeater-header">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <i class="fa-solid fa-list-check" style="color: var(--gold-primary); font-size: 11px;"></i>
-            <span class="deliv-row-num">Checklist Item</span>
+            <i class="fa-solid fa-box-archive" style="color: var(--gold-primary); font-size: 11px;"></i>
+            <span class="deliv-row-num">Deliverable</span>
           </div>
           <div style="display: flex; align-items: center; gap: 6px;">
             <button type="button" class="btn-move-repeater" onclick="moveDelivRow(this, -1)" title="Move Up">
@@ -1858,26 +1973,26 @@
         </div>
         <div class="form-grid-2">
           <div class="edit-form-group">
-            <label class="edit-label">Task / Deliverable Title <span style="color: var(--gold-primary);">*</span></label>
-            <input type="text" class="edit-input deliv-item-name" value="${escapeHtml(name)}" placeholder="e.g. Custom Design Prototype, Domain Setup & SSL" oninput="updateDelivEditorBadges()">
+            <label class="edit-label">Deliverable Title <span style="color: var(--gold-primary);">*</span></label>
+            <input type="text" class="edit-input deliv-item-name" value="${escapeHtml(name)}" placeholder="e.g. Brand & Asset Onboarding" oninput="updateDelivEditorBadges()">
           </div>
           <div class="edit-form-group">
             <label class="edit-label">Status</label>
             <select class="edit-select deliv-item-status" onchange="updateDelivEditorBadges()">
               <option value="PENDING" ${st === 'PENDING' ? 'selected' : ''}>Pending</option>
-              <option value="COMPLETED" ${st === 'COMPLETED' ? 'selected' : ''}>Completed</option>
               <option value="IN_PROGRESS" ${st === 'IN_PROGRESS' ? 'selected' : ''}>In Progress</option>
+              <option value="COMPLETED" ${st === 'COMPLETED' ? 'selected' : ''}>Completed</option>
             </select>
           </div>
         </div>
         <div class="form-grid-2" style="margin-bottom: 0;">
           <div class="edit-form-group" style="margin-bottom: 0;">
-            <label class="edit-label">Description / Subtext (Optional)</label>
-            <input type="text" class="edit-input deliv-item-details" value="${escapeHtml(details)}" placeholder="e.g. 100% custom boutique components, interactive mockups">
+            <label class="edit-label">Description / Scope Details</label>
+            <input type="text" class="edit-input deliv-item-details" value="${escapeHtml(details)}" placeholder="e.g. High-res logos, typography, product media">
           </div>
           <div class="edit-form-group" style="margin-bottom: 0;">
-            <label class="edit-label">Milestone Note / Date (Optional)</label>
-            <input type="text" class="edit-input deliv-item-note" value="${escapeHtml(note)}" placeholder="e.g. Sprint Day 4, Handover Phase">
+            <label class="edit-label">Milestone Note / Date</label>
+            <input type="text" class="edit-input deliv-item-note" value="${escapeHtml(note)}" placeholder="e.g. Pending kickoff questionnaire">
           </div>
         </div>
       `;
@@ -1907,7 +2022,7 @@
         const nameInput = row.querySelector('.deliv-item-name');
         const nameVal = nameInput ? nameInput.value.trim() : '';
         if (numLabel) {
-          numLabel.textContent = `Item #${idx + 1}${nameVal ? ': ' + nameVal : ''}`;
+          numLabel.textContent = `Deliverable #${idx + 1}${nameVal ? ': ' + nameVal : ''}`;
         }
         const statusSelect = row.querySelector('.deliv-item-status');
         if (statusSelect && statusSelect.value === 'COMPLETED') {
@@ -1916,6 +2031,102 @@
       });
       if (countBadge) {
         countBadge.textContent = `${completedCount} / ${rows.length} Completed`;
+      }
+    }
+
+    /* Dedicated Project Checklist Repeater (Granular Tasks) */
+    function renderPortalChecklistEditor(tasks) {
+      const container = document.getElementById('editor-portal-checklist-list');
+      if (!container) return;
+      container.innerHTML = '';
+      (tasks || []).forEach(t => addPortalChecklistRow(t.title, t.subtext, t.completed, t.id));
+      updateChecklistEditorBadges();
+    }
+
+    function addPortalChecklistRow(title = '', subtext = '', completed = false, id = null) {
+      const container = document.getElementById('editor-portal-checklist-list');
+      if (!container) return;
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card portal-task-row';
+      const taskId = id || `task-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
+      card.setAttribute('data-task-id', taskId);
+
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-square-check" style="color: #34D399; font-size: 12px;"></i>
+            <span class="task-row-num">Checklist Task</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button type="button" class="btn-move-repeater" onclick="moveTaskRow(this, -1)" title="Move Up">
+              <i class="fa-solid fa-chevron-up"></i>
+            </button>
+            <button type="button" class="btn-move-repeater" onclick="moveTaskRow(this, 1)" title="Move Down">
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove(); updateChecklistEditorBadges();" title="Delete Task">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 14px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid var(--border-subtle);">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: ${completed ? '#34D399' : 'var(--text-white)'}; font-size: 13px; font-weight: 600; margin: 0;">
+            <input type="checkbox" class="task-item-completed" ${completed ? 'checked' : ''} onchange="updateChecklistEditorBadges(this)" style="width: 16px; height: 16px; cursor: pointer; accent-color: #10B981;">
+            Mark Completed
+          </label>
+        </div>
+        <div class="edit-form-group">
+          <label class="edit-label">Task Title <span style="color: var(--gold-primary);">*</span></label>
+          <input type="text" class="edit-input task-item-title" value="${escapeHtml(title)}" placeholder="e.g. Custom Website Design & Wireframes" oninput="updateChecklistEditorBadges()">
+        </div>
+        <div class="edit-form-group" style="margin-bottom: 0;">
+          <label class="edit-label">Description / Subtext (Optional)</label>
+          <input type="text" class="edit-input task-item-subtext" value="${escapeHtml(subtext)}" placeholder="e.g. High-fidelity Figma desktop and mobile layouts">
+        </div>
+      `;
+      container.appendChild(card);
+      updateChecklistEditorBadges();
+      const input = card.querySelector('.task-item-title');
+      if (input && !title) input.focus();
+    }
+
+    function moveTaskRow(btn, dir) {
+      const card = btn.closest('.admin-repeater-card');
+      if (!card) return;
+      if (dir === -1 && card.previousElementSibling) {
+        card.parentNode.insertBefore(card, card.previousElementSibling);
+      } else if (dir === 1 && card.nextElementSibling) {
+        card.parentNode.insertBefore(card.nextElementSibling, card);
+      }
+      updateChecklistEditorBadges();
+    }
+
+    function updateChecklistEditorBadges(changedCheckbox) {
+      const container = document.getElementById('editor-portal-checklist-list');
+      if (!container) return;
+      const rows = container.querySelectorAll('.portal-task-row');
+      const countBadge = document.getElementById('editor-checklist-count-badge');
+      let completedCount = 0;
+      rows.forEach((row, idx) => {
+        const numLabel = row.querySelector('.task-row-num');
+        const titleInput = row.querySelector('.task-item-title');
+        const titleVal = titleInput ? titleInput.value.trim() : '';
+        if (numLabel) {
+          numLabel.textContent = `Task #${idx + 1}${titleVal ? ': ' + titleVal : ''}`;
+        }
+        const chk = row.querySelector('.task-item-completed');
+        if (chk && chk.checked) {
+          completedCount++;
+        }
+      });
+      if (countBadge) {
+        countBadge.textContent = `${completedCount} / ${rows.length} Completed`;
+      }
+      if (changedCheckbox) {
+        const lbl = changedCheckbox.closest('label');
+        if (lbl) {
+          lbl.style.color = changedCheckbox.checked ? '#34D399' : 'var(--text-white)';
+        }
       }
     }
 
@@ -2021,13 +2232,13 @@
         p.dayProgress = `Completed (${targetTotal})`;
       }
 
-      // Deliverables calculations (Dynamic, Unlimited, Accurate)
+      // Deliverables calculations (Tied to Metric Strip)
       const deliverables = p.deliverablesList || [];
       const totalDeliv = deliverables.length;
       const completedDeliv = deliverables.filter(d => (d.status || '').toUpperCase() === 'COMPLETED').length;
       let completionPct = totalDeliv > 0 ? Math.round((completedDeliv / totalDeliv) * 100) : 0;
       let delivCountText = `${completedDeliv} / ${totalDeliv} Done`;
-      let delivSummaryText = `${completedDeliv} of ${totalDeliv} items completed`;
+      let delivSummaryText = `${completedDeliv} / ${totalDeliv} Done`;
 
       // Overrides (if manual admin override set)
       if (p.completionPctOverride !== undefined && p.completionPctOverride !== null && p.completionPctOverride !== '') {
@@ -2036,8 +2247,14 @@
       }
       if (p.completedDelivOverride) {
         delivCountText = p.completedDelivOverride;
-        delivSummaryText = `${p.completedDelivOverride} completed`;
+        delivSummaryText = p.completedDelivOverride;
       }
+
+      // Checklist calculations
+      const tasks = p.tasksChecklist || [];
+      const totalTasks = tasks.length;
+      const completedTasks = tasks.filter(t => t.completed === true).length;
+      const checklistSummaryText = `${completedTasks} of ${totalTasks} completed`;
 
       // Payments calculations
       const payments = p.payments || [];
@@ -2054,15 +2271,17 @@
       document.getElementById('metric-paid-bar').style.width = `${Math.min(100, Math.max(0, paidPct))}%`;
 
       document.getElementById('deliv-summary-tag').textContent = delivSummaryText;
+      const chkTag = document.getElementById('checklist-summary-tag');
+      if (chkTag) chkTag.textContent = checklistSummaryText;
       document.getElementById('portal-stage-badge').textContent = `Current: ${p.currentStage || 'Project Sprint'}`;
 
-      // Render Deliverables (Public Client View: Read-Only with Custom Status Icons vs Admin View: Interactive Checkboxes)
+      // 1. Render Deliverables (Clean High-Level View with Status Pills)
       const delivContainer = document.getElementById('portal-deliverables-list');
       delivContainer.innerHTML = '';
 
-      const adminInlineBtn = document.getElementById('btn-admin-add-inline-deliv');
-      if (adminInlineBtn) {
-        adminInlineBtn.style.display = isAdminUnlocked ? 'inline-flex' : 'none';
+      const btnAdminEditDeliv = document.getElementById('btn-admin-edit-deliv');
+      if (btnAdminEditDeliv) {
+        btnAdminEditDeliv.style.display = isAdminUnlocked ? 'inline-flex' : 'none';
       }
 
       if (deliverables.length === 0) {
@@ -2070,54 +2289,79 @@
         emptyDiv.className = 'empty-checklist-state';
         emptyDiv.style.cssText = 'padding: 32px 20px; text-align: center; border: 1px dashed var(--border-subtle); border-radius: 10px; color: var(--text-muted); font-size: 13.5px;';
         emptyDiv.innerHTML = `
-          <i class="fa-solid fa-list-check" style="font-size: 24px; color: var(--gold-primary); margin-bottom: 8px; opacity: 0.7; display: block;"></i>
+          <i class="fa-solid fa-box-archive" style="font-size: 24px; color: var(--gold-primary); margin-bottom: 8px; opacity: 0.7; display: block;"></i>
           No deliverables configured yet.
           ${isAdminUnlocked ? '<div style="margin-top: 10px;"><button class="btn-admin-inline" onclick="openAdminEditModal(\'deliverables\')"><i class="fa-solid fa-plus"></i> Add Deliverables</button></div>' : ''}
         `;
         delivContainer.appendChild(emptyDiv);
       } else {
-        deliverables.forEach((d, idx) => {
+        deliverables.forEach(d => {
           const row = document.createElement('div');
           const isCompleted = (d.status || '').toUpperCase() === 'COMPLETED';
-          const isInProgress = (d.status || '').toUpperCase() === 'IN_PROGRESS';
           const st = (d.status || 'PENDING').toLowerCase();
 
           row.className = `deliv-row ${isCompleted ? 'is-completed' : ''}`;
-
-          // Custom status icon: completed checkmark vs in-progress spinner vs pending dot
-          let checkIconHtml = '';
-          if (isCompleted) {
-            checkIconHtml = '<i class="fa-solid fa-check"></i>';
-          } else if (isInProgress) {
-            checkIconHtml = '<i class="fa-solid fa-spinner fa-spin" style="font-size: 10px; color: #60A5FA;"></i>';
-          } else {
-            checkIconHtml = '<i class="fa-solid fa-circle" style="font-size: 7px; opacity: 0.45;"></i>';
-          }
-
-          const statusClass = isCompleted ? 'completed' : (isInProgress ? 'in-progress' : 'pending');
-
           row.innerHTML = `
-            <div class="deliv-checkbox-wrap">
-              <div class="deliv-check-icon ${statusClass} ${isAdminUnlocked ? 'admin-interactive' : ''}" 
-                   ${isAdminUnlocked ? `onclick="togglePortalDelivStatus(${idx})" title="Click to toggle status (Admin)"` : `title="Status: ${isCompleted ? 'Completed' : 'Pending'}"`}>
-                ${checkIconHtml}
-              </div>
-            </div>
             <div class="deliv-info">
-              <div class="deliv-title" style="${isCompleted ? 'color: #D1D5DB; text-decoration: line-through 1px rgba(255,255,255,0.25);' : ''}">${escapeHtml(d.name)}</div>
+              <div class="deliv-title">${escapeHtml(d.name)}</div>
               <div class="deliv-sub">${escapeHtml(d.details || '')} ${d.note ? `• <span style="color: var(--text-sub);">${escapeHtml(d.note)}</span>` : ''}</div>
             </div>
             <div class="deliv-actions-wrap">
               <span class="deliv-status-pill ${st}">${(d.status || 'PENDING').replace('_', ' ')}</span>
-              ${isAdminUnlocked ? `
-                <button type="button" class="btn-deliv-quick-del" onclick="quickDeleteDeliv(${idx})" title="Delete deliverable (Admin)">
-                  <i class="fa-solid fa-trash-can"></i>
-                </button>
-              ` : ''}
             </div>
           `;
           delivContainer.appendChild(row);
         });
+      }
+
+      // 2. Render Dedicated Project Checklist (Public: Read-Only vs Admin: Interactive checkboxes + delete + add)
+      const checklistContainer = document.getElementById('portal-checklist-list');
+      if (checklistContainer) {
+        checklistContainer.innerHTML = '';
+
+        const btnAdminAddTask = document.getElementById('btn-admin-add-checklist-task');
+        if (btnAdminAddTask) {
+          btnAdminAddTask.style.display = isAdminUnlocked ? 'inline-flex' : 'none';
+        }
+
+        if (tasks.length === 0) {
+          const emptyDiv = document.createElement('div');
+          emptyDiv.className = 'empty-checklist-state';
+          emptyDiv.style.cssText = 'padding: 32px 20px; text-align: center; border: 1px dashed var(--border-subtle); border-radius: 10px; color: var(--text-muted); font-size: 13.5px;';
+          emptyDiv.innerHTML = `
+            <i class="fa-solid fa-square-check" style="font-size: 24px; color: var(--gold-primary); margin-bottom: 8px; opacity: 0.7; display: block;"></i>
+            No checklist tasks added yet.
+            ${isAdminUnlocked ? '<div style="margin-top: 10px;"><button class="btn-admin-inline" onclick="openAdminEditModal(\'checklist\', true)"><i class="fa-solid fa-plus"></i> Add Task</button></div>' : ''}
+          `;
+          checklistContainer.appendChild(emptyDiv);
+        } else {
+          tasks.forEach((t, idx) => {
+            const row = document.createElement('div');
+            const isCompleted = t.completed === true;
+
+            row.className = `checklist-row ${isCompleted ? 'is-completed' : ''}`;
+            row.innerHTML = `
+              <div class="checklist-check-wrap">
+                <div class="checklist-check-box ${isCompleted ? 'checked' : ''} ${isAdminUnlocked ? 'admin-interactive' : ''}"
+                     ${isAdminUnlocked ? `onclick="toggleChecklistTask(${idx})" title="Click to toggle status (Admin)"` : `title="${isCompleted ? 'Completed' : 'Pending'}"`}>
+                  <i class="fa-solid fa-check"></i>
+                </div>
+              </div>
+              <div class="checklist-info">
+                <div class="checklist-title">${escapeHtml(t.title)}</div>
+                ${t.subtext ? `<div class="checklist-subtext">${escapeHtml(t.subtext)}</div>` : ''}
+              </div>
+              <div class="checklist-actions">
+                ${isAdminUnlocked ? `
+                  <button type="button" class="btn-checklist-del" onclick="deleteChecklistTask(${idx})" title="Delete task (Admin)">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                ` : ''}
+              </div>
+            `;
+            checklistContainer.appendChild(row);
+          });
+        }
       }
 
       // Render Roadmap
@@ -2271,35 +2515,80 @@
       document.getElementById('modal-admin-auth').classList.remove('active');
     }
 
-    /* Admin Deliverables Direct Inline Actions */
-    async function togglePortalDelivStatus(index) {
-      if (!isAdminUnlocked || !currentPortal || !currentPortal.deliverablesList) return;
-      const item = currentPortal.deliverablesList[index];
+    /* Admin Checklist Direct Inline Actions */
+    async function toggleChecklistTask(index) {
+      if (!isAdminUnlocked || !currentPortal || !currentPortal.tasksChecklist) return;
+      const item = currentPortal.tasksChecklist[index];
       if (!item) return;
 
-      const currentStatus = (item.status || 'PENDING').toUpperCase();
-      const newStatus = currentStatus === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
-      item.status = newStatus;
-
-      // Update UI immediately (metrics & icons recalculate live)
+      item.completed = !item.completed;
       renderPortal();
-      showToast(`${item.name}: marked as ${newStatus === 'COMPLETED' ? 'Completed' : 'Pending'}`);
-
-      // Persist to all layers
-      await persistPortalDeliverables();
+      showToast(`${item.title}: marked as ${item.completed ? 'Completed' : 'Pending'}`);
+      await persistPortalChecklist();
     }
 
-    async function quickDeleteDeliv(index) {
-      if (!isAdminUnlocked || !currentPortal || !currentPortal.deliverablesList) return;
-      const item = currentPortal.deliverablesList[index];
-      const itemName = item ? item.name : 'item';
-      if (!confirm(`Are you sure you want to delete "${itemName}"?`)) return;
+    async function deleteChecklistTask(index) {
+      if (!isAdminUnlocked || !currentPortal || !currentPortal.tasksChecklist) return;
+      const item = currentPortal.tasksChecklist[index];
+      const taskTitle = item ? item.title : 'task';
+      if (!confirm(`Are you sure you want to delete checklist task "${taskTitle}"?`)) return;
 
-      currentPortal.deliverablesList.splice(index, 1);
+      currentPortal.tasksChecklist.splice(index, 1);
       renderPortal();
-      showToast(`Deleted "${itemName}"`);
+      showToast(`Deleted "${taskTitle}"`);
+      await persistPortalChecklist();
+    }
 
-      await persistPortalDeliverables();
+    async function persistPortalChecklist() {
+      if (!currentPortal) return;
+      const p = currentPortal;
+
+      // 1. LocalStorage
+      try {
+        const localSaved = localStorage.getItem('nexus_billing_state');
+        if (localSaved) {
+          const state = JSON.parse(localSaved);
+          if (!state.clientPortals) state.clientPortals = [];
+          const idx = state.clientPortals.findIndex(cp => cp.slug === p.slug);
+          if (idx >= 0) state.clientPortals[idx] = p;
+          else state.clientPortals.push(p);
+          localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+        }
+      } catch (e) {
+        console.warn('Local save error:', e);
+      }
+
+      // 2. Serverless API
+      try {
+        await fetch('/api/client-portals', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: p.slug,
+            password: 'nexus2026',
+            updates: {
+              tasks_checklist: p.tasksChecklist
+            }
+          })
+        });
+      } catch (err) {
+        console.warn('API sync error:', err);
+      }
+
+      // 3. Supabase Direct
+      if (window.supabaseClient) {
+        try {
+          await window.supabaseClient
+            .from('client_portals')
+            .update({
+              tasks_checklist: p.tasksChecklist,
+              updated_at: new Date().toISOString()
+            })
+            .eq('slug', p.slug);
+        } catch (sbErr) {
+          console.warn('Direct Supabase update error:', sbErr);
+        }
+      }
     }
 
     async function persistPortalDeliverables() {
@@ -2449,7 +2738,7 @@
       if (metricEl && val) metricEl.textContent = val;
     }
 
-    function openAdminEditModal(defaultTab = 'info') {
+    function openAdminEditModal(defaultTab = 'info', autoAddChecklist = false) {
       if (!currentPortal) return;
       const p = currentPortal;
 
@@ -2474,14 +2763,20 @@
       // Tab 2: Deliverables
       renderPortalDelivEditor(p.deliverablesList || []);
 
-      // Tab 3: Timeline & Milestones
+      // Tab 3: Dedicated Project Checklist
+      renderPortalChecklistEditor(p.tasksChecklist || []);
+      if (defaultTab === 'checklist' && autoAddChecklist) {
+        addPortalChecklistRow();
+      }
+
+      // Tab 4: Timeline & Milestones
       document.getElementById('edit-current-stage').value = p.currentStage || '';
       renderPortalTimelineEditor(p.timelineSteps || []);
 
-      // Tab 4: Payments
+      // Tab 5: Payments
       renderPortalPaymentsEditor(p.payments || []);
 
-      // Tab 5: Assets & CTA
+      // Tab 6: Assets & CTA
       const rawFiles = p.filesAndLinks || p.files_and_links || [];
       const driveItem = rawFiles.find(f => 
         (f.title && f.title.toLowerCase().includes('drive') && !f.title.toLowerCase().includes('submission')) ||
@@ -2556,7 +2851,16 @@
         note: row.querySelector('.deliv-item-note').value.trim()
       })).filter(x => x.name);
 
-      // Tab 3: Timeline & Milestones
+      // Tab 3: Dedicated Project Checklist
+      const taskRows = document.querySelectorAll('#editor-portal-checklist-list .portal-task-row');
+      p.tasksChecklist = Array.from(taskRows).map((row, idx) => ({
+        id: row.getAttribute('data-task-id') || `task-${idx + 1}-${Date.now()}`,
+        title: row.querySelector('.task-item-title').value.trim(),
+        subtext: row.querySelector('.task-item-subtext').value.trim(),
+        completed: row.querySelector('.task-item-completed').checked
+      })).filter(x => x.title);
+
+      // Tab 4: Timeline & Milestones
       p.currentStage = document.getElementById('edit-current-stage').value.trim() || p.currentStage;
       const timelineRows = document.querySelectorAll('#editor-portal-timeline-list .portal-timeline-row');
       p.timelineSteps = Array.from(timelineRows).map(row => ({
@@ -2565,7 +2869,7 @@
         description: row.querySelector('.timeline-item-desc').value.trim()
       })).filter(x => x.title || x.days);
 
-      // Tab 4: Payments
+      // Tab 5: Payments
       const payRows = document.querySelectorAll('#editor-portal-payments-list .portal-payment-row');
       p.payments = Array.from(payRows).map(row => {
         const amt = parseFloat(row.querySelector('.pay-item-amount').value);
@@ -2576,7 +2880,7 @@
         };
       }).filter(x => x.description);
 
-      // Tab 5: Assets & CTA
+      // Tab 6: Assets & CTA
       const driveUrl = (document.getElementById('edit-drive-url')?.value || '').trim();
       const pdfUrl = (document.getElementById('edit-pdf-url')?.value || '').trim();
       const submissionUrl = (document.getElementById('edit-submission-url')?.value || '').trim();
@@ -2646,6 +2950,7 @@
               completion_pct_override: p.completionPctOverride,
               completed_deliv_override: p.completedDelivOverride,
               deliverables_list: p.deliverablesList,
+              tasks_checklist: p.tasksChecklist,
               timeline_steps: p.timelineSteps,
               payments: p.payments,
               files_and_links: p.filesAndLinks,
@@ -2675,6 +2980,7 @@
               completion_pct_override: p.completionPctOverride,
               completed_deliv_override: p.completedDelivOverride,
               deliverables_list: p.deliverablesList,
+              tasks_checklist: p.tasksChecklist,
               timeline_steps: p.timelineSteps,
               payments: p.payments,
               files_and_links: p.filesAndLinks,

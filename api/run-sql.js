@@ -1,37 +1,52 @@
 const { Client } = require('pg');
 
 module.exports = async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  const { password, sql } = { ...req.query, ...req.body };
+  if (password !== 'nexus2026') {
+    return res.status(401).json({ error: 'Unauthorized: invalid admin password' });
+  }
+
   const client = new Client({
     host: process.env.SUPABASE_DB_HOST,
-    database: process.env.SUPABASE_DB_NAME,
+    database: process.env.SUPABASE_DB_NAME || 'postgres',
     password: process.env.SUPABASE_DB_PASSWORD,
-    port: process.env.SUPABASE_DB_PORT,
-    user: process.env.SUPABASE_DB_USER,
+    port: parseInt(process.env.SUPABASE_DB_PORT, 10) || 5432,
+    user: process.env.SUPABASE_DB_USER || 'postgres',
     ssl: { rejectUnauthorized: false }
   });
 
   try {
     await client.connect();
 
-    // 1. Get the admin profile
-    const profileRes = await client.query("SELECT id, email FROM public.profiles WHERE email = 'novaraenexus@gmail.com'");
-    const adminProfiles = profileRes.rows;
+    // 1. Add tasks_checklist column if not exists
+    await client.query("ALTER TABLE public.client_portals ADD COLUMN IF NOT EXISTS tasks_checklist JSONB DEFAULT '[]'::jsonb NOT NULL;");
 
-    // 2. Allow anonymous inserts into website_enquiries
-    await client.query(`
-      DROP POLICY IF EXISTS "Allow anonymous inserts" ON public.website_enquiries;
-      CREATE POLICY "Allow anonymous inserts" ON public.website_enquiries
-      FOR INSERT TO anon
-      WITH CHECK (true);
-    `);
+    // 2. If additional SQL provided, execute it
+    let customRes = null;
+    if (sql) {
+      const qRes = await client.query(sql);
+      customRes = qRes.rows || qRes.rowCount;
+    }
 
-    // Notify pgrst
-    await client.query(`NOTIFY pgrst, reload_schema;`);
+    // 3. Notify PostgREST to reload schema
+    await client.query("NOTIFY pgrst, reload_schema;");
 
     await client.end();
-    return res.status(200).json({ success: true, adminProfiles });
+    return res.status(200).json({
+      success: true,
+      message: "Successfully added tasks_checklist column to public.client_portals and reloaded schema.",
+      customRes
+    });
   } catch (err) {
-    console.error('Error:', err);
+    console.error('SQL Execution Error:', err);
     return res.status(500).json({ error: err.message });
   }
 };

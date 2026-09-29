@@ -4,4 +4,4 @@ node_modules/
 *.json
 !package.json
 !vercel.json
-
+scratch/

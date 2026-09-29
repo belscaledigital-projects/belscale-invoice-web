@@ -3549,6 +3549,7 @@ async function generateClientPortalWebAction() {
     current_stage: portalData.currentStage || 'Discovery & Blueprinting',
     day_progress: portalData.dayProgress || 'Day 0 of 21 Business Days',
     deliverables_list: portalData.deliverablesList || [],
+    tasks_checklist: portalData.tasksChecklist || [],
     timeline_steps: portalData.timelineSteps || [],
     payments: portalData.payments || [],
     files_and_links: portalData.filesAndLinks || []
@@ -3613,6 +3614,7 @@ async function generateClientPortalWebAction() {
           current_stage: portalPayload.current_stage,
           day_progress: portalPayload.day_progress,
           deliverables_list: portalPayload.deliverables_list,
+          tasks_checklist: portalPayload.tasks_checklist,
           timeline_steps: portalPayload.timeline_steps,
           payments: portalPayload.payments,
           files_and_links: portalPayload.files_and_links
