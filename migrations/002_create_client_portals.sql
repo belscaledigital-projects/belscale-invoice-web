@@ -56,6 +56,9 @@ ALTER TABLE public.client_portals
 ADD COLUMN IF NOT EXISTS completed_deliv_override INTEGER DEFAULT NULL,
 ADD COLUMN IF NOT EXISTS total_deliv_override INTEGER DEFAULT NULL,
 ADD COLUMN IF NOT EXISTS completion_pct_override INTEGER DEFAULT NULL;
+ALTER TABLE public.client_portals 
+ADD COLUMN IF NOT EXISTS contact_phone TEXT DEFAULT '+971 54 271 3775',
+ADD COLUMN IF NOT EXISTS contact_email TEXT DEFAULT 'novaraenexus@gmail.com';
 
 CREATE INDEX IF NOT EXISTS idx_client_portals_client_id ON public.client_portals(client_id);
 CREATE INDEX IF NOT EXISTS idx_client_portals_slug ON public.client_portals(slug);

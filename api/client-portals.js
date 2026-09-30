@@ -73,6 +73,8 @@ module.exports = async (req, res) => {
         portal.ctaTitle = portal.cta_title || portal.ctaTitle;
         portal.ctaDesc = portal.cta_desc || portal.ctaDesc;
         portal.whatsappTemplate = portal.whatsapp_template || portal.whatsappTemplate;
+        portal.contactPhone = (portal.contact_phone || portal.contactPhone || '').trim() || '+971 54 271 3775';
+        portal.contactEmail = (portal.contact_email || portal.contactEmail || '').trim() || 'novaraenexus@gmail.com';
         portal.completionPctOverride = typeof portal.completion_pct_override === 'number' ? portal.completion_pct_override : null;
         portal.completedDelivOverride = typeof portal.completed_deliv_override === 'number' ? portal.completed_deliv_override : null;
         portal.totalDelivOverride = typeof portal.total_deliv_override === 'number' ? portal.total_deliv_override : null;
@@ -146,11 +148,6 @@ module.exports = async (req, res) => {
       if (updates.filesAndLinks || updates.files_and_links) payload.files_and_links = updates.filesAndLinks || updates.files_and_links;
       if (updates.projectTitle || updates.project_title) payload.project_title = updates.projectTitle || updates.project_title;
       if (updates.subtitle) payload.subtitle = updates.subtitle;
-      if (updates.ctaTitle || updates.cta_title) payload.cta_title = updates.ctaTitle || updates.cta_title;
-      if (updates.ctaDesc || updates.cta_desc) payload.cta_desc = updates.ctaDesc || updates.cta_desc;
-      if (updates.whatsappTemplate || updates.whatsapp_template) payload.whatsapp_template = updates.whatsappTemplate || updates.whatsapp_template;
-      if (updates.contactPhone || updates.contact_phone) payload.contact_phone = updates.contactPhone || updates.contact_phone;
-
       const compPct = updates.completionPctOverride !== undefined ? updates.completionPctOverride : updates.completion_pct_override;
       if (typeof compPct === 'number' && !isNaN(compPct)) {
         payload.completion_pct_override = compPct;
@@ -164,10 +161,37 @@ module.exports = async (req, res) => {
         payload.total_deliv_override = totDeliv;
       }
 
-      await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload)
-      });
+      // Contact info with fallback defaults
+      const phone = (updates.contactPhone || updates.contact_phone || '').trim();
+      payload.contact_phone = phone || '+971 54 271 3775';
+
+      const email = (updates.contactEmail || updates.contact_email || '').trim();
+      payload.contact_email = email || 'novaraenexus@gmail.com';
+
+      // Kickoff date (support DB column name)
+      const kickoffVal = updates.kickoffDate || updates.kickoff_date || updates.kick_off_date;
+      if (kickoffVal) {
+        payload.kick_off_date = kickoffVal;
+      }
+
+      try {
+        await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload)
+        });
+      } catch (fetchErr) {
+        const msg = fetchErr.message || '';
+        const match = msg.match(/Could not find the '([^']+)' column/);
+        if (match && match[1]) {
+          delete payload[match[1]];
+          await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload)
+          });
+        } else {
+          throw fetchErr;
+        }
+      }
       return res.status(200).json({ success: true, message: 'Portal updated successfully', portal: payload });
     } catch (e) {
       // In local mode without Supabase, return success with payload

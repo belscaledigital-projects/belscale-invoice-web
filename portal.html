@@ -1744,10 +1744,14 @@
               <input type="text" class="edit-input" id="edit-contact-phone" placeholder="+971 54 271 3775">
             </div>
             <div class="edit-form-group">
-              <label class="edit-label">WhatsApp Query Message Template</label>
-              <textarea class="edit-input" id="edit-whatsapp-template" rows="2" style="resize: vertical;" placeholder="Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing {project_name} ({client_name})."></textarea>
-              <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">Dynamic tokens: <code>{project_name}</code>, <code>{client_name}</code></span>
+              <label class="edit-label">Agency Contact Email</label>
+              <input type="email" class="edit-input" id="edit-contact-email" placeholder="novaraenexus@gmail.com">
             </div>
+          </div>
+          <div class="edit-form-group">
+            <label class="edit-label">WhatsApp Query Message Template</label>
+            <textarea class="edit-input" id="edit-whatsapp-template" rows="2" style="resize: vertical;" placeholder="Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing {project_name} ({client_name})."></textarea>
+            <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">Dynamic tokens: <code>{project_name}</code>, <code>{client_name}</code></span>
           </div>
         </div>
       </div>
@@ -1863,12 +1867,13 @@
         projectTitle: data.project_title || data.projectTitle || `${(data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client'))} — Website Development`,
         clientName: data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client'),
         subtitle: data.subtitle || 'Active project tracking · Novarae Nexus',
-        kickoffDate: data.kickoff_date || data.kickoffDate || null,
-        kickoff_date: data.kickoff_date || data.kickoffDate || null,
+        kickoffDate: data.kick_off_date || data.kickoff_date || data.kickoffDate || null,
+        kickoff_date: data.kick_off_date || data.kickoff_date || data.kickoffDate || null,
         ctaTitle: data.cta_title || data.ctaTitle,
         ctaDesc: data.cta_desc || data.ctaDesc,
         whatsappTemplate: data.whatsapp_template || data.whatsappTemplate,
-        contactPhone: data.contact_phone || data.contactPhone,
+        contactPhone: (data.contact_phone || data.contactPhone || '').trim() || '+971 54 271 3775',
+        contactEmail: (data.contact_email || data.contactEmail || '').trim() || 'novaraenexus@gmail.com',
         completionPctOverride: (typeof data.completion_pct_override === 'number' && !isNaN(data.completion_pct_override))
           ? data.completion_pct_override
           : ((typeof data.completionPctOverride === 'number' && !isNaN(data.completionPctOverride)) ? data.completionPctOverride : null),
@@ -1899,6 +1904,7 @@
               console.warn('Supabase query notice:', error);
             } else if (data) {
               console.log('Hydrating portal from Supabase database record:', data.slug);
+              window.__portalDbColumns = new Set(Object.keys(data));
               currentPortal = mapDbPortalToFrontend(data);
               renderPortal();
               return;
@@ -2908,6 +2914,8 @@
       document.getElementById('edit-cta-title').value = p.ctaTitle || 'Need something added or changed?';
       document.getElementById('edit-cta-desc').value = p.ctaDesc || 'Our dedicated team is on standby to adjust deliverables, answer questions, or schedule a strategy review.';
       document.getElementById('edit-contact-phone').value = p.contactPhone || '+971 54 271 3775';
+      const emailInput = document.getElementById('edit-contact-email');
+      if (emailInput) emailInput.value = p.contactEmail || 'novaraenexus@gmail.com';
       document.getElementById('edit-whatsapp-template').value = p.whatsappTemplate || 'Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing {project_name} ({client_name}).';
 
       switchPortalTab(defaultTab);
@@ -3027,48 +3035,117 @@
       p.pdf_url = pdfUrl;
       p.submission_url = submissionUrl;
 
+      // Tab 5: Assets, CTA & Contact Info
+      const phoneInput = document.getElementById('edit-contact-phone');
+      p.contactPhone = (phoneInput && phoneInput.value.trim()) ? phoneInput.value.trim() : (p.contactPhone || '+971 54 271 3775');
+
+      const emailInput = document.getElementById('edit-contact-email');
+      p.contactEmail = (emailInput && emailInput.value.trim()) ? emailInput.value.trim() : (p.contactEmail || 'novaraenexus@gmail.com');
+
       p.ctaTitle = document.getElementById('edit-cta-title').value.trim() || p.ctaTitle;
       p.ctaDesc = document.getElementById('edit-cta-desc').value.trim() || p.ctaDesc;
-      p.contactPhone = document.getElementById('edit-contact-phone').value.trim() || p.contactPhone;
       p.whatsappTemplate = document.getElementById('edit-whatsapp-template').value.trim() || p.whatsappTemplate;
 
       // 1. Direct Supabase save (strictly awaited single source of truth)
       if (window.supabaseClient) {
         try {
-          const supabasePayload = {
+          if (!window.__portalDbColumns) {
+            try {
+              const { data: sampleRow } = await window.supabaseClient
+                .from('client_portals')
+                .select('*')
+                .limit(1)
+                .maybeSingle();
+              if (sampleRow) {
+                window.__portalDbColumns = new Set(Object.keys(sampleRow));
+              }
+            } catch (sampleErr) {
+              console.warn('Could not inspect table columns:', sampleErr);
+            }
+          }
+
+          // Candidate values
+          const candidateData = {
             project_title: p.projectTitle,
             subtitle: p.subtitle,
             overall_status: p.overallStatus,
             current_stage: p.currentStage,
             day_progress: p.dayProgress,
-            kickoff_date: p.kickoff_date || p.kickoffDate,
             deliverables_list: p.deliverablesList,
             tasks_checklist: p.tasksChecklist,
             timeline_steps: p.timelineSteps,
             payments: p.payments,
             files_and_links: p.filesAndLinks,
-            cta_title: p.ctaTitle,
-            cta_desc: p.ctaDesc,
-            contact_phone: p.contactPhone,
-            whatsapp_template: p.whatsappTemplate,
+            contact_phone: p.contactPhone || '+971 54 271 3775',
+            contact_email: p.contactEmail || 'novaraenexus@gmail.com',
             updated_at: new Date().toISOString()
           };
 
-          // Safe Payload Sanitization: Only include override columns if they are valid numbers
+          // Safe numeric overrides
           if (typeof p.completedDelivOverride === 'number' && !isNaN(p.completedDelivOverride)) {
-            supabasePayload.completed_deliv_override = p.completedDelivOverride;
+            candidateData.completed_deliv_override = p.completedDelivOverride;
           }
           if (typeof p.totalDelivOverride === 'number' && !isNaN(p.totalDelivOverride)) {
-            supabasePayload.total_deliv_override = p.totalDelivOverride;
+            candidateData.total_deliv_override = p.totalDelivOverride;
           }
           if (typeof p.completionPctOverride === 'number' && !isNaN(p.completionPctOverride)) {
-            supabasePayload.completion_pct_override = p.completionPctOverride;
+            candidateData.completion_pct_override = p.completionPctOverride;
           }
 
-          const { data, error } = await window.supabaseClient
+          // Kickoff date column variations
+          const kickoffVal = p.kickoff_date || p.kickoffDate || p.kick_off_date;
+          if (kickoffVal) {
+            if (window.__portalDbColumns && window.__portalDbColumns.has('kickoff_date')) {
+              candidateData.kickoff_date = kickoffVal;
+            } else if (window.__portalDbColumns && window.__portalDbColumns.has('kick_off_date')) {
+              candidateData.kick_off_date = kickoffVal;
+            }
+          }
+
+          // Filter against verified table columns
+          const supabasePayload = {};
+          if (window.__portalDbColumns && window.__portalDbColumns.size > 0) {
+            for (const [key, val] of Object.entries(candidateData)) {
+              if (window.__portalDbColumns.has(key)) {
+                supabasePayload[key] = val;
+              }
+            }
+          } else {
+            // Safe baseline columns known to exist in client_portals
+            const safeBaseCols = [
+              'project_title', 'subtitle', 'overall_status', 'current_stage',
+              'day_progress', 'deliverables_list', 'tasks_checklist',
+              'timeline_steps', 'payments', 'files_and_links', 'contact_phone',
+              'contact_email', 'updated_at'
+            ];
+            for (const col of safeBaseCols) {
+              if (candidateData[col] !== undefined) {
+                supabasePayload[col] = candidateData[col];
+              }
+            }
+          }
+
+          let { data, error } = await window.supabaseClient
             .from('client_portals')
             .update(supabasePayload)
             .eq('slug', p.slug);
+
+          // Auto-heal if PostgREST schema cache still complains about any column
+          if (error && (error.code === 'PGRST204' || (error.message && error.message.includes('column of')))) {
+            const match = error.message.match(/Could not find the '([^']+)' column/);
+            if (match && match[1]) {
+              const missingCol = match[1];
+              console.warn(`Column '${missingCol}' missing in schema cache. Removing and retrying...`);
+              if (window.__portalDbColumns) window.__portalDbColumns.delete(missingCol);
+              delete supabasePayload[missingCol];
+              const retryRes = await window.supabaseClient
+                .from('client_portals')
+                .update(supabasePayload)
+                .eq('slug', p.slug);
+              data = retryRes.data;
+              error = retryRes.error;
+            }
+          }
 
           if (error) {
             console.error('Supabase Save Error:', error);
@@ -3112,9 +3189,10 @@
           timeline_steps: p.timelineSteps,
           payments: p.payments,
           files_and_links: p.filesAndLinks,
+          contact_phone: p.contactPhone || '+971 54 271 3775',
+          contact_email: p.contactEmail || 'novaraenexus@gmail.com',
           cta_title: p.ctaTitle,
           cta_desc: p.ctaDesc,
-          contact_phone: p.contactPhone,
           whatsapp_template: p.whatsappTemplate
         };
         if (typeof p.completedDelivOverride === 'number' && !isNaN(p.completedDelivOverride)) {
