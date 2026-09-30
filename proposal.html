@@ -15,6 +15,8 @@
   
   <!-- Templates Library -->
   <script src="/service_templates.js"></script>
+  <!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
     :root {
@@ -1310,9 +1312,56 @@
     .edit-input:focus {
       border-color: var(--gold-primary);
     }
+
+    /* Page Loader Overlay */
+    .page-loader-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #080808;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      z-index: 999999;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .page-loader-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid rgba(212, 175, 55, 0.15);
+      border-top-color: var(--gold-primary);
+      border-radius: 50%;
+      animation: spinLoader 0.75s linear infinite;
+    }
+    @keyframes spinLoader {
+      to { transform: rotate(360deg); }
+    }
+    .loader-text {
+      font-family: var(--font-heading);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
   </style>
 </head>
 <body>
+
+  <!-- Full-Page Loading State -->
+  <div id="nexus-page-loader" class="page-loader-overlay">
+    <div class="brand-glyph" style="width: 36px; height: 36px; font-size: 16px;">N</div>
+    <div class="loader-spinner"></div>
+    <div class="loader-text">Loading Proposal...</div>
+  </div>
 
   <div class="proposal-container">
     
@@ -1775,6 +1824,16 @@
   <div class="toast-msg" id="proposal-toast">Proposal accepted! Redirecting...</div>
 
   <script>
+    const SUPABASE_URL = 'https://oygjuqdudgruljzprvji.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
+    try {
+      if (window.supabase) {
+        window.supabaseClient = window.supabaseClient || window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (e) {
+      console.warn('Supabase initialization failed:', e);
+    }
+
     // Proposal Data Loader
     let currentProposal = null;
 
@@ -1782,80 +1841,146 @@
       // 1. Check subdomain (e.g. vcode-proposal.novaraenexus.com or vcodeproposal.vercel.app)
       const hostname = window.location.hostname.toLowerCase();
       if (hostname.includes('-proposal.')) {
-        return hostname.split('-proposal.')[0].trim();
+        return hostname.split('-proposal.')[0].trim().toLowerCase();
       }
       if (hostname.endsWith('proposal.vercel.app')) {
         const sub = hostname.replace('proposal.vercel.app', '').trim();
-        if (sub) return sub;
+        if (sub) return sub.toLowerCase();
       }
 
       // 2. Check path (/proposal/:slug)
       const pathname = window.location.pathname;
       const parts = pathname.split('/').filter(Boolean);
+      const lastPart = parts[parts.length - 1];
+      if (lastPart && !lastPart.includes('.html') && lastPart !== 'proposal') {
+        return lastPart.toLowerCase();
+      }
       if (parts.length >= 2 && parts[0] === 'proposal') {
-        return parts[1];
+        return parts[1].toLowerCase();
       }
 
-      // 3. Check query param (?slug=vcode)
+      // 3. Check query param (?slug=vcode or ?id=vcode)
       const urlParams = new URLSearchParams(window.location.search);
-      return urlParams.get('slug') || urlParams.get('id') || 'vcode';
+      return (urlParams.get('slug') || urlParams.get('id') || 'vcode').toLowerCase();
+    }
+
+    function mapDbProposalToFrontend(data) {
+      if (!data) return null;
+      const clientName = data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client');
+      return {
+        ...data,
+        slug: data.slug || getSlugFromUrl(),
+        clientName: clientName,
+        date: data.date || data.proposal_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        status: (data.status || 'draft').toLowerCase(),
+        heroEyebrow: data.hero_eyebrow || data.heroEyebrow || 'NOVARAE NEXUS',
+        heroHeadline: data.hero_headline || data.heroHeadline || 'Turn browsers into enquiries.',
+        heroSubheading: data.hero_subheading || data.heroSubheading || `A bespoke, high-converting digital storefront crafted exclusively for ${clientName}.`,
+        objectiveSubtitle: data.objective_subtitle || data.objectiveSubtitle || 'Target Strategic Outcome',
+        projectObjective: data.project_objective || data.projectObjective || '',
+        scopeOfWork: Array.isArray(data.scope_of_work) ? data.scope_of_work : (Array.isArray(data.scopeOfWork) ? data.scopeOfWork : []),
+        whyWorkWithUs: Array.isArray(data.why_work_with_us) ? data.why_work_with_us : (Array.isArray(data.whyWorkWithUs) ? data.whyWorkWithUs : []),
+        timelinePhases: Array.isArray(data.timeline_phases) ? data.timeline_phases : (Array.isArray(data.timelinePhases) ? data.timelinePhases : []),
+        investmentBreakdown: Array.isArray(data.investment_breakdown) ? data.investment_breakdown : (Array.isArray(data.investmentBreakdown) ? data.investmentBreakdown : []),
+        totalFee: (data.total_fee !== undefined && data.total_fee !== null) ? data.total_fee : ((data.totalFee !== undefined && data.totalFee !== null) ? data.totalFee : 2750),
+        currency: data.currency || 'AED',
+        paymentTerms: Array.isArray(data.payment_terms) ? data.payment_terms : (Array.isArray(data.paymentTerms) ? data.paymentTerms : []),
+        deliverables: Array.isArray(data.deliverables) ? data.deliverables : [],
+        nextSteps: Array.isArray(data.next_steps) ? data.next_steps : (Array.isArray(data.nextSteps) ? data.nextSteps : []),
+        ctaHeadline: data.cta_headline || data.ctaHeadline || `Let's build ${clientName}'s new home online.`,
+        ctaSubtext: data.cta_subtext || data.ctaSubtext || 'Accept this proposal online or connect directly with our engineering team.',
+        contactEmail: data.contact_email || data.contactEmail || 'novaraenexus@gmail.com',
+        contactPhone: data.contact_phone || data.contactPhone || '+971 54 271 3775',
+        whatsappTemplate: data.whatsapp_template || data.whatsappTemplate || 'Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.',
+        footerDisclaimer: data.footer_disclaimer || data.footerDisclaimer || '© 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.'
+      };
     }
 
     async function loadProposal() {
       const slug = getSlugFromUrl();
+      const loader = document.getElementById('nexus-page-loader');
 
-      // 1. Try local state first (sync with dashboard)
       try {
-        const localSaved = localStorage.getItem('nexus_billing_state');
-        if (localSaved) {
-          const state = JSON.parse(localSaved);
-          if (state.proposals && state.proposals.length > 0) {
-            // Find by slug or client name
-            const found = state.proposals.find(p => 
-              (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) ||
-              (p.websiteUrl && p.websiteUrl.toLowerCase().includes(slug.toLowerCase()))
-            );
-            if (found) {
-              const client = state.clients ? state.clients.find(c => c.id === found.clientId) : null;
-              currentProposal = window.NexusTemplates ? window.NexusTemplates.generateProposalData(client, found.serviceType || 'Website Development', found) : found;
+        // 1. Direct Supabase load (highest accuracy source of truth)
+        if (window.supabaseClient) {
+          try {
+            const { data, error } = await window.supabaseClient
+              .from('proposals')
+              .select('*')
+              .or(`slug.ilike.${slug},id.eq.${slug}`)
+              .maybeSingle();
+
+            if (error) {
+              console.warn('Supabase proposal query notice:', error);
+            } else if (data) {
+              console.log('Hydrating proposal from Supabase database record:', data.slug);
+              currentProposal = mapDbProposalToFrontend(data);
+              renderProposal();
+              return;
+            }
+          } catch (sbErr) {
+            console.warn('Supabase direct load error:', sbErr);
+          }
+        }
+
+        // 2. Try fetching from serverless API
+        try {
+          const res = await fetch(`/api/web-proposals?slug=${encodeURIComponent(slug)}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.proposal && !data.isFallback) {
+              console.log('Hydrating proposal from serverless API:', slug);
+              currentProposal = mapDbProposalToFrontend(data.proposal);
               renderProposal();
               return;
             }
           }
+        } catch (err) {
+          console.warn('API fetch failed, falling back to template:', err);
         }
-      } catch (e) {
-        console.warn('Local state read error:', e);
-      }
 
-      // 2. Try fetching from serverless API
-      try {
-        const res = await fetch(`/api/web-proposals?slug=${encodeURIComponent(slug)}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.proposal) {
-            currentProposal = data.proposal;
-            renderProposal();
-            return;
+        // 3. Fallback: Local state ONLY if database record does not exist
+        try {
+          const localSaved = localStorage.getItem('nexus_billing_state');
+          if (localSaved) {
+            const state = JSON.parse(localSaved);
+            if (state.proposals && state.proposals.length > 0) {
+              const found = state.proposals.find(p => 
+                (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) ||
+                (p.websiteUrl && p.websiteUrl.toLowerCase().includes(slug.toLowerCase()))
+              );
+              if (found) {
+                currentProposal = mapDbProposalToFrontend(found);
+                renderProposal();
+                return;
+              }
+            }
           }
+        } catch (e) {
+          console.warn('Local state read error:', e);
         }
-      } catch (err) {
-        console.warn('API fetch failed, falling back to template:', err);
-      }
 
-      // 3. Fallback: Seed directly from template for slug (e.g. 'vcode' -> VCODE)
-      const clientName = slug.toUpperCase();
-      if (window.NexusTemplates) {
-        currentProposal = window.NexusTemplates.generateProposalData({ name: clientName, company: clientName }, 'Website Development');
-      } else {
-        currentProposal = {
-          clientName: clientName,
-          heroHeadline: 'Turn browsers into enquiries.',
-          heroSubheading: `A bespoke, high-converting digital storefront crafted exclusively for ${clientName}.`,
-          totalFee: 2750,
-          currency: 'AED'
-        };
+        // 4. Fallback: Seed directly from template ONLY if record does not exist anywhere
+        const clientName = slug.toUpperCase();
+        if (window.NexusTemplates) {
+          const gen = window.NexusTemplates.generateProposalData({ name: clientName, company: clientName }, 'Website Development');
+          currentProposal = mapDbProposalToFrontend(gen);
+        } else {
+          currentProposal = {
+            clientName: clientName,
+            slug: slug,
+            heroHeadline: 'Turn browsers into enquiries.',
+            heroSubheading: `A bespoke, high-converting digital storefront crafted exclusively for ${clientName}.`,
+            totalFee: 2750,
+            currency: 'AED'
+          };
+        }
+        renderProposal();
+      } finally {
+        if (loader) {
+          loader.classList.add('hidden');
+        }
       }
-      renderProposal();
     }
 
     function escapeHtml(str) {
@@ -2523,7 +2648,51 @@
       p.whatsappTemplate = document.getElementById('edit-whatsapp-template').value.trim() || p.whatsappTemplate;
       p.footerDisclaimer = document.getElementById('edit-footer-disclaimer').value.trim() || p.footerDisclaimer;
 
-      // 1. Sync to local state
+      // 1. Direct Supabase save (strictly awaited single source of truth)
+      if (window.supabaseClient) {
+        try {
+          const { data, error } = await window.supabaseClient
+            .from('proposals')
+            .update({
+              status: p.status,
+              hero_eyebrow: p.heroEyebrow,
+              hero_headline: p.heroHeadline,
+              hero_subheading: p.heroSubheading,
+              objective_subtitle: p.objectiveSubtitle,
+              project_objective: p.projectObjective,
+              scope_of_work: p.scopeOfWork,
+              why_work_with_us: p.whyWorkWithUs,
+              timeline_phases: p.timelinePhases,
+              total_fee: p.totalFee,
+              currency: p.currency,
+              investment_breakdown: p.investmentBreakdown,
+              payment_terms: p.paymentTerms,
+              deliverables: p.deliverables,
+              next_steps: p.nextSteps,
+              cta_headline: p.ctaHeadline,
+              cta_subtext: p.ctaSubtext,
+              contact_email: p.contactEmail,
+              contact_phone: p.contactPhone,
+              whatsapp_template: p.whatsappTemplate,
+              footer_disclaimer: p.footerDisclaimer,
+              updated_at: new Date().toISOString()
+            })
+            .eq('slug', p.slug);
+
+          if (error) {
+            console.error('Supabase Save Error:', error);
+            alert('Failed to save to database: ' + error.message);
+            return;
+          }
+          console.log('Saved proposal successfully to Supabase:', data);
+        } catch (sbErr) {
+          console.error('Supabase Save Exception:', sbErr);
+          alert('Failed to save to database: ' + sbErr.message);
+          return;
+        }
+      }
+
+      // 2. Sync to local state
       try {
         const localSaved = localStorage.getItem('nexus_billing_state');
         if (localSaved) {
@@ -2537,10 +2706,10 @@
           localStorage.setItem('nexus_billing_state', JSON.stringify(state));
         }
       } catch (e) {
-        console.warn('Local save error:', e);
+        console.warn('Local save notice:', e);
       }
 
-      // 2. Sync to serverless API
+      // 3. Sync to serverless API
       try {
         await fetch('/api/web-proposals', {
           method: 'PATCH',
@@ -2577,7 +2746,7 @@
           })
         });
       } catch (err) {
-        console.warn('Remote sync error:', err);
+        console.warn('Remote sync notice:', err);
       }
 
       closeModal('modal-admin-edit');

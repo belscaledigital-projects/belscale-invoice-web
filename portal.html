@@ -1357,9 +1357,56 @@
       transform: translateY(0);
       opacity: 1;
     }
+
+    /* Page Loader Overlay */
+    .page-loader-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #080808;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      z-index: 999999;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .page-loader-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid rgba(212, 175, 55, 0.15);
+      border-top-color: var(--gold-primary);
+      border-radius: 50%;
+      animation: spinLoader 0.75s linear infinite;
+    }
+    @keyframes spinLoader {
+      to { transform: rotate(360deg); }
+    }
+    .loader-text {
+      font-family: var(--font-heading);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
   </style>
 </head>
 <body>
+
+  <!-- Full-Page Loading State -->
+  <div id="nexus-page-loader" class="page-loader-overlay">
+    <div class="brand-glyph" style="width: 36px; height: 36px; font-size: 16px;">N</div>
+    <div class="loader-spinner"></div>
+    <div class="loader-text">Loading Portal...</div>
+  </div>
 
   <div class="portal-container">
     
@@ -1756,23 +1803,27 @@
       // 1. Check subdomain (e.g. vcode-portal.novaraenexus.com or vcodeportal.vercel.app)
       const hostname = window.location.hostname.toLowerCase();
       if (hostname.includes('-portal.')) {
-        return hostname.split('-portal.')[0].trim();
+        return hostname.split('-portal.')[0].trim().toLowerCase();
       }
       if (hostname.endsWith('portal.vercel.app')) {
         const sub = hostname.replace('portal.vercel.app', '').trim();
-        if (sub) return sub;
+        if (sub) return sub.toLowerCase();
       }
 
       // 2. Check path (/portal/:slug)
       const pathname = window.location.pathname;
       const parts = pathname.split('/').filter(Boolean);
+      const lastPart = parts[parts.length - 1];
+      if (lastPart && !lastPart.includes('.html') && lastPart !== 'portal') {
+        return lastPart.toLowerCase();
+      }
       if (parts.length >= 2 && parts[0] === 'portal') {
-        return parts[1];
+        return parts[1].toLowerCase();
       }
 
-      // 3. Check query param (?slug=vcode)
+      // 3. Check query param (?slug=vcode or ?id=vcode)
       const urlParams = new URLSearchParams(window.location.search);
-      return urlParams.get('slug') || urlParams.get('id') || 'vcode';
+      return (urlParams.get('slug') || urlParams.get('id') || 'vcode').toLowerCase();
     }
 
     const DEFAULT_DELIVERABLES = [
@@ -1795,20 +1846,21 @@
 
     function mapDbPortalToFrontend(data) {
       if (!data) return null;
-      const rawDeliv = Array.isArray(data.deliverables_list) ? data.deliverables_list : (Array.isArray(data.deliverablesList) ? data.deliverablesList : []);
-      const rawTasks = Array.isArray(data.tasks_checklist) ? data.tasks_checklist : (Array.isArray(data.tasksChecklist) ? data.tasksChecklist : []);
+      const rawDeliv = Array.isArray(data.deliverables_list) ? data.deliverables_list : (Array.isArray(data.deliverablesList) ? data.deliverablesList : null);
+      const rawTasks = Array.isArray(data.tasks_checklist) ? data.tasks_checklist : (Array.isArray(data.tasksChecklist) ? data.tasksChecklist : null);
 
       return {
         ...data,
+        slug: data.slug || getSlugFromUrl(),
         overallStatus: data.overall_status || data.overallStatus || 'Not Started',
         currentStage: data.current_stage || data.currentStage || 'Kickoff',
         dayProgress: data.day_progress || data.dayProgress || 'Day 0 of 21 Business Days',
-        deliverablesList: rawDeliv.length > 0 ? rawDeliv : DEFAULT_DELIVERABLES,
-        tasksChecklist: rawTasks.length > 0 ? rawTasks : DEFAULT_CHECKLIST_TASKS,
+        deliverablesList: rawDeliv !== null ? rawDeliv : DEFAULT_DELIVERABLES,
+        tasksChecklist: rawTasks !== null ? rawTasks : DEFAULT_CHECKLIST_TASKS,
         timelineSteps: Array.isArray(data.timeline_steps) ? data.timeline_steps : (data.timelineSteps || []),
         payments: Array.isArray(data.payments) ? data.payments : (data.payments || []),
         filesAndLinks: Array.isArray(data.files_and_links) ? data.files_and_links : (data.filesAndLinks || []),
-        projectTitle: data.project_title || data.projectTitle || `${(data.client_name || data.clientName || 'Client')} — Website Development`,
+        projectTitle: data.project_title || data.projectTitle || `${(data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client'))} — Website Development`,
         clientName: data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client'),
         subtitle: data.subtitle || 'Active project tracking · Novarae Nexus',
         kickoffDate: data.kickoff_date || data.kickoffDate || null,
@@ -1824,94 +1876,106 @@
 
     async function loadPortal() {
       const slug = getSlugFromUrl();
+      const loader = document.getElementById('nexus-page-loader');
 
-      // 1. Direct Supabase load (highest accuracy source of truth)
-      if (window.supabaseClient) {
+      try {
+        // 1. Direct Supabase load (highest accuracy source of truth)
+        if (window.supabaseClient) {
+          try {
+            const { data, error } = await window.supabaseClient
+              .from('client_portals')
+              .select('*')
+              .or(`slug.ilike.${slug},id.eq.${slug}`)
+              .maybeSingle();
+
+            if (error) {
+              console.warn('Supabase query notice:', error);
+            } else if (data) {
+              console.log('Hydrating portal from Supabase database record:', data.slug);
+              currentPortal = mapDbPortalToFrontend(data);
+              renderPortal();
+              return;
+            }
+          } catch (sbErr) {
+            console.warn('Supabase direct load error:', sbErr);
+          }
+        }
+
+        // 2. Fetch from serverless API
         try {
-          const { data, error } = await window.supabaseClient
-            .from('client_portals')
-            .select('*')
-            .or(`slug.ilike.${slug},id.eq.${slug}`)
-            .maybeSingle();
-
-          if (data && !error) {
-            currentPortal = mapDbPortalToFrontend(data);
-            renderPortal();
-            return;
-          }
-        } catch (sbErr) {
-          console.warn('Supabase direct load error:', sbErr);
-        }
-      }
-
-      // 2. Fetch from serverless API
-      try {
-        const res = await fetch(`/api/client-portals?slug=${encodeURIComponent(slug)}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.portal) {
-            currentPortal = mapDbPortalToFrontend(data.portal);
-            renderPortal();
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn('API fetch failed, fallback to local/template:', err);
-      }
-
-      // 3. Fallback: Local state
-      try {
-        const localSaved = localStorage.getItem('nexus_billing_state');
-        if (localSaved) {
-          const state = JSON.parse(localSaved);
-          if (state.clientPortals && state.clientPortals.length > 0) {
-            const found = state.clientPortals.find(cp => cp.slug && cp.slug.toLowerCase() === slug.toLowerCase());
-            if (found) {
-              currentPortal = mapDbPortalToFrontend(found);
+          const res = await fetch(`/api/client-portals?slug=${encodeURIComponent(slug)}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.portal && !data.isFallback) {
+              console.log('Hydrating portal from serverless API:', slug);
+              currentPortal = mapDbPortalToFrontend(data.portal);
               renderPortal();
               return;
             }
           }
-          if (state.clients) {
-            const client = state.clients.find(c => {
-              const s = (c.company || c.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-              return s === slug.toLowerCase().replace(/[^a-z0-9]/g, '');
-            });
-            if (client && window.NexusTemplates) {
-              const gen = window.NexusTemplates.generatePortalData(client, client.serviceType || 'Website Development');
-              currentPortal = mapDbPortalToFrontend(gen);
-              renderPortal();
-              return;
+        } catch (err) {
+          console.warn('API fetch failed, fallback to local/template:', err);
+        }
+
+        // 3. Fallback: Local state ONLY if remote record does not exist
+        try {
+          const localSaved = localStorage.getItem('nexus_billing_state');
+          if (localSaved) {
+            const state = JSON.parse(localSaved);
+            if (state.clientPortals && state.clientPortals.length > 0) {
+              const found = state.clientPortals.find(cp => cp.slug && cp.slug.toLowerCase() === slug.toLowerCase());
+              if (found) {
+                currentPortal = mapDbPortalToFrontend(found);
+                renderPortal();
+                return;
+              }
+            }
+            if (state.clients) {
+              const client = state.clients.find(c => {
+                const s = (c.company || c.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                return s === slug.toLowerCase().replace(/[^a-z0-9]/g, '');
+              });
+              if (client && window.NexusTemplates) {
+                const gen = window.NexusTemplates.generatePortalData(client, client.serviceType || 'Website Development');
+                currentPortal = mapDbPortalToFrontend(gen);
+                renderPortal();
+                return;
+              }
             }
           }
+        } catch (e) {
+          console.warn('Local state read error:', e);
         }
-      } catch (e) {
-        console.warn('Local state read error:', e);
-      }
 
-      // 4. Fallback: Seed directly from templates for slug
-      const clientName = slug.toUpperCase();
-      if (window.NexusTemplates) {
-        const gen = window.NexusTemplates.generatePortalData({ name: clientName, company: clientName }, 'Website Development');
-        currentPortal = mapDbPortalToFrontend(gen);
-      } else {
-        currentPortal = {
-          clientName: clientName,
-          projectTitle: `${clientName} — Website Development`,
-          subtitle: 'Premium eyewear showcase website · Awaiting kickoff',
-          overallStatus: 'Not Started',
-          currentStage: 'Sprint Onboarding & Asset Collection',
-          dayProgress: 'Day 0 of 21 Business Days',
-          kickoffDate: null,
-          kickoff_date: null,
-          deliverablesList: DEFAULT_DELIVERABLES,
-          tasksChecklist: DEFAULT_CHECKLIST_TASKS,
-          timelineSteps: [],
-          payments: [],
-          filesAndLinks: []
-        };
+        // 4. Fallback: Seed directly from templates for slug ONLY if record does not exist anywhere
+        const clientName = slug.toUpperCase();
+        if (window.NexusTemplates) {
+          const gen = window.NexusTemplates.generatePortalData({ name: clientName, company: clientName }, 'Website Development');
+          currentPortal = mapDbPortalToFrontend(gen);
+        } else {
+          currentPortal = {
+            clientName: clientName,
+            slug: slug,
+            projectTitle: `${clientName} — Website Development`,
+            subtitle: 'Premium showcase website · Awaiting kickoff',
+            overallStatus: 'Not Started',
+            currentStage: 'Sprint Onboarding & Asset Collection',
+            dayProgress: 'Day 0 of 21 Business Days',
+            kickoffDate: null,
+            kickoff_date: null,
+            deliverablesList: DEFAULT_DELIVERABLES,
+            tasksChecklist: DEFAULT_CHECKLIST_TASKS,
+            timelineSteps: [],
+            payments: [],
+            filesAndLinks: []
+          };
+        }
+        renderPortal();
+      } finally {
+        if (loader) {
+          loader.classList.add('hidden');
+        }
       }
-      renderPortal();
     }
 
     function escapeHtml(str) {
@@ -2543,7 +2607,31 @@
       if (!currentPortal) return;
       const p = currentPortal;
 
-      // 1. LocalStorage
+      // 1. Supabase Direct update (strictly awaited source of truth)
+      if (window.supabaseClient) {
+        try {
+          const { data, error } = await window.supabaseClient
+            .from('client_portals')
+            .update({
+              tasks_checklist: p.tasksChecklist,
+              updated_at: new Date().toISOString()
+            })
+            .eq('slug', p.slug);
+
+          if (error) {
+            console.error('Supabase Save Error:', error);
+            alert('Failed to save checklist to database: ' + error.message);
+            return;
+          }
+          console.log('Checklist saved successfully to Supabase:', data);
+        } catch (sbErr) {
+          console.error('Supabase Save Exception:', sbErr);
+          alert('Failed to save checklist to database: ' + sbErr.message);
+          return;
+        }
+      }
+
+      // 2. LocalStorage sync
       try {
         const localSaved = localStorage.getItem('nexus_billing_state');
         if (localSaved) {
@@ -2555,10 +2643,10 @@
           localStorage.setItem('nexus_billing_state', JSON.stringify(state));
         }
       } catch (e) {
-        console.warn('Local save error:', e);
+        console.warn('Local save notice:', e);
       }
 
-      // 2. Serverless API
+      // 3. Serverless API sync
       try {
         await fetch('/api/client-portals', {
           method: 'PATCH',
@@ -2572,22 +2660,7 @@
           })
         });
       } catch (err) {
-        console.warn('API sync error:', err);
-      }
-
-      // 3. Supabase Direct
-      if (window.supabaseClient) {
-        try {
-          await window.supabaseClient
-            .from('client_portals')
-            .update({
-              tasks_checklist: p.tasksChecklist,
-              updated_at: new Date().toISOString()
-            })
-            .eq('slug', p.slug);
-        } catch (sbErr) {
-          console.warn('Direct Supabase update error:', sbErr);
-        }
+        console.warn('API sync notice:', err);
       }
     }
 
@@ -2595,7 +2668,31 @@
       if (!currentPortal) return;
       const p = currentPortal;
 
-      // 1. LocalStorage
+      // 1. Supabase Direct update (strictly awaited source of truth)
+      if (window.supabaseClient) {
+        try {
+          const { data, error } = await window.supabaseClient
+            .from('client_portals')
+            .update({
+              deliverables_list: p.deliverablesList,
+              updated_at: new Date().toISOString()
+            })
+            .eq('slug', p.slug);
+
+          if (error) {
+            console.error('Supabase Save Error:', error);
+            alert('Failed to save deliverables to database: ' + error.message);
+            return;
+          }
+          console.log('Deliverables saved successfully to Supabase:', data);
+        } catch (sbErr) {
+          console.error('Supabase Save Exception:', sbErr);
+          alert('Failed to save deliverables to database: ' + sbErr.message);
+          return;
+        }
+      }
+
+      // 2. LocalStorage sync
       try {
         const localSaved = localStorage.getItem('nexus_billing_state');
         if (localSaved) {
@@ -2607,10 +2704,10 @@
           localStorage.setItem('nexus_billing_state', JSON.stringify(state));
         }
       } catch (e) {
-        console.warn('Local save error:', e);
+        console.warn('Local save notice:', e);
       }
 
-      // 2. Serverless API
+      // 3. Serverless API sync
       try {
         await fetch('/api/client-portals', {
           method: 'PATCH',
@@ -2624,22 +2721,7 @@
           })
         });
       } catch (err) {
-        console.warn('API sync error:', err);
-      }
-
-      // 3. Supabase Direct
-      if (window.supabaseClient) {
-        try {
-          await window.supabaseClient
-            .from('client_portals')
-            .update({
-              deliverables_list: p.deliverablesList,
-              updated_at: new Date().toISOString()
-            })
-            .eq('slug', p.slug);
-        } catch (sbErr) {
-          console.warn('Direct Supabase update error:', sbErr);
-        }
+        console.warn('API sync notice:', err);
       }
     }
 
@@ -2917,7 +2999,47 @@
       p.contactPhone = document.getElementById('edit-contact-phone').value.trim() || p.contactPhone;
       p.whatsappTemplate = document.getElementById('edit-whatsapp-template').value.trim() || p.whatsappTemplate;
 
-      // Save to localStorage
+      // 1. Direct Supabase save (strictly awaited single source of truth)
+      if (window.supabaseClient) {
+        try {
+          const { data, error } = await window.supabaseClient
+            .from('client_portals')
+            .update({
+              project_title: p.projectTitle,
+              subtitle: p.subtitle,
+              overall_status: p.overallStatus,
+              current_stage: p.currentStage,
+              day_progress: p.dayProgress,
+              kickoff_date: p.kickoff_date || p.kickoffDate,
+              completion_pct_override: p.completionPctOverride,
+              completed_deliv_override: p.completedDelivOverride,
+              deliverables_list: p.deliverablesList,
+              tasks_checklist: p.tasksChecklist,
+              timeline_steps: p.timelineSteps,
+              payments: p.payments,
+              files_and_links: p.filesAndLinks,
+              cta_title: p.ctaTitle,
+              cta_desc: p.ctaDesc,
+              contact_phone: p.contactPhone,
+              whatsapp_template: p.whatsappTemplate,
+              updated_at: new Date().toISOString()
+            })
+            .eq('slug', p.slug);
+
+          if (error) {
+            console.error('Supabase Save Error:', error);
+            alert('Failed to save to database: ' + error.message);
+            return;
+          }
+          console.log('Saved portal changes successfully to Supabase:', data);
+        } catch (sbErr) {
+          console.error('Supabase Save Exception:', sbErr);
+          alert('Failed to save to database: ' + sbErr.message);
+          return;
+        }
+      }
+
+      // 2. Save to localStorage
       try {
         const localSaved = localStorage.getItem('nexus_billing_state');
         if (localSaved) {
@@ -2929,10 +3051,10 @@
           localStorage.setItem('nexus_billing_state', JSON.stringify(state));
         }
       } catch (e) {
-        console.warn('Local save error:', e);
+        console.warn('Local save notice:', e);
       }
 
-      // Save to serverless API
+      // 3. Save to serverless API
       try {
         await fetch('/api/client-portals', {
           method: 'PATCH',
@@ -2962,38 +3084,7 @@
           })
         });
       } catch (err) {
-        console.warn('Remote sync error:', err);
-      }
-
-      // 3. Direct Supabase sync if client is available
-      if (window.supabaseClient) {
-        try {
-          await window.supabaseClient
-            .from('client_portals')
-            .update({
-              project_title: p.projectTitle,
-              subtitle: p.subtitle,
-              overall_status: p.overallStatus,
-              current_stage: p.currentStage,
-              day_progress: p.dayProgress,
-              kickoff_date: p.kickoff_date || p.kickoffDate,
-              completion_pct_override: p.completionPctOverride,
-              completed_deliv_override: p.completedDelivOverride,
-              deliverables_list: p.deliverablesList,
-              tasks_checklist: p.tasksChecklist,
-              timeline_steps: p.timelineSteps,
-              payments: p.payments,
-              files_and_links: p.filesAndLinks,
-              cta_title: p.ctaTitle,
-              cta_desc: p.ctaDesc,
-              contact_phone: p.contactPhone,
-              whatsapp_template: p.whatsappTemplate,
-              updated_at: new Date().toISOString()
-            })
-            .eq('slug', p.slug);
-        } catch (sbErr) {
-          console.warn('Direct Supabase save error:', sbErr);
-        }
+        console.warn('Remote sync notice:', err);
       }
 
       closeModal('modal-admin-edit');
