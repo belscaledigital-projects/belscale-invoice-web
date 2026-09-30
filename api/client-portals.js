@@ -73,9 +73,9 @@ module.exports = async (req, res) => {
         portal.ctaTitle = portal.cta_title || portal.ctaTitle;
         portal.ctaDesc = portal.cta_desc || portal.ctaDesc;
         portal.whatsappTemplate = portal.whatsapp_template || portal.whatsappTemplate;
-        portal.contactPhone = portal.contact_phone || portal.contactPhone;
-        portal.completionPctOverride = portal.completion_pct_override !== undefined ? portal.completion_pct_override : portal.completionPctOverride;
-        portal.completedDelivOverride = portal.completed_deliv_override !== undefined ? portal.completed_deliv_override : portal.completedDelivOverride;
+        portal.completionPctOverride = typeof portal.completion_pct_override === 'number' ? portal.completion_pct_override : null;
+        portal.completedDelivOverride = typeof portal.completed_deliv_override === 'number' ? portal.completed_deliv_override : null;
+        portal.totalDelivOverride = typeof portal.total_deliv_override === 'number' ? portal.total_deliv_override : null;
         return res.status(200).json({ success: true, portal });
       }
     } catch (e) {
@@ -150,11 +150,18 @@ module.exports = async (req, res) => {
       if (updates.ctaDesc || updates.cta_desc) payload.cta_desc = updates.ctaDesc || updates.cta_desc;
       if (updates.whatsappTemplate || updates.whatsapp_template) payload.whatsapp_template = updates.whatsappTemplate || updates.whatsapp_template;
       if (updates.contactPhone || updates.contact_phone) payload.contact_phone = updates.contactPhone || updates.contact_phone;
-      if (updates.completionPctOverride !== undefined || updates.completion_pct_override !== undefined) {
-        payload.completion_pct_override = updates.completionPctOverride !== undefined ? updates.completionPctOverride : updates.completion_pct_override;
+
+      const compPct = updates.completionPctOverride !== undefined ? updates.completionPctOverride : updates.completion_pct_override;
+      if (typeof compPct === 'number' && !isNaN(compPct)) {
+        payload.completion_pct_override = compPct;
       }
-      if (updates.completedDelivOverride !== undefined || updates.completed_deliv_override !== undefined) {
-        payload.completed_deliv_override = updates.completedDelivOverride !== undefined ? updates.completedDelivOverride : updates.completed_deliv_override;
+      const compDeliv = updates.completedDelivOverride !== undefined ? updates.completedDelivOverride : updates.completed_deliv_override;
+      if (typeof compDeliv === 'number' && !isNaN(compDeliv)) {
+        payload.completed_deliv_override = compDeliv;
+      }
+      const totDeliv = updates.totalDelivOverride !== undefined ? updates.totalDelivOverride : updates.total_deliv_override;
+      if (typeof totDeliv === 'number' && !isNaN(totDeliv)) {
+        payload.total_deliv_override = totDeliv;
       }
 
       await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}`, {

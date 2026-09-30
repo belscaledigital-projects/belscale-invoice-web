@@ -52,6 +52,10 @@ CREATE TABLE IF NOT EXISTS public.client_portals (
 );
 
 ALTER TABLE public.client_portals ADD COLUMN IF NOT EXISTS kickoff_date TIMESTAMP WITH TIME ZONE;
+ALTER TABLE public.client_portals 
+ADD COLUMN IF NOT EXISTS completed_deliv_override INTEGER DEFAULT NULL,
+ADD COLUMN IF NOT EXISTS total_deliv_override INTEGER DEFAULT NULL,
+ADD COLUMN IF NOT EXISTS completion_pct_override INTEGER DEFAULT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_client_portals_client_id ON public.client_portals(client_id);
 CREATE INDEX IF NOT EXISTS idx_client_portals_slug ON public.client_portals(slug);

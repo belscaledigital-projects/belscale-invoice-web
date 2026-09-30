@@ -1869,8 +1869,15 @@
         ctaDesc: data.cta_desc || data.ctaDesc,
         whatsappTemplate: data.whatsapp_template || data.whatsappTemplate,
         contactPhone: data.contact_phone || data.contactPhone,
-        completionPctOverride: data.completion_pct_override !== undefined ? data.completion_pct_override : data.completionPctOverride,
-        completedDelivOverride: data.completed_deliv_override !== undefined ? data.completed_deliv_override : data.completedDelivOverride
+        completionPctOverride: (typeof data.completion_pct_override === 'number' && !isNaN(data.completion_pct_override))
+          ? data.completion_pct_override
+          : ((typeof data.completionPctOverride === 'number' && !isNaN(data.completionPctOverride)) ? data.completionPctOverride : null),
+        completedDelivOverride: (typeof data.completed_deliv_override === 'number' && !isNaN(data.completed_deliv_override))
+          ? data.completed_deliv_override
+          : ((typeof data.completedDelivOverride === 'number' && !isNaN(data.completedDelivOverride)) ? data.completedDelivOverride : null),
+        totalDelivOverride: (typeof data.total_deliv_override === 'number' && !isNaN(data.total_deliv_override))
+          ? data.total_deliv_override
+          : ((typeof data.totalDelivOverride === 'number' && !isNaN(data.totalDelivOverride)) ? data.totalDelivOverride : null)
       };
     }
 
@@ -2296,25 +2303,27 @@
         p.dayProgress = `Completed (${targetTotal})`;
       }
 
-      // Deliverables calculations (Tied to Metric Strip)
+      // Deliverables calculations (Dynamic from deliverables_list unless explicitly overridden)
       const deliverables = p.deliverablesList || [];
-      const totalDeliv = deliverables.length;
-      const completedDeliv = deliverables.filter(d => (d.status || '').toUpperCase() === 'COMPLETED').length;
-      let completionPct = totalDeliv > 0 ? Math.round((completedDeliv / totalDeliv) * 100) : 0;
-      let delivCountText = `${completedDeliv} / ${totalDeliv} Done`;
-      let delivSummaryText = `${completedDeliv} / ${totalDeliv} Done`;
+      const actualTotalDeliv = deliverables.length;
+      const actualCompletedDeliv = deliverables.filter(d => (d.status || '').toUpperCase() === 'COMPLETED').length;
 
-      // Overrides (if manual admin override set)
-      if (p.completionPctOverride !== undefined && p.completionPctOverride !== null && p.completionPctOverride !== '') {
-        const parsed = parseInt(p.completionPctOverride, 10);
-        if (!isNaN(parsed)) completionPct = parsed;
-      }
-      if (p.completedDelivOverride) {
-        delivCountText = p.completedDelivOverride;
-        delivSummaryText = p.completedDelivOverride;
+      const hasDelivOverride = typeof p.completedDelivOverride === 'number' && !isNaN(p.completedDelivOverride);
+      const displayCompletedDeliv = hasDelivOverride ? p.completedDelivOverride : actualCompletedDeliv;
+
+      const hasTotalDelivOverride = typeof p.totalDelivOverride === 'number' && !isNaN(p.totalDelivOverride);
+      const displayTotalDeliv = hasTotalDelivOverride ? p.totalDelivOverride : actualTotalDeliv;
+
+      let delivCountText = `${displayCompletedDeliv} / ${displayTotalDeliv} Done`;
+      let delivSummaryText = `${displayCompletedDeliv} / ${displayTotalDeliv} Done`;
+
+      // Overall completion percentage calculation (Dynamic from actual deliverables unless explicitly overridden)
+      let completionPct = displayTotalDeliv > 0 ? Math.round((displayCompletedDeliv / displayTotalDeliv) * 100) : 0;
+      if (typeof p.completionPctOverride === 'number' && !isNaN(p.completionPctOverride)) {
+        completionPct = Math.min(100, Math.max(0, p.completionPctOverride));
       }
 
-      // Checklist calculations
+      // Dedicated Project Checklist calculations (Dynamic from actual tasks_checklist)
       const tasks = p.tasksChecklist || [];
       const totalTasks = tasks.length;
       const completedTasks = tasks.filter(t => t.completed === true).length;
@@ -2839,8 +2848,17 @@
         document.getElementById('edit-day-progress').value = p.dayProgress || 'Day 0 of 21 Business Days';
       }
       document.getElementById('edit-kickoff-date').value = p.kickoff_date || p.kickoffDate || '';
-      document.getElementById('edit-completion-override').value = p.completionPctOverride !== undefined && p.completionPctOverride !== null ? p.completionPctOverride : '';
-      document.getElementById('edit-deliv-override').value = p.completedDelivOverride || '';
+      document.getElementById('edit-completion-override').value = (typeof p.completionPctOverride === 'number' && !isNaN(p.completionPctOverride)) ? p.completionPctOverride : '';
+
+      let delivOverrideDisplay = '';
+      if (typeof p.completedDelivOverride === 'number' && !isNaN(p.completedDelivOverride)) {
+        if (typeof p.totalDelivOverride === 'number' && !isNaN(p.totalDelivOverride)) {
+          delivOverrideDisplay = `${p.completedDelivOverride} / ${p.totalDelivOverride}`;
+        } else {
+          delivOverrideDisplay = String(p.completedDelivOverride);
+        }
+      }
+      document.getElementById('edit-deliv-override').value = delivOverrideDisplay;
 
       // Tab 2: Deliverables
       renderPortalDelivEditor(p.deliverablesList || []);
@@ -2919,10 +2937,25 @@
       }
 
       const compOverrideVal = document.getElementById('edit-completion-override').value.trim();
-      p.completionPctOverride = compOverrideVal !== '' ? parseInt(compOverrideVal, 10) : null;
+      const parsedComp = compOverrideVal !== '' ? parseInt(compOverrideVal, 10) : NaN;
+      p.completionPctOverride = !isNaN(parsedComp) ? parsedComp : null;
 
       const delivOverrideVal = document.getElementById('edit-deliv-override').value.trim();
-      p.completedDelivOverride = delivOverrideVal !== '' ? delivOverrideVal : null;
+      p.completedDelivOverride = null;
+      p.totalDelivOverride = null;
+
+      if (delivOverrideVal !== '') {
+        const slashMatch = delivOverrideVal.match(/^(\d+)\s*(?:\/|\s+of\s+)\s*(\d+)$/);
+        if (slashMatch) {
+          p.completedDelivOverride = parseInt(slashMatch[1], 10);
+          p.totalDelivOverride = parseInt(slashMatch[2], 10);
+        } else {
+          const singleNum = parseInt(delivOverrideVal, 10);
+          if (!isNaN(singleNum)) {
+            p.completedDelivOverride = singleNum;
+          }
+        }
+      }
 
       // Tab 2: Deliverables
       const delivRows = document.querySelectorAll('#editor-portal-deliv-list .portal-deliv-row');
@@ -3002,28 +3035,39 @@
       // 1. Direct Supabase save (strictly awaited single source of truth)
       if (window.supabaseClient) {
         try {
+          const supabasePayload = {
+            project_title: p.projectTitle,
+            subtitle: p.subtitle,
+            overall_status: p.overallStatus,
+            current_stage: p.currentStage,
+            day_progress: p.dayProgress,
+            kickoff_date: p.kickoff_date || p.kickoffDate,
+            deliverables_list: p.deliverablesList,
+            tasks_checklist: p.tasksChecklist,
+            timeline_steps: p.timelineSteps,
+            payments: p.payments,
+            files_and_links: p.filesAndLinks,
+            cta_title: p.ctaTitle,
+            cta_desc: p.ctaDesc,
+            contact_phone: p.contactPhone,
+            whatsapp_template: p.whatsappTemplate,
+            updated_at: new Date().toISOString()
+          };
+
+          // Safe Payload Sanitization: Only include override columns if they are valid numbers
+          if (typeof p.completedDelivOverride === 'number' && !isNaN(p.completedDelivOverride)) {
+            supabasePayload.completed_deliv_override = p.completedDelivOverride;
+          }
+          if (typeof p.totalDelivOverride === 'number' && !isNaN(p.totalDelivOverride)) {
+            supabasePayload.total_deliv_override = p.totalDelivOverride;
+          }
+          if (typeof p.completionPctOverride === 'number' && !isNaN(p.completionPctOverride)) {
+            supabasePayload.completion_pct_override = p.completionPctOverride;
+          }
+
           const { data, error } = await window.supabaseClient
             .from('client_portals')
-            .update({
-              project_title: p.projectTitle,
-              subtitle: p.subtitle,
-              overall_status: p.overallStatus,
-              current_stage: p.currentStage,
-              day_progress: p.dayProgress,
-              kickoff_date: p.kickoff_date || p.kickoffDate,
-              completion_pct_override: p.completionPctOverride,
-              completed_deliv_override: p.completedDelivOverride,
-              deliverables_list: p.deliverablesList,
-              tasks_checklist: p.tasksChecklist,
-              timeline_steps: p.timelineSteps,
-              payments: p.payments,
-              files_and_links: p.filesAndLinks,
-              cta_title: p.ctaTitle,
-              cta_desc: p.ctaDesc,
-              contact_phone: p.contactPhone,
-              whatsapp_template: p.whatsappTemplate,
-              updated_at: new Date().toISOString()
-            })
+            .update(supabasePayload)
             .eq('slug', p.slug);
 
           if (error) {
@@ -3056,31 +3100,40 @@
 
       // 3. Save to serverless API
       try {
+        const apiUpdates = {
+          project_title: p.projectTitle,
+          subtitle: p.subtitle,
+          overall_status: p.overallStatus,
+          current_stage: p.currentStage,
+          day_progress: p.dayProgress,
+          kickoff_date: p.kickoff_date || p.kickoffDate,
+          deliverables_list: p.deliverablesList,
+          tasks_checklist: p.tasksChecklist,
+          timeline_steps: p.timelineSteps,
+          payments: p.payments,
+          files_and_links: p.filesAndLinks,
+          cta_title: p.ctaTitle,
+          cta_desc: p.ctaDesc,
+          contact_phone: p.contactPhone,
+          whatsapp_template: p.whatsappTemplate
+        };
+        if (typeof p.completedDelivOverride === 'number' && !isNaN(p.completedDelivOverride)) {
+          apiUpdates.completed_deliv_override = p.completedDelivOverride;
+        }
+        if (typeof p.totalDelivOverride === 'number' && !isNaN(p.totalDelivOverride)) {
+          apiUpdates.total_deliv_override = p.totalDelivOverride;
+        }
+        if (typeof p.completionPctOverride === 'number' && !isNaN(p.completionPctOverride)) {
+          apiUpdates.completion_pct_override = p.completionPctOverride;
+        }
+
         await fetch('/api/client-portals', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             slug: p.slug,
             password: 'nexus2026',
-            updates: {
-              project_title: p.projectTitle,
-              subtitle: p.subtitle,
-              overall_status: p.overallStatus,
-              current_stage: p.currentStage,
-              day_progress: p.dayProgress,
-              kickoff_date: p.kickoff_date || p.kickoffDate,
-              completion_pct_override: p.completionPctOverride,
-              completed_deliv_override: p.completedDelivOverride,
-              deliverables_list: p.deliverablesList,
-              tasks_checklist: p.tasksChecklist,
-              timeline_steps: p.timelineSteps,
-              payments: p.payments,
-              files_and_links: p.filesAndLinks,
-              cta_title: p.ctaTitle,
-              cta_desc: p.ctaDesc,
-              contact_phone: p.contactPhone,
-              whatsapp_template: p.whatsappTemplate
-            }
+            updates: apiUpdates
           })
         });
       } catch (err) {
