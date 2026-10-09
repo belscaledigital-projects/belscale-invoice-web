@@ -74,7 +74,7 @@
           phase: 'Phase 2',
           title: 'UI/UX Design & Interactive Prototype',
           days: 'Days 4–9',
-          description: 'Figma high-fidelity desktop and mobile wireframes, typography and color palettes, client feedback and visual sign-off.'
+          description: 'High-fidelity desktop and mobile wireframes, typography and color palettes, client feedback and visual sign-off.'
         },
         {
           phase: 'Phase 3',
@@ -122,7 +122,7 @@
         dayProgress: 'Day 0 of 21 Business Days',
         deliverablesList: [
           { id: 'del-1', name: 'Brand & Asset Onboarding', details: 'High-res logos, typography, product media, and copy collection', status: 'PENDING', note: 'Pending kickoff questionnaire' },
-          { id: 'del-2', name: 'UI/UX Visual Prototypes', details: 'Figma interactive desktop & mobile layout mockups', status: 'PENDING', note: 'Scheduled for Sprint Phase 2' },
+          { id: 'del-2', name: 'UI/UX Visual Prototypes', details: 'Interactive desktop & mobile layout mockups', status: 'PENDING', note: 'Scheduled for Sprint Phase 2' },
           { id: 'del-3', name: 'Core Responsive Engine', details: 'Frontend engineering with dynamic catalog and lightning load speed', status: 'PENDING', note: 'Awaiting visual sign-off' },
           { id: 'del-4', name: 'CMS & Dynamic Inventory Setup', details: 'Product upload system and editable marketing sections', status: 'PENDING', note: 'Sprint Phase 3' },
           { id: 'del-5', name: 'WhatsApp & Lead Integration', details: '1-click checkout and enquiry capture routing', status: 'PENDING', note: 'Sprint Phase 3' },
@@ -579,7 +579,7 @@
       kickoffDate: (p.overallStatus === 'In Progress') ? new Date().toISOString() : null,
       deliverablesList: p.deliverablesList || [],
       tasksChecklist: (p.tasksChecklist && p.tasksChecklist.length > 0) ? p.tasksChecklist : [
-        { id: 'task-1', title: 'Custom Website Design & Wireframes', subtext: 'High-fidelity Figma desktop and mobile layouts', completed: true },
+        { id: 'task-1', title: 'Custom Website Design & Wireframes', subtext: 'High-fidelity desktop and mobile layouts', completed: true },
         { id: 'task-2', title: 'Product Catalog & Dynamic Inventory Schema', subtext: 'E-commerce and product architecture setup', completed: true },
         { id: 'task-3', title: 'Advanced Product Filtering & Search Engine', subtext: 'Instant facet filters, category sorting and search bar', completed: false },
         { id: 'task-4', title: 'WhatsApp Direct Checkout & Order Routing', subtext: '1-click ordering mechanism and enquiry webhook capture', completed: false },

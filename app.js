@@ -5137,7 +5137,7 @@ function addWorkProofUrl() {
   try {
     new URL(url);
   } catch (e) {
-    showToast('Please enter a valid absolute URL (e.g., https://figma.com/...)', 'error');
+    showToast('Please enter a valid absolute URL (e.g., https://example.com/...)', 'error');
     return;
   }
 
