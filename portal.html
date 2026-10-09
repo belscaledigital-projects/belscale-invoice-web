@@ -1848,10 +1848,48 @@
       { id: 'task-6', title: 'Testing, Cloud Edge Deployment & SSL Handover', subtext: 'Cross-browser audit, Core Web Vitals optimization and DNS point', completed: false }
     ];
 
+    const DEFAULT_TIMELINE_STEPS = [
+      { days: 'PHASE 1', title: 'Sprint Kickoff & Asset Collection', description: 'Briefing review, asset upload, and architecture confirmation' },
+      { days: 'PHASE 2', title: 'Design Sprint', description: 'Visual design mockup iteration and client design approval' },
+      { days: 'PHASE 3', title: 'Production Development & System Integrations', description: 'Full frontend coding, catalog setup, and API configurations' },
+      { days: 'PHASE 4', title: 'QA Testing, Final Walkthrough & Live Launch', description: 'Cross-browser audit, speed testing, and domain switch' }
+    ];
+
+    function formatTimelinePhase(days, phase) {
+      let val = (days || phase || '').trim();
+      if (!val) return 'PHASE';
+      // Map day-based indicators to sequential phases
+      if (/^days?\s*1\s*[–\-]\s*3$/i.test(val)) return 'PHASE 1';
+      if (/^days?\s*4\s*[–\-]\s*9$/i.test(val)) return 'PHASE 2';
+      if (/^days?\s*10\s*[–\-]\s*17$/i.test(val)) return 'PHASE 3';
+      if (/^days?\s*18\s*[–\-]\s*21$/i.test(val)) return 'PHASE 4';
+      return val.toUpperCase();
+    }
+
+    function cleanTimelineTitle(title) {
+      if (!title) return '';
+      if (/Design Sprint\s*&\s*Interactive Figma Review/i.test(title)) {
+        return 'Design Sprint';
+      }
+      return title;
+    }
+
     function mapDbPortalToFrontend(data) {
       if (!data) return null;
       const rawDeliv = Array.isArray(data.deliverables_list) ? data.deliverables_list : (Array.isArray(data.deliverablesList) ? data.deliverablesList : null);
       const rawTasks = Array.isArray(data.tasks_checklist) ? data.tasks_checklist : (Array.isArray(data.tasksChecklist) ? data.tasksChecklist : null);
+      const rawTimeline = Array.isArray(data.timeline_steps) ? data.timeline_steps : (Array.isArray(data.timelineSteps) ? data.timelineSteps : null);
+
+      const mappedTimeline = (rawTimeline !== null && rawTimeline.length > 0 ? rawTimeline : DEFAULT_TIMELINE_STEPS).map((step, idx) => {
+        let phase = formatTimelinePhase(step.days, step.phase);
+        if (!phase || phase === 'PHASE') phase = `PHASE ${idx + 1}`;
+        return {
+          ...step,
+          days: phase,
+          title: cleanTimelineTitle(step.title),
+          description: step.description || ''
+        };
+      });
 
       return {
         ...data,
@@ -1861,7 +1899,7 @@
         dayProgress: data.day_progress || data.dayProgress || 'Day 0 of 21 Business Days',
         deliverablesList: rawDeliv !== null ? rawDeliv : DEFAULT_DELIVERABLES,
         tasksChecklist: rawTasks !== null ? rawTasks : DEFAULT_CHECKLIST_TASKS,
-        timelineSteps: Array.isArray(data.timeline_steps) ? data.timeline_steps : (data.timelineSteps || []),
+        timelineSteps: mappedTimeline,
         payments: Array.isArray(data.payments) ? data.payments : (data.payments || []),
         filesAndLinks: Array.isArray(data.files_and_links) ? data.files_and_links : (data.filesAndLinks || []),
         projectTitle: data.project_title || data.projectTitle || `${(data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client'))} — Website Development`,
@@ -1978,7 +2016,7 @@
             kickoff_date: null,
             deliverablesList: DEFAULT_DELIVERABLES,
             tasksChecklist: DEFAULT_CHECKLIST_TASKS,
-            timelineSteps: [],
+            timelineSteps: DEFAULT_TIMELINE_STEPS,
             payments: [],
             filesAndLinks: []
           };
@@ -2216,8 +2254,11 @@
 
     function addPortalTimelineRow(days = '', title = '', desc = '') {
       const container = document.getElementById('editor-portal-timeline-list');
+      if (!container) return;
       const card = document.createElement('div');
       card.className = 'admin-repeater-card portal-timeline-row';
+      const cleanDays = formatTimelinePhase(days);
+      const cleanTitle = cleanTimelineTitle(title);
       card.innerHTML = `
         <div class="admin-repeater-header">
           <span>Milestone Phase</span>
@@ -2227,12 +2268,12 @@
         </div>
         <div class="form-grid-2">
           <div class="edit-form-group">
-            <label class="edit-label">Days / Timeframe</label>
-            <input type="text" class="edit-input timeline-item-days" value="${escapeHtml(days)}" placeholder="e.g. Days 01 – 04">
+            <label class="edit-label">Phase / Timeframe</label>
+            <input type="text" class="edit-input timeline-item-days" value="${escapeHtml(cleanDays)}" placeholder="e.g. PHASE 1">
           </div>
           <div class="edit-form-group">
             <label class="edit-label">Milestone Title</label>
-            <input type="text" class="edit-input timeline-item-title" value="${escapeHtml(title)}" placeholder="e.g. Discovery & Blueprinting">
+            <input type="text" class="edit-input timeline-item-title" value="${escapeHtml(cleanTitle)}" placeholder="e.g. Design Sprint">
           </div>
         </div>
         <div class="edit-form-group" style="margin-bottom: 0;">
@@ -2443,18 +2484,24 @@
         }
       }
 
-      // Render Roadmap
+      // Render Roadmap (Project Timeline & Milestones)
       const roadmapContainer = document.getElementById('portal-roadmap-list');
       roadmapContainer.innerHTML = '';
-      (p.timelineSteps || []).forEach(step => {
+      const stepsToRender = (p.timelineSteps && p.timelineSteps.length > 0)
+        ? p.timelineSteps
+        : DEFAULT_TIMELINE_STEPS;
+
+      stepsToRender.forEach(step => {
         const el = document.createElement('div');
         el.className = 'roadmap-step';
+        const phaseLabel = formatTimelinePhase(step.days, step.phase);
+        const titleLabel = cleanTimelineTitle(step.title);
         el.innerHTML = `
           <div class="roadmap-icon"><i class="fa-solid fa-check"></i></div>
           <div class="roadmap-content">
-            <div class="roadmap-days">${step.days || ''}</div>
-            <h4 class="roadmap-title">${step.title}</h4>
-            <p class="roadmap-desc">${step.description}</p>
+            <div class="roadmap-days">${escapeHtml(phaseLabel)}</div>
+            <h4 class="roadmap-title">${escapeHtml(titleLabel)}</h4>
+            <p class="roadmap-desc">${escapeHtml(step.description || '')}</p>
           </div>
         `;
         roadmapContainer.appendChild(el);
@@ -2986,11 +3033,18 @@
       // Tab 4: Timeline & Milestones
       p.currentStage = document.getElementById('edit-current-stage').value.trim() || p.currentStage;
       const timelineRows = document.querySelectorAll('#editor-portal-timeline-list .portal-timeline-row');
-      p.timelineSteps = Array.from(timelineRows).map(row => ({
-        days: row.querySelector('.timeline-item-days').value.trim(),
-        title: row.querySelector('.timeline-item-title').value.trim(),
-        description: row.querySelector('.timeline-item-desc').value.trim()
-      })).filter(x => x.title || x.days);
+      p.timelineSteps = Array.from(timelineRows).map((row, idx) => {
+        let rawDays = row.querySelector('.timeline-item-days').value.trim();
+        let formattedPhase = formatTimelinePhase(rawDays);
+        if (!formattedPhase || formattedPhase === 'PHASE') formattedPhase = `PHASE ${idx + 1}`;
+        let rawTitle = row.querySelector('.timeline-item-title').value.trim();
+        let cleanedTitle = cleanTimelineTitle(rawTitle);
+        return {
+          days: formattedPhase,
+          title: cleanedTitle,
+          description: row.querySelector('.timeline-item-desc').value.trim()
+        };
+      }).filter(x => x.title || x.days);
 
       // Tab 5: Payments
       const payRows = document.querySelectorAll('#editor-portal-payments-list .portal-payment-row');

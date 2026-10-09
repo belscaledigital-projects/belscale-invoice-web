@@ -129,10 +129,10 @@
           { id: 'del-6', name: 'Live Deployment & Domain Handover', details: 'DNS routing, SSL security, speed audits, and live launch', status: 'PENDING', note: 'Final milestone' }
         ],
         timelineSteps: [
-          { days: 'Days 1–3', title: 'Sprint Kickoff & Asset Collection', description: 'Briefing review, asset upload, and architecture confirmation' },
-          { days: 'Days 4–9', title: 'Design Sprint & Interactive Figma Review', description: 'Visual design mockup iteration and client design approval' },
-          { days: 'Days 10–17', title: 'Production Development & System Integrations', description: 'Full frontend coding, catalog setup, and API configurations' },
-          { days: 'Days 18–21', title: 'QA Testing, Final Walkthrough & Live Launch', description: 'Cross-browser audit, speed testing, and domain switch' }
+          { days: 'PHASE 1', title: 'Sprint Kickoff & Asset Collection', description: 'Briefing review, asset upload, and architecture confirmation' },
+          { days: 'PHASE 2', title: 'Design Sprint', description: 'Visual design mockup iteration and client design approval' },
+          { days: 'PHASE 3', title: 'Production Development & System Integrations', description: 'Full frontend coding, catalog setup, and API configurations' },
+          { days: 'PHASE 4', title: 'QA Testing, Final Walkthrough & Live Launch', description: 'Cross-browser audit, speed testing, and domain switch' }
         ],
         payments: [
           { description: 'Initial 50% Upfront Commitment Deposit', amount: 1375, is_paid: false },
