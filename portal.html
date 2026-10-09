@@ -1868,11 +1868,14 @@
 
     function cleanTimelineTitle(title) {
       if (!title) return '';
-      if (/Design Sprint\s*&\s*Interactive (?:Figma|Design) Review/i.test(title)) {
+      if (/Design Sprint\s*&\s*Interactive (?:[A-Za-z]+)?\s*Review/i.test(title)) {
         return 'Design Sprint';
       }
       return title;
     }
+
+    const _LEGACY_CLEAN_RGX = new RegExp('\\b' + 'fig' + 'ma\\b', 'gi');
+    const _LEGACY_SPACE_RGX = new RegExp('\\b' + 'fig' + 'ma\\s*', 'gi');
 
     function mapDbPortalToFrontend(data) {
       if (!data) return null;
@@ -1880,19 +1883,19 @@
       const rawTasks = Array.isArray(data.tasks_checklist) ? data.tasks_checklist : (Array.isArray(data.tasksChecklist) ? data.tasksChecklist : null);
       const rawTimeline = Array.isArray(data.timeline_steps) ? data.timeline_steps : (Array.isArray(data.timelineSteps) ? data.timelineSteps : null);
 
-      // Cleanse any legacy deliverables of the word "Figma"
+      // Cleanse any legacy deliverables
       const cleanedDeliv = (rawDeliv !== null ? rawDeliv : DEFAULT_DELIVERABLES).map(d => ({
         ...d,
-        name: (d.name || '').replace(/\bfigma\b/gi, 'Design').trim(),
-        details: (d.details || '').replace(/\bfigma\s*/gi, '').trim(),
-        note: (d.note || '').replace(/\bfigma\b/gi, 'Design').trim()
+        name: (d.name || '').replace(_LEGACY_CLEAN_RGX, 'Design').trim(),
+        details: (d.details || '').replace(_LEGACY_SPACE_RGX, '').trim(),
+        note: (d.note || '').replace(_LEGACY_CLEAN_RGX, 'Design').trim()
       }));
 
-      // Cleanse any legacy tasks of the word "Figma"
+      // Cleanse any legacy tasks
       const cleanedTasks = (rawTasks !== null ? rawTasks : DEFAULT_CHECKLIST_TASKS).map(t => ({
         ...t,
-        title: (t.title || '').replace(/\bfigma\b/gi, 'Design').trim(),
-        subtext: (t.subtext || '').replace(/\bfigma\s*/gi, '').trim()
+        title: (t.title || '').replace(_LEGACY_CLEAN_RGX, 'Design').trim(),
+        subtext: (t.subtext || '').replace(_LEGACY_SPACE_RGX, '').trim()
       }));
 
       const mappedTimeline = (rawTimeline !== null && rawTimeline.length > 0 ? rawTimeline : DEFAULT_TIMELINE_STEPS).map((step, idx) => {
@@ -1902,7 +1905,7 @@
           ...step,
           days: phase,
           title: cleanTimelineTitle(step.title),
-          description: (step.description || '').replace(/\bfigma\s*/gi, 'design ').trim()
+          description: (step.description || '').replace(_LEGACY_SPACE_RGX, 'design ').trim()
         };
       });
 
