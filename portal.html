@@ -13,6 +13,8 @@
   <!-- FontAwesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   
+  <!-- UAE Timezone Standard Library (Asia/Dubai, UTC+4) -->
+  <script src="/uae_timezone_utils.js"></script>
   <!-- Templates Library -->
   <script src="/service_templates.js"></script>
   <!-- Supabase Client -->
@@ -1629,7 +1631,7 @@
             </div>
             <div class="edit-form-group">
               <label class="edit-label">Kickoff Date (Auto or Manual)</label>
-              <input type="text" class="edit-input" id="edit-kickoff-date" placeholder="YYYY-MM-DD or leave blank for auto">
+              <input type="text" class="edit-input" id="edit-kickoff-date" placeholder="YYYY-MM-DD (UAE Time, UTC+4)" oninput="handleKickoffDateManualChange(this.value)" onchange="handleKickoffDateManualChange(this.value)">
             </div>
           </div>
 
@@ -1877,6 +1879,103 @@
     const _LEGACY_CLEAN_RGX = new RegExp('\\b' + 'fig' + 'ma\\b', 'gi');
     const _LEGACY_SPACE_RGX = new RegExp('\\b' + 'fig' + 'ma\\s*', 'gi');
 
+    // --- UAE TIMEZONE (Asia/Dubai, UTC+4) STANDARDS ---
+    const UAE_TIMEZONE = 'Asia/Dubai';
+
+    function getUaeIsoString(dateInput) {
+      if (window.NovaraeTimezone && typeof window.NovaraeTimezone.getUaeIsoString === 'function') {
+        return window.NovaraeTimezone.getUaeIsoString(dateInput);
+      }
+      const d = dateInput ? (dateInput instanceof Date ? dateInput : new Date(dateInput)) : new Date();
+      return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+    }
+
+    function getUaeDateString(dateInput) {
+      if (window.NovaraeTimezone && typeof window.NovaraeTimezone.getUaeDateString === 'function') {
+        return window.NovaraeTimezone.getUaeDateString(dateInput);
+      }
+      const d = dateInput ? (dateInput instanceof Date ? dateInput : new Date(dateInput)) : new Date();
+      if (isNaN(d.getTime())) return '';
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: UAE_TIMEZONE,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(d);
+    }
+
+    function getUaeYMD(dateInput) {
+      if (window.NovaraeTimezone && typeof window.NovaraeTimezone.getUaeYMD === 'function') {
+        return window.NovaraeTimezone.getUaeYMD(dateInput);
+      }
+      if (!dateInput) return null;
+      let d;
+      if (dateInput instanceof Date) {
+        d = dateInput;
+      } else if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+        const [y, m, day] = dateInput.trim().split('-').map(Number);
+        return { year: y, month: m, day: day, ymdStr: dateInput.trim() };
+      } else {
+        d = new Date(dateInput);
+      }
+      if (isNaN(d.getTime())) return null;
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: UAE_TIMEZONE,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(d).split('-');
+      return {
+        year: parseInt(parts[0], 10),
+        month: parseInt(parts[1], 10),
+        day: parseInt(parts[2], 10),
+        ymdStr: parts.join('-')
+      };
+    }
+
+    function calculateUaeElapsedDays(kickoffDate, now, targetText) {
+      if (window.NovaraeTimezone && typeof window.NovaraeTimezone.calculateUaeElapsedDays === 'function') {
+        return window.NovaraeTimezone.calculateUaeElapsedDays(kickoffDate, now, targetText);
+      }
+      if (!kickoffDate) return 1;
+      const start = getUaeYMD(kickoffDate);
+      const current = getUaeYMD(now || new Date());
+      if (!start || !current) return 1;
+
+      if (current.ymdStr < start.ymdStr) return 1;
+      if (current.ymdStr === start.ymdStr) return 1;
+
+      const isBusinessDays = !/calendar\s+days/i.test(targetText || '21 Business Days');
+      let elapsed = 1;
+      let curUtc = new Date(Date.UTC(start.year, start.month - 1, start.day));
+      const endUtc = new Date(Date.UTC(current.year, current.month - 1, current.day));
+
+      while (curUtc < endUtc) {
+        curUtc.setUTCDate(curUtc.getUTCDate() + 1);
+        const dayOfWeek = curUtc.getUTCDay();
+        if (isBusinessDays) {
+          if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+            elapsed++;
+          }
+        } else {
+          elapsed++;
+        }
+      }
+      return Math.max(1, elapsed);
+    }
+
+    function extractTargetTotalDays(currentText) {
+      let targetTotal = '21 Business Days';
+      if (currentText) {
+        const match = currentText.match(/(?:of\s+|\()(\d+\s*(?:Business\s+Days|Days|business days|days)?)\)?/i);
+        if (match && match[1]) {
+          targetTotal = match[1].trim();
+          if (!/days/i.test(targetTotal)) targetTotal += ' Business Days';
+        }
+      }
+      return targetTotal;
+    }
+
     function mapDbPortalToFrontend(data) {
       if (!data) return null;
       const rawDeliv = Array.isArray(data.deliverables_list) ? data.deliverables_list : (Array.isArray(data.deliverablesList) ? data.deliverablesList : null);
@@ -1909,12 +2008,32 @@
         };
       });
 
+      const overallStatus = data.overall_status || data.overallStatus || 'Not Started';
+      const targetTotal = extractTargetTotalDays(data.day_progress || data.dayProgress);
+      let rawKickoff = data.kick_off_date || data.kickoff_date || data.kickoffDate || null;
+      let computedDayProgress = data.day_progress || data.dayProgress || `Day 0 of ${targetTotal}`;
+
+      if (overallStatus.toLowerCase() === 'not started') {
+        computedDayProgress = `Day 0 of ${targetTotal}`;
+        rawKickoff = null;
+      } else if (overallStatus.toLowerCase() === 'in progress') {
+        if (!rawKickoff) {
+          rawKickoff = getUaeIsoString();
+          computedDayProgress = `Day 1 of ${targetTotal}`;
+        } else {
+          const elapsed = calculateUaeElapsedDays(rawKickoff, new Date(), targetTotal);
+          computedDayProgress = `Day ${elapsed} of ${targetTotal}`;
+        }
+      } else if (overallStatus.toLowerCase() === 'completed') {
+        computedDayProgress = `Completed (${targetTotal})`;
+      }
+
       return {
         ...data,
         slug: data.slug || getSlugFromUrl(),
-        overallStatus: data.overall_status || data.overallStatus || 'Not Started',
+        overallStatus: overallStatus,
         currentStage: data.current_stage || data.currentStage || 'Kickoff',
-        dayProgress: data.day_progress || data.dayProgress || 'Day 0 of 21 Business Days',
+        dayProgress: computedDayProgress,
         deliverablesList: cleanedDeliv,
         tasksChecklist: cleanedTasks,
         timelineSteps: mappedTimeline,
@@ -1923,8 +2042,8 @@
         projectTitle: data.project_title || data.projectTitle || `${(data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client'))} — Website Development`,
         clientName: data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client'),
         subtitle: data.subtitle || 'Active project tracking · Novarae Nexus',
-        kickoffDate: data.kick_off_date || data.kickoff_date || data.kickoffDate || null,
-        kickoff_date: data.kick_off_date || data.kickoff_date || data.kickoffDate || null,
+        kickoffDate: rawKickoff,
+        kickoff_date: rawKickoff,
         ctaTitle: data.cta_title || data.ctaTitle,
         ctaDesc: data.cta_desc || data.ctaDesc,
         whatsappTemplate: data.whatsapp_template || data.whatsappTemplate,
@@ -2354,17 +2473,22 @@
       statusBadge.className = `status-badge ${statusKey}`;
       statusText.textContent = (p.overallStatus || 'NOT STARTED').toUpperCase();
 
-      // Auto-increment day progress metric if In Progress and kickoff_date is set
-      if ((p.overallStatus || '').toLowerCase() === 'in progress' && (p.kickoff_date || p.kickoffDate)) {
+      // Auto-increment day progress metric if In Progress using UAE calendar dates (Asia/Dubai, UTC+4)
+      const targetTotal = extractTargetTotalDays(p.dayProgress);
+      if ((p.overallStatus || '').toLowerCase() === 'in progress') {
         const kickoff = p.kickoff_date || p.kickoffDate;
-        const elapsedDays = Math.max(1, Math.floor((new Date() - new Date(kickoff)) / (1000 * 60 * 60 * 24)) + 1);
-        const targetTotal = extractTargetTotalDays(p.dayProgress);
-        p.dayProgress = `Day ${elapsedDays} of ${targetTotal}`;
-      } else if ((p.overallStatus || '').toLowerCase() === 'not started' && (!p.dayProgress || p.dayProgress.toLowerCase().includes('day 0'))) {
-        const targetTotal = extractTargetTotalDays(p.dayProgress);
+        if (kickoff) {
+          const elapsedDays = calculateUaeElapsedDays(kickoff, new Date(), targetTotal);
+          p.dayProgress = `Day ${elapsedDays} of ${targetTotal}`;
+        } else {
+          const nowIso = getUaeIsoString();
+          p.kickoff_date = nowIso;
+          p.kickoffDate = nowIso;
+          p.dayProgress = `Day 1 of ${targetTotal}`;
+        }
+      } else if ((p.overallStatus || '').toLowerCase() === 'not started') {
         p.dayProgress = `Day 0 of ${targetTotal}`;
-      } else if ((p.overallStatus || '').toLowerCase() === 'completed' && (!p.dayProgress || p.dayProgress.toLowerCase().includes('day'))) {
-        const targetTotal = extractTargetTotalDays(p.dayProgress);
+      } else if ((p.overallStatus || '').toLowerCase() === 'completed') {
         p.dayProgress = `Completed (${targetTotal})`;
       }
 
@@ -2865,33 +2989,77 @@
     function handleOverallStatusChange(newStatus) {
       if (!currentPortal) return;
       const dayInput = document.getElementById('edit-day-progress');
+      const kickoffInput = document.getElementById('edit-kickoff-date');
       const currentText = dayInput ? dayInput.value : (currentPortal.dayProgress || '');
       const targetTotal = extractTargetTotalDays(currentText);
 
       if (newStatus === 'In Progress') {
-        if (!currentPortal.kickoff_date && !currentPortal.kickoffDate) {
-          const nowIso = new Date().toISOString();
+        const isFromNotStarted = (currentPortal.overallStatus || '').toLowerCase() === 'not started';
+        const currentKickoff = currentPortal.kickoff_date || currentPortal.kickoffDate;
+        if (isFromNotStarted || !currentKickoff) {
+          const nowIso = getUaeIsoString();
           currentPortal.kickoff_date = nowIso;
           currentPortal.kickoffDate = nowIso;
+          if (kickoffInput) kickoffInput.value = getUaeDateString();
+        } else if (kickoffInput && !kickoffInput.value) {
+          kickoffInput.value = getUaeDateString(currentKickoff);
         }
+
         const kickoff = currentPortal.kickoff_date || currentPortal.kickoffDate;
-        const elapsedDays = Math.max(1, Math.floor((new Date() - new Date(kickoff)) / (1000 * 60 * 60 * 24)) + 1);
+        const elapsedDays = calculateUaeElapsedDays(kickoff, new Date(), targetTotal);
         const newProgressText = `Day ${elapsedDays} of ${targetTotal}`;
         if (dayInput) dayInput.value = newProgressText;
         const metricEl = document.getElementById('metric-day-progress');
         if (metricEl) metricEl.textContent = newProgressText;
+
+        const statusBadge = document.getElementById('portal-status-badge');
+        const statusText = document.getElementById('portal-status-text');
+        if (statusBadge) statusBadge.className = 'status-badge in-progress';
+        if (statusText) statusText.textContent = 'IN PROGRESS';
       } else if (newStatus === 'Not Started') {
         const newProgressText = `Day 0 of ${targetTotal}`;
         if (dayInput) dayInput.value = newProgressText;
         currentPortal.kickoff_date = null;
         currentPortal.kickoffDate = null;
+        if (kickoffInput) kickoffInput.value = '';
         const metricEl = document.getElementById('metric-day-progress');
         if (metricEl) metricEl.textContent = newProgressText;
+
+        const statusBadge = document.getElementById('portal-status-badge');
+        const statusText = document.getElementById('portal-status-text');
+        if (statusBadge) statusBadge.className = 'status-badge not-started';
+        if (statusText) statusText.textContent = 'NOT STARTED';
       } else if (newStatus === 'Completed') {
         const newProgressText = `Completed (${targetTotal})`;
         if (dayInput) dayInput.value = newProgressText;
         const metricEl = document.getElementById('metric-day-progress');
         if (metricEl) metricEl.textContent = newProgressText;
+
+        const statusBadge = document.getElementById('portal-status-badge');
+        const statusText = document.getElementById('portal-status-text');
+        if (statusBadge) statusBadge.className = 'status-badge completed';
+        if (statusText) statusText.textContent = 'COMPLETED';
+      }
+    }
+
+    function handleKickoffDateManualChange(val) {
+      if (!currentPortal) return;
+      const dayInput = document.getElementById('edit-day-progress');
+      const currentText = dayInput ? dayInput.value : (currentPortal.dayProgress || '');
+      const targetTotal = extractTargetTotalDays(currentText);
+      const trimmed = (val || '').trim();
+      if (trimmed) {
+        currentPortal.kickoff_date = trimmed;
+        currentPortal.kickoffDate = trimmed;
+        const statusSelect = document.getElementById('edit-overall-status');
+        const statusVal = statusSelect ? statusSelect.value : currentPortal.overallStatus;
+        if (statusVal === 'In Progress') {
+          const elapsed = calculateUaeElapsedDays(trimmed, new Date(), targetTotal);
+          const newText = `Day ${elapsed} of ${targetTotal}`;
+          if (dayInput) dayInput.value = newText;
+          const metricEl = document.getElementById('metric-day-progress');
+          if (metricEl) metricEl.textContent = newText;
+        }
       }
     }
 
@@ -2909,16 +3077,21 @@
       document.getElementById('edit-overall-status').value = p.overallStatus || 'Not Started';
       document.getElementById('edit-project-subtitle').value = p.subtitle || '';
 
-      // Auto-calculate day progress if In Progress and kickoff_date is set
-      if ((p.overallStatus || '').toLowerCase() === 'in progress' && (p.kickoff_date || p.kickoffDate)) {
+      // Auto-calculate day progress if In Progress using UAE calendar days
+      if ((p.overallStatus || '').toLowerCase() === 'in progress') {
         const kickoff = p.kickoff_date || p.kickoffDate;
-        const elapsedDays = Math.max(1, Math.floor((new Date() - new Date(kickoff)) / (1000 * 60 * 60 * 24)) + 1);
         const targetTotal = extractTargetTotalDays(p.dayProgress);
+        const elapsedDays = calculateUaeElapsedDays(kickoff, new Date(), targetTotal);
         document.getElementById('edit-day-progress').value = `Day ${elapsedDays} of ${targetTotal}`;
+        document.getElementById('edit-kickoff-date').value = kickoff ? getUaeDateString(kickoff) : getUaeDateString();
+      } else if ((p.overallStatus || '').toLowerCase() === 'not started') {
+        const targetTotal = extractTargetTotalDays(p.dayProgress);
+        document.getElementById('edit-day-progress').value = `Day 0 of ${targetTotal}`;
+        document.getElementById('edit-kickoff-date').value = p.kickoff_date ? getUaeDateString(p.kickoff_date) : '';
       } else {
         document.getElementById('edit-day-progress').value = p.dayProgress || 'Day 0 of 21 Business Days';
+        document.getElementById('edit-kickoff-date').value = p.kickoff_date ? getUaeDateString(p.kickoff_date) : '';
       }
-      document.getElementById('edit-kickoff-date').value = p.kickoff_date || p.kickoffDate || '';
       document.getElementById('edit-completion-override').value = (typeof p.completionPctOverride === 'number' && !isNaN(p.completionPctOverride)) ? p.completionPctOverride : '';
 
       let delivOverrideDisplay = '';
@@ -2997,16 +3170,28 @@
       p.subtitle = document.getElementById('edit-project-subtitle').value.trim() || p.subtitle;
       p.dayProgress = document.getElementById('edit-day-progress').value.trim() || p.dayProgress;
       const customKickoff = document.getElementById('edit-kickoff-date').value.trim();
+      const targetTotal = extractTargetTotalDays(p.dayProgress);
+
       if (customKickoff) {
         p.kickoff_date = customKickoff;
         p.kickoffDate = customKickoff;
-      } else if (p.overallStatus === 'In Progress' && !p.kickoff_date && !p.kickoffDate) {
-        const nowIso = new Date().toISOString();
-        p.kickoff_date = nowIso;
-        p.kickoffDate = nowIso;
+      } else if (p.overallStatus === 'In Progress') {
+        if (!p.kickoff_date && !p.kickoffDate) {
+          const nowIso = getUaeIsoString();
+          p.kickoff_date = nowIso;
+          p.kickoffDate = nowIso;
+        }
       } else if (p.overallStatus === 'Not Started' && !customKickoff) {
         p.kickoff_date = null;
         p.kickoffDate = null;
+      }
+
+      if (p.overallStatus === 'In Progress') {
+        const currentKickoff = p.kickoff_date || p.kickoffDate;
+        const calcDay = calculateUaeElapsedDays(currentKickoff, new Date(), targetTotal);
+        p.dayProgress = `Day ${calcDay} of ${targetTotal}`;
+      } else if (p.overallStatus === 'Not Started') {
+        p.dayProgress = `Day 0 of ${targetTotal}`;
       }
 
       const compOverrideVal = document.getElementById('edit-completion-override').value.trim();
@@ -3150,7 +3335,7 @@
             files_and_links: p.filesAndLinks,
             contact_phone: p.contactPhone || '+971 54 271 3775',
             contact_email: p.contactEmail || 'novaraenexus@gmail.com',
-            updated_at: new Date().toISOString()
+            updated_at: getUaeIsoString()
           };
 
           // Safe numeric overrides
@@ -3164,14 +3349,13 @@
             candidateData.completion_pct_override = p.completionPctOverride;
           }
 
-          // Kickoff date column variations
-          const kickoffVal = p.kickoff_date || p.kickoffDate || p.kick_off_date;
-          if (kickoffVal) {
-            if (window.__portalDbColumns && window.__portalDbColumns.has('kickoff_date')) {
-              candidateData.kickoff_date = kickoffVal;
-            } else if (window.__portalDbColumns && window.__portalDbColumns.has('kick_off_date')) {
-              candidateData.kick_off_date = kickoffVal;
-            }
+          // Kickoff date column variations (always sync, including null when cleared)
+          const kickoffVal = p.kickoff_date || p.kickoffDate || null;
+          if (window.__portalDbColumns && window.__portalDbColumns.has('kickoff_date')) {
+            candidateData.kickoff_date = kickoffVal;
+          }
+          if (window.__portalDbColumns && window.__portalDbColumns.has('kick_off_date')) {
+            candidateData.kick_off_date = kickoffVal;
           }
 
           // Filter against verified table columns
@@ -3188,7 +3372,7 @@
               'project_title', 'subtitle', 'overall_status', 'current_stage',
               'day_progress', 'deliverables_list', 'tasks_checklist',
               'timeline_steps', 'payments', 'files_and_links', 'contact_phone',
-              'contact_email', 'updated_at'
+              'contact_email', 'kick_off_date', 'updated_at'
             ];
             for (const col of safeBaseCols) {
               if (candidateData[col] !== undefined) {

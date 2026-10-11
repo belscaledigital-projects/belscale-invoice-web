@@ -575,8 +575,8 @@
       overallStatus: p.overallStatus || 'Not Started',
       currentStage: p.currentStage || 'Project Onboarding',
       dayProgress: p.dayProgress || 'Day 0 of 21 Business Days',
-      kickoff_date: (p.overallStatus === 'In Progress') ? new Date().toISOString() : null,
-      kickoffDate: (p.overallStatus === 'In Progress') ? new Date().toISOString() : null,
+      kickoff_date: (p.overallStatus === 'In Progress') ? ((typeof getUaeIsoString === 'function') ? getUaeIsoString() : new Date().toISOString()) : null,
+      kickoffDate: (p.overallStatus === 'In Progress') ? ((typeof getUaeIsoString === 'function') ? getUaeIsoString() : new Date().toISOString()) : null,
       deliverablesList: p.deliverablesList || [],
       tasksChecklist: (p.tasksChecklist && p.tasksChecklist.length > 0) ? p.tasksChecklist : [
         { id: 'task-1', title: 'Custom Website Design & Wireframes', subtext: 'High-fidelity desktop and mobile layouts', completed: true },

@@ -13,6 +13,8 @@
   <!-- FontAwesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   
+  <!-- UAE Timezone Standard Library (Asia/Dubai, UTC+4) -->
+  <script src="/uae_timezone_utils.js"></script>
   <!-- Templates Library -->
   <script src="/service_templates.js"></script>
   <!-- Supabase Client -->
@@ -1871,7 +1873,7 @@
         ...data,
         slug: data.slug || getSlugFromUrl(),
         clientName: clientName,
-        date: data.date || data.proposal_date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        date: data.date || data.proposal_date || (window.NovaraeTimezone ? window.NovaraeTimezone.formatUaeDate(new Date()) : new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dubai', month: 'short', day: 'numeric', year: 'numeric' })),
         status: (data.status || 'draft').toLowerCase(),
         heroEyebrow: data.hero_eyebrow || data.heroEyebrow || 'NOVARAE NEXUS',
         heroHeadline: data.hero_headline || data.heroHeadline || 'Turn browsers into enquiries.',
@@ -2241,7 +2243,7 @@
       // Header tag
       document.getElementById('badge-client-name').textContent = `PREPARED FOR ${clientName.toUpperCase()}`;
       document.getElementById('meta-client-name').textContent = clientName;
-      document.getElementById('meta-proposal-date').textContent = p.date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      document.getElementById('meta-proposal-date').textContent = (window.NovaraeTimezone ? window.NovaraeTimezone.formatUaeDate(p.date) : (p.date || new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dubai', month: 'short', day: 'numeric', year: 'numeric' })));
 
       // Proposal Status Pill in Header
       const statusPill = document.getElementById('proposal-status-pill');
@@ -2675,7 +2677,7 @@
               contact_phone: p.contactPhone,
               whatsapp_template: p.whatsappTemplate,
               footer_disclaimer: p.footerDisclaimer,
-              updated_at: new Date().toISOString()
+              updated_at: (window.NovaraeTimezone ? window.NovaraeTimezone.getUaeIsoString() : new Date().toISOString())
             })
             .eq('slug', p.slug);
 

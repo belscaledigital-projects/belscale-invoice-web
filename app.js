@@ -15,6 +15,53 @@ function getElVal(idOrEl) { const el = typeof idOrEl === 'string' ? document.get
 function getElText(idOrEl) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; return el ? el.textContent : ''; }
 
 // ==========================================
+// UAE TIMEZONE STANDARD (Asia/Dubai, UTC+4)
+// ==========================================
+const UAE_TIMEZONE = 'Asia/Dubai';
+
+function getUaeDateString(dateInput) {
+  if (window.NovaraeTimezone && typeof window.NovaraeTimezone.getUaeDateString === 'function') {
+    return window.NovaraeTimezone.getUaeDateString(dateInput);
+  }
+  const d = dateInput ? (dateInput instanceof Date ? dateInput : new Date(dateInput)) : new Date();
+  if (isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', { timeZone: UAE_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+function formatUaeDate(dateInput, formatType) {
+  if (window.NovaraeTimezone && typeof window.NovaraeTimezone.formatUaeDate === 'function') {
+    return window.NovaraeTimezone.formatUaeDate(dateInput, formatType);
+  }
+  if (!dateInput) return '';
+  let d;
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+    const [y, m, day] = dateInput.trim().split('-').map(Number);
+    d = new Date(Date.UTC(y, m - 1, day, 12, 0, 0));
+  } else {
+    d = new Date(dateInput);
+  }
+  if (isNaN(d.getTime())) return String(dateInput);
+  return new Intl.DateTimeFormat('en-US', { timeZone: UAE_TIMEZONE, day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+}
+
+function addUaeDays(dateInput, numDays) {
+  if (window.NovaraeTimezone && typeof window.NovaraeTimezone.addUaeDays === 'function') {
+    return window.NovaraeTimezone.addUaeDays(dateInput, numDays);
+  }
+  const d = dateInput ? (dateInput instanceof Date ? dateInput : new Date(dateInput)) : new Date();
+  const utc = new Date(d.getTime() + (numDays || 0) * 86400000);
+  return getUaeDateString(utc);
+}
+
+function getUaeIsoString(dateInput) {
+  if (window.NovaraeTimezone && typeof window.NovaraeTimezone.getUaeIsoString === 'function') {
+    return window.NovaraeTimezone.getUaeIsoString(dateInput);
+  }
+  const d = dateInput ? (dateInput instanceof Date ? dateInput : new Date(dateInput)) : new Date();
+  return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
+
+// ==========================================
 // SUPABASE CONFIGURATION
 // ==========================================
 const SUPABASE_URL = 'https://oygjuqdudgruljzprvji.supabase.co';
@@ -2394,8 +2441,8 @@ function renderInvoices() {
     tr.innerHTML = `
       <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="previewInvoice('${inv.id}')">${inv.number}</td>
       <td>${clientText}</td>
-      <td>${inv.date}</td>
-      <td>${inv.dueDate}</td>
+      <td>${formatUaeDate(inv.date)}</td>
+      <td>${formatUaeDate(inv.dueDate)}</td>
       <td style="font-weight: 600;">${formatCurr(inv.totals.total, inv.currency)}</td>
       <td><span class="badge badge-${inv.status.toLowerCase()}">${inv.status}</span></td>
       <td>
@@ -2618,12 +2665,11 @@ function openInvoiceBuilder(invoiceId = null) {
     setElVal('builder-invoice-number', prefix + num);
     setElVal('builder-invoice-currency', state.settings.defaultCurrency);
     
-    const today = new Date().toISOString().substring(0, 10);
+    const today = getUaeDateString();
     setElVal('builder-invoice-date', today);
     
-    const due = new Date();
-    due.setDate(due.getDate() + 30);
-    setElVal('builder-invoice-due-date', due.toISOString().substring(0, 10));
+    const dueStr = addUaeDays(today, 30);
+    setElVal('builder-invoice-due-date', dueStr);
     
     setElVal('builder-invoice-notes', '');
     
@@ -2834,7 +2880,7 @@ function duplicateInvoice(invoiceId) {
   clone.id = makeId('inv');
   clone.number = num;
   clone.status = 'Draft';
-  clone.date = new Date().toISOString().substring(0, 10);
+  clone.date = getUaeDateString();
   
   state.invoices.push(clone);
   state.settings.nextInvoiceNumber++;
@@ -2895,7 +2941,7 @@ function triggerLogPaymentForInv(invoiceId) {
   
   // Set default amount
   updateLogPaymentBalanceHint();
-  setElVal('modal-payment-date', new Date().toISOString().substring(0, 10));
+  setElVal('modal-payment-date', getUaeDateString());
 
   // Default payment method and toggle requirement
   const methodSelect = document.getElementById('modal-payment-method');
@@ -3050,8 +3096,8 @@ function renderProposals() {
           </div>
         ` : ''}
       </td>
-      <td>${p.date}</td>
-      <td>${p.expiryDate}</td>
+      <td>${formatUaeDate(p.date)}</td>
+      <td>${formatUaeDate(p.expiryDate)}</td>
       <td style="font-weight: 600;">${formatCurr(p.totals.total, p.currency)}</td>
       <td><span class="badge badge-${p.status.toLowerCase()}">${p.status}</span></td>
       <td>
@@ -3552,7 +3598,9 @@ async function generateClientPortalWebAction() {
     tasks_checklist: portalData.tasksChecklist || [],
     timeline_steps: portalData.timelineSteps || [],
     payments: portalData.payments || [],
-    files_and_links: portalData.filesAndLinks || []
+    files_and_links: portalData.filesAndLinks || [],
+    kick_off_date: (portalData.overallStatus === 'In Progress') ? getUaeIsoString() : null,
+    updated_at: getUaeIsoString()
   };
 
   let upsertOk = false;
@@ -3868,12 +3916,11 @@ function openProposalBuilder(proposalId = null) {
     setElVal('builder-proposal-number', prefix + numVal);
     setElVal('builder-proposal-currency', state.settings.defaultCurrency);
     
-    const today = new Date().toISOString().substring(0, 10);
+    const today = getUaeDateString();
     setElVal('builder-proposal-date', today);
     
-    const exp = new Date();
-    exp.setDate(exp.getDate() + 15);
-    setElVal('builder-proposal-expiry', exp.toISOString().substring(0, 10));
+    const expStr = addUaeDays(today, 15);
+    setElVal('builder-proposal-expiry', expStr);
     
     setElVal('builder-proposal-terms', DEFAULT_PROPOSAL_TERMS);
     
@@ -4109,8 +4156,8 @@ function convertProposalToInvoice(proposalId) {
     id: makeId('inv'),
     number: num,
     clientId: prop.clientId,
-    date: new Date().toISOString().substring(0, 10),
-    dueDate: new Date(Date.now() + 30*24*60*60*1000).toISOString().substring(0, 10),
+    date: getUaeDateString(),
+    dueDate: addUaeDays(new Date(), 30),
     currency: prop.currency,
     status: 'Unpaid',
     notes: prop.terms || '',
@@ -6306,8 +6353,8 @@ function previewInvoice(invoiceId, showModal = true) {
       <div class="doc-info">
         <h2>INVOICE</h2>
         <div><strong>Invoice Number:</strong> ${inv.number}</div>
-        <div><strong>Issue Date:</strong> ${inv.date}</div>
-        <div><strong>Due Date:</strong> ${inv.dueDate}</div>
+        <div><strong>Issue Date:</strong> ${formatUaeDate(inv.date)}</div>
+        <div><strong>Due Date:</strong> ${formatUaeDate(inv.dueDate)}</div>
       </div>
     </div>
     
@@ -6447,8 +6494,8 @@ function previewProposal(proposalId, showModal = true) {
       <div class="doc-info">
         <h2>PROPOSAL</h2>
         <div><strong>Proposal Number:</strong> ${prop.number}</div>
-        <div><strong>Proposal Date:</strong> ${prop.date}</div>
-        <div><strong>Expiry Date:</strong> ${prop.expiryDate}</div>
+        <div><strong>Proposal Date:</strong> ${formatUaeDate(prop.date)}</div>
+        <div><strong>Expiry Date:</strong> ${formatUaeDate(prop.expiryDate)}</div>
       </div>
     </div>
     
