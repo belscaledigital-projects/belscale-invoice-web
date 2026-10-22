@@ -898,7 +898,11 @@ function generatePdfDataUri(element, filename) {
     image:        { type: 'jpeg', quality: 0.98 },
     html2canvas:  { scale: 2 },
     jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
-    pagebreak:    { mode: ['css', 'legacy'], avoid: ['.glass-card', 'tr', 'tbody tr', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'] }
+    pagebreak:    { 
+      mode: ['css', 'legacy'], 
+      avoid: ['.invoice-summary-block', '.doc-totals', '.doc-totals-table', 'tr', 'tbody tr', '.glass-card', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'],
+      before: ['.terms-notes-section', '.page-break-before']
+    }
   };
   
   // Temporary style changes for nice rendering on PDF
@@ -6295,16 +6299,16 @@ function previewInvoice(invoiceId, showModal = true) {
     
     rowsHtml += `
       <tr>
-        <td>${index + 1}</td>
-        <td>
+        <td style="padding: 7px 10px;">${index + 1}</td>
+        <td style="padding: 7px 10px;">
           <div style="font-weight: 600;">${item.name}</div>
-          ${item.desc || item.description ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">${item.desc || item.description}</div>` : ''}
+          ${item.desc || item.description ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${item.desc || item.description}</div>` : ''}
         </td>
-        <td class="right">${item.qty}</td>
-        <td class="right"><span dir="ltr">${formatCurr(item.rate, inv.currency)}</span></td>
-        <td class="right"><span dir="ltr">${item.discount > 0 ? `${item.discount}%` : '-'}</span></td>
-        <td class="right"><span dir="ltr">${item.tax > 0 ? `${item.tax}%` : '-'}</span></td>
-        <td class="right" style="font-weight: 600;"><span dir="ltr">${formatCurr(rowTotal, inv.currency)}</span></td>
+        <td class="right" style="padding: 7px 10px;">${item.qty}</td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${formatCurr(item.rate, inv.currency)}</span></td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${item.discount > 0 ? `${item.discount}%` : '-'}</span></td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${item.tax > 0 ? `${item.tax}%` : '-'}</span></td>
+        <td class="right" style="font-weight: 600; padding: 7px 10px;"><span dir="ltr">${formatCurr(rowTotal, inv.currency)}</span></td>
       </tr>
     `;
   });
@@ -6318,25 +6322,25 @@ function previewInvoice(invoiceId, showModal = true) {
   let statusBannerHtml = '';
   if (inv.status === 'Paid') {
     statusBannerHtml = `
-      <div style="background: rgba(47, 133, 90, 0.1); border: 1px solid #2f855a; color: #2f855a; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; text-align: center; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+      <div style="background: rgba(47, 133, 90, 0.1); border: 1px solid #2f855a; color: #2f855a; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 700; text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
         <i class="fa-solid fa-circle-check"></i> Paid - Thank You!
       </div>
     `;
   } else if (inv.status === 'Partially Paid') {
     statusBannerHtml = `
-      <div style="background: rgba(183, 121, 31, 0.1); border: 1px solid #b7791f; color: #b7791f; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; text-align: center; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+      <div style="background: rgba(183, 121, 31, 0.1); border: 1px solid #b7791f; color: #b7791f; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 700; text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
         <i class="fa-solid fa-circle-notch fa-spin"></i> Partially Paid <span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${payPercentage}% Paid)</span> - Balance Due: ${formatCurr(remainingBal, inv.currency)}
       </div>
     `;
   } else if (inv.status === 'Overdue') {
     statusBannerHtml = `
-      <div style="background: rgba(197, 48, 48, 0.1); border: 1px solid #c53030; color: #c53030; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; text-align: center; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+      <div style="background: rgba(197, 48, 48, 0.1); border: 1px solid #c53030; color: #c53030; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 700; text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
         <i class="fa-solid fa-triangle-exclamation"></i> Overdue - Balance Due: ${formatCurr(remainingBal, inv.currency)}
       </div>
     `;
   } else if (inv.status === 'Unpaid') {
     statusBannerHtml = `
-      <div style="background: rgba(74, 85, 104, 0.1); border: 1px solid #4a5568; color: #4a5568; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; text-align: center; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+      <div style="background: rgba(74, 85, 104, 0.1); border: 1px solid #4a5568; color: #4a5568; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 700; text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
         <i class="fa-solid fa-clock"></i> Unpaid - Balance Due: ${formatCurr(remainingBal, inv.currency)}
       </div>
     `;
@@ -6345,9 +6349,9 @@ function previewInvoice(invoiceId, showModal = true) {
   const container = document.getElementById('printable-document-content');
   container.innerHTML = `
     ${statusBannerHtml}
-    <div class="doc-header">
+    <div class="doc-header" style="margin-bottom: 22px;">
       <div class="doc-logo-container">
-        <img src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Novarae Nexus Logo" style="max-height: 60px; max-width: 200px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <img src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Novarae Nexus Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <div class="doc-logo-placeholder" style="display: none;">${logoText}</div>
       </div>
       <div class="doc-info">
@@ -6358,7 +6362,7 @@ function previewInvoice(invoiceId, showModal = true) {
       </div>
     </div>
     
-    <div class="doc-details-row">
+    <div class="doc-details-row" style="margin-bottom: 22px; gap: 32px;">
       <div class="doc-from">
         <h4>From</h4>
         <div style="font-weight: 700; font-size: 14px;">${s.companyName}</div>
@@ -6378,17 +6382,17 @@ function previewInvoice(invoiceId, showModal = true) {
       </div>
     </div>
     
-    <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 30px;">
+    <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 18px;">
       <table class="doc-items-table" style="margin-bottom: 0; min-width: 600px;">
         <thead>
           <tr>
-            <th style="width: 5%;">#</th>
-            <th style="width: 40%;">Service Line Details</th>
-            <th style="width: 8%;" class="right">Qty</th>
-            <th style="width: 12%;" class="right">Rate</th>
-            <th style="width: 10%;" class="right">Discount</th>
-            <th style="width: 10%;" class="right">Tax</th>
-            <th style="width: 15%;" class="right">Amount</th>
+            <th style="width: 5%; padding: 8px 10px;">#</th>
+            <th style="width: 40%; padding: 8px 10px;">Service Line Details</th>
+            <th style="width: 8%; padding: 8px 10px;" class="right">Qty</th>
+            <th style="width: 12%; padding: 8px 10px;" class="right">Rate</th>
+            <th style="width: 10%; padding: 8px 10px;" class="right">Discount</th>
+            <th style="width: 10%; padding: 8px 10px;" class="right">Tax</th>
+            <th style="width: 15%; padding: 8px 10px;" class="right">Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -6397,48 +6401,62 @@ function previewInvoice(invoiceId, showModal = true) {
       </table>
     </div>
     
-    <div class="doc-totals">
-      <table class="doc-totals-table">
-        <tr>
-          <td class="label">Subtotal</td>
-          <td class="value"><span dir="ltr">${formatCurr(inv.totals.subtotal, inv.currency)}</span></td>
-        </tr>
-        ${inv.totals.discountAmount > 0 ? `
-          <tr>
-            <td class="label">Discounts</td>
-            <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(inv.totals.discountAmount, inv.currency)}</span></td>
+    <div class="doc-totals invoice-summary-block" style="page-break-inside: avoid !important; break-inside: avoid !important; margin-bottom: 20px;">
+      <table class="doc-totals-table" style="page-break-inside: avoid !important; break-inside: avoid !important;">
+        <tbody style="page-break-inside: avoid !important; break-inside: avoid !important;">
+          <tr style="page-break-inside: avoid !important; break-inside: avoid !important;">
+            <td class="label">Subtotal</td>
+            <td class="value"><span dir="ltr">${formatCurr(inv.totals.subtotal, inv.currency)}</span></td>
           </tr>
-        ` : ''}
-        ${inv.totals.taxAmount > 0 ? `
-          <tr>
-            <td class="label">Tax Charges</td>
-            <td class="value" style="color: #2f855a;"><span dir="ltr">+ ${formatCurr(inv.totals.taxAmount, inv.currency)}</span></td>
+          ${inv.totals.discountAmount > 0 ? `
+            <tr style="page-break-inside: avoid !important; break-inside: avoid !important;">
+              <td class="label">Discounts</td>
+              <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(inv.totals.discountAmount, inv.currency)}</span></td>
+            </tr>
+          ` : ''}
+          ${inv.totals.taxAmount > 0 ? `
+            <tr style="page-break-inside: avoid !important; break-inside: avoid !important;">
+              <td class="label">Tax Charges</td>
+              <td class="value" style="color: #2f855a;"><span dir="ltr">+ ${formatCurr(inv.totals.taxAmount, inv.currency)}</span></td>
+            </tr>
+          ` : ''}
+          ${inv.totals.totalDiscountCalculated > 0 ? `
+            <tr style="page-break-inside: avoid !important; break-inside: avoid !important;">
+              <td class="label">Total Discount ${inv.totals.totalDiscountType === 'Percent' ? `<span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${inv.totals.totalDiscountValue}%)</span>` : ''}</td>
+              <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(inv.totals.totalDiscountCalculated, inv.currency)}</span></td>
+            </tr>
+          ` : ''}
+          <tr class="grand-total" style="page-break-inside: avoid !important; break-inside: avoid !important;">
+            <td class="label">Total Invoice Amount</td>
+            <td class="value"><span dir="ltr">${formatCurr(inv.totals.total, inv.currency)}</span></td>
           </tr>
-        ` : ''}
-        ${inv.totals.totalDiscountCalculated > 0 ? `
-          <tr>
-            <td class="label">Total Discount ${inv.totals.totalDiscountType === 'Percent' ? `<span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${inv.totals.totalDiscountValue}%)</span>` : ''}</td>
-            <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(inv.totals.totalDiscountCalculated, inv.currency)}</span></td>
+          <tr style="page-break-inside: avoid !important; break-inside: avoid !important;">
+            <td class="label" style="padding-top: 6px;">Total Amount Received</td>
+            <td class="value" style="color: #2f855a; padding-top: 6px; font-weight: 600;"><span dir="ltr">${formatCurr(totalPaid, inv.currency)}</span> <span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${payPercentage}%)</span></td>
           </tr>
-        ` : ''}
-        <tr class="grand-total">
-          <td class="label">Total Invoice Amount</td>
-          <td class="value"><span dir="ltr">${formatCurr(inv.totals.total, inv.currency)}</span></td>
-        </tr>
-        <tr>
-          <td class="label" style="padding-top: 8px;">Total Amount Received</td>
-          <td class="value" style="color: #2f855a; padding-top: 8px; font-weight: 600;"><span dir="ltr">${formatCurr(totalPaid, inv.currency)}</span> <span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${payPercentage}%)</span></td>
-        </tr>
-        <tr style="font-weight: 700; font-size: 14px;">
-          <td class="label">Remaining Balance</td>
-          <td class="value" style="color: ${remainingBal > 0 ? '#b7791f' : '#2f855a'};"><span dir="ltr">${formatCurr(remainingBal, inv.currency)}</span></td>
-        </tr>
+          <tr style="font-weight: 700; font-size: 14px; page-break-inside: avoid !important; break-inside: avoid !important;">
+            <td class="label" style="padding-top: 6px;">Remaining Balance</td>
+            <td class="value" style="color: ${remainingBal > 0 ? '#b7791f' : '#2f855a'}; padding-top: 6px;"><span dir="ltr">${formatCurr(remainingBal, inv.currency)}</span></td>
+          </tr>
+        </tbody>
       </table>
     </div>
     
-    <div class="doc-notes">
-      <h5>Terms & Notes</h5>
-      <p style="white-space: pre-line;">${cleanInvoiceNotes(inv.notes) || 'Payment terms: Net 30. Thank you for choosing Novarae Nexus.'}</p>
+    <div class="doc-notes terms-notes-section" style="page-break-before: always !important; break-before: page !important;">
+      <h5 style="margin-top: 0; font-size: 13px; font-weight: 700; color: #1a202c; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 14px;">Terms & Notes</h5>
+      <div style="white-space: pre-line; line-height: 1.6; color: #4a5568; font-size: 12px;">${cleanInvoiceNotes(inv.notes) || 'Payment terms: Net 30. Thank you for choosing Novarae Nexus.'}</div>
+      <div class="doc-page2-footer" style="margin-top: 48px; padding-top: 24px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: flex-end; font-size: 11px; color: #718096;">
+        <div>
+          <div style="font-weight: 600; color: #2d3748; margin-bottom: 4px;">Novarae Nexus Digital Marketing Agency</div>
+          <div>Official Invoice: ${inv.number} &bull; Page 2 of 2</div>
+          <div>Tax & Regulatory Compliant &bull; Dubai, United Arab Emirates</div>
+        </div>
+        <div style="text-align: right;">
+          <div style="margin-bottom: 24px; border-bottom: 1px dashed #cbd5e0; width: 170px; display: inline-block;"></div>
+          <div style="font-weight: 600; color: #2d3748;">Authorized Signature</div>
+          <div>Novarae Nexus Management</div>
+        </div>
+      </div>
     </div>
   `;
   
@@ -6470,25 +6488,25 @@ function previewProposal(proposalId, showModal = true) {
     
     rowsHtml += `
       <tr>
-        <td>${index + 1}</td>
-        <td>
+        <td style="padding: 7px 10px;">${index + 1}</td>
+        <td style="padding: 7px 10px;">
           <div style="font-weight: 600;">${item.name}</div>
-          ${item.desc || item.description ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">${item.desc || item.description}</div>` : ''}
+          ${item.desc || item.description ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${item.desc || item.description}</div>` : ''}
         </td>
-        <td class="right">${item.qty}</td>
-        <td class="right"><span dir="ltr">${formatCurr(item.rate, prop.currency)}</span></td>
-        <td class="right"><span dir="ltr">${item.discount > 0 ? `${item.discount}%` : '-'}</span></td>
-        <td class="right"><span dir="ltr">${item.tax > 0 ? `${item.tax}%` : '-'}</span></td>
-        <td class="right" style="font-weight: 600;"><span dir="ltr">${formatCurr(rowTotal, prop.currency)}</span></td>
+        <td class="right" style="padding: 7px 10px;">${item.qty}</td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${formatCurr(item.rate, prop.currency)}</span></td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${item.discount > 0 ? `${item.discount}%` : '-'}</span></td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${item.tax > 0 ? `${item.tax}%` : '-'}</span></td>
+        <td class="right" style="font-weight: 600; padding: 7px 10px;"><span dir="ltr">${formatCurr(rowTotal, prop.currency)}</span></td>
       </tr>
     `;
   });
   
   const container = document.getElementById('printable-document-content');
   container.innerHTML = `
-    <div class="doc-header">
+    <div class="doc-header" style="margin-bottom: 22px;">
       <div class="doc-logo-container">
-        <img src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Novarae Nexus Logo" style="max-height: 60px; max-width: 200px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <img src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Novarae Nexus Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <div class="doc-logo-placeholder" style="display: none;">${logoText}</div>
       </div>
       <div class="doc-info">
@@ -6499,7 +6517,7 @@ function previewProposal(proposalId, showModal = true) {
       </div>
     </div>
     
-    <div class="doc-details-row">
+    <div class="doc-details-row" style="margin-bottom: 22px; gap: 32px;">
       <div class="doc-from">
         <h4>Prepared By</h4>
         <div style="font-weight: 700; font-size: 14px;">${s.companyName}</div>
@@ -6517,17 +6535,17 @@ function previewProposal(proposalId, showModal = true) {
       </div>
     </div>
     
-    <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 30px;">
+    <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 18px;">
       <table class="doc-items-table" style="margin-bottom: 0; min-width: 600px;">
         <thead>
           <tr>
-            <th style="width: 5%;">#</th>
-            <th style="width: 40%;">Project Scope & deliverables</th>
-            <th style="width: 8%;" class="right">Qty</th>
-            <th style="width: 12%;" class="right">Rate</th>
-            <th style="width: 10%;" class="right">Discount</th>
-            <th style="width: 10%;" class="right">Tax</th>
-            <th style="width: 15%;" class="right">Estimated Cost</th>
+            <th style="width: 5%; padding: 8px 10px;">#</th>
+            <th style="width: 40%; padding: 8px 10px;">Project Scope & deliverables</th>
+            <th style="width: 8%; padding: 8px 10px;" class="right">Qty</th>
+            <th style="width: 12%; padding: 8px 10px;" class="right">Rate</th>
+            <th style="width: 10%; padding: 8px 10px;" class="right">Discount</th>
+            <th style="width: 10%; padding: 8px 10px;" class="right">Tax</th>
+            <th style="width: 15%; padding: 8px 10px;" class="right">Estimated Cost</th>
           </tr>
         </thead>
         <tbody>
@@ -6536,40 +6554,54 @@ function previewProposal(proposalId, showModal = true) {
       </table>
     </div>
     
-    <div class="doc-totals">
-      <table class="doc-totals-table">
-        <tr>
-          <td class="label">Subtotal</td>
-          <td class="value"><span dir="ltr">${formatCurr(prop.totals.subtotal, prop.currency)}</span></td>
-        </tr>
-        ${prop.totals.discountAmount > 0 ? `
-          <tr>
-            <td class="label">Discounts</td>
-            <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(prop.totals.discountAmount, prop.currency)}</span></td>
+    <div class="doc-totals proposal-summary-block invoice-summary-block" style="page-break-inside: avoid !important; break-inside: avoid !important; margin-bottom: 20px;">
+      <table class="doc-totals-table" style="page-break-inside: avoid !important; break-inside: avoid !important;">
+        <tbody style="page-break-inside: avoid !important; break-inside: avoid !important;">
+          <tr style="page-break-inside: avoid !important; break-inside: avoid !important;">
+            <td class="label">Subtotal</td>
+            <td class="value"><span dir="ltr">${formatCurr(prop.totals.subtotal, prop.currency)}</span></td>
           </tr>
-        ` : ''}
-        ${prop.totals.taxAmount > 0 ? `
-          <tr>
-            <td class="label">Estimated Taxes</td>
-            <td class="value"><span dir="ltr">+ ${formatCurr(prop.totals.taxAmount, prop.currency)}</span></td>
+          ${prop.totals.discountAmount > 0 ? `
+            <tr style="page-break-inside: avoid !important; break-inside: avoid !important;">
+              <td class="label">Discounts</td>
+              <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(prop.totals.discountAmount, prop.currency)}</span></td>
+            </tr>
+          ` : ''}
+          ${prop.totals.taxAmount > 0 ? `
+            <tr style="page-break-inside: avoid !important; break-inside: avoid !important;">
+              <td class="label">Estimated Taxes</td>
+              <td class="value"><span dir="ltr">+ ${formatCurr(prop.totals.taxAmount, prop.currency)}</span></td>
+            </tr>
+          ` : ''}
+          ${prop.totals.totalDiscountCalculated > 0 ? `
+            <tr style="page-break-inside: avoid !important; break-inside: avoid !important;">
+              <td class="label">Total Discount ${prop.totals.totalDiscountType === 'Percent' ? `<span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${prop.totals.totalDiscountValue}%)</span>` : ''}</td>
+              <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(prop.totals.totalDiscountCalculated, prop.currency)}</span></td>
+            </tr>
+          ` : ''}
+          <tr class="grand-total" style="page-break-inside: avoid !important; break-inside: avoid !important;">
+            <td class="label">Estimated Total</td>
+            <td class="value"><span dir="ltr">${formatCurr(prop.totals.total, prop.currency)}</span></td>
           </tr>
-        ` : ''}
-        ${prop.totals.totalDiscountCalculated > 0 ? `
-          <tr>
-            <td class="label">Total Discount ${prop.totals.totalDiscountType === 'Percent' ? `<span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${prop.totals.totalDiscountValue}%)</span>` : ''}</td>
-            <td class="value" style="color: #c53030;"><span dir="ltr">- ${formatCurr(prop.totals.totalDiscountCalculated, prop.currency)}</span></td>
-          </tr>
-        ` : ''}
-        <tr class="grand-total">
-          <td class="label">Estimated Total</td>
-          <td class="value"><span dir="ltr">${formatCurr(prop.totals.total, prop.currency)}</span></td>
-        </tr>
+        </tbody>
       </table>
     </div>
     
-    <div class="doc-notes">
-      <h5>Terms & Conditions Applied</h5>
-      <p style="white-space: pre-line;">${cleanInvoiceNotes(prop.terms) || DEFAULT_PROPOSAL_TERMS}</p>
+    <div class="doc-notes terms-notes-section" style="page-break-before: always !important; break-before: page !important;">
+      <h5 style="margin-top: 0; font-size: 13px; font-weight: 700; color: #1a202c; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 14px;">Terms & Conditions Applied</h5>
+      <div style="white-space: pre-line; line-height: 1.6; color: #4a5568; font-size: 12px;">${cleanInvoiceNotes(prop.terms) || DEFAULT_PROPOSAL_TERMS}</div>
+      <div class="doc-page2-footer" style="margin-top: 48px; padding-top: 24px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: flex-end; font-size: 11px; color: #718096;">
+        <div>
+          <div style="font-weight: 600; color: #2d3748; margin-bottom: 4px;">Novarae Nexus Digital Marketing Agency</div>
+          <div>Official Proposal: ${prop.number} &bull; Page 2 of 2</div>
+          <div>Dubai, United Arab Emirates</div>
+        </div>
+        <div style="text-align: right;">
+          <div style="margin-bottom: 24px; border-bottom: 1px dashed #cbd5e0; width: 170px; display: inline-block;"></div>
+          <div style="font-weight: 600; color: #2d3748;">Authorized Signature</div>
+          <div>Novarae Nexus Management</div>
+        </div>
+      </div>
     </div>
   `;
   
@@ -6610,7 +6642,11 @@ function handlePdfDownload() {
     image:        { type: 'jpeg', quality: 0.98 },
     html2canvas:  { scale: 2 },
     jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
-    pagebreak:    { mode: ['css', 'legacy'], avoid: ['.glass-card', 'tr', 'tbody tr', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'] }
+    pagebreak:    { 
+      mode: ['css', 'legacy'], 
+      avoid: ['.invoice-summary-block', '.doc-totals', '.doc-totals-table', 'tr', 'tbody tr', '.glass-card', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'],
+      before: ['.terms-notes-section', '.page-break-before']
+    }
   };
   
   // Temporary style changes for nice rendering on PDF

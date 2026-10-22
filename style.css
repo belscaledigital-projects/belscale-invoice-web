@@ -1263,7 +1263,7 @@ input[type="file"].form-input::file-selector-button:hover {
   background-color: #fff;
   color: #1a1a1a;
   border-radius: 12px;
-  padding: 40px;
+  padding: 32px 36px;
   font-family: 'Inter', sans-serif;
   line-height: 1.5;
   box-shadow: var(--shadow-md);
@@ -1273,7 +1273,7 @@ input[type="file"].form-input::file-selector-button:hover {
 .doc-header {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 40px;
+  margin-bottom: 22px;
 }
 
 .doc-logo-placeholder {
@@ -1299,8 +1299,8 @@ input[type="file"].form-input::file-selector-button:hover {
 .doc-details-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 40px;
-  margin-bottom: 40px;
+  gap: 32px;
+  margin-bottom: 22px;
   font-size: 13px;
 }
 
@@ -1322,7 +1322,7 @@ input[type="file"].form-input::file-selector-button:hover {
 .doc-metadata-table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 16px;
+  margin-top: 14px;
 }
 
 .doc-metadata-table td {
@@ -1339,13 +1339,13 @@ input[type="file"].form-input::file-selector-button:hover {
 .doc-items-table {
   width: 100%;
   border-collapse: collapse;
-  margin-bottom: 30px;
+  margin-bottom: 20px;
   table-layout: fixed;
 }
 
 .doc-items-table th {
   background-color: #f7f7f7;
-  padding: 10px 12px;
+  padding: 8px 10px;
   font-size: 12px;
   text-transform: uppercase;
   color: #7a7a7a;
@@ -1355,7 +1355,7 @@ input[type="file"].form-input::file-selector-button:hover {
 }
 
 .doc-items-table td {
-  padding: 12px;
+  padding: 7px 10px;
   font-size: 13px;
   border-bottom: 1px solid #e1e1e1;
   word-wrap: break-word;
@@ -1370,16 +1370,28 @@ input[type="file"].form-input::file-selector-button:hover {
 .doc-totals {
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 40px;
+  margin-bottom: 24px;
+}
+
+.invoice-summary-block {
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
 }
 
 .doc-totals-table {
-  width: 250px;
+  width: 270px;
   border-collapse: collapse;
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
+}
+
+.doc-totals-table tr {
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
 }
 
 .doc-totals-table td {
-  padding: 6px 0;
+  padding: 5px 0;
   font-size: 13px;
 }
 
@@ -1394,8 +1406,8 @@ input[type="file"].form-input::file-selector-button:hover {
 
 .doc-totals-table tr.grand-total td {
   border-top: 2px solid #e1e1e1;
-  padding-top: 12px;
-  font-size: 16px;
+  padding-top: 8px;
+  font-size: 15px;
   font-weight: 700;
   color: #1a1a1a;
 }
@@ -1407,6 +1419,11 @@ input[type="file"].form-input::file-selector-button:hover {
   color: #7a7a7a;
   page-break-inside: avoid !important;
   break-inside: avoid !important;
+}
+
+.terms-notes-section {
+  page-break-before: always !important;
+  break-before: page !important;
 }
 
 .doc-notes h5 {
@@ -1474,9 +1491,16 @@ input[type="file"].form-input::file-selector-button:hover {
   .dual-signature-grid,
   .dual-sig-column,
   .agr-services-table tr,
-  .deliverables-table tr {
+  .deliverables-table tr,
+  .invoice-summary-block {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
+  }
+
+  /* Force terms & notes to start fresh on Page 2 */
+  .terms-notes-section {
+    page-break-before: always !important;
+    break-before: page !important;
   }
 
   /* Force signatures to stay together with their authorization notes */
@@ -1497,9 +1521,15 @@ input[type="file"].form-input::file-selector-button:hover {
 .dual-signature-grid,
 .dual-sig-column,
 .agr-services-table tr,
-.deliverables-table tr {
+.deliverables-table tr,
+.invoice-summary-block {
   page-break-inside: avoid !important;
   break-inside: avoid !important;
+}
+
+.terms-notes-section {
+  page-break-before: always !important;
+  break-before: page !important;
 }
 
 .pdf-signature-container,
