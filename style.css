@@ -1424,6 +1424,7 @@ input[type="file"].form-input::file-selector-button:hover {
 .terms-notes-section {
   page-break-before: always !important;
   break-before: page !important;
+  padding-top: 24px;
 }
 
 .doc-notes h5 {
@@ -1501,6 +1502,8 @@ input[type="file"].form-input::file-selector-button:hover {
   .terms-notes-section {
     page-break-before: always !important;
     break-before: page !important;
+    padding-top: 24px !important;
+    border-top: none !important;
   }
 
   /* Force signatures to stay together with their authorization notes */
@@ -1530,6 +1533,7 @@ input[type="file"].form-input::file-selector-button:hover {
 .terms-notes-section {
   page-break-before: always !important;
   break-before: page !important;
+  padding-top: 24px;
 }
 
 .pdf-signature-container,

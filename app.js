@@ -6442,21 +6442,9 @@ function previewInvoice(invoiceId, showModal = true) {
       </table>
     </div>
     
-    <div class="doc-notes terms-notes-section" style="page-break-before: always !important; break-before: page !important;">
+    <div class="doc-notes terms-notes-section" style="page-break-before: always !important; break-before: page !important; padding-top: 24px; border-top: none;">
       <h5 style="margin-top: 0; font-size: 13px; font-weight: 700; color: #1a202c; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 14px;">Terms & Notes</h5>
-      <div style="white-space: pre-line; line-height: 1.6; color: #4a5568; font-size: 12px;">${cleanInvoiceNotes(inv.notes) || 'Payment terms: Net 30. Thank you for choosing Novarae Nexus.'}</div>
-      <div class="doc-page2-footer" style="margin-top: 48px; padding-top: 24px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: flex-end; font-size: 11px; color: #718096;">
-        <div>
-          <div style="font-weight: 600; color: #2d3748; margin-bottom: 4px;">Novarae Nexus Digital Marketing Agency</div>
-          <div>Official Invoice: ${inv.number} &bull; Page 2 of 2</div>
-          <div>Tax & Regulatory Compliant &bull; Dubai, United Arab Emirates</div>
-        </div>
-        <div style="text-align: right;">
-          <div style="margin-bottom: 24px; border-bottom: 1px dashed #cbd5e0; width: 170px; display: inline-block;"></div>
-          <div style="font-weight: 600; color: #2d3748;">Authorized Signature</div>
-          <div>Novarae Nexus Management</div>
-        </div>
-      </div>
+      <div style="white-space: pre-line; line-height: 1.65; color: #2d3748; font-size: 12px;">${cleanInvoiceNotes(inv.notes) || 'Payment terms: Net 30. Thank you for choosing Novarae Nexus.'}</div>
     </div>
   `;
   
@@ -6587,21 +6575,9 @@ function previewProposal(proposalId, showModal = true) {
       </table>
     </div>
     
-    <div class="doc-notes terms-notes-section" style="page-break-before: always !important; break-before: page !important;">
+    <div class="doc-notes terms-notes-section" style="page-break-before: always !important; break-before: page !important; padding-top: 24px; border-top: none;">
       <h5 style="margin-top: 0; font-size: 13px; font-weight: 700; color: #1a202c; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 14px;">Terms & Conditions Applied</h5>
-      <div style="white-space: pre-line; line-height: 1.6; color: #4a5568; font-size: 12px;">${cleanInvoiceNotes(prop.terms) || DEFAULT_PROPOSAL_TERMS}</div>
-      <div class="doc-page2-footer" style="margin-top: 48px; padding-top: 24px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: flex-end; font-size: 11px; color: #718096;">
-        <div>
-          <div style="font-weight: 600; color: #2d3748; margin-bottom: 4px;">Novarae Nexus Digital Marketing Agency</div>
-          <div>Official Proposal: ${prop.number} &bull; Page 2 of 2</div>
-          <div>Dubai, United Arab Emirates</div>
-        </div>
-        <div style="text-align: right;">
-          <div style="margin-bottom: 24px; border-bottom: 1px dashed #cbd5e0; width: 170px; display: inline-block;"></div>
-          <div style="font-weight: 600; color: #2d3748;">Authorized Signature</div>
-          <div>Novarae Nexus Management</div>
-        </div>
-      </div>
+      <div style="white-space: pre-line; line-height: 1.65; color: #2d3748; font-size: 12px;">${cleanInvoiceNotes(prop.terms) || DEFAULT_PROPOSAL_TERMS}</div>
     </div>
   `;
   
