@@ -702,8 +702,54 @@
       }));
     }
 
-    const subtotal = base.investmentBreakdown.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const total = base.totalFee || subtotal;
+    let breakdown = base.investmentBreakdown;
+    let total = base.totalFee || 2750;
+
+    if (candidateItems && Array.isArray(candidateItems) && candidateItems.length > 0) {
+      breakdown = candidateItems.map(it => {
+        const title = it.description || it.name || it.item || it.title || it.desc || 'Service Item';
+        const cost = (it.total !== undefined && it.total !== null)
+          ? Number(it.total)
+          : ((it.estimatedCost !== undefined && it.estimatedCost !== null)
+              ? Number(it.estimatedCost)
+              : ((it.amount !== undefined && it.amount !== null)
+                  ? Number(it.amount)
+                  : ((Number(it.qty) || 1) * (Number(it.rate) || Number(it.price) || 0))));
+        return {
+          item: title,
+          amount: cost,
+          is_discount: false,
+          is_free: cost === 0
+        };
+      });
+      const itemsSum = breakdown.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      if (existingProposal && existingProposal.totals && existingProposal.totals.total !== undefined) {
+        total = Number(existingProposal.totals.total);
+      } else if (existingProposal && existingProposal.totalFee !== undefined) {
+        total = Number(existingProposal.totalFee);
+      } else if (itemsSum > 0) {
+        total = itemsSum;
+      }
+    } else if (existingProposal && existingProposal.totals && existingProposal.totals.total !== undefined) {
+      total = Number(existingProposal.totals.total);
+    } else if (existingProposal && existingProposal.totalFee !== undefined) {
+      total = Number(existingProposal.totalFee);
+    }
+
+    const depositAmount = total * 0.5;
+    const finalAmount = total - depositAmount;
+    const paymentTerms = [
+      {
+        label: (base.paymentTerms && base.paymentTerms[0] && base.paymentTerms[0].label) ? base.paymentTerms[0].label : '50% Initial Production Deposit',
+        amount: depositAmount,
+        timing: (base.paymentTerms && base.paymentTerms[0] && base.paymentTerms[0].timing) ? base.paymentTerms[0].timing : 'Upon contract signing to lock schedule and initiate production sprint'
+      },
+      {
+        label: (base.paymentTerms && base.paymentTerms[1] && base.paymentTerms[1].label) ? base.paymentTerms[1].label : '50% Final Master Delivery',
+        amount: finalAmount,
+        timing: (base.paymentTerms && base.paymentTerms[1] && base.paymentTerms[1].timing) ? base.paymentTerms[1].timing : 'Upon final client approval prior to release of master deliverables'
+      }
+    ];
 
     return {
       id: propId,
@@ -721,9 +767,9 @@
       scopeOfWork: scopeCards,
       whyWorkWithUs: base.whyWorkWithUs,
       timelinePhases: base.timelinePhases,
-      investmentBreakdown: base.investmentBreakdown,
+      investmentBreakdown: breakdown,
       totalFee: total,
-      paymentTerms: base.paymentTerms,
+      paymentTerms: paymentTerms,
       deliverables: base.deliverables,
       nextSteps: base.nextSteps,
       contactEmail: 'novaraenexus@gmail.com',

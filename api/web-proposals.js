@@ -68,10 +68,39 @@ module.exports = async (req, res) => {
         p.scopeOfWork = p.scope_of_work || p.scopeOfWork;
         p.whyWorkWithUs = p.why_work_with_us || p.whyWorkWithUs;
         p.timelinePhases = p.timeline_phases || p.timelinePhases;
+        p.items = p.items || p.line_items || p.lineItems || [];
+        p.lineItems = p.items;
         p.investmentBreakdown = p.investment_breakdown || p.investmentBreakdown;
+        
+        if (Array.isArray(p.items) && p.items.length > 0) {
+          const isMock = (p.investmentBreakdown || []).some(i => {
+            const s = String(i.item || i.name || '').toLowerCase();
+            return s.includes('pre-production & creative concept planning') || s.includes('on-location 4k video') || s.includes('post-production editing, color');
+          });
+          if (!p.investmentBreakdown || p.investmentBreakdown.length === 0 || isMock) {
+            p.investmentBreakdown = p.items.map(it => ({
+              item: it.description || it.name || it.item || it.title || it.desc || 'Service Item',
+              amount: Number(it.total !== undefined ? it.total : (it.estimatedCost !== undefined ? it.estimatedCost : (it.amount !== undefined ? it.amount : ((Number(it.qty) || 1) * (Number(it.rate) || 0))))),
+              is_discount: false,
+              is_free: Number(it.total || it.amount || 0) === 0
+            }));
+          }
+        }
+        
         p.totalFee = p.total_fee || p.totalFee;
         p.currency = p.currency || 'AED';
-        p.paymentTerms = p.payment_terms || p.paymentTerms;
+        
+        if (p.totalFee) {
+          const tf = Number(p.totalFee);
+          const dep = tf * 0.5;
+          const fin = tf - dep;
+          p.paymentTerms = [
+            { label: (p.payment_terms && p.payment_terms[0] && p.payment_terms[0].label) || (p.paymentTerms && p.paymentTerms[0] && p.paymentTerms[0].label) || '50% Initial Production Deposit', amount: dep, timing: (p.payment_terms && p.payment_terms[0] && p.payment_terms[0].timing) || (p.paymentTerms && p.paymentTerms[0] && p.paymentTerms[0].timing) || 'Upon contract signing to lock schedule and initiate production sprint' },
+            { label: (p.payment_terms && p.payment_terms[1] && p.payment_terms[1].label) || (p.paymentTerms && p.paymentTerms[1] && p.paymentTerms[1].label) || '50% Final Master Delivery', amount: fin, timing: (p.payment_terms && p.payment_terms[1] && p.payment_terms[1].timing) || (p.paymentTerms && p.paymentTerms[1] && p.paymentTerms[1].timing) || 'Upon final client approval prior to release of master deliverables' }
+          ];
+        } else {
+          p.paymentTerms = p.payment_terms || p.paymentTerms;
+        }
         p.deliverables = p.deliverables || p.deliverables;
         p.nextSteps = p.next_steps || p.nextSteps;
         p.contactEmail = p.contact_email || p.contactEmail;

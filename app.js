@@ -3445,11 +3445,48 @@ async function generateProposalWebAction() {
   p.scopeOfWork = webData.scopeOfWork || p.scopeOfWork || [];
   p.whyWorkWithUs = webData.whyWorkWithUs || p.whyWorkWithUs || [];
   p.timelinePhases = webData.timelinePhases || p.timelinePhases || [];
-  p.investmentBreakdown = webData.investmentBreakdown || p.investmentBreakdown || [];
-  p.paymentTerms = webData.paymentTerms || p.paymentTerms || [];
+  
+  const totalFee = p.totals?.total || webData.totalFee || p.totalFee || 2750;
+  p.totalFee = totalFee;
+
+  if (Array.isArray(p.items) && p.items.length > 0) {
+    p.investmentBreakdown = p.items.map(it => {
+      const title = it.description || it.name || it.item || it.title || it.desc || 'Service Item';
+      const cost = (it.total !== undefined && it.total !== null)
+        ? Number(it.total)
+        : ((it.estimatedCost !== undefined && it.estimatedCost !== null)
+            ? Number(it.estimatedCost)
+            : ((it.amount !== undefined && it.amount !== null)
+                ? Number(it.amount)
+                : ((Number(it.qty) || 1) * (Number(it.rate) || Number(it.price) || 0))));
+      return {
+        item: title,
+        amount: cost,
+        is_discount: false,
+        is_free: cost === 0
+      };
+    });
+  } else {
+    p.investmentBreakdown = webData.investmentBreakdown || p.investmentBreakdown || [];
+  }
+
+  const depositAmount = totalFee * 0.5;
+  const finalAmount = totalFee - depositAmount;
+  p.paymentTerms = [
+    {
+      label: (webData.paymentTerms && webData.paymentTerms[0] && webData.paymentTerms[0].label) ? webData.paymentTerms[0].label : '50% Initial Production Deposit',
+      amount: depositAmount,
+      timing: (webData.paymentTerms && webData.paymentTerms[0] && webData.paymentTerms[0].timing) ? webData.paymentTerms[0].timing : 'Upon contract signing to lock schedule and initiate production sprint'
+    },
+    {
+      label: (webData.paymentTerms && webData.paymentTerms[1] && webData.paymentTerms[1].label) ? webData.paymentTerms[1].label : '50% Final Master Delivery',
+      amount: finalAmount,
+      timing: (webData.paymentTerms && webData.paymentTerms[1] && webData.paymentTerms[1].timing) ? webData.paymentTerms[1].timing : 'Upon final client approval prior to release of master deliverables'
+    }
+  ];
+
   p.deliverables = webData.deliverables || p.deliverables || [];
   p.nextSteps = webData.nextSteps || p.nextSteps || [];
-  p.totalFee = p.totals?.total || webData.totalFee || p.totalFee || 2750;
   p.currency = p.currency || webData.currency || 'AED';
 
   saveState();

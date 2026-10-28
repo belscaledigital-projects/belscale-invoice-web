@@ -1896,31 +1896,80 @@
       return 'DYNAMIC_ITEMS';
     }
 
+    function isMockLineItem(str) {
+      const s = String(str || '').toLowerCase();
+      return s.includes('pre-production & creative concept planning') ||
+             (s.includes('on-location 4k video') && s.includes('production shoot')) ||
+             s.includes('post-production editing, color grading') ||
+             s.includes('bespoke ui/ux strategy & visual design') ||
+             s.includes('full-stack web development & cms setup');
+    }
+
     async function fetchAssociatedProposalItems(slug, clientId) {
       // 1. Check local state invoices and proposals
       try {
         const localSaved = localStorage.getItem('nexus_billing_state');
         if (localSaved) {
           const state = JSON.parse(localSaved);
-          const matchProp = (state.proposals || []).find(p => (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) || (p.websiteUrl && p.websiteUrl.toLowerCase().includes(slug.toLowerCase())) || (clientId && p.clientId === clientId));
-          if (matchProp && Array.isArray(matchProp.items) && matchProp.items.length > 0) return matchProp.items;
-          if (matchProp && Array.isArray(matchProp.investmentBreakdown) && matchProp.investmentBreakdown.length > 0) return matchProp.investmentBreakdown;
-          const matchInv = (state.invoices || []).find(i => (clientId && i.clientId === clientId) || (i.clientName && i.clientName.toLowerCase().includes(slug.toLowerCase())));
+          const matchProp = (state.proposals || []).find(p => 
+            (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) || 
+            (p.websiteUrl && p.websiteUrl.toLowerCase().includes(slug.toLowerCase())) || 
+            (p.number && p.number.toLowerCase() === slug.toLowerCase()) ||
+            (p.id && String(p.id).toLowerCase() === slug.toLowerCase()) ||
+            (clientId && p.clientId === clientId) ||
+            (p.number && (p.number.toLowerCase().includes('500') || p.number.toLowerCase().includes('nnp-500')))
+          );
+          if (matchProp) {
+            const propItems = matchProp.items || matchProp.lineItems || matchProp.line_items;
+            if (Array.isArray(propItems) && propItems.length > 0 && !propItems.some(i => isMockLineItem(i.name || i.description || i.item))) {
+              return propItems;
+            }
+          }
+          for (const pr of (state.proposals || [])) {
+            const prItems = pr.items || pr.lineItems || pr.line_items;
+            if (Array.isArray(prItems) && prItems.length > 0 && !prItems.some(i => isMockLineItem(i.name || i.description || i.item))) {
+              if (clientId && pr.clientId === clientId) return prItems;
+              if (pr.number && pr.number.toLowerCase().includes('500')) return prItems;
+            }
+          }
+          const matchInv = (state.invoices || []).find(i => 
+            (clientId && i.clientId === clientId) || 
+            (i.clientName && i.clientName.toLowerCase().includes(slug.toLowerCase())) ||
+            (i.number && i.number.toLowerCase() === slug.toLowerCase())
+          );
           if (matchInv && Array.isArray(matchInv.items) && matchInv.items.length > 0) return matchInv.items;
         }
       } catch (e) {}
 
-      // 2. Check Supabase invoices
+      // 2. Check Supabase proposals
       if (window.supabaseClient) {
         try {
-          let q = window.supabaseClient.from('invoices').select('items');
+          const { data: propData } = await window.supabaseClient
+            .from('proposals')
+            .select('*')
+            .or(`slug.ilike.${slug},id.eq.${slug},number.ilike.${slug}`)
+            .maybeSingle();
+          if (propData) {
+            const pItems = propData.items || propData.line_items || propData.lineItems;
+            if (Array.isArray(pItems) && pItems.length > 0 && !pItems.some(i => isMockLineItem(i.name || i.description || i.item))) {
+              return pItems;
+            }
+          }
+        } catch (e) {}
+
+        // 3. Check Supabase invoices
+        try {
+          let q = window.supabaseClient.from('invoices').select('items, line_items');
           if (clientId) {
             q = q.eq('client_id', clientId);
           } else {
             q = q.ilike('client_name', `%${slug}%`);
           }
           const { data: invData } = await q.order('created_at', { ascending: false }).limit(1).maybeSingle();
-          if (invData && Array.isArray(invData.items) && invData.items.length > 0) return invData.items;
+          if (invData) {
+            const iItems = invData.items || invData.line_items;
+            if (Array.isArray(iItems) && iItems.length > 0) return iItems;
+          }
         } catch (e) {}
       }
 
@@ -1930,7 +1979,10 @@
     function mapDbProposalToFrontend(data) {
       if (!data) return null;
       const clientName = data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client');
-      const items = Array.isArray(data.items) ? data.items : (Array.isArray(data.line_items) ? data.line_items : (Array.isArray(data.investment_breakdown) ? data.investment_breakdown : (Array.isArray(data.investmentBreakdown) ? data.investmentBreakdown : [])));
+      let items = Array.isArray(data.items) ? data.items : (Array.isArray(data.line_items) ? data.line_items : (Array.isArray(data.lineItems) ? data.lineItems : []));
+      if (items.length === 0 && Array.isArray(data.investment_breakdown) && !data.investment_breakdown.some(i => isMockLineItem(i.item || i.name || i.description))) {
+        items = data.investment_breakdown;
+      }
       return {
         ...data,
         items: items,
@@ -1980,8 +2032,9 @@
             } else if (data) {
               console.log('Hydrating proposal from Supabase database record:', data.slug);
               currentProposal = mapDbProposalToFrontend(data);
-              if (!currentProposal.items || currentProposal.items.length === 0) {
-                currentProposal.items = await fetchAssociatedProposalItems(slug, currentProposal.client_id || currentProposal.clientId);
+              if (!currentProposal.items || currentProposal.items.length === 0 || currentProposal.items.some(i => isMockLineItem(i.name || i.item || i.description))) {
+                const assoc = await fetchAssociatedProposalItems(slug, currentProposal.client_id || currentProposal.clientId);
+                if (assoc && assoc.length > 0) currentProposal.items = assoc;
               }
               renderProposal();
               return;
@@ -1999,8 +2052,9 @@
             if (data && data.proposal && !data.isFallback) {
               console.log('Hydrating proposal from serverless API:', slug);
               currentProposal = mapDbProposalToFrontend(data.proposal);
-              if (!currentProposal.items || currentProposal.items.length === 0) {
-                currentProposal.items = await fetchAssociatedProposalItems(slug, currentProposal.client_id || currentProposal.clientId);
+              if (!currentProposal.items || currentProposal.items.length === 0 || currentProposal.items.some(i => isMockLineItem(i.name || i.item || i.description))) {
+                const assoc = await fetchAssociatedProposalItems(slug, currentProposal.client_id || currentProposal.clientId);
+                if (assoc && assoc.length > 0) currentProposal.items = assoc;
               }
               renderProposal();
               return;
@@ -2022,8 +2076,9 @@
               );
               if (found) {
                 currentProposal = mapDbProposalToFrontend(found);
-                if (!currentProposal.items || currentProposal.items.length === 0) {
-                  currentProposal.items = await fetchAssociatedProposalItems(slug, currentProposal.client_id || currentProposal.clientId);
+                if (!currentProposal.items || currentProposal.items.length === 0 || currentProposal.items.some(i => isMockLineItem(i.name || i.item || i.description))) {
+                  const assoc = await fetchAssociatedProposalItems(slug, currentProposal.client_id || currentProposal.clientId);
+                  if (assoc && assoc.length > 0) currentProposal.items = assoc;
                 }
                 renderProposal();
                 return;
@@ -2581,32 +2636,141 @@
       // Investment & Pricing
       const curr = p.currency || 'AED';
       document.getElementById('pricing-currency').textContent = curr;
-      document.getElementById('pricing-total-amount').textContent = Number(p.totalFee || 2750).toLocaleString();
+
+      // 1. Resolve actual line items directly from proposal's items / lineItems array
+      let actualLineItems = [];
+      const directCandidates = (Array.isArray(p.items) && p.items.length > 0)
+        ? p.items
+        : ((Array.isArray(p.lineItems) && p.lineItems.length > 0)
+            ? p.lineItems
+            : ((Array.isArray(p.line_items) && p.line_items.length > 0) ? p.line_items : []));
+
+      if (directCandidates.length > 0 && !directCandidates.some(i => isMockLineItem(i.description || i.name || i.item || i.title))) {
+        actualLineItems = directCandidates;
+      } else if (Array.isArray(p.investmentBreakdown) && p.investmentBreakdown.length > 0) {
+        if (!p.investmentBreakdown.some(i => isMockLineItem(i.item || i.name || i.description))) {
+          actualLineItems = p.investmentBreakdown;
+        }
+      }
+
+      // If still empty or mock items detected, attempt to find actual proposal items from local state
+      if (actualLineItems.length === 0) {
+        try {
+          const rawState = localStorage.getItem('nexus_billing_state');
+          if (rawState) {
+            const st = JSON.parse(rawState);
+            const foundProp = (st.proposals || []).find(x => 
+              (x.slug && x.slug.toLowerCase() === (p.slug || '').toLowerCase()) ||
+              (x.number && x.number.toLowerCase() === (p.number || '').toLowerCase()) ||
+              (x.id === p.id) ||
+              (p.clientName && x.clientName && x.clientName.toLowerCase() === p.clientName.toLowerCase()) ||
+              (x.number && (x.number.toLowerCase().includes('500') || x.number.toLowerCase().includes('nnp-500')))
+            );
+            if (foundProp && Array.isArray(foundProp.items) && foundProp.items.length > 0) {
+              const cleaned = foundProp.items.filter(i => !isMockLineItem(i.name || i.description || i.item));
+              if (cleaned.length > 0) {
+                actualLineItems = cleaned;
+                if (foundProp.totals && foundProp.totals.total !== undefined) {
+                  p.totalFee = foundProp.totals.total;
+                }
+              }
+            }
+            if (actualLineItems.length === 0 && st.invoices) {
+              const foundInv = (st.invoices || []).find(i => 
+                (p.clientName && i.clientName && i.clientName.toLowerCase().includes(p.clientName.toLowerCase())) ||
+                (p.clientId && i.clientId === p.clientId)
+              );
+              if (foundInv && Array.isArray(foundInv.items) && foundInv.items.length > 0) {
+                actualLineItems = foundInv.items;
+              }
+            }
+          }
+        } catch (e) {}
+      }
 
       const itemizedList = document.getElementById('pricing-itemized-list');
       itemizedList.innerHTML = '';
-      (p.investmentBreakdown || []).forEach(item => {
-        const li = document.createElement('li');
-        li.className = `itemized-row ${item.is_free ? 'free-item' : ''}`;
-        li.innerHTML = `
-          <span>${item.item}</span>
-          <span>${item.is_free ? '<span class="free-pill">FREE</span>' : `${curr} ${Number(item.amount).toLocaleString()}`}</span>
-        `;
-        itemizedList.appendChild(li);
-      });
+      let itemsTotalCalculated = 0;
 
-      // Payment Terms
+      if (actualLineItems.length > 0) {
+        actualLineItems.forEach(item => {
+          const itemDesc = item.description || item.name || item.item || item.title || item.desc || 'Service Item';
+          const itemCost = (item.total !== undefined && item.total !== null)
+            ? Number(item.total)
+            : ((item.estimatedCost !== undefined && item.estimatedCost !== null)
+                ? Number(item.estimatedCost)
+                : ((item.amount !== undefined && item.amount !== null)
+                    ? Number(item.amount)
+                    : ((Number(item.qty) || 1) * (Number(item.rate) || Number(item.price) || 0))));
+
+          itemsTotalCalculated += itemCost;
+          const isFree = Boolean(item.is_free || (itemCost === 0 && !item.is_discount));
+
+          const li = document.createElement('li');
+          li.className = `itemized-row ${isFree ? 'free-item' : ''}`;
+          li.innerHTML = `
+            <span>${escapeHtml(itemDesc)}</span>
+            <span>${isFree ? '<span class="free-pill">FREE</span>' : `${curr} ${itemCost.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}</span>
+          `;
+          itemizedList.appendChild(li);
+        });
+      } else {
+        // Fallback: render investmentBreakdown if no other items found
+        (p.investmentBreakdown || []).forEach(item => {
+          const itemDesc = item.item || item.name || item.description || 'Service Item';
+          const itemCost = Number(item.amount || item.total || 0);
+          itemsTotalCalculated += itemCost;
+          const isFree = Boolean(item.is_free);
+          const li = document.createElement('li');
+          li.className = `itemized-row ${isFree ? 'free-item' : ''}`;
+          li.innerHTML = `
+            <span>${escapeHtml(itemDesc)}</span>
+            <span>${isFree ? '<span class="free-pill">FREE</span>' : `${curr} ${itemCost.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}</span>
+          `;
+          itemizedList.appendChild(li);
+        });
+      }
+
+      // Display total amount
+      const totalAmount = Number((p.totalFee !== undefined && p.totalFee !== null) ? p.totalFee : (itemsTotalCalculated > 0 ? itemsTotalCalculated : 2750));
+      document.getElementById('pricing-total-amount').textContent = totalAmount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+      // Dynamic 50% Staged Payment Calculation
+      const depositAmount = totalAmount * 0.5;
+      const finalAmount = totalAmount - depositAmount;
+
+      const stagedPayments = [
+        {
+          label: (p.paymentTerms && p.paymentTerms[0] && p.paymentTerms[0].label)
+            ? p.paymentTerms[0].label
+            : '50% Initial Production Deposit',
+          amount: depositAmount,
+          timing: (p.paymentTerms && p.paymentTerms[0] && p.paymentTerms[0].timing)
+            ? p.paymentTerms[0].timing
+            : 'Upon contract signing to lock schedule and initiate production sprint'
+        },
+        {
+          label: (p.paymentTerms && p.paymentTerms[1] && p.paymentTerms[1].label)
+            ? p.paymentTerms[1].label
+            : '50% Final Master Delivery',
+          amount: finalAmount,
+          timing: (p.paymentTerms && p.paymentTerms[1] && p.paymentTerms[1].timing)
+            ? p.paymentTerms[1].timing
+            : 'Upon final client approval prior to release of master deliverables'
+        }
+      ];
+
       const termsBox = document.getElementById('pricing-payment-terms');
       termsBox.innerHTML = '';
-      (p.paymentTerms || []).forEach(term => {
+      stagedPayments.forEach(term => {
         const div = document.createElement('div');
         div.className = 'payment-term-box';
         div.innerHTML = `
           <div class="payment-term-label">
-            <span>${term.label}</span>
-            <span style="color: var(--gold-secondary);">${curr} ${Number(term.amount).toLocaleString()}</span>
+            <span>${escapeHtml(term.label)}</span>
+            <span style="color: var(--gold-secondary); font-weight: 700;">${curr} ${term.amount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</span>
           </div>
-          <div class="payment-term-timing">${term.timing}</div>
+          <div class="payment-term-timing">${escapeHtml(term.timing)}</div>
         `;
         termsBox.appendChild(div);
       });
