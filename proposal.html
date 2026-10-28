@@ -1866,11 +1866,74 @@
       return (urlParams.get('slug') || urlParams.get('id') || 'vcode').toLowerCase();
     }
 
+    function detectServiceCategory(itemsOrType) {
+      if (window.NexusTemplates && typeof window.NexusTemplates.detectServiceCategory === 'function') {
+        return window.NexusTemplates.detectServiceCategory(itemsOrType);
+      }
+      if (!itemsOrType) return 'DYNAMIC_ITEMS';
+      let text = '';
+      if (Array.isArray(itemsOrType)) {
+        if (itemsOrType.length === 0) return 'WEB_DEV';
+        text = itemsOrType.map(it => {
+          if (typeof it === 'string') return it;
+          if (!it || typeof it !== 'object') return '';
+          return `${it.name || ''} ${it.item || ''} ${it.title || ''} ${it.desc || ''} ${it.description || ''} ${it.details || ''}`;
+        }).join(' ').toLowerCase();
+      } else if (typeof itemsOrType === 'string') {
+        text = itemsOrType.toLowerCase();
+      } else if (typeof itemsOrType === 'object') {
+        text = JSON.stringify(itemsOrType).toLowerCase();
+      }
+
+      const videoPhotoKeywords = ['video', 'shoot', 'film', 'edit', 'camera', 'photo', 'reel'];
+      const hasVideoPhoto = videoPhotoKeywords.some(kw => text.includes(kw));
+
+      const webDevKeywords = ['web', 'website', 'ui/ux', 'frontend', 'cms', 'domain'];
+      const hasWebDev = webDevKeywords.some(kw => text.includes(kw));
+
+      if (hasVideoPhoto) return 'VIDEO_PHOTO';
+      if (hasWebDev) return 'WEB_DEV';
+      return 'DYNAMIC_ITEMS';
+    }
+
+    async function fetchAssociatedProposalItems(slug, clientId) {
+      // 1. Check local state invoices and proposals
+      try {
+        const localSaved = localStorage.getItem('nexus_billing_state');
+        if (localSaved) {
+          const state = JSON.parse(localSaved);
+          const matchProp = (state.proposals || []).find(p => (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) || (p.websiteUrl && p.websiteUrl.toLowerCase().includes(slug.toLowerCase())) || (clientId && p.clientId === clientId));
+          if (matchProp && Array.isArray(matchProp.items) && matchProp.items.length > 0) return matchProp.items;
+          if (matchProp && Array.isArray(matchProp.investmentBreakdown) && matchProp.investmentBreakdown.length > 0) return matchProp.investmentBreakdown;
+          const matchInv = (state.invoices || []).find(i => (clientId && i.clientId === clientId) || (i.clientName && i.clientName.toLowerCase().includes(slug.toLowerCase())));
+          if (matchInv && Array.isArray(matchInv.items) && matchInv.items.length > 0) return matchInv.items;
+        }
+      } catch (e) {}
+
+      // 2. Check Supabase invoices
+      if (window.supabaseClient) {
+        try {
+          let q = window.supabaseClient.from('invoices').select('items');
+          if (clientId) {
+            q = q.eq('client_id', clientId);
+          } else {
+            q = q.ilike('client_name', `%${slug}%`);
+          }
+          const { data: invData } = await q.order('created_at', { ascending: false }).limit(1).maybeSingle();
+          if (invData && Array.isArray(invData.items) && invData.items.length > 0) return invData.items;
+        } catch (e) {}
+      }
+
+      return [];
+    }
+
     function mapDbProposalToFrontend(data) {
       if (!data) return null;
       const clientName = data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client');
+      const items = Array.isArray(data.items) ? data.items : (Array.isArray(data.line_items) ? data.line_items : (Array.isArray(data.investment_breakdown) ? data.investment_breakdown : (Array.isArray(data.investmentBreakdown) ? data.investmentBreakdown : [])));
       return {
         ...data,
+        items: items,
         slug: data.slug || getSlugFromUrl(),
         clientName: clientName,
         date: data.date || data.proposal_date || (window.NovaraeTimezone ? window.NovaraeTimezone.formatUaeDate(new Date()) : new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dubai', month: 'short', day: 'numeric', year: 'numeric' })),
@@ -1917,6 +1980,9 @@
             } else if (data) {
               console.log('Hydrating proposal from Supabase database record:', data.slug);
               currentProposal = mapDbProposalToFrontend(data);
+              if (!currentProposal.items || currentProposal.items.length === 0) {
+                currentProposal.items = await fetchAssociatedProposalItems(slug, currentProposal.client_id || currentProposal.clientId);
+              }
               renderProposal();
               return;
             }
@@ -1933,6 +1999,9 @@
             if (data && data.proposal && !data.isFallback) {
               console.log('Hydrating proposal from serverless API:', slug);
               currentProposal = mapDbProposalToFrontend(data.proposal);
+              if (!currentProposal.items || currentProposal.items.length === 0) {
+                currentProposal.items = await fetchAssociatedProposalItems(slug, currentProposal.client_id || currentProposal.clientId);
+              }
               renderProposal();
               return;
             }
@@ -1953,6 +2022,9 @@
               );
               if (found) {
                 currentProposal = mapDbProposalToFrontend(found);
+                if (!currentProposal.items || currentProposal.items.length === 0) {
+                  currentProposal.items = await fetchAssociatedProposalItems(slug, currentProposal.client_id || currentProposal.clientId);
+                }
                 renderProposal();
                 return;
               }
@@ -1964,13 +2036,15 @@
 
         // 4. Fallback: Seed directly from template ONLY if record does not exist anywhere
         const clientName = slug.toUpperCase();
+        const candidateItems = await fetchAssociatedProposalItems(slug, null);
         if (window.NexusTemplates) {
-          const gen = window.NexusTemplates.generateProposalData({ name: clientName, company: clientName }, 'Website Development');
+          const gen = window.NexusTemplates.generateProposalData({ name: clientName, company: clientName, items: candidateItems }, null, { items: candidateItems });
           currentProposal = mapDbProposalToFrontend(gen);
         } else {
           currentProposal = {
             clientName: clientName,
             slug: slug,
+            items: candidateItems,
             heroHeadline: 'Turn browsers into enquiries.',
             heroSubheading: `A bespoke, high-converting digital storefront crafted exclusively for ${clientName}.`,
             totalFee: 2750,
@@ -2278,18 +2352,186 @@
         document.getElementById('proposal-objective-text').textContent = p.projectObjective;
       }
 
+      // Service Category Detection from proposal / invoice line items
+      const candidateItems = (Array.isArray(p.items) && p.items.length > 0)
+        ? p.items
+        : ((Array.isArray(p.investmentBreakdown) && p.investmentBreakdown.length > 0)
+            ? p.investmentBreakdown
+            : ((Array.isArray(p.line_items) && p.line_items.length > 0) ? p.line_items : []));
+
+      const serviceCategory = detectServiceCategory(candidateItems.length > 0 ? candidateItems : (p.serviceType || ''));
+      let scopesToRender = [];
+      let timelineToRender = [];
+
+      if (serviceCategory === 'VIDEO_PHOTO') {
+        scopesToRender = [
+          {
+            title: 'Pre-Production & Creative Concept',
+            description: 'Storyboarding, shot planning, shoot coordination, and schedule confirmation.'
+          },
+          {
+            title: 'On-Location Video & Photo Shoot',
+            description: 'High-resolution multi-angle camera recording, studio/field lighting, and pro audio capture.'
+          },
+          {
+            title: 'Post-Production & Video Editing',
+            description: 'Color grading, sound design, narrative cut, pacing, and visual transitions.'
+          },
+          {
+            title: 'Master Exports & High-Res Delivery',
+            description: 'Full-resolution 4K master files, optimized vertical formats (9:16 reels/social), and edited photos.'
+          }
+        ];
+        timelineToRender = [
+          {
+            phase: 'PHASE 1',
+            days: 'PHASE 1',
+            title: 'Creative Brief & Shot Planning',
+            description: 'Concept alignment and shoot scheduling'
+          },
+          {
+            phase: 'PHASE 2',
+            days: 'PHASE 2',
+            title: 'Production & Shoot Day',
+            description: 'On-site filming and photography capture'
+          },
+          {
+            phase: 'PHASE 3',
+            days: 'PHASE 3',
+            title: 'Post-Production & Assembly Cut',
+            description: 'Initial draft editing and client review'
+          },
+          {
+            phase: 'PHASE 4',
+            days: 'PHASE 4',
+            title: 'Final Color, Sound & Delivery',
+            description: 'Final revisions, audio mastering, and asset delivery'
+          }
+        ];
+
+        // Update hero copy if currently using default web development headline
+        if (!p.heroHeadline || p.heroHeadline === 'Turn browsers into enquiries.') {
+          p.heroHeadline = 'Capture authority through cinematic visuals.';
+          const headlineEl = document.getElementById('proposal-hero-headline');
+          if (headlineEl) headlineEl.textContent = p.heroHeadline;
+        }
+        if (!p.heroSubheading || p.heroSubheading.includes('digital storefront')) {
+          p.heroSubheading = `High-impact commercial video shooting, photography, and precision post-production crafted exclusively for ${clientName}.`;
+          const subEl = document.getElementById('proposal-hero-subheading');
+          if (subEl) subEl.textContent = p.heroSubheading;
+        }
+        if (!p.projectObjective) {
+          p.projectObjective = `Direct, produce, and edit cinematic commercial video assets and high-resolution photography for ${clientName} to command immediate audience attention, elevate brand prestige, and fuel high-performing digital marketing campaigns.`;
+          const objEl = document.getElementById('proposal-objective-text');
+          if (objEl) objEl.textContent = p.projectObjective;
+        }
+      } else if (serviceCategory === 'WEB_DEV') {
+        scopesToRender = [
+          {
+            title: 'Custom Brand Architecture & UI/UX',
+            description: 'Bespoke, high-converting desktop & mobile interface design tailored to elevate brand prestige and drive user action.'
+          },
+          {
+            title: 'High-Performance Responsive Front-End',
+            description: 'Lightning-fast web application built with clean modern architecture, smooth animations, and zero bloat.'
+          },
+          {
+            title: 'Dynamic Product Catalog & CMS',
+            description: 'Intuitive catalog system allowing effortless inventory display, category filtering, and direct customer enquiries.'
+          }
+        ];
+        timelineToRender = [
+          {
+            phase: 'PHASE 1',
+            days: 'PHASE 1',
+            title: 'Sprint Kickoff',
+            description: 'Briefing review, asset upload, and architecture confirmation'
+          },
+          {
+            phase: 'PHASE 2',
+            days: 'PHASE 2',
+            title: 'Design Sprint',
+            description: 'Visual design mockup iteration and client design approval'
+          },
+          {
+            phase: 'PHASE 3',
+            days: 'PHASE 3',
+            title: 'Production Development',
+            description: 'Full frontend coding, catalog setup, and API configurations'
+          },
+          {
+            phase: 'PHASE 4',
+            days: 'PHASE 4',
+            title: 'QA Testing & Launch',
+            description: 'Cross-browser audit, speed testing, and domain switch'
+          }
+        ];
+      } else {
+        // DYNAMIC_ITEMS: Render each line item from the proposal as an individual Scope card
+        if (candidateItems.length > 0) {
+          scopesToRender = candidateItems.map(it => ({
+            title: it.item || it.name || it.title || 'Service Scope Item',
+            description: it.desc || it.description || (it.qty ? `Quantity: ${it.qty} • Rate: ${it.rate || ''}` : 'Delivered according to master scope specifications.')
+          }));
+        } else {
+          scopesToRender = (p.scopeOfWork && p.scopeOfWork.length > 0) ? p.scopeOfWork : [
+            {
+              title: 'Custom Brand Architecture & UI/UX',
+              description: 'Bespoke, high-converting desktop & mobile interface design tailored to elevate brand prestige and drive user action.'
+            },
+            {
+              title: 'High-Performance Responsive Front-End',
+              description: 'Lightning-fast web application built with clean modern architecture, smooth animations, and zero bloat.'
+            },
+            {
+              title: 'Dynamic Product Catalog & CMS',
+              description: 'Intuitive catalog system allowing effortless inventory display, category filtering, and direct customer enquiries.'
+            }
+          ];
+        }
+        timelineToRender = [
+          {
+            phase: 'PHASE 1',
+            days: 'PHASE 1',
+            title: 'Discovery & Setup',
+            description: 'Requirements finalization, kickoff coordination, and milestone scheduling'
+          },
+          {
+            phase: 'PHASE 2',
+            days: 'PHASE 2',
+            title: 'Core Production & Development',
+            description: 'Primary service execution and milestone deliverables production'
+          },
+          {
+            phase: 'PHASE 3',
+            days: 'PHASE 3',
+            title: 'Quality Review & Client Feedback',
+            description: 'Comprehensive quality checks, client review, and necessary revisions'
+          },
+          {
+            phase: 'PHASE 4',
+            days: 'PHASE 4',
+            title: 'Final Delivery & Handover',
+            description: 'Final sign-off, asset delivery, and operational handover'
+          }
+        ];
+      }
+
+      // Sync updated cards and phases
+      p.scopeOfWork = scopesToRender;
+      p.timelinePhases = timelineToRender;
+
       // Scope of Work
       const scopeGrid = document.getElementById('proposal-scope-grid');
       scopeGrid.innerHTML = '';
-      const scopes = p.scopeOfWork || [];
       const defaultIcons = ['fa-cubes', 'fa-bolt', 'fa-database', 'fa-comments-dollar', 'fa-chart-line', 'fa-shield-halved'];
-      scopes.forEach((item, idx) => {
+      scopesToRender.forEach((item, idx) => {
         const card = document.createElement('div');
         card.className = 'scope-card';
         card.innerHTML = `
           <div class="scope-card-icon"><i class="fa-solid ${defaultIcons[idx % defaultIcons.length]}"></i></div>
-          <h3 class="scope-card-title">${item.title}</h3>
-          <p class="scope-card-desc">${item.description}</p>
+          <h3 class="scope-card-title">${escapeHtml(item.title)}</h3>
+          <p class="scope-card-desc">${escapeHtml(item.description)}</p>
         `;
         scopeGrid.appendChild(card);
       });
@@ -2307,18 +2549,30 @@
         whyGrid.appendChild(card);
       });
 
-      // Timeline
+      // Timeline (Labels strictly PHASE 1, PHASE 2, PHASE 3, PHASE 4 without Figma text)
       const timelineList = document.getElementById('proposal-timeline-list');
       timelineList.innerHTML = '';
-      (p.timelinePhases || []).forEach(phase => {
+      timelineToRender.forEach((phase, idx) => {
+        const phaseLabel = `PHASE ${idx + 1}`;
+        const cleanTitle = (phase.title || '')
+          .replace(/figma\s*review/gi, '')
+          .replace(/\s*&\s*interactive\s*figma\s*review/gi, '')
+          .replace(/figma/gi, 'Design')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+        const cleanDesc = (phase.description || '')
+          .replace(/figma/gi, 'design')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+
         const row = document.createElement('div');
         row.className = 'timeline-phase';
         row.innerHTML = `
           <div class="timeline-marker"><div class="timeline-marker-inner"></div></div>
           <div class="timeline-content">
-            <div class="timeline-tag">${phase.phase || 'Phase'} • ${phase.days || ''}</div>
-            <h4 class="timeline-title">${phase.title}</h4>
-            <p class="timeline-desc">${phase.description}</p>
+            <div class="timeline-tag">${escapeHtml(phaseLabel)}</div>
+            <h4 class="timeline-title">${escapeHtml(cleanTitle)}</h4>
+            <p class="timeline-desc">${escapeHtml(cleanDesc)}</p>
           </div>
         `;
         timelineList.appendChild(row);

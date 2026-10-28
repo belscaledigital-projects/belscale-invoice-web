@@ -1873,7 +1873,12 @@
       if (/Design Sprint\s*&\s*Interactive (?:[A-Za-z]+)?\s*Review/i.test(title)) {
         return 'Design Sprint';
       }
-      return title;
+      return String(title)
+        .replace(/figma\s*review/gi, '')
+        .replace(/\s*&\s*interactive\s*figma\s*review/gi, '')
+        .replace(/figma/gi, 'Design')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
     }
 
     const _LEGACY_CLEAN_RGX = new RegExp('\\b' + 'fig' + 'ma\\b', 'gi');
@@ -1976,28 +1981,177 @@
       return targetTotal;
     }
 
-    function mapDbPortalToFrontend(data) {
+    function detectServiceCategory(itemsOrType) {
+      if (window.NexusTemplates && typeof window.NexusTemplates.detectServiceCategory === 'function') {
+        return window.NexusTemplates.detectServiceCategory(itemsOrType);
+      }
+      if (!itemsOrType) return 'DYNAMIC_ITEMS';
+      let text = '';
+      if (Array.isArray(itemsOrType)) {
+        if (itemsOrType.length === 0) return 'WEB_DEV';
+        text = itemsOrType.map(it => {
+          if (typeof it === 'string') return it;
+          if (!it || typeof it !== 'object') return '';
+          return `${it.name || ''} ${it.item || ''} ${it.title || ''} ${it.desc || ''} ${it.description || ''} ${it.details || ''}`;
+        }).join(' ').toLowerCase();
+      } else if (typeof itemsOrType === 'string') {
+        text = itemsOrType.toLowerCase();
+      } else if (typeof itemsOrType === 'object') {
+        text = JSON.stringify(itemsOrType).toLowerCase();
+      }
+
+      const videoPhotoKeywords = ['video', 'shoot', 'film', 'edit', 'camera', 'photo', 'reel'];
+      const hasVideoPhoto = videoPhotoKeywords.some(kw => text.includes(kw));
+
+      const webDevKeywords = ['web', 'website', 'ui/ux', 'frontend', 'cms', 'domain'];
+      const hasWebDev = webDevKeywords.some(kw => text.includes(kw));
+
+      if (hasVideoPhoto) return 'VIDEO_PHOTO';
+      if (hasWebDev) return 'WEB_DEV';
+      return 'DYNAMIC_ITEMS';
+    }
+
+    async function fetchAssociatedPortalItems(slug, clientId) {
+      // 1. Check local state invoices and proposals
+      try {
+        const localSaved = localStorage.getItem('nexus_billing_state');
+        if (localSaved) {
+          const state = JSON.parse(localSaved);
+          const matchProp = (state.proposals || []).find(p => (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) || (p.clientPortalUrl && p.clientPortalUrl.toLowerCase().includes(slug.toLowerCase())) || (clientId && p.clientId === clientId));
+          if (matchProp && Array.isArray(matchProp.items) && matchProp.items.length > 0) return matchProp.items;
+          if (matchProp && Array.isArray(matchProp.investmentBreakdown) && matchProp.investmentBreakdown.length > 0) return matchProp.investmentBreakdown;
+          const matchInv = (state.invoices || []).find(i => (clientId && i.clientId === clientId) || (i.clientName && i.clientName.toLowerCase().includes(slug.toLowerCase())));
+          if (matchInv && Array.isArray(matchInv.items) && matchInv.items.length > 0) return matchInv.items;
+        }
+      } catch (e) {}
+
+      // 2. Check Supabase proposals table
+      if (window.supabaseClient) {
+        try {
+          const { data: propData } = await window.supabaseClient
+            .from('proposals')
+            .select('*')
+            .or(`slug.ilike.${slug},client_portal_url.ilike.%${slug}%`)
+            .maybeSingle();
+          if (propData && Array.isArray(propData.items) && propData.items.length > 0) return propData.items;
+          if (propData && Array.isArray(propData.investment_breakdown) && propData.investment_breakdown.length > 0) return propData.investment_breakdown;
+        } catch (e) {}
+
+        // 3. Check Supabase invoices table
+        try {
+          let q = window.supabaseClient.from('invoices').select('items');
+          if (clientId) {
+            q = q.eq('client_id', clientId);
+          } else {
+            q = q.ilike('client_name', `%${slug}%`);
+          }
+          const { data: invData } = await q.order('created_at', { ascending: false }).limit(1).maybeSingle();
+          if (invData && Array.isArray(invData.items) && invData.items.length > 0) return invData.items;
+        } catch (e) {}
+      }
+
+      // 4. Check API endpoint
+      try {
+        const res = await fetch(`/api/web-proposals?slug=${encodeURIComponent(slug)}`);
+        if (res.ok) {
+          const d = await res.json();
+          if (d && d.proposal) {
+            if (Array.isArray(d.proposal.items) && d.proposal.items.length > 0) return d.proposal.items;
+            if (Array.isArray(d.proposal.investment_breakdown) && d.proposal.investment_breakdown.length > 0) return d.proposal.investment_breakdown;
+            if (Array.isArray(d.proposal.investmentBreakdown) && d.proposal.investmentBreakdown.length > 0) return d.proposal.investmentBreakdown;
+          }
+        }
+      } catch (e) {}
+
+      return [];
+    }
+
+    function mapDbPortalToFrontend(data, associatedItems = null) {
       if (!data) return null;
       const rawDeliv = Array.isArray(data.deliverables_list) ? data.deliverables_list : (Array.isArray(data.deliverablesList) ? data.deliverablesList : null);
       const rawTasks = Array.isArray(data.tasks_checklist) ? data.tasks_checklist : (Array.isArray(data.tasksChecklist) ? data.tasksChecklist : null);
       const rawTimeline = Array.isArray(data.timeline_steps) ? data.timeline_steps : (Array.isArray(data.timelineSteps) ? data.timelineSteps : null);
 
-      // Cleanse any legacy deliverables
-      const cleanedDeliv = (rawDeliv !== null ? rawDeliv : DEFAULT_DELIVERABLES).map(d => ({
+      const candidateItems = (associatedItems && associatedItems.length > 0)
+        ? associatedItems
+        : (Array.isArray(data.items) ? data.items : (Array.isArray(data.line_items) ? data.line_items : []));
+
+      const category = detectServiceCategory(candidateItems.length > 0 ? candidateItems : (data.project_title || data.projectTitle || ''));
+      const clientName = data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client');
+
+      // 1. Deliverables list adaptation
+      let cleanedDeliv;
+      if (category === 'VIDEO_PHOTO') {
+        const isCustomDeliv = rawDeliv !== null && rawDeliv.length > 0 && !rawDeliv.some(d => (d.name || '').toLowerCase().includes('responsive') || (d.name || '').toLowerCase().includes('catalog') || (d.name || '').toLowerCase().includes('cms'));
+        cleanedDeliv = isCustomDeliv ? rawDeliv : [
+          { id: 'del-1', name: 'Pre-Production & Creative Concept', details: 'Storyboarding, shot planning, shoot coordination, and schedule confirmation', status: 'PENDING', note: 'Sprint Phase 1' },
+          { id: 'del-2', name: 'On-Location Video & Photo Shoot', details: 'High-resolution multi-angle camera recording, studio/field lighting, and pro audio capture', status: 'PENDING', note: 'Sprint Phase 2' },
+          { id: 'del-3', name: 'Post-Production & Video Editing', details: 'Color grading, sound design, narrative cut, pacing, and visual transitions', status: 'PENDING', note: 'Sprint Phase 3' },
+          { id: 'del-4', name: 'Master Exports & High-Res Delivery', details: 'Full-resolution 4K master files, optimized vertical formats (9:16 reels/social), and edited photos', status: 'PENDING', note: 'Final milestone' }
+        ];
+      } else if (category === 'DYNAMIC_ITEMS' && candidateItems.length > 0) {
+        const isCustomDeliv = rawDeliv !== null && rawDeliv.length > 0 && !rawDeliv.some(d => (d.name || '').toLowerCase().includes('responsive') || (d.name || '').toLowerCase().includes('catalog') || (d.name || '').toLowerCase().includes('cms'));
+        cleanedDeliv = isCustomDeliv ? rawDeliv : candidateItems.map((it, idx) => ({
+          id: `del-${idx + 1}`,
+          name: it.item || it.name || it.title || `Scope Item #${idx + 1}`,
+          details: it.desc || it.description || (it.qty ? `Quantity: ${it.qty}` : 'Execution as outlined in service specifications'),
+          status: 'PENDING',
+          note: `Phase ${Math.min(idx + 1, 4)}`
+        }));
+      } else {
+        cleanedDeliv = (rawDeliv !== null ? rawDeliv : DEFAULT_DELIVERABLES);
+      }
+      cleanedDeliv = cleanedDeliv.map(d => ({
         ...d,
         name: (d.name || '').replace(_LEGACY_CLEAN_RGX, 'Design').trim(),
         details: (d.details || '').replace(_LEGACY_SPACE_RGX, '').trim(),
         note: (d.note || '').replace(_LEGACY_CLEAN_RGX, 'Design').trim()
       }));
 
-      // Cleanse any legacy tasks
-      const cleanedTasks = (rawTasks !== null ? rawTasks : DEFAULT_CHECKLIST_TASKS).map(t => ({
+      // 2. Checklist tasks adaptation
+      let cleanedTasks;
+      if (category === 'VIDEO_PHOTO') {
+        const isCustomTasks = rawTasks !== null && rawTasks.length > 0 && !rawTasks.some(t => (t.title || '').toLowerCase().includes('website') || (t.title || '').toLowerCase().includes('catalog'));
+        cleanedTasks = isCustomTasks ? rawTasks : [
+          { id: 'task-1', title: 'Creative Brief & Concept Confirmation', subtext: 'Moodboard review, shot checklist, and talent coordination', completed: true },
+          { id: 'task-2', title: 'Location Scouting & Gear Prep', subtext: 'Cinema camera packages, lighting rigs, and audio field test', completed: false },
+          { id: 'task-3', title: 'On-Location Principal Shoot', subtext: 'Production shoot day, 4K multi-cam capture and commercial photo batch', completed: false },
+          { id: 'task-4', title: 'Rough Assembly & Narrative Cut', subtext: 'Syncing multi-track audio, selecting best takes, and pacing review', completed: false },
+          { id: 'task-5', title: 'Color Grading, Sound Design & Music Mix', subtext: 'Cinematic color LUTs, sound effects mastering, and licensed track mix', completed: false },
+          { id: 'task-6', title: 'Master 4K & Vertical Cut Exports', subtext: 'Delivery of 16:9 widescreen master, 9:16 reels, and high-res photos', completed: false }
+        ];
+      } else {
+        cleanedTasks = (rawTasks !== null ? rawTasks : DEFAULT_CHECKLIST_TASKS);
+      }
+      cleanedTasks = cleanedTasks.map(t => ({
         ...t,
         title: (t.title || '').replace(_LEGACY_CLEAN_RGX, 'Design').trim(),
         subtext: (t.subtext || '').replace(_LEGACY_SPACE_RGX, '').trim()
       }));
 
-      const mappedTimeline = (rawTimeline !== null && rawTimeline.length > 0 ? rawTimeline : DEFAULT_TIMELINE_STEPS).map((step, idx) => {
+      // 3. Timeline steps adaptation
+      let mappedTimeline;
+      if (category === 'VIDEO_PHOTO') {
+        const isCustomTimeline = rawTimeline !== null && rawTimeline.length > 0 && !rawTimeline.some(s => (s.title || '').toLowerCase().includes('sprint') || (s.title || '').toLowerCase().includes('development'));
+        mappedTimeline = isCustomTimeline ? rawTimeline : [
+          { days: 'PHASE 1', title: 'Creative Brief & Shot Planning', description: 'Concept alignment and shoot scheduling' },
+          { days: 'PHASE 2', title: 'Production & Shoot Day', description: 'On-site filming and photography capture' },
+          { days: 'PHASE 3', title: 'Post-Production & Assembly Cut', description: 'Initial draft editing and client review' },
+          { days: 'PHASE 4', title: 'Final Color, Sound & Delivery', description: 'Final revisions, audio mastering, and asset delivery' }
+        ];
+      } else if (category === 'DYNAMIC_ITEMS') {
+        const isCustomTimeline = rawTimeline !== null && rawTimeline.length > 0 && !rawTimeline.some(s => (s.title || '').toLowerCase().includes('sprint') || (s.title || '').toLowerCase().includes('development'));
+        mappedTimeline = isCustomTimeline ? rawTimeline : [
+          { days: 'PHASE 1', title: 'Discovery & Setup', description: 'Requirements finalization, kickoff coordination, and milestone scheduling' },
+          { days: 'PHASE 2', title: 'Core Production & Development', description: 'Primary service execution and milestone deliverables production' },
+          { days: 'PHASE 3', title: 'Quality Review & Client Feedback', description: 'Comprehensive quality checks, client review, and necessary revisions' },
+          { days: 'PHASE 4', title: 'Final Delivery & Handover', description: 'Final sign-off, asset delivery, and operational handover' }
+        ];
+      } else {
+        mappedTimeline = (rawTimeline !== null && rawTimeline.length > 0 ? rawTimeline : DEFAULT_TIMELINE_STEPS);
+      }
+
+      mappedTimeline = mappedTimeline.map((step, idx) => {
         let phase = formatTimelinePhase(step.days, step.phase);
         if (!phase || phase === 'PHASE') phase = `PHASE ${idx + 1}`;
         return {
@@ -2028,6 +2182,27 @@
         computedDayProgress = `Completed (${targetTotal})`;
       }
 
+      // 4. Project title and subtitle adaptation
+      let projectTitle = data.project_title || data.projectTitle;
+      if (!projectTitle || projectTitle.includes('— Website Development')) {
+        if (category === 'VIDEO_PHOTO') {
+          projectTitle = `${clientName} — Video & Photo Production`;
+        } else if (category === 'DYNAMIC_ITEMS') {
+          projectTitle = `${clientName} — Active Client Project`;
+        } else {
+          projectTitle = `${clientName} — Website Development`;
+        }
+      }
+
+      let subtitle = data.subtitle;
+      if (!subtitle || subtitle.includes('Premium showcase website')) {
+        if (category === 'VIDEO_PHOTO') {
+          subtitle = 'Commercial video & photo production · Active production';
+        } else {
+          subtitle = 'Active project tracking · Novarae Nexus';
+        }
+      }
+
       return {
         ...data,
         slug: data.slug || getSlugFromUrl(),
@@ -2039,9 +2214,9 @@
         timelineSteps: mappedTimeline,
         payments: Array.isArray(data.payments) ? data.payments : (data.payments || []),
         filesAndLinks: Array.isArray(data.files_and_links) ? data.files_and_links : (data.filesAndLinks || []),
-        projectTitle: data.project_title || data.projectTitle || `${(data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client'))} — Website Development`,
-        clientName: data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client'),
-        subtitle: data.subtitle || 'Active project tracking · Novarae Nexus',
+        projectTitle: projectTitle,
+        clientName: clientName,
+        subtitle: subtitle,
         kickoffDate: rawKickoff,
         kickoff_date: rawKickoff,
         ctaTitle: data.cta_title || data.ctaTitle,
@@ -2066,6 +2241,8 @@
       const loader = document.getElementById('nexus-page-loader');
 
       try {
+        const associatedItems = await fetchAssociatedPortalItems(slug, null);
+
         // 1. Direct Supabase load (highest accuracy source of truth)
         if (window.supabaseClient) {
           try {
@@ -2080,7 +2257,7 @@
             } else if (data) {
               console.log('Hydrating portal from Supabase database record:', data.slug);
               window.__portalDbColumns = new Set(Object.keys(data));
-              currentPortal = mapDbPortalToFrontend(data);
+              currentPortal = mapDbPortalToFrontend(data, associatedItems);
               renderPortal();
               return;
             }
@@ -2096,7 +2273,7 @@
             const data = await res.json();
             if (data && data.portal && !data.isFallback) {
               console.log('Hydrating portal from serverless API:', slug);
-              currentPortal = mapDbPortalToFrontend(data.portal);
+              currentPortal = mapDbPortalToFrontend(data.portal, associatedItems);
               renderPortal();
               return;
             }
@@ -2113,7 +2290,7 @@
             if (state.clientPortals && state.clientPortals.length > 0) {
               const found = state.clientPortals.find(cp => cp.slug && cp.slug.toLowerCase() === slug.toLowerCase());
               if (found) {
-                currentPortal = mapDbPortalToFrontend(found);
+                currentPortal = mapDbPortalToFrontend(found, associatedItems);
                 renderPortal();
                 return;
               }
@@ -2124,8 +2301,8 @@
                 return s === slug.toLowerCase().replace(/[^a-z0-9]/g, '');
               });
               if (client && window.NexusTemplates) {
-                const gen = window.NexusTemplates.generatePortalData(client, client.serviceType || 'Website Development');
-                currentPortal = mapDbPortalToFrontend(gen);
+                const gen = window.NexusTemplates.generatePortalData(client, client.serviceType || 'Website Development', { items: associatedItems });
+                currentPortal = mapDbPortalToFrontend(gen, associatedItems);
                 renderPortal();
                 return;
               }
@@ -2138,8 +2315,8 @@
         // 4. Fallback: Seed directly from templates for slug ONLY if record does not exist anywhere
         const clientName = slug.toUpperCase();
         if (window.NexusTemplates) {
-          const gen = window.NexusTemplates.generatePortalData({ name: clientName, company: clientName }, 'Website Development');
-          currentPortal = mapDbPortalToFrontend(gen);
+          const gen = window.NexusTemplates.generatePortalData({ name: clientName, company: clientName, items: associatedItems }, null, { items: associatedItems });
+          currentPortal = mapDbPortalToFrontend(gen, associatedItems);
         } else {
           currentPortal = {
             clientName: clientName,
@@ -2633,10 +2810,10 @@
         ? p.timelineSteps
         : DEFAULT_TIMELINE_STEPS;
 
-      stepsToRender.forEach(step => {
+      stepsToRender.forEach((step, idx) => {
         const el = document.createElement('div');
         el.className = 'roadmap-step';
-        const phaseLabel = formatTimelinePhase(step.days, step.phase);
+        const phaseLabel = `PHASE ${idx + 1}`;
         const titleLabel = cleanTimelineTitle(step.title);
         el.innerHTML = `
           <div class="roadmap-icon"><i class="fa-solid fa-check"></i></div>

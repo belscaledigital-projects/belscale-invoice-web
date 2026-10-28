@@ -65,28 +65,28 @@
       ],
       timelinePhases: [
         {
-          phase: 'Phase 1',
-          title: 'Kickoff & Strategic Discovery',
-          days: 'Days 1–3',
-          description: 'Client onboarding questionnaire, brand asset audit, architecture sitemap approval, and technical requirement freeze.'
+          phase: 'PHASE 1',
+          days: 'PHASE 1',
+          title: 'Sprint Kickoff',
+          description: 'Briefing review, asset upload, and architecture confirmation.'
         },
         {
-          phase: 'Phase 2',
-          title: 'UI/UX Design & Interactive Prototype',
-          days: 'Days 4–9',
-          description: 'High-fidelity desktop and mobile wireframes, typography and color palettes, client feedback and visual sign-off.'
+          phase: 'PHASE 2',
+          days: 'PHASE 2',
+          title: 'Design Sprint',
+          description: 'Visual design mockup iteration and client design approval.'
         },
         {
-          phase: 'Phase 3',
-          title: 'Full-Stack Development & Integrations',
-          days: 'Days 10–17',
-          description: 'Clean HTML5/Tailwind/JS coding, CMS schema setup, product catalog population, WhatsApp API and form webhooks.'
+          phase: 'PHASE 3',
+          days: 'PHASE 3',
+          title: 'Production Development',
+          description: 'Full frontend coding, catalog setup, and API configurations.'
         },
         {
-          phase: 'Phase 4',
-          title: 'QA, Speed Audit, Handover & Launch',
-          days: 'Days 18–21',
-          description: 'Cross-device testing, Core Web Vitals optimization, domain DNS point, live deployment, and client CMS video walkthrough.'
+          phase: 'PHASE 4',
+          days: 'PHASE 4',
+          title: 'QA Testing & Launch',
+          description: 'Cross-browser audit, speed testing, and domain switch.'
         }
       ],
       investmentBreakdown: [
@@ -439,6 +439,136 @@
           { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
         ]
       }
+    },
+
+    'Video & Photo Production': {
+      serviceType: 'Video & Photo Production',
+      defaultTitle: 'Commercial Video & Photo Production',
+      heroHeadline: 'Capture authority through cinematic visuals.',
+      heroSubheading: 'High-impact commercial video shooting, photography, and precision post-production crafted exclusively for {clientName}.',
+      projectObjective: 'Direct, produce, and edit cinematic commercial video assets and high-resolution photography for {clientName} to command immediate audience attention, elevate brand prestige, and fuel high-performing digital marketing campaigns.',
+      scopeOfWork: [
+        {
+          title: 'Pre-Production & Creative Concept',
+          description: 'Storyboarding, shot planning, shoot coordination, and schedule confirmation.'
+        },
+        {
+          title: 'On-Location Video & Photo Shoot',
+          description: 'High-resolution multi-angle camera recording, studio/field lighting, and pro audio capture.'
+        },
+        {
+          title: 'Post-Production & Video Editing',
+          description: 'Color grading, sound design, narrative cut, pacing, and visual transitions.'
+        },
+        {
+          title: 'Master Exports & High-Res Delivery',
+          description: 'Full-resolution 4K master files, optimized vertical formats (9:16 reels/social), and edited photos.'
+        }
+      ],
+      whyWorkWithUs: [
+        {
+          title: 'Cinema-Grade Equipment',
+          description: 'Shot on high-dynamic-range cinema cameras with dedicated lighting and studio audio gear.'
+        },
+        {
+          title: 'Commercial Pacing & Retention',
+          description: 'Every cut is timed to maintain viewer engagement and drive audience action.'
+        },
+        {
+          title: 'Multi-Format Deliverables',
+          description: 'One shoot produces widescreen commercial cuts, vertical social reels, and high-res stills.'
+        },
+        {
+          title: 'Fast-Track Post-Production',
+          description: 'Direct delivery of rough cuts and fast revision turnarounds without communication lag.'
+        }
+      ],
+      timelinePhases: [
+        {
+          phase: 'PHASE 1',
+          days: 'PHASE 1',
+          title: 'Creative Brief & Shot Planning',
+          description: 'Concept alignment and shoot scheduling'
+        },
+        {
+          phase: 'PHASE 2',
+          days: 'PHASE 2',
+          title: 'Production & Shoot Day',
+          description: 'On-site filming and photography capture'
+        },
+        {
+          phase: 'PHASE 3',
+          days: 'PHASE 3',
+          title: 'Post-Production & Assembly Cut',
+          description: 'Initial draft editing and client review'
+        },
+        {
+          phase: 'PHASE 4',
+          days: 'PHASE 4',
+          title: 'Final Color, Sound & Delivery',
+          description: 'Final revisions, audio mastering, and asset delivery'
+        }
+      ],
+      investmentBreakdown: [
+        { item: 'Pre-Production & Creative Concept Planning', amount: 800, is_discount: false, is_free: false },
+        { item: 'On-Location 4K Video & Photo Production Shoot', amount: 1500, is_discount: false, is_free: false },
+        { item: 'Post-Production Editing, Color Grading & Sound Mix', amount: 950, is_discount: false, is_free: false },
+        { item: 'Social Cutdown Package (9:16 Vertical Reels)', amount: 0, is_discount: false, is_free: true }
+      ],
+      totalFee: 3250,
+      currency: 'AED',
+      paymentTerms: [
+        { label: '50% Initial Production Deposit', amount: 1625, timing: 'Upon contract signing to lock crew, equipment, and shoot date' },
+        { label: '50% Final Master Delivery', amount: 1625, timing: 'Upon client approval prior to release of full-resolution 4K master files' }
+      ],
+      deliverables: [
+        'Full 4K commercial video cut in 16:9 widescreen format',
+        'Optimized 9:16 vertical short-form reels for social media',
+        'High-resolution commercial photography batch (color graded)',
+        'Full commercial usage rights and master raw media archive',
+        'Two rounds of client revisions on initial draft cut'
+      ],
+      nextSteps: [
+        'Approve and electronically sign this proposal to lock shoot calendar',
+        'Submit the 50% initial production deposit',
+        'Creative alignment & moodboard review with your director',
+        'Shoot day execution on scheduled location'
+      ],
+      portal: {
+        subtitle: 'Commercial video & photo production · Active production',
+        overallStatus: 'Not Started',
+        currentStage: 'Pre-Production & Creative Planning',
+        dayProgress: 'Day 0 of 21 Business Days',
+        deliverablesList: [
+          { id: 'del-1', name: 'Pre-Production & Creative Concept', details: 'Storyboarding, shot planning, shoot coordination, and schedule confirmation', status: 'PENDING', note: 'Sprint Phase 1' },
+          { id: 'del-2', name: 'On-Location Video & Photo Shoot', details: 'High-resolution multi-angle camera recording, studio/field lighting, and pro audio capture', status: 'PENDING', note: 'Sprint Phase 2' },
+          { id: 'del-3', name: 'Post-Production & Video Editing', details: 'Color grading, sound design, narrative cut, pacing, and visual transitions', status: 'PENDING', note: 'Sprint Phase 3' },
+          { id: 'del-4', name: 'Master Exports & High-Res Delivery', details: 'Full-resolution 4K master files, optimized vertical formats (9:16 reels/social), and edited photos', status: 'PENDING', note: 'Final milestone' }
+        ],
+        tasksChecklist: [
+          { id: 'task-1', title: 'Creative Brief & Concept Confirmation', subtext: 'Moodboard review, shot checklist, and talent coordination', completed: true },
+          { id: 'task-2', title: 'Location Scouting & Gear Prep', subtext: 'Cinema camera packages, lighting rigs, and audio field test', completed: false },
+          { id: 'task-3', title: 'On-Location Principal Shoot', subtext: 'Production shoot day, 4K multi-cam capture and commercial photo batch', completed: false },
+          { id: 'task-4', title: 'Rough Assembly & Narrative Cut', subtext: 'Syncing multi-track audio, selecting best takes, and pacing review', completed: false },
+          { id: 'task-5', title: 'Color Grading, Sound Design & Music Mix', subtext: 'Cinematic color LUTs, sound effects mastering, and licensed track mix', completed: false },
+          { id: 'task-6', title: 'Master 4K & Vertical Cut Exports', subtext: 'Delivery of 16:9 widescreen master, 9:16 reels, and high-res photos', completed: false }
+        ],
+        timelineSteps: [
+          { days: 'PHASE 1', title: 'Creative Brief & Shot Planning', description: 'Concept alignment and shoot scheduling' },
+          { days: 'PHASE 2', title: 'Production & Shoot Day', description: 'On-site filming and photography capture' },
+          { days: 'PHASE 3', title: 'Post-Production & Assembly Cut', description: 'Initial draft editing and client review' },
+          { days: 'PHASE 4', title: 'Final Color, Sound & Delivery', description: 'Final revisions, audio mastering, and asset delivery' }
+        ],
+        payments: [
+          { description: 'Initial 50% Production Deposit', amount: 1625, is_paid: false },
+          { description: 'Final 50% Master Delivery Balance', amount: 1625, is_paid: false }
+        ],
+        filesAndLinks: [
+          { title: 'Google Drive Production Footage Folder', file_type: 'drive', url: 'https://drive.google.com' },
+          { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
+          { title: 'Raw Asset Upload & Brief Portal', file_type: 'submission', url: 'https://drive.google.com' }
+        ]
+      }
     }
   };
 
@@ -478,10 +608,44 @@
     return `${baseOrigin}/portal/${slug}`;
   }
 
-  function normalizeServiceType(rawType) {
+  function detectServiceCategory(itemsOrType) {
+    if (!itemsOrType) return 'DYNAMIC_ITEMS';
+    let text = '';
+    if (Array.isArray(itemsOrType)) {
+      text = itemsOrType.map(it => {
+        if (typeof it === 'string') return it;
+        if (!it || typeof it !== 'object') return '';
+        return `${it.name || ''} ${it.item || ''} ${it.title || ''} ${it.desc || ''} ${it.description || ''} ${it.details || ''}`;
+      }).join(' ').toLowerCase();
+    } else if (typeof itemsOrType === 'string') {
+      text = itemsOrType.toLowerCase();
+    } else if (typeof itemsOrType === 'object') {
+      text = JSON.stringify(itemsOrType).toLowerCase();
+    }
+
+    if (!text.trim()) return 'WEB_DEV';
+
+    const videoPhotoKeywords = ['video', 'shoot', 'film', 'edit', 'camera', 'photo', 'reel'];
+    const hasVideoPhoto = videoPhotoKeywords.some(kw => text.includes(kw));
+
+    const webDevKeywords = ['web', 'website', 'ui/ux', 'frontend', 'cms', 'domain'];
+    const hasWebDev = webDevKeywords.some(kw => text.includes(kw));
+
+    if (hasVideoPhoto) return 'VIDEO_PHOTO';
+    if (hasWebDev) return 'WEB_DEV';
+    return 'DYNAMIC_ITEMS';
+  }
+
+  function normalizeServiceType(rawType, candidateItems = null) {
+    if (candidateItems && Array.isArray(candidateItems) && candidateItems.length > 0) {
+      const cat = detectServiceCategory(candidateItems);
+      if (cat === 'VIDEO_PHOTO') return 'Video & Photo Production';
+      if (cat === 'WEB_DEV') return 'Website Development';
+    }
     if (!rawType) return 'Website Development';
-    const s = rawType.toLowerCase();
-    if (s.includes('web') || s.includes('site') || s.includes('basic')) return 'Website Development';
+    const cat = detectServiceCategory(rawType);
+    if (cat === 'VIDEO_PHOTO') return 'Video & Photo Production';
+    const s = String(rawType).toLowerCase();
     if (s.includes('growth') || s.includes('marketing') || s.includes('ad')) return 'Digital Marketing Package';
     if (s.includes('social') || s.includes('media') || s.includes('instagram')) return 'Social Media Growth';
     if (s.includes('brand') || s.includes('identity') || s.includes('logo') || s.includes('premium')) return 'Branding & Creative';
@@ -506,7 +670,18 @@
   }
 
   function generateProposalData(client, requestedServiceType, existingProposal = null) {
-    const serviceKey = normalizeServiceType(requestedServiceType || (client && client.serviceType) || (client && client.packageTier));
+    const candidateItems = (existingProposal && (existingProposal.items || existingProposal.investmentBreakdown)) || (client && (client.items || client.investmentBreakdown)) || null;
+    const cat = detectServiceCategory(candidateItems || requestedServiceType || (client && client.serviceType));
+
+    let serviceKey = 'Website Development';
+    if (cat === 'VIDEO_PHOTO') {
+      serviceKey = 'Video & Photo Production';
+    } else if (cat === 'WEB_DEV') {
+      serviceKey = 'Website Development';
+    } else {
+      serviceKey = normalizeServiceType(requestedServiceType || (client && client.serviceType) || (client && client.packageTier), candidateItems);
+    }
+
     const tmpl = SERVICE_TEMPLATES[serviceKey] || SERVICE_TEMPLATES['Website Development'];
     const clientName = (client && (client.company || client.name)) ? (client.company || client.name).trim() : 'Valued Client';
     const slug = generateSlug(clientName);
@@ -518,6 +693,14 @@
 
     const propId = existingProposal ? existingProposal.id : (client && client.id ? 'prop-' + client.id : 'prop-' + Date.now());
     const number = existingProposal && existingProposal.number ? existingProposal.number : ('PROP-' + Math.floor(100 + Math.random() * 900));
+
+    let scopeCards = base.scopeOfWork;
+    if (cat === 'DYNAMIC_ITEMS' && candidateItems && Array.isArray(candidateItems) && candidateItems.length > 0) {
+      scopeCards = candidateItems.map(it => ({
+        title: it.name || it.item || it.title || 'Service Scope Item',
+        description: it.desc || it.description || (it.qty ? `Quantity: ${it.qty} • Rate: ${it.rate || ''}` : 'Delivered according to master scope specifications.')
+      }));
+    }
 
     const subtotal = base.investmentBreakdown.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
     const total = base.totalFee || subtotal;
@@ -535,7 +718,7 @@
       heroHeadline: base.heroHeadline,
       heroSubheading: base.heroSubheading,
       projectObjective: base.projectObjective,
-      scopeOfWork: base.scopeOfWork,
+      scopeOfWork: scopeCards,
       whyWorkWithUs: base.whyWorkWithUs,
       timelinePhases: base.timelinePhases,
       investmentBreakdown: base.investmentBreakdown,
@@ -553,7 +736,18 @@
   }
 
   function generatePortalData(client, requestedServiceType, existingProposal = null) {
-    const serviceKey = normalizeServiceType(requestedServiceType || (client && client.serviceType) || (client && client.packageTier));
+    const candidateItems = (existingProposal && (existingProposal.items || existingProposal.investmentBreakdown)) || (client && (client.items || client.investmentBreakdown)) || null;
+    const cat = detectServiceCategory(candidateItems || requestedServiceType || (client && client.serviceType));
+
+    let serviceKey = 'Website Development';
+    if (cat === 'VIDEO_PHOTO') {
+      serviceKey = 'Video & Photo Production';
+    } else if (cat === 'WEB_DEV') {
+      serviceKey = 'Website Development';
+    } else {
+      serviceKey = normalizeServiceType(requestedServiceType || (client && client.serviceType) || (client && client.packageTier), candidateItems);
+    }
+
     const tmpl = SERVICE_TEMPLATES[serviceKey] || SERVICE_TEMPLATES['Website Development'];
     const clientName = (client && (client.company || client.name)) ? (client.company || client.name).trim() : 'Valued Client';
     const slug = generateSlug(clientName);
@@ -601,6 +795,7 @@
     generateSlug,
     generateProposalUrl,
     generatePortalUrl,
+    detectServiceCategory,
     normalizeServiceType,
     generateProposalData,
     generatePortalData

@@ -3415,7 +3415,15 @@ async function generateProposalWebAction() {
 
   const client = state.clients.find(c => c.id === p.clientId);
   const clientName = client ? (client.company || client.name) : 'Client';
-  const serviceType = client ? (client.serviceType || client.packageTier) : (p.serviceType || 'Website Development');
+  const detectedCat = (window.NexusTemplates && window.NexusTemplates.detectServiceCategory)
+    ? window.NexusTemplates.detectServiceCategory(p.items || p.investmentBreakdown || (client && client.serviceType))
+    : null;
+  let serviceType = client ? (client.serviceType || client.packageTier) : (p.serviceType || 'Website Development');
+  if (detectedCat === 'VIDEO_PHOTO') {
+    serviceType = 'Video & Photo Production';
+  } else if (detectedCat === 'WEB_DEV') {
+    serviceType = 'Website Development';
+  }
 
   const t = window.NexusTemplates;
   const slug = (p.slug && p.slug !== 'null') 
@@ -3430,6 +3438,7 @@ async function generateProposalWebAction() {
   p.slug = slug;
   p.websiteUrl = `${origin}/proposal/${slug}`;
   p.isWebCreated = true;
+  p.serviceType = webData.serviceType || serviceType;
   p.heroHeadline = webData.heroHeadline || p.heroHeadline || 'Turn browsers into enquiries.';
   p.heroSubheading = webData.heroSubheading || p.heroSubheading || '';
   p.projectObjective = webData.projectObjective || p.projectObjective || '';
@@ -3547,7 +3556,15 @@ async function generateClientPortalWebAction() {
 
   const client = state.clients.find(c => c.id === p.clientId);
   const clientName = client ? (client.company || client.name) : 'Client';
-  const serviceType = client ? (client.serviceType || client.packageTier) : (p.serviceType || 'Website Development');
+  const detectedCat = (window.NexusTemplates && window.NexusTemplates.detectServiceCategory)
+    ? window.NexusTemplates.detectServiceCategory(p.items || p.investmentBreakdown || (client && client.serviceType))
+    : null;
+  let serviceType = client ? (client.serviceType || client.packageTier) : (p.serviceType || 'Website Development');
+  if (detectedCat === 'VIDEO_PHOTO') {
+    serviceType = 'Video & Photo Production';
+  } else if (detectedCat === 'WEB_DEV') {
+    serviceType = 'Website Development';
+  }
 
   const t = window.NexusTemplates;
   const slug = (p.slug && p.slug !== 'null') 
@@ -4095,7 +4112,7 @@ function handleProposalSubmit(isDraft = false) {
   const slug = (existingProp && existingProp.slug) ? existingProp.slug : (window.NexusTemplates ? window.NexusTemplates.generateSlug(clientName) : clientName.toLowerCase().replace(/[\s\W-]+/g, '-'));
 
   const tmplData = (window.NexusTemplates && clientObj) 
-    ? window.NexusTemplates.generateProposalData(clientObj, clientObj.serviceType || 'Website Development', existingProp) 
+    ? window.NexusTemplates.generateProposalData(clientObj, clientObj.serviceType || 'Website Development', { ...(existingProp || {}), items: items }) 
     : {};
 
   const defaultOrigin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
@@ -4107,7 +4124,7 @@ function handleProposalSubmit(isDraft = false) {
   proposalData.websiteUrl = proposalData.isWebCreated ? existingProp.websiteUrl : null;
   proposalData.isPortalCreated = Boolean(existingProp && existingProp.isPortalCreated && existingProp.clientPortalUrl);
   proposalData.clientPortalUrl = proposalData.isPortalCreated ? existingProp.clientPortalUrl : null;
-  proposalData.serviceType = (clientObj && clientObj.serviceType) || 'Website Development';
+  proposalData.serviceType = tmplData.serviceType || (clientObj && clientObj.serviceType) || 'Website Development';
   proposalData.heroHeadline = (existingProp && existingProp.heroHeadline) || tmplData.heroHeadline || 'Turn browsers into enquiries.';
   proposalData.heroSubheading = (existingProp && existingProp.heroSubheading) || tmplData.heroSubheading || '';
   proposalData.projectObjective = (existingProp && existingProp.projectObjective) || tmplData.projectObjective || '';
