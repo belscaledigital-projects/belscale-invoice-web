@@ -601,6 +601,11 @@ body {
 .badge-assigned { background-color: hsla(225, 20%, 30%, 0.2); color: var(--text-secondary); }
 .badge-wip { background-color: var(--warning-bg); color: var(--warning); }
 .badge-done { background-color: var(--success-bg); color: var(--success); }
+.badge-reimbursed { background-color: var(--success-bg); color: var(--success); }
+.badge-unreimbursed { background-color: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+.badge-source-personal { background-color: rgba(162, 54, 235, 0.15); color: var(--accent); }
+.badge-source-company { background-color: rgba(59, 130, 246, 0.15); color: var(--info); }
+.badge-source-cash { background-color: rgba(16, 185, 129, 0.15); color: var(--success); }
 
 /* --- FORMS & INPUTS --- */
 .form-group {

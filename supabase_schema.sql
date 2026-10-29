@@ -176,6 +176,14 @@ CREATE TABLE public.expenses (
     receipt_image TEXT DEFAULT '',
     staff_id TEXT REFERENCES public.staff(id) ON DELETE SET NULL,
     reference TEXT DEFAULT '',
+    category TEXT DEFAULT 'Other',
+    payment_source TEXT DEFAULT 'BUSINESS_ACCOUNT',
+    is_reimbursable BOOLEAN DEFAULT FALSE,
+    paid_by TEXT DEFAULT '',
+    reimbursement_status TEXT DEFAULT 'NOT_APPLICABLE',
+    reimbursement_due_date TEXT DEFAULT '',
+    reimbursed_at TIMESTAMP WITH TIME ZONE DEFAULT NULL,
+    reimbursement_notes TEXT DEFAULT '',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -187,6 +195,12 @@ CREATE TABLE public.pending_expenses (
     amount NUMERIC DEFAULT 0.0 NOT NULL,
     frequency TEXT DEFAULT 'Monthly',
     due_date TEXT NOT NULL,
+    category TEXT DEFAULT 'Other',
+    payment_source TEXT DEFAULT 'BUSINESS_ACCOUNT',
+    is_reimbursable BOOLEAN DEFAULT FALSE,
+    paid_by TEXT DEFAULT '',
+    reimbursement_status TEXT DEFAULT 'NOT_APPLICABLE',
+    reimbursement_due_date TEXT DEFAULT '',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
