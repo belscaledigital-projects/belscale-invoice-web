@@ -195,6 +195,13 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" data-view="reimbursements">
+            <i class="fa-solid fa-hand-holding-dollar" style="color: #f59e0b;"></i>
+            <span>Personal Reimbursements</span>
+            <span class="badge" id="nav-reimbursement-badge" style="display: none; margin-left: auto; background: rgba(245, 158, 11, 0.25); color: #f59e0b; font-weight: 700; border-radius: 10px; padding: 2px 7px; font-size: 10px;">0</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" data-view="statement">
             <i class="fa-solid fa-building-columns"></i>
             <span>Bank Statement</span>
@@ -272,8 +279,39 @@
         
         <!-- DASHBOARD VIEW -->
         <section class="view-pane active" id="view-dashboard">
+          <!-- UNPAID REIMBURSEMENTS ALERT BANNER -->
+          <div id="dashboard-reimbursement-alert" class="glass-card" style="display: none; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); padding: 14px 20px; margin-bottom: 24px; border-radius: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+            <div style="display: flex; align-items: center; gap: 14px;">
+              <div style="width: 42px; height: 42px; border-radius: 50%; background: rgba(245, 158, 11, 0.2); display: flex; align-items: center; justify-content: center; color: #f59e0b; font-size: 20px; flex-shrink: 0;">
+                <i class="fa-solid fa-hand-holding-dollar"></i>
+              </div>
+              <div>
+                <div style="font-weight: 700; color: #f59e0b; font-size: 15px;">
+                  Unpaid Out-of-Pocket Money: <span id="dashboard-alert-reimbursements-amount">AED 0.00</span>
+                </div>
+                <div style="font-size: 13px; color: var(--text-secondary); margin-top: 2px;" id="dashboard-alert-reimbursements-subtitle">
+                  You have personal funds awaiting business reimbursement.
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-warning" onclick="switchView('reimbursements')" style="background: #f59e0b; color: #000; font-weight: 700; padding: 8px 16px; border: none; font-size: 13px;">
+              <i class="fa-solid fa-arrow-right"></i> Review & Settle
+            </button>
+          </div>
+
           <!-- METRIC CARDS -->
           <div class="dashboard-metrics-grid">
+            <div class="glass-card metric-card due-to-you" style="border-left: 4px solid #f59e0b; cursor: pointer;" onclick="switchView('reimbursements')" title="Click to view Personal Reimbursements">
+              <div class="metric-card-header">
+                <span>Unpaid / Due to You</span>
+                <i class="fa-solid fa-hand-holding-dollar metric-card-icon" style="color: #f59e0b;"></i>
+              </div>
+              <div class="metric-card-value" id="dashboard-metric-reimbursements-owed" style="color: #f59e0b;">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span id="dashboard-metric-reimbursements-count" style="color: #f59e0b; font-weight: 600;">0 unpaid claims</span>
+              </div>
+            </div>
+
             <div class="glass-card metric-card bank-balance" style="border-left: 4px solid var(--info);">
               <div class="metric-card-header">
                 <span>Bank Balance</span>
@@ -2268,6 +2306,120 @@
                   </tbody>
                 </table>
               </div>
+            </div>
+          </div>
+        </section>
+        
+        <!-- PERSONAL REIMBURSEMENTS & OUT-OF-POCKET EXPENSES VIEW -->
+        <section class="view-pane" id="view-reimbursements">
+          <div class="filter-bar">
+            <div class="search-input-wrapper">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" class="form-input" id="dedicated-reimbursement-search" placeholder="Search personal expenses by title, claimant, or category...">
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+              <select class="form-select" id="dedicated-reimbursement-status-filter" style="padding: 8px 12px; font-size: 13px;">
+                <option value="all">All Statuses</option>
+                <option value="PENDING" selected>⏳ Unpaid / Due to You</option>
+                <option value="REIMBURSED">✅ Paid Back / Settled</option>
+              </select>
+              <select class="form-select" id="dedicated-reimbursement-category-filter" style="padding: 8px 12px; font-size: 13px;">
+                <option value="all">All Categories</option>
+                <option value="Software & Subscriptions">Software & AI Tools</option>
+                <option value="Marketing & Advertising">Marketing & Advertising</option>
+                <option value="Hardware & Equipment">Hardware & Equipment</option>
+                <option value="Office Supplies & Utilities">Office Supplies</option>
+                <option value="Travel & Transport">Travel & Transport</option>
+                <option value="Meals & Entertainment">Client Meals & Entertainment</option>
+                <option value="Legal & Professional">Legal & Professional</option>
+                <option value="Other">Other</option>
+              </select>
+              <select class="form-select" id="dedicated-reimbursement-claimant-filter" style="padding: 8px 12px; font-size: 13px;">
+                <option value="all">All Claimants</option>
+              </select>
+              <button class="btn btn-primary" onclick="openAddPersonalExpenseClaimModal()">
+                <i class="fa-solid fa-plus"></i> Log Personal Expense
+              </button>
+            </div>
+          </div>
+          
+          <!-- KPI METRICS GRID -->
+          <div class="dashboard-metrics-grid">
+            <div class="glass-card metric-card" style="border-left: 4px solid #f59e0b;">
+              <div class="metric-card-header">
+                <span>Unpaid / Due to You</span>
+                <i class="fa-solid fa-hand-holding-dollar metric-card-icon" style="color: #f59e0b;"></i>
+              </div>
+              <div class="metric-card-value" id="reimb-metric-unpaid" style="color: #f59e0b;">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span id="reimb-metric-unpaid-count" style="color: #f59e0b; font-weight: 600;">0 claims awaiting payment</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card paid">
+              <div class="metric-card-header">
+                <span>Total Paid Back</span>
+                <i class="fa-solid fa-circle-check metric-card-icon" style="color: var(--success);"></i>
+              </div>
+              <div class="metric-card-value" id="reimb-metric-paid">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span id="reimb-metric-paid-count">0 settled claims</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card overdue">
+              <div class="metric-card-header">
+                <span>Overdue Repayments</span>
+                <i class="fa-solid fa-triangle-exclamation metric-card-icon" style="color: var(--danger);"></i>
+              </div>
+              <div class="metric-card-value" id="reimb-metric-overdue" style="color: var(--danger);">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span id="reimb-metric-overdue-count" style="color: var(--danger); font-weight: 600;">0 claims past due</span>
+              </div>
+            </div>
+            
+            <div class="glass-card metric-card revenue">
+              <div class="metric-card-header">
+                <span>This Month's Spending</span>
+                <i class="fa-solid fa-calendar-check metric-card-icon" style="color: var(--accent);"></i>
+              </div>
+              <div class="metric-card-value" id="reimb-metric-month">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span>Personal funds logged this month</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CLAIMS LEDGER TABLE -->
+          <div class="glass-card">
+            <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 16px;">
+              <div>
+                <h3 class="glass-card-title"><i class="fa-solid fa-receipt" style="color: #f59e0b;"></i> Personal Out-of-Pocket Expense & Reimbursement Ledger</h3>
+                <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--text-secondary);">
+                  Log expenses paid with personal funds/cards, track business repayment status, and mark as paid once reimbursed.
+                </p>
+              </div>
+              <button class="btn btn-primary" onclick="openAddPersonalExpenseClaimModal()" style="font-size: 13px;">
+                <i class="fa-solid fa-plus"></i> Log Expense
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Date & Category</th>
+                    <th>Expense Description</th>
+                    <th>Paid By & Source</th>
+                    <th>Amount (AED)</th>
+                    <th>Target Due Date & Status</th>
+                    <th style="width: 80px; text-align: center;">Receipt</th>
+                    <th style="width: 170px; text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="dedicated-reimbursements-table-body">
+                  <!-- Loaded dynamically via JS -->
+                </tbody>
+              </table>
             </div>
           </div>
         </section>

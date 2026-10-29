@@ -1532,6 +1532,7 @@ function switchView(viewName) {
     staff: { title: 'Staff & Payroll Management', sub: 'Manage employee profiles, roles, base salaries, and track payroll history.' },
     commissions: { title: 'Work Attribution & Commission Tracking', sub: 'Assign client work, track tasks, and monitor employee commissions.' },
     expenses: { title: 'Expenses Management', sub: 'Track agency operations costs, manage recurring budgets, and log paid history.' },
+    reimbursements: { title: 'Personal Reimbursements', sub: 'Track business expenses paid with personal funds, monitor repayment deadlines, and settle claims.' },
     calendar: { title: 'Content Calendar Schedule', sub: 'Schedule marketing posts, plan social media campaigns, and filter by client.' },
     reports: { title: 'Business Performance Reports', sub: 'Analyze revenue metrics, invoice tracking and proposals acceptance.' },
     statement: { title: 'Bank Statement Ledger', sub: 'Automatically recorded chronological ledger of all income and expenses.' },
@@ -1610,6 +1611,9 @@ function refreshCurrentPane() {
       break;
     case 'expenses':
       renderExpenses();
+      break;
+    case 'reimbursements':
+      renderReimbursementsView();
       break;
     case 'calendar':
       renderGlobalCalendar();
@@ -1725,6 +1729,39 @@ function renderDashboard() {
   setMetric('dashboard-metric-unpaid-count', `${unpaidCount} unpaid invoices`);
   setMetric('dashboard-metric-overdue-count', `${overdueCount} invoices overdue`);
   setMetric('dashboard-metric-staff-count', `${employeeCount} employees registered`);
+
+  // Calculate Unpaid Reimbursements
+  const unpaidReimbItems = (state.expenses || []).filter(item => 
+    (item.isReimbursable || item.paymentSource === 'PERSONAL_ACCOUNT' || item.paymentSource === 'CASH') && 
+    item.reimbursementStatus === 'PENDING'
+  );
+  const totalUnpaidReimbAmount = unpaidReimbItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+  setMetric('dashboard-metric-reimbursements-owed', formatCurr(totalUnpaidReimbAmount));
+  setMetric('dashboard-metric-reimbursements-count', `${unpaidReimbItems.length} unpaid claim${unpaidReimbItems.length === 1 ? '' : 's'}`);
+
+  // Update Main Dashboard Alert Banner
+  const alertBanner = document.getElementById('dashboard-reimbursement-alert');
+  if (alertBanner) {
+    if (totalUnpaidReimbAmount > 0) {
+      alertBanner.style.display = 'flex';
+      setElText('dashboard-alert-reimbursements-amount', formatCurr(totalUnpaidReimbAmount));
+      setElText('dashboard-alert-reimbursements-subtitle', `You have ${unpaidReimbItems.length} personal out-of-pocket claim${unpaidReimbItems.length === 1 ? '' : 's'} awaiting business reimbursement.`);
+    } else {
+      alertBanner.style.display = 'none';
+    }
+  }
+
+  // Update Sidebar Navigation Badge
+  const navBadge = document.getElementById('nav-reimbursement-badge');
+  if (navBadge) {
+    if (unpaidReimbItems.length > 0) {
+      navBadge.textContent = unpaidReimbItems.length;
+      navBadge.style.display = 'inline-block';
+    } else {
+      navBadge.style.display = 'none';
+    }
+  }
   
   // Calculate Website Enquiries stats
   const enquiries = state.websiteEnquiries || [];
@@ -9300,6 +9337,24 @@ function initForms() {
     modalExpenseSource.addEventListener('change', toggleExpensePaymentSourceFields);
   }
 
+  // Dedicated Reimbursements View Filter Listeners
+  const dedicatedSearch = document.getElementById('dedicated-reimbursement-search');
+  if (dedicatedSearch) {
+    dedicatedSearch.addEventListener('input', renderReimbursementsView);
+  }
+  const dedicatedStatus = document.getElementById('dedicated-reimbursement-status-filter');
+  if (dedicatedStatus) {
+    dedicatedStatus.addEventListener('change', renderReimbursementsView);
+  }
+  const dedicatedCat = document.getElementById('dedicated-reimbursement-category-filter');
+  if (dedicatedCat) {
+    dedicatedCat.addEventListener('change', renderReimbursementsView);
+  }
+  const dedicatedClaimant = document.getElementById('dedicated-reimbursement-claimant-filter');
+  if (dedicatedClaimant) {
+    dedicatedClaimant.addEventListener('change', renderReimbursementsView);
+  }
+
   const logPaidCheckbox = document.getElementById('modal-expense-log-paid');
   const paidFieldsGroup = document.getElementById('modal-expense-paid-fields');
   const expenseReceiptInput = document.getElementById('modal-expense-receipt');
@@ -10250,6 +10305,253 @@ function switchExpenseTab(tab) {
     if (reimbPane) reimbPane.style.display = 'none';
     if (operatingPane) operatingPane.style.display = 'block';
   }
+}
+
+function markReimbursementPaidQuick(id) {
+  const item = state.expenses.find(i => i.id === id);
+  if (!item) return;
+
+  const today = typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10);
+  item.reimbursementStatus = 'REIMBURSED';
+  item.reimbursedAt = today;
+  if (!item.reimbursementNotes) {
+    item.reimbursementNotes = 'Reimbursed via Business Bank Transfer';
+  }
+
+  logActivity('expense', `Marked out-of-pocket claim of ${formatCurr(item.amount)} for ${item.paidBy || 'Staff'} as Paid`);
+  showToast(`Marked "${item.name}" as Paid!`);
+
+  saveState();
+  renderReimbursementsView();
+  renderExpenses();
+  if (currentView === 'dashboard') {
+    renderDashboard();
+  }
+}
+
+function renderReimbursementsView() {
+  const searchInput = document.getElementById('dedicated-reimbursement-search');
+  const search = searchInput ? searchInput.value.toLowerCase() : '';
+  const statusFilter = document.getElementById('dedicated-reimbursement-status-filter')?.value || 'all';
+  const categoryFilter = document.getElementById('dedicated-reimbursement-category-filter')?.value || 'all';
+  const claimantFilter = document.getElementById('dedicated-reimbursement-claimant-filter')?.value || 'all';
+
+  if (!state.expenses) state.expenses = [];
+
+  // Filter all personal out-of-pocket claims
+  const allClaims = state.expenses.filter(item => 
+    item.paymentSource === 'PERSONAL_ACCOUNT' || 
+    item.paymentSource === 'CASH' || 
+    item.isReimbursable || 
+    item.reimbursementStatus === 'PENDING' || 
+    item.reimbursementStatus === 'REIMBURSED'
+  );
+
+  // Compute metrics across all claims
+  const todayStr = typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10);
+  const today = new Date(todayStr + 'T00:00:00');
+  const currentMonth = todayStr.substring(0, 7); // 'YYYY-MM'
+
+  const unpaidClaims = allClaims.filter(c => c.reimbursementStatus === 'PENDING');
+  const paidClaims = allClaims.filter(c => c.reimbursementStatus === 'REIMBURSED');
+
+  const totalUnpaid = unpaidClaims.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+  const totalPaidBack = paidClaims.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+
+  const overdueClaims = unpaidClaims.filter(c => {
+    const targetDate = c.reimbursementDueDate || c.datePaid || todayStr;
+    const dueDateObj = new Date(targetDate + 'T00:00:00');
+    return (dueDateObj - today) < 0;
+  });
+  const totalOverdue = overdueClaims.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+
+  const thisMonthClaims = allClaims.filter(c => (c.datePaid || '').startsWith(currentMonth));
+  const totalThisMonth = thisMonthClaims.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+
+  // Update KPI card metrics on dedicated page
+  setElText('reimb-metric-unpaid', formatCurr(totalUnpaid));
+  setElText('reimb-metric-unpaid-count', `${unpaidClaims.length} claim${unpaidClaims.length === 1 ? '' : 's'} awaiting payment`);
+
+  setElText('reimb-metric-paid', formatCurr(totalPaidBack));
+  setElText('reimb-metric-paid-count', `${paidClaims.length} settled claim${paidClaims.length === 1 ? '' : 's'}`);
+
+  setElText('reimb-metric-overdue', formatCurr(totalOverdue));
+  setElText('reimb-metric-overdue-count', `${overdueClaims.length} claim${overdueClaims.length === 1 ? '' : 's'} past due date`);
+
+  setElText('reimb-metric-month', formatCurr(totalThisMonth));
+
+  // Update sidebar badge
+  const navBadge = document.getElementById('nav-reimbursement-badge');
+  if (navBadge) {
+    if (unpaidClaims.length > 0) {
+      navBadge.textContent = unpaidClaims.length;
+      navBadge.style.display = 'inline-block';
+    } else {
+      navBadge.style.display = 'none';
+    }
+  }
+
+  // Populate claimant filter dropdown
+  const claimantSelect = document.getElementById('dedicated-reimbursement-claimant-filter');
+  if (claimantSelect) {
+    const currentVal = claimantSelect.value;
+    const uniqueClaimants = new Set();
+    allClaims.forEach(c => {
+      if (c.paidBy && c.paidBy.trim()) uniqueClaimants.add(c.paidBy.trim());
+    });
+    claimantSelect.innerHTML = '<option value="all">All Claimants</option>';
+    uniqueClaimants.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c;
+      claimantSelect.appendChild(opt);
+    });
+    if (currentVal && Array.from(claimantSelect.options).some(o => o.value === currentVal)) {
+      claimantSelect.value = currentVal;
+    }
+  }
+
+  // Filter claims for table
+  const filtered = allClaims.filter(item => {
+    if (search) {
+      const matchSearch = (item.name || '').toLowerCase().includes(search) || 
+                          (item.paidBy || '').toLowerCase().includes(search) || 
+                          (item.category || '').toLowerCase().includes(search) ||
+                          (item.reimbursementNotes || '').toLowerCase().includes(search);
+      if (!matchSearch) return false;
+    }
+
+    if (statusFilter !== 'all' && item.reimbursementStatus !== statusFilter) {
+      return false;
+    }
+
+    if (categoryFilter !== 'all' && item.category !== categoryFilter) {
+      return false;
+    }
+
+    if (claimantFilter !== 'all' && item.paidBy !== claimantFilter) {
+      return false;
+    }
+
+    return true;
+  });
+
+  // Sort: Pending first (ordered by reimbursementDueDate ascending), then Reimbursed (by date descending)
+  filtered.sort((a, b) => {
+    if (a.reimbursementStatus === 'PENDING' && b.reimbursementStatus !== 'PENDING') return -1;
+    if (a.reimbursementStatus !== 'PENDING' && b.reimbursementStatus === 'PENDING') return 1;
+    if (a.reimbursementStatus === 'PENDING') {
+      return new Date(a.reimbursementDueDate || a.datePaid) - new Date(b.reimbursementDueDate || b.datePaid);
+    }
+    return new Date(b.datePaid) - new Date(a.datePaid);
+  });
+
+  const tbody = document.getElementById('dedicated-reimbursements-table-body');
+  if (!tbody) return;
+
+  tbody.innerHTML = '';
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 36px;">No personal reimbursement records found.</td></tr>`;
+    return;
+  }
+
+  filtered.forEach(item => {
+    const tr = document.createElement('tr');
+    const isPending = item.reimbursementStatus === 'PENDING';
+    const cat = item.category || 'General';
+    const catBadge = `<span class="badge" style="background: rgba(255,255,255,0.06); color: var(--text-secondary); font-size: 11px;">${cat}</span>`;
+    
+    let sourceBadge = `<span class="badge badge-source-personal"><i class="fa-solid fa-credit-card"></i> Personal Card</span>`;
+    if (item.paymentSource === 'CASH') {
+      sourceBadge = `<span class="badge badge-source-cash"><i class="fa-solid fa-money-bill-wave"></i> Personal Cash</span>`;
+    }
+
+    let statusHtml = '';
+    if (isPending) {
+      const targetDateStr = item.reimbursementDueDate || item.datePaid || todayStr;
+      const targetDate = new Date(targetDateStr + 'T00:00:00');
+      const diffDays = Math.round((targetDate - today) / (1000 * 60 * 60 * 24));
+      
+      let relativePill = '';
+      if (diffDays < 0) {
+        relativePill = `<span class="badge badge-overdue" style="margin-left: 6px;"><i class="fa-solid fa-triangle-exclamation"></i> Overdue ${Math.abs(diffDays)}d</span>`;
+      } else if (diffDays === 0) {
+        relativePill = `<span class="badge" style="background: rgba(245, 158, 11, 0.25); color: #f59e0b; margin-left: 6px;">Due Today</span>`;
+      } else {
+        relativePill = `<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; margin-left: 6px;">Due in ${diffDays}d</span>`;
+      }
+
+      statusHtml = `
+        <div>
+          <span class="badge badge-unreimbursed"><i class="fa-solid fa-clock"></i> UNPAID</span>
+          ${relativePill}
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Due Date: ${targetDateStr}</div>
+        </div>
+      `;
+    } else {
+      const settledDate = item.reimbursedAt ? (typeof getUaeDateString === 'function' ? getUaeDateString(item.reimbursedAt) : item.reimbursedAt.substring(0, 10)) : item.datePaid;
+      statusHtml = `
+        <div>
+          <span class="badge badge-reimbursed"><i class="fa-solid fa-circle-check"></i> PAID BACK</span>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;" title="${item.reimbursementNotes || ''}">Settled on ${settledDate}</div>
+        </div>
+      `;
+    }
+
+    const receiptBtn = item.receiptImage
+      ? `<button class="btn btn-secondary btn-icon" onclick="viewReceiptImage('${item.id}')" title="View Receipt Proof" style="background: rgba(162, 54, 235, 0.15); border-color: rgba(162, 54, 235, 0.3); color: var(--accent);"><i class="fa-solid fa-image"></i></button>`
+      : `<span style="color: var(--text-muted); font-size: 12px;">—</span>`;
+
+    const actionBtns = isPending
+      ? `
+        <button class="btn btn-success btn-sm" onclick="markReimbursementPaidQuick('${item.id}')" title="One-click Mark as Paid" style="padding: 5px 12px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">
+          <i class="fa-solid fa-check"></i> Mark as Paid
+        </button>
+        <button class="btn btn-secondary btn-icon" onclick="openReimburseModal('${item.id}')" title="Settle with details">
+          <i class="fa-solid fa-file-invoice-dollar"></i>
+        </button>
+        <button class="btn btn-secondary btn-icon" onclick="openEditExpenseModal('${item.id}')" title="Edit Claim">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+        <button class="btn btn-danger btn-icon" onclick="deleteExpenseHistory('${item.id}')" title="Delete Claim">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      `
+      : `
+        <button class="btn btn-secondary btn-icon" onclick="openEditExpenseModal('${item.id}')" title="Edit Claim Details">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+        <button class="btn btn-danger btn-icon" onclick="deleteExpenseHistory('${item.id}')" title="Delete Claim">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      `;
+
+    tr.innerHTML = `
+      <td>
+        <div style="font-weight: 500; color: var(--text-primary); font-size: 13px;">${item.datePaid}</div>
+        <div style="margin-top: 2px;">${catBadge}</div>
+      </td>
+      <td>
+        <div style="font-weight: 600; color: var(--text-primary); font-size: 14px;">${item.name}</div>
+        ${item.reimbursementNotes ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;" title="${item.reimbursementNotes}">${item.reimbursementNotes}</div>` : ''}
+      </td>
+      <td>
+        <div style="font-weight: 600; color: var(--text-primary); font-size: 13px;">${item.paidBy || 'Founder / Partner'}</div>
+        <div style="margin-top: 2px;">${sourceBadge}</div>
+      </td>
+      <td style="font-weight: 700; color: ${isPending ? '#f59e0b' : 'var(--text-primary)'}; font-size: 14px;">
+        ${formatCurr(item.amount)}
+      </td>
+      <td>${statusHtml}</td>
+      <td style="text-align: center;">${receiptBtn}</td>
+      <td>
+        <div class="table-action-group" style="justify-content: flex-end; gap: 4px;">
+          ${actionBtns}
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
 }
 
 function populateClaimantDropdown(selectedName) {

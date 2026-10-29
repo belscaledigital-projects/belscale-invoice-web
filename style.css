@@ -437,6 +437,7 @@ body {
 .metric-card.outstanding::before { background-color: var(--warning); }
 .metric-card.paid::before { background-color: var(--success); }
 .metric-card.overdue::before { background-color: var(--danger); }
+.metric-card.due-to-you::before { background-color: #f59e0b; }
 
 .metric-card-header {
   display: flex;
