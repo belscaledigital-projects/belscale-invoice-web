@@ -301,17 +301,6 @@
 
           <!-- METRIC CARDS -->
           <div class="dashboard-metrics-grid">
-            <div class="glass-card metric-card due-to-you" style="border-left: 4px solid #f59e0b; cursor: pointer;" onclick="switchView('reimbursements')" title="Click to view Personal Reimbursements">
-              <div class="metric-card-header">
-                <span>Unpaid / Due to You</span>
-                <i class="fa-solid fa-hand-holding-dollar metric-card-icon" style="color: #f59e0b;"></i>
-              </div>
-              <div class="metric-card-value" id="dashboard-metric-reimbursements-owed" style="color: #f59e0b;">AED 0.00</div>
-              <div class="metric-card-footer">
-                <span id="dashboard-metric-reimbursements-count" style="color: #f59e0b; font-weight: 600;">0 unpaid claims</span>
-              </div>
-            </div>
-
             <div class="glass-card metric-card bank-balance" style="border-left: 4px solid var(--info);">
               <div class="metric-card-header">
                 <span>Bank Balance</span>
@@ -320,6 +309,17 @@
               <div class="metric-card-value" id="dashboard-metric-bank-balance">AED 0.00</div>
               <div class="metric-card-footer">
                 <span>Available balance</span>
+              </div>
+            </div>
+
+            <div class="glass-card metric-card due-to-you" style="border-left: 4px solid #f59e0b; cursor: pointer;" onclick="switchView('reimbursements')" title="Click to view Personal Reimbursements">
+              <div class="metric-card-header">
+                <span>Unpaid / Due to You</span>
+                <i class="fa-solid fa-hand-holding-dollar metric-card-icon" style="color: #f59e0b;"></i>
+              </div>
+              <div class="metric-card-value" id="dashboard-metric-reimbursements-owed" style="color: #f59e0b;">AED 0.00</div>
+              <div class="metric-card-footer">
+                <span id="dashboard-metric-reimbursements-count" style="color: #f59e0b; font-weight: 600;">0 unpaid claims</span>
               </div>
             </div>
             
@@ -2132,14 +2132,9 @@
               <i class="fa-solid fa-magnifying-glass"></i>
               <input type="text" class="form-input" id="expense-search" placeholder="Search expenses by name...">
             </div>
-            <div style="display: flex; gap: 8px;">
-              <button class="btn btn-secondary" id="claim-expense-trigger" onclick="openAddPersonalExpenseClaimModal()" title="Record business expense paid out of personal pocket">
-                <i class="fa-solid fa-hand-holding-dollar" style="color: #f59e0b;"></i> Claim Out-of-Pocket
-              </button>
-              <button class="btn btn-primary" id="add-expense-trigger">
-                <i class="fa-solid fa-plus"></i> Add Expense
-              </button>
-            </div>
+            <button class="btn btn-primary" id="add-expense-trigger">
+              <i class="fa-solid fa-plus"></i> Add Expense
+            </button>
           </div>
           
           <!-- KPI METRICS GRID -->
@@ -2163,17 +2158,6 @@
               <div class="metric-card-value" id="expense-metric-total-pending">AED 0.00</div>
               <div class="metric-card-footer">
                 <span>Upcoming due items</span>
-              </div>
-            </div>
-
-            <div class="glass-card metric-card pending-reimbursements" style="border-left: 3px solid #f59e0b;">
-              <div class="metric-card-header">
-                <span>Pending Reimbursements</span>
-                <i class="fa-solid fa-hand-holding-dollar metric-card-icon" style="color: #f59e0b;"></i>
-              </div>
-              <div class="metric-card-value" id="expense-metric-unreimbursed" style="color: #f59e0b;">AED 0.00</div>
-              <div class="metric-card-footer">
-                <span id="expense-metric-unreimbursed-count">0 pending repayments</span>
               </div>
             </div>
             
@@ -2200,109 +2184,50 @@
             </div>
           </div>
 
-          <!-- EXPENSE SUB-MODULE TABS -->
-          <div class="profile-tabs" style="margin-bottom: 20px;">
-            <button class="btn btn-secondary active-tab" id="tab-expenses-operating" onclick="switchExpenseTab('operating')">
-              <i class="fa-solid fa-building"></i> Company Operating Expenses
-            </button>
-            <button class="btn btn-secondary" id="tab-expenses-reimbursements" onclick="switchExpenseTab('reimbursements')">
-              <i class="fa-solid fa-receipt"></i> Out-of-Pocket Reimbursements
-              <span class="badge" id="expense-reimbursement-tab-badge" style="display: none; margin-left: 8px; background: rgba(245, 158, 11, 0.25); color: #f59e0b; font-weight: 700; border-radius: 10px; padding: 2px 7px; font-size: 11px;">0</span>
-            </button>
-          </div>
-          
-          <!-- TAB 1: OPERATING EXPENSES (TWO COLUMN PANELS) -->
-          <div id="expenses-operating-pane">
-            <div class="expenses-grid">
-              <!-- Left Column: Pending / Recurring Expenses -->
-              <div class="glass-card" style="display: flex; flex-direction: column; height: 100%;">
-                <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 16px;">
-                  <h3 class="glass-card-title"><i class="fa-solid fa-hourglass-half"></i> Pending / Recurring Expenses</h3>
-                </div>
-                <div class="table-responsive" style="flex-grow: 1;">
-                  <table class="custom-table">
-                    <thead>
-                      <tr>
-                        <th>Expense Item</th>
-                        <th>Amount</th>
-                        <th class="hide-mobile">Frequency</th>
-                        <th>Due Date</th>
-                        <th style="width: 150px; text-align: right;">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="pending-expenses-list-body">
-                      <!-- Loaded dynamically -->
-                    </tbody>
-                  </table>
-                </div>
+          <!-- OPERATING EXPENSES (TWO COLUMN PANELS) -->
+          <div class="expenses-grid">
+            <!-- Left Column: Pending / Recurring Expenses -->
+            <div class="glass-card" style="display: flex; flex-direction: column; height: 100%;">
+              <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 16px;">
+                <h3 class="glass-card-title"><i class="fa-solid fa-hourglass-half"></i> Pending / Recurring Expenses</h3>
               </div>
-              
-              <!-- Right Column: Expense History Ledger -->
-              <div class="glass-card" style="display: flex; flex-direction: column; height: 100%;">
-                <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 16px;">
-                  <h3 class="glass-card-title"><i class="fa-solid fa-clock-rotate-left"></i> Expense History Ledger</h3>
-                </div>
-                <div class="table-responsive" style="flex-grow: 1;">
-                  <table class="custom-table">
-                    <thead>
-                      <tr>
-                        <th>Expense Item</th>
-                        <th>Amount</th>
-                        <th class="hide-mobile">Frequency</th>
-                        <th>Payment & Source</th>
-                        <th>Date Paid</th>
-                        <th style="width: 110px; text-align: right;">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="expenses-history-list-body">
-                      <!-- Loaded dynamically -->
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- TAB 2: OUT-OF-POCKET REIMBURSEMENTS TRACKER -->
-          <div id="expenses-reimbursements-pane" style="display: none;">
-            <div class="glass-card">
-              <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 16px;">
-                <div>
-                  <h3 class="glass-card-title"><i class="fa-solid fa-receipt" style="color: #f59e0b;"></i> Personal Out-of-Pocket Expense & Business Reimbursement Tracker</h3>
-                  <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--text-secondary);">
-                    Record business purchases paid with personal funds or cash, receive due repayment alerts, and record business account settlements.
-                  </p>
-                </div>
-                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                  <select class="form-select" id="reimbursement-filter-status" onchange="renderReimbursements()" style="padding: 6px 12px; font-size: 13px;">
-                    <option value="all">All Statuses</option>
-                    <option value="PENDING" selected>⏳ Pending Repayment (Unreimbursed)</option>
-                    <option value="REIMBURSED">✅ Reimbursed (Paid Back)</option>
-                  </select>
-                  <select class="form-select" id="reimbursement-filter-claimant" onchange="renderReimbursements()" style="padding: 6px 12px; font-size: 13px;">
-                    <option value="all">All Claimants / Staff</option>
-                  </select>
-                  <button class="btn btn-primary" onclick="openAddPersonalExpenseClaimModal()" style="font-size: 13px; padding: 8px 14px;">
-                    <i class="fa-solid fa-plus"></i> New Claim
-                  </button>
-                </div>
-              </div>
-
-              <div class="table-responsive">
+              <div class="table-responsive" style="flex-grow: 1;">
                 <table class="custom-table">
                   <thead>
                     <tr>
-                      <th>Date & Category</th>
                       <th>Expense Item</th>
-                      <th>Claimant & Source</th>
-                      <th>Amount (AED)</th>
-                      <th>Target Due / Repayment Status</th>
-                      <th style="width: 80px; text-align: center;">Receipt</th>
-                      <th style="width: 140px; text-align: right;">Actions</th>
+                      <th>Amount</th>
+                      <th class="hide-mobile">Frequency</th>
+                      <th>Due Date</th>
+                      <th style="width: 150px; text-align: right;">Actions</th>
                     </tr>
                   </thead>
-                  <tbody id="reimbursements-table-body">
-                    <!-- Populated dynamically via JS -->
+                  <tbody id="pending-expenses-list-body">
+                    <!-- Loaded dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            
+            <!-- Right Column: Expense History Ledger -->
+            <div class="glass-card" style="display: flex; flex-direction: column; height: 100%;">
+              <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 16px;">
+                <h3 class="glass-card-title"><i class="fa-solid fa-clock-rotate-left"></i> Expense History Ledger</h3>
+              </div>
+              <div class="table-responsive" style="flex-grow: 1;">
+                <table class="custom-table">
+                  <thead>
+                    <tr>
+                      <th>Expense Item</th>
+                      <th>Amount</th>
+                      <th class="hide-mobile">Frequency</th>
+                      <th>Payment & Source</th>
+                      <th>Date Paid</th>
+                      <th style="width: 110px; text-align: right;">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="expenses-history-list-body">
+                    <!-- Loaded dynamically -->
                   </tbody>
                 </table>
               </div>
@@ -2312,35 +2237,30 @@
         
         <!-- PERSONAL REIMBURSEMENTS & OUT-OF-POCKET EXPENSES VIEW -->
         <section class="view-pane" id="view-reimbursements">
-          <div class="filter-bar">
+          <div class="filter-bar reimbursement-filter-bar">
             <div class="search-input-wrapper">
               <i class="fa-solid fa-magnifying-glass"></i>
               <input type="text" class="form-input" id="dedicated-reimbursement-search" placeholder="Search personal expenses by title, claimant, or category...">
             </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-              <select class="form-select" id="dedicated-reimbursement-status-filter" style="padding: 8px 12px; font-size: 13px;">
-                <option value="all">All Statuses</option>
-                <option value="PENDING" selected>⏳ Unpaid / Due to You</option>
-                <option value="REIMBURSED">✅ Paid Back / Settled</option>
-              </select>
-              <select class="form-select" id="dedicated-reimbursement-category-filter" style="padding: 8px 12px; font-size: 13px;">
-                <option value="all">All Categories</option>
-                <option value="Software & Subscriptions">Software & AI Tools</option>
-                <option value="Marketing & Advertising">Marketing & Advertising</option>
-                <option value="Hardware & Equipment">Hardware & Equipment</option>
-                <option value="Office Supplies & Utilities">Office Supplies</option>
-                <option value="Travel & Transport">Travel & Transport</option>
-                <option value="Meals & Entertainment">Client Meals & Entertainment</option>
-                <option value="Legal & Professional">Legal & Professional</option>
-                <option value="Other">Other</option>
-              </select>
-              <select class="form-select" id="dedicated-reimbursement-claimant-filter" style="padding: 8px 12px; font-size: 13px;">
-                <option value="all">All Claimants</option>
-              </select>
-              <button class="btn btn-primary" onclick="openAddPersonalExpenseClaimModal()">
-                <i class="fa-solid fa-plus"></i> Log Personal Expense
-              </button>
-            </div>
+            <select class="form-select" id="dedicated-reimbursement-status-filter">
+              <option value="all">All Statuses</option>
+              <option value="PENDING" selected>⏳ Unpaid / Due to You</option>
+              <option value="REIMBURSED">✅ Paid Back / Settled</option>
+            </select>
+            <select class="form-select" id="dedicated-reimbursement-category-filter">
+              <option value="all">All Categories</option>
+              <option value="Software & Subscriptions">Software & AI Tools</option>
+              <option value="Marketing & Advertising">Marketing & Advertising</option>
+              <option value="Hardware & Equipment">Hardware & Equipment</option>
+              <option value="Office Supplies & Utilities">Office Supplies</option>
+              <option value="Travel & Transport">Travel & Transport</option>
+              <option value="Meals & Entertainment">Client Meals & Entertainment</option>
+              <option value="Legal & Professional">Legal & Professional</option>
+              <option value="Other">Other</option>
+            </select>
+            <select class="form-select" id="dedicated-reimbursement-claimant-filter">
+              <option value="all">All Claimants</option>
+            </select>
           </div>
           
           <!-- KPI METRICS GRID -->
@@ -2400,20 +2320,20 @@
                 </p>
               </div>
               <button class="btn btn-primary" onclick="openAddPersonalExpenseClaimModal()" style="font-size: 13px;">
-                <i class="fa-solid fa-plus"></i> Log Expense
+                <i class="fa-solid fa-plus"></i> Log Personal Expense
               </button>
             </div>
             <div class="table-responsive">
               <table class="custom-table">
                 <thead>
                   <tr>
-                    <th>Date & Category</th>
-                    <th>Expense Description</th>
-                    <th>Paid By & Source</th>
-                    <th>Amount (AED)</th>
-                    <th>Target Due Date & Status</th>
+                    <th style="min-width: 140px;">Date & Category</th>
+                    <th style="min-width: 180px;">Expense Description</th>
+                    <th style="min-width: 150px;">Paid By & Source</th>
+                    <th style="min-width: 120px;">Amount (AED)</th>
+                    <th style="min-width: 180px;">Target Due Date & Status</th>
                     <th style="width: 80px; text-align: center;">Receipt</th>
-                    <th style="width: 170px; text-align: right;">Actions</th>
+                    <th style="min-width: 220px; text-align: right;">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="dedicated-reimbursements-table-body">
@@ -4282,8 +4202,8 @@
             </div>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
+          <div class="form-row" id="modal-expense-source-frequency-row">
+            <div class="form-group" id="modal-expense-source-group">
               <label class="form-label" for="modal-expense-source">Payment Source / Funding</label>
               <select class="form-select" id="modal-expense-source" onchange="toggleExpensePaymentSourceFields()">
                 <option value="BUSINESS_ACCOUNT" selected>🏢 Business Account (Company Funds)</option>
@@ -4291,7 +4211,7 @@
                 <option value="CASH">💵 Cash (Out-of-Pocket)</option>
               </select>
             </div>
-            <div class="form-group">
+            <div class="form-group" id="modal-expense-frequency-group">
               <label class="form-label" for="modal-expense-frequency">Billing Frequency</label>
               <select class="form-select" id="modal-expense-frequency" required>
                 <option value="One-off" selected>One-off Expense</option>

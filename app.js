@@ -9574,6 +9574,7 @@ function initForms() {
       saveState();
       closeModal('modal-expense');
       renderExpenses();
+      renderReimbursementsView();
       if (currentView === 'dashboard') {
         renderDashboard();
       }
@@ -9665,6 +9666,7 @@ function initForms() {
       saveState();
       closeModal('modal-reimburse-expense');
       renderExpenses();
+      renderReimbursementsView();
       if (currentView === 'dashboard') {
         renderDashboard();
       }
@@ -9995,31 +9997,11 @@ function renderExpenses() {
   const totalPending = state.pendingExpenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const monthlyBudget = state.pendingExpenses.filter(item => item.frequency === 'Monthly').reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const yearlyBudget = state.pendingExpenses.filter(item => item.frequency === 'Yearly').reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  
-  // Pending Reimbursements (Unreimbursed Out-of-Pocket Claims)
-  const pendingReimbursements = state.expenses.filter(item => 
-    (item.isReimbursable || item.paymentSource === 'PERSONAL_ACCOUNT' || item.paymentSource === 'CASH') && 
-    item.reimbursementStatus === 'PENDING'
-  );
-  const totalUnreimbursed = pendingReimbursements.reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
   setElText('expense-metric-total-paid', formatCurr(totalPaid));
   setElText('expense-metric-total-pending', formatCurr(totalPending));
   setElText('expense-metric-monthly-budget', formatCurr(monthlyBudget));
   setElText('expense-metric-yearly-budget', formatCurr(yearlyBudget));
-  setElText('expense-metric-unreimbursed', formatCurr(totalUnreimbursed));
-  setElText('expense-metric-unreimbursed-count', `${pendingReimbursements.length} pending repayment${pendingReimbursements.length === 1 ? '' : 's'}`);
-  
-  // Update Tab Badge for Reimbursements
-  const reimbTabBadge = document.getElementById('expense-reimbursement-tab-badge');
-  if (reimbTabBadge) {
-    if (pendingReimbursements.length > 0) {
-      reimbTabBadge.textContent = pendingReimbursements.length;
-      reimbTabBadge.style.display = 'inline-block';
-    } else {
-      reimbTabBadge.style.display = 'none';
-    }
-  }
 
   // Render Pending List Table
   const pendingTbody = document.getElementById('pending-expenses-list-body');
@@ -10126,9 +10108,6 @@ function renderExpenses() {
       });
     }
   }
-
-  // Also render the Reimbursements Tracker table
-  renderReimbursements();
 }
 
 function renderReimbursements() {
@@ -10527,7 +10506,7 @@ function renderReimbursementsView() {
       `;
 
     tr.innerHTML = `
-      <td>
+      <td style="white-space: nowrap;">
         <div style="font-weight: 500; color: var(--text-primary); font-size: 13px;">${item.datePaid}</div>
         <div style="margin-top: 2px;">${catBadge}</div>
       </td>
@@ -10535,17 +10514,17 @@ function renderReimbursementsView() {
         <div style="font-weight: 600; color: var(--text-primary); font-size: 14px;">${item.name}</div>
         ${item.reimbursementNotes ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;" title="${item.reimbursementNotes}">${item.reimbursementNotes}</div>` : ''}
       </td>
-      <td>
+      <td style="white-space: nowrap;">
         <div style="font-weight: 600; color: var(--text-primary); font-size: 13px;">${item.paidBy || 'Founder / Partner'}</div>
         <div style="margin-top: 2px;">${sourceBadge}</div>
       </td>
-      <td style="font-weight: 700; color: ${isPending ? '#f59e0b' : 'var(--text-primary)'}; font-size: 14px;">
+      <td style="font-weight: 700; color: ${isPending ? '#f59e0b' : 'var(--text-primary)'}; font-size: 14px; white-space: nowrap;">
         ${formatCurr(item.amount)}
       </td>
-      <td>${statusHtml}</td>
+      <td style="white-space: nowrap;">${statusHtml}</td>
       <td style="text-align: center;">${receiptBtn}</td>
-      <td>
-        <div class="table-action-group" style="justify-content: flex-end; gap: 4px;">
+      <td style="text-align: right;">
+        <div class="table-action-group" style="justify-content: flex-end; gap: 4px; flex-wrap: nowrap;">
           ${actionBtns}
         </div>
       </td>
@@ -10630,14 +10609,21 @@ function toggleExpensePaymentSourceFields() {
 function openAddExpenseModal() {
   document.getElementById('modal-expense-form').reset();
   setElVal('modal-expense-id', '');
-  setElText('modal-expense-title', 'Add Expense');
+  setElText('modal-expense-title', 'Add Company Expense');
   setElText('modal-expense-submit-btn', 'Save Expense');
   setElVal('modal-expense-source', 'BUSINESS_ACCOUNT');
   setElVal('modal-expense-category', 'Software & Subscriptions');
   
-  document.getElementById('modal-expense-log-paid').checked = false;
+  // Hide personal reimbursement fields & funding source selector for company expenses
+  setElStyle('modal-expense-source-group', 'display', 'none');
+  setElStyle('modal-expense-reimbursement-fields', 'display', 'none');
+  const reimbCheckbox = document.getElementById('modal-expense-is-reimbursable');
+  if (reimbCheckbox) reimbCheckbox.checked = false;
+  
+  const logPaidCheckbox = document.getElementById('modal-expense-log-paid');
+  if (logPaidCheckbox) logPaidCheckbox.checked = false;
+  setElText('modal-expense-log-paid-label', 'Log as Paid immediately (adds to History Ledger)');
   setElStyle('modal-expense-paid-fields', "display", 'none');
-  setElStyle('modal-expense-reimbursement-fields', "display", 'none');
   
   // reset file input
   expenseReceiptBase64 = null;
@@ -10659,8 +10645,9 @@ function openAddExpenseModal() {
 
 function openAddPersonalExpenseClaimModal() {
   openAddExpenseModal();
+  setElStyle('modal-expense-source-group', 'display', 'block');
   setElVal('modal-expense-source', 'PERSONAL_ACCOUNT');
-  setElText('modal-expense-title', 'Record Personal Out-of-Pocket Expense');
+  setElText('modal-expense-title', 'Log Personal Out-of-Pocket Expense');
   setElText('modal-expense-submit-btn', 'Save & Track Claim');
   toggleExpensePaymentSourceFields();
   
@@ -10681,6 +10668,8 @@ function openEditExpenseModal(id) {
   }
   if (!item) return;
 
+  const isPersonal = Boolean(item.isReimbursable || item.paymentSource === 'PERSONAL_ACCOUNT' || item.paymentSource === 'CASH');
+
   setElVal('modal-expense-id', item.id);
   setElVal('modal-expense-name', item.name);
   setElVal('modal-expense-amount', item.amount);
@@ -10688,13 +10677,21 @@ function openEditExpenseModal(id) {
   setElVal('modal-expense-category', item.category || 'Software & Subscriptions');
   setElVal('modal-expense-source', item.paymentSource || 'BUSINESS_ACCOUNT');
   
+  if (isPersonal) {
+    setElStyle('modal-expense-source-group', 'display', 'block');
+    setElText('modal-expense-title', 'Edit Personal Claim');
+  } else {
+    setElStyle('modal-expense-source-group', 'display', 'none');
+    setElText('modal-expense-title', 'Edit Company Expense');
+  }
+  
   populateClaimantDropdown(item.paidBy);
   setElVal('modal-expense-reimburse-due-date', item.reimbursementDueDate || item.dueDate || item.datePaid || '');
   setElVal('modal-expense-notes', item.reimbursementNotes || '');
 
   const isReimbCheckbox = document.getElementById('modal-expense-is-reimbursable');
   if (isReimbCheckbox) {
-    isReimbCheckbox.checked = Boolean(item.isReimbursable || item.paymentSource === 'PERSONAL_ACCOUNT' || item.paymentSource === 'CASH');
+    isReimbCheckbox.checked = isPersonal;
   }
 
   toggleExpensePaymentSourceFields();
@@ -10711,7 +10708,6 @@ function openEditExpenseModal(id) {
     setElStyle('modal-expense-paid-fields', "display", 'block');
   }
   
-  setElText('modal-expense-title', 'Edit Expense');
   setElText('modal-expense-submit-btn', 'Save Changes');
   
   // reset file input
@@ -10773,6 +10769,10 @@ function deleteExpenseHistory(id) {
     showToast('Paid history record deleted.');
     saveState();
     renderExpenses();
+    renderReimbursementsView();
+    if (currentView === 'dashboard') {
+      renderDashboard();
+    }
   }
 }
 

@@ -4728,4 +4728,49 @@ pre, code {
   box-shadow: 0 4px 18px rgba(212, 175, 55, 0.4) !important;
 }
 
+/* --- PERSONAL REIMBURSEMENTS DEDICATED VIEW --- */
+.reimbursement-filter-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  flex-wrap: wrap !important;
+  margin-bottom: 24px !important;
+}
+
+.reimbursement-filter-bar .search-input-wrapper {
+  flex: 2 1 280px !important;
+  min-width: 250px !important;
+}
+
+.reimbursement-filter-bar .search-input-wrapper .form-input {
+  width: 100% !important;
+}
+
+.reimbursement-filter-bar .form-select {
+  flex: 1 1 170px !important;
+  min-width: 160px !important;
+  padding: 10px 14px !important;
+  font-size: 13px !important;
+}
+
+#dedicated-reimbursements-table-body td {
+  vertical-align: middle;
+}
+
+#dedicated-reimbursements-table-body .table-action-group {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 768px) {
+  .reimbursement-filter-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+  .reimbursement-filter-bar .search-input-wrapper,
+  .reimbursement-filter-bar .form-select {
+    width: 100% !important;
+    min-width: 100% !important;
+  }
+}
+
 
