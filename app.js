@@ -75,15 +75,22 @@ if (typeof window !== 'undefined') {
 function loadSupabaseSession() {
   const sessionData = localStorage.getItem('nexus_supabase_session');
   if (sessionData) {
-
-
     try {
       const session = JSON.parse(sessionData);
       if (session && session.user) {
+        // Enforce email verification guardrail: unverified users cannot access workspace
+        const isVerified = session.user.user_metadata?.is_email_verified === true || !!session.user.email_confirmed_at;
+        if (!isVerified) {
+          console.warn('[Auth Guard] Email is not verified for this session. Full workspace access withheld.');
+          currentUser = null;
+          return null;
+        }
+
         currentUser = {
           id: session.user.id,
           name: session.user.user_metadata?.full_name || session.user.email.split('@')[0],
-          email: session.user.email
+          email: session.user.email,
+          isEmailVerified: true
         };
         return session;
       }
@@ -487,6 +494,126 @@ let uploadTargetPayrollId = null;
 let activeReceiptFilename = 'receipt_proof.jpg';
 let currentWorkProofUrls = [];
 let currentWorkProofFiles = [];
+// ==========================================
+// SAFE PERSISTENCE & DELETION TRACKING HELPERS
+// ==========================================
+function getDefaultState() {
+  return {
+    clients: [],
+    websiteEnquiries: [],
+    api_keys: [],
+    items: [],
+    invoices: [],
+    proposals: [],
+    agreements: [],
+    agreementTemplates: typeof SEED_AGREEMENT_TEMPLATES !== 'undefined' ? [...SEED_AGREEMENT_TEMPLATES] : [],
+    staffSignatures: typeof SEED_STAFF_SIGNATURES !== 'undefined' ? [...SEED_STAFF_SIGNATURES] : [],
+    payments: [],
+    staff: [],
+    payroll: [],
+    calendarPosts: [],
+    expenses: [],
+    pendingExpenses: [],
+    workLogs: [],
+    clientSocialAccounts: [],
+    transactions: [],
+    clientPortals: [],
+    settings: {
+      companyName: 'Novarae Nexus',
+      companyEmail: 'novaraenexus@gmail.com',
+      companyPhone: '+1 (555) 123-4567',
+      companyAddress: '456 Innovation Way, Suite 300\nSan Francisco, CA 94107\nUnited States',
+      companyTaxId: 'US-987654321',
+      invoicePrefix: 'INV-',
+      nextInvoiceNumber: 1001,
+      proposalPrefix: 'PROP-',
+      nextProposalNumber: 501,
+      agreementPrefix: 'AGR-',
+      nextAgreementNumber: 301,
+      defaultTaxRate: 10.0,
+      defaultCurrency: 'AED',
+      emailTemplateInvoice: 'Dear {clientName},\n\nPlease find attached invoice {invoiceNumber} for {invoiceAmount}.\nDue Date: {dueDate}\n\nBest regards,\n{companyName}',
+      emailTemplateProposal: 'Dear {clientName},\n\nWe have prepared a new proposal {proposalNumber} for your review.\nProposed Total: {proposalAmount}\nExpiry Date: {expiryDate}\n\nWarm regards,\n{companyName}',
+      emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}',
+      smtp: {
+        host: '',
+        port: '',
+        secure: 'false',
+        senderName: 'Novarae Nexus',
+        user: '',
+        pass: '',
+        from: ''
+      },
+      requireProofForDigital: true
+    }
+  };
+}
+
+function getDeletedRecords() {
+  try {
+    return JSON.parse(localStorage.getItem('nexus_deleted_records') || '{}');
+  } catch (e) {
+    return {};
+  }
+}
+
+function trackDeletedRecord(tableName, id) {
+  if (!tableName || !id) return;
+  try {
+    const deletedMap = getDeletedRecords();
+    if (!Array.isArray(deletedMap[tableName])) {
+      deletedMap[tableName] = [];
+    }
+    if (!deletedMap[tableName].includes(id)) {
+      deletedMap[tableName].push(id);
+    }
+    localStorage.setItem('nexus_deleted_records', JSON.stringify(deletedMap));
+  } catch (e) {
+    console.warn('Failed to track deleted record in localStorage:', e);
+  }
+}
+
+function clearDeletedRecordIds(tableName, idsToClear) {
+  if (!tableName || !Array.isArray(idsToClear) || idsToClear.length === 0) return;
+  try {
+    const deletedMap = getDeletedRecords();
+    if (Array.isArray(deletedMap[tableName])) {
+      const clearSet = new Set(idsToClear);
+      deletedMap[tableName] = deletedMap[tableName].filter(id => !clearSet.has(id));
+      if (deletedMap[tableName].length === 0) {
+        delete deletedMap[tableName];
+      }
+      localStorage.setItem('nexus_deleted_records', JSON.stringify(deletedMap));
+    }
+  } catch (e) {
+    console.warn('Failed to clear deleted records from localStorage:', e);
+  }
+}
+
+function createAutoBackup(reason = 'auto') {
+  try {
+    if (!state || typeof state !== 'object') return;
+    const snapshot = {
+      timestamp: new Date().toISOString(),
+      reason: reason,
+      state: JSON.parse(JSON.stringify(state)),
+      activities: Array.isArray(activities) ? JSON.parse(JSON.stringify(activities)) : []
+    };
+    let history = [];
+    try {
+      history = JSON.parse(localStorage.getItem('nexus_auto_backups') || '[]');
+      if (!Array.isArray(history)) history = [];
+    } catch (e) {
+      history = [];
+    }
+    history.unshift(snapshot);
+    if (history.length > 5) history = history.slice(0, 5);
+    localStorage.setItem('nexus_auto_backups', JSON.stringify(history));
+    console.log(`[AutoBackup] Snapshot saved (${reason}).`);
+  } catch (err) {
+    console.warn('[AutoBackup] Failed to save automatic snapshot:', err);
+  }
+}
 
 // ==========================================
 // STORAGE & UTILITIES
@@ -565,30 +692,60 @@ function compressStateImages() {
 }
 
 function loadState() {
+  const defaultState = getDefaultState();
   const savedState = localStorage.getItem('nexus_billing_state');
   if (savedState) {
     try {
-      state = JSON.parse(savedState);
-      if (!state.staff) state.staff = [];
-      if (!state.payroll) state.payroll = [];
-      if (!state.calendarPosts) state.calendarPosts = [];
-      if (!state.expenses) state.expenses = [];
-      if (!state.pendingExpenses) state.pendingExpenses = [];
-      if (!state.workLogs) state.workLogs = [];
-      if (!state.transactions) state.transactions = [];
-      if (!state.clientPortals) state.clientPortals = [];
-      if (!state.staffSignatures || state.staffSignatures.length === 0) state.staffSignatures = [...SEED_STAFF_SIGNATURES];
+      const parsed = JSON.parse(savedState);
+      state = {
+        ...defaultState,
+        ...parsed,
+        settings: {
+          ...defaultState.settings,
+          ...(parsed.settings || {})
+        }
+      };
+
+      // Ensure all state tables are guaranteed arrays, never null or undefined
+      for (const key of Object.keys(defaultState)) {
+        if (Array.isArray(defaultState[key]) && !Array.isArray(state[key])) {
+          state[key] = [];
+        }
+      }
+
+      if (!state.staffSignatures || state.staffSignatures.length === 0) {
+        state.staffSignatures = typeof SEED_STAFF_SIGNATURES !== 'undefined' ? [...SEED_STAFF_SIGNATURES] : [];
+      }
+      if (!state.agreementTemplates || state.agreementTemplates.length === 0) {
+        state.agreementTemplates = typeof SEED_AGREEMENT_TEMPLATES !== 'undefined' ? [...SEED_AGREEMENT_TEMPLATES] : [];
+      }
+
       const savedActs = localStorage.getItem('nexus_billing_activities');
-      if (savedActs) activities = JSON.parse(savedActs);
+      if (savedActs) {
+        try {
+          activities = JSON.parse(savedActs);
+          if (!Array.isArray(activities)) activities = [];
+        } catch (e) {
+          activities = [];
+        }
+      }
       
-      // Compress any oversized receipt images in the loaded state
-      compressStateImages();
+      // Compress any oversized receipt images in the loaded state safely
+      try {
+        compressStateImages();
+      } catch (imgErr) {
+        console.warn('Non-fatal compressStateImages error:', imgErr);
+      }
     } catch (e) {
-      console.error('Error loading state from localStorage:', e);
-      seedDummyData();
+      console.error('Error loading state from localStorage; preserving backup:', e);
+      try {
+        localStorage.setItem('nexus_billing_state_corrupt_backup', savedState);
+      } catch (backupErr) {}
+      state = getDefaultState();
     }
   } else {
-    seedDummyData();
+    // Brand new session / new deployment: start with clean default state without saving or dirtying
+    state = getDefaultState();
   }
   generateMissingTransactions();
 }
@@ -631,33 +788,23 @@ function saveState() {
 }
 
 function seedDummyData() {
-  state.clients = [...SEED_CLIENTS];
-  state.items = [...SEED_ITEMS];
-  state.invoices = [...SEED_INVOICES];
-  state.proposals = [...SEED_PROPOSALS];
-  state.agreementTemplates = [...SEED_AGREEMENT_TEMPLATES];
-  state.staffSignatures = [...SEED_STAFF_SIGNATURES];
-  state.agreements = [...SEED_AGREEMENTS];
-  state.payments = [...SEED_PAYMENTS];
-  state.staff = [...SEED_STAFF];
-  state.payroll = [...SEED_PAYROLL];
-  state.calendarPosts = [];
-  state.pendingExpenses = [
-    { id: 'exp-p-1', name: 'Office Rent', amount: 3500.00, frequency: 'Monthly', dueDate: '2026-06-15' },
-    { id: 'exp-p-2', name: 'AWS Cloud Hosting', amount: 480.00, frequency: 'Monthly', dueDate: '2026-06-10' },
-    { id: 'exp-p-3', name: 'Annual Trade License', amount: 12000.00, frequency: 'Yearly', dueDate: '2026-12-01' },
-    { id: 'exp-p-4', name: 'Adobe Creative Suite', amount: 290.00, frequency: 'Monthly', dueDate: '2026-06-20' },
-    { id: 'exp-p-5', name: 'Office Chairs Purchase', amount: 1500.00, frequency: 'One-off', dueDate: '2026-06-08' }
-  ];
-  state.expenses = [
-    { id: 'exp-h-1', name: 'Office Rent', amount: 3500.00, frequency: 'Monthly', paymentMethod: 'Bank Transfer', datePaid: '2026-05-15' },
-    { id: 'exp-h-2', name: 'AWS Cloud Hosting', amount: 462.50, frequency: 'Monthly', paymentMethod: 'Credit Card', datePaid: '2026-05-10' },
-    { id: 'exp-h-3', name: 'Freelancer - Graphic Design', amount: 800.00, frequency: 'One-off', paymentMethod: 'Other', datePaid: '2026-05-25' }
-  ];
-  state.workLogs = [];
-  state.transactions = [];
-  state.api_keys = [];
-  saveState();
+  // Safe helper: only populates empty arrays in local state if explicitly requested;
+  // NEVER calls saveState() or triggers cloud sync to avoid overwriting existing database records.
+  const defaultState = getDefaultState();
+  state = {
+    ...defaultState,
+    ...state,
+    clients: (state.clients && state.clients.length > 0) ? state.clients : [...SEED_CLIENTS],
+    items: (state.items && state.items.length > 0) ? state.items : [...SEED_ITEMS],
+    invoices: (state.invoices && state.invoices.length > 0) ? state.invoices : [...SEED_INVOICES],
+    proposals: (state.proposals && state.proposals.length > 0) ? state.proposals : [...SEED_PROPOSALS],
+    agreementTemplates: (state.agreementTemplates && state.agreementTemplates.length > 0) ? state.agreementTemplates : [...SEED_AGREEMENT_TEMPLATES],
+    staffSignatures: (state.staffSignatures && state.staffSignatures.length > 0) ? state.staffSignatures : [...SEED_STAFF_SIGNATURES],
+    agreements: (state.agreements && state.agreements.length > 0) ? state.agreements : [...SEED_AGREEMENTS],
+    payments: (state.payments && state.payments.length > 0) ? state.payments : [...SEED_PAYMENTS],
+    staff: (state.staff && state.staff.length > 0) ? state.staff : [...SEED_STAFF],
+    payroll: (state.payroll && state.payroll.length > 0) ? state.payroll : [...SEED_PAYROLL]
+  };
 }
 
 function logActivity(type, text) {
@@ -1404,7 +1551,13 @@ document.addEventListener('DOMContentLoaded', () => {
       setElStyle('auth-container', "display", 'none');
       setElStyle('app-workspace-layout', "display", 'flex');
       refreshCurrentPane();
-      pullCloudSyncSilent();
+      // On startup, immediately pull and merge latest remote database records
+      pullStateFromSupabase().then(() => {
+        refreshCurrentPane();
+        console.log('[Startup] Remote database synced and UI refreshed successfully.');
+      }).catch(err => {
+        console.warn('[Startup] Initial cloud pull failed, continuing with local state:', err);
+      });
     } else {
       setElStyle('auth-container', "display", 'flex');
       setElStyle('app-workspace-layout', "display", 'none');
@@ -2207,6 +2360,7 @@ function renderItems() {
 
 function deleteItem(itemId) {
   if (confirm('Are you sure you want to delete this service/product item? This will not affect existing generated invoices.')) {
+    trackDeletedRecord('items', itemId);
     state.items = state.items.filter(i => i.id !== itemId);
     saveState();
     showToast('Product item removed from system.');
@@ -2960,6 +3114,8 @@ function deleteInvoice(invoiceId) {
   if (!inv) return;
   
   if (confirm(`Are you sure you want to delete Invoice ${inv.number}? This will also delete any payment logs pointing to this invoice.`)) {
+    trackDeletedRecord('invoices', invoiceId);
+    (state.payments || []).filter(p => p.invoiceId === invoiceId).forEach(p => trackDeletedRecord('payments', p.id));
     state.invoices = state.invoices.filter(i => i.id !== invoiceId);
     state.payments = state.payments.filter(p => p.invoiceId !== invoiceId);
     saveState();
@@ -4302,6 +4458,7 @@ function deleteProposal(proposalId) {
   if (!prop) return;
   
   if (confirm(`Are you sure you want to delete Proposal ${prop.number}?`)) {
+    trackDeletedRecord('proposals', proposalId);
     state.proposals = state.proposals.filter(p => p.id !== proposalId);
     saveState();
     logActivity('proposal', `Deleted Proposal ${prop.number}`);
@@ -4586,6 +4743,7 @@ function deletePayment(paymentId) {
   if (!pay) return;
   
   if (confirm('Are you sure you want to delete this payment receipt? This will revert the paid status on the invoice.')) {
+    trackDeletedRecord('payments', paymentId);
     state.payments = state.payments.filter(p => p.id !== paymentId);
     deleteLinkedTransaction(paymentId);
     
@@ -4860,6 +5018,8 @@ function deleteStaff(staffId) {
   if (!s) return;
   
   if (confirm(`Are you sure you want to remove staff member ${s.name}? This will also delete all payroll history records associated with them.`)) {
+    trackDeletedRecord('staff', staffId);
+    (state.payroll || []).filter(p => p.staffId === staffId).forEach(p => trackDeletedRecord('payroll', p.id));
     state.staff = state.staff.filter(x => x.id !== staffId);
     state.payroll = state.payroll.filter(p => p.staffId !== staffId);
     saveState();
@@ -5054,7 +5214,7 @@ function deletePayroll(payrollId) {
         }
       }
     }
-    
+    trackDeletedRecord('payroll', payrollId);
     state.payroll = state.payroll.filter(p => p.id !== payrollId);
     deleteLinkedTransaction(payrollId);
     saveState();
@@ -5169,6 +5329,7 @@ function handleStaffExpenseSubmit() {
 
 function deleteStaffExpense(expenseId) {
   if (confirm('Are you sure you want to delete this personal expense record?')) {
+    trackDeletedRecord('expenses', expenseId);
     const item = state.expenses.find(i => i.id === expenseId);
     const staffId = item ? item.staffId : null;
     state.expenses = state.expenses.filter(i => i.id !== expenseId);
@@ -5878,8 +6039,10 @@ function deleteWorkLog(workLogId) {
   if (!wl) return;
 
   if (confirm(`Are you sure you want to delete this work log?`)) {
+    trackDeletedRecord('work_logs', workLogId);
     state.workLogs = state.workLogs.filter(x => x.id !== workLogId);
     if (state.payroll) {
+      state.payroll.filter(p => p.workLogId === workLogId).forEach(p => trackDeletedRecord('payroll', p.id));
       state.payroll = state.payroll.filter(p => p.workLogId !== workLogId);
     }
     logActivity('system', `Deleted work log: ${wl.taskDetails}`);
@@ -7910,6 +8073,7 @@ function disconnectSocialAccount(id) {
   if (!sa) return;
   
   if (confirm(`Are you sure you want to disconnect the ${sa.platform} account (${sa.handle})? This will stop generating metrics for this platform.`)) {
+    trackDeletedRecord('client_social_accounts', id);
     state.clientSocialAccounts = state.clientSocialAccounts.filter(x => x.id !== id);
     logActivity('client', `Disconnected ${sa.platform} account ${sa.handle}`);
     saveState();
@@ -8274,6 +8438,7 @@ function deletePost(postId) {
   if (!post) return;
   
   if (confirm(`Are you sure you want to delete the scheduled post "${post.title}"?`)) {
+    trackDeletedRecord('calendar_posts', postId);
     state.calendarPosts = state.calendarPosts.filter(p => p.id !== postId);
     saveState();
     closeModal('modal-post');
@@ -9854,12 +10019,16 @@ function initHeaderActions() {
     if (!c) return;
     
     if (confirm(`Are you sure you want to delete client ${c.name}? This will delete all their invoices, proposals and payments records from this system.`)) {
+      trackDeletedRecord('clients', selectedClientId);
+      (state.invoices || []).filter(inv => inv.clientId === selectedClientId).forEach(inv => trackDeletedRecord('invoices', inv.id));
+      (state.proposals || []).filter(p => p.clientId === selectedClientId).forEach(p => trackDeletedRecord('proposals', p.id));
       state.clients = state.clients.filter(item => item.id !== selectedClientId);
       state.invoices = state.invoices.filter(inv => inv.clientId !== selectedClientId);
       state.proposals = state.proposals.filter(p => p.clientId !== selectedClientId);
       // Clean up orphaned payments
       state.payments = state.payments.filter(p => {
         const inv = state.invoices.find(i => i.id === p.invoiceId);
+        if (!inv) trackDeletedRecord('payments', p.id);
         return inv !== undefined;
       });
       
@@ -9893,14 +10062,27 @@ function initHeaderActions() {
   
   // State Backup / Restore Actions
   document.getElementById('export-state-btn').addEventListener('click', () => {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ state, activities }));
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute("href",     dataStr);
-    downloadAnchor.setAttribute("download", `novarae_nexus_backup_${new Date().toISOString().substring(0, 10)}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-    showToast('State backup configuration JSON generated.');
+    try {
+      const backupData = {
+        app: 'Novarae Nexus Invoice Web',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        state: state,
+        activities: activities
+      };
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `novarae_nexus_backup_${new Date().toISOString().substring(0, 10)}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      createAutoBackup('manual_export');
+      showToast('Full workspace backup snapshot exported successfully.');
+    } catch (exportErr) {
+      console.error('Export backup error:', exportErr);
+      showToast('Failed to export backup: ' + exportErr.message, 'error');
+    }
   });
   
   const fileInput = document.getElementById('state-file-input');
@@ -9916,23 +10098,81 @@ function initHeaderActions() {
     reader.onload = (event) => {
       try {
         const parsed = JSON.parse(event.target.result);
-        if (parsed.state && parsed.activities) {
-          state = parsed.state;
-          if (!state.staff) state.staff = [];
-          if (!state.payroll) state.payroll = [];
-          if (!state.calendarPosts) state.calendarPosts = [];
-          if (!state.expenses) state.expenses = [];
-          if (!state.pendingExpenses) state.pendingExpenses = [];
-          activities = parsed.activities;
-          saveState();
-          showToast('State workspace restored successfully from backup.');
-          refreshCurrentPane();
-        } else {
-          showToast('Invalid backup file structure.', 'error');
+        let incomingState = null;
+        let incomingActivities = null;
+        
+        if (parsed.state) {
+          incomingState = parsed.state;
+          incomingActivities = parsed.activities;
+        } else if (parsed.clients || parsed.invoices || parsed.expenses || parsed.proposals) {
+          // Direct state object export
+          incomingState = parsed;
+          incomingActivities = parsed.activities || [];
         }
+
+        if (!incomingState || typeof incomingState !== 'object') {
+          showToast('Invalid backup file structure. No workspace state detected.', 'error');
+          return;
+        }
+
+        // Take automatic pre-restore safety snapshot
+        createAutoBackup('pre_restore');
+
+        const defaultState = getDefaultState();
+        
+        // Deep merge with default state so all properties and arrays exist
+        const mergedState = {
+          ...defaultState,
+          ...incomingState,
+          settings: {
+            ...defaultState.settings,
+            ...(incomingState.settings || {})
+          }
+        };
+
+        for (const key of Object.keys(defaultState)) {
+          if (Array.isArray(defaultState[key]) && !Array.isArray(mergedState[key])) {
+            mergedState[key] = [];
+          }
+        }
+
+        // Prompt user whether to merge or replace
+        const shouldMerge = confirm(
+          'Backup File Loaded Successfully.\n\n' +
+          'Click OK to SAFE MERGE with your existing records (recommended: keeps existing items and adds imported ones).\n' +
+          'Click CANCEL to REPLACE your workspace with this backup.'
+        );
+
+        if (shouldMerge) {
+          // Merge by ID for each array
+          for (const key of Object.keys(defaultState)) {
+            if (Array.isArray(defaultState[key])) {
+              const currentArr = Array.isArray(state[key]) ? state[key] : [];
+              const incomingArr = Array.isArray(mergedState[key]) ? mergedState[key] : [];
+              const map = new Map();
+              currentArr.forEach(item => { if (item && item.id) map.set(item.id, item); });
+              incomingArr.forEach(item => { if (item && item.id) map.set(item.id, { ...(map.get(item.id) || {}), ...item }); });
+              mergedState[key] = Array.from(map.values());
+            }
+          }
+        }
+
+        state = mergedState;
+        if (Array.isArray(incomingActivities) && incomingActivities.length > 0) {
+          const actMap = new Map();
+          (activities || []).forEach(a => { if (a && a.id) actMap.set(a.id, a); });
+          incomingActivities.forEach(a => { if (a && a.id) actMap.set(a.id, a); });
+          activities = Array.from(actMap.values()).slice(0, 30);
+        }
+
+        saveState();
+        showToast(`Workspace restored successfully! (${shouldMerge ? 'Merged' : 'Replaced'})`);
+        refreshCurrentPane();
+        fileInput.value = '';
       } catch (err) {
-        console.error(err);
-        showToast('Error parsing JSON backup file.', 'error');
+        console.error('Error restoring backup file:', err);
+        showToast('Error parsing JSON backup file: ' + err.message, 'error');
+        fileInput.value = '';
       }
     };
     reader.readAsText(file);
@@ -9942,7 +10182,8 @@ function initHeaderActions() {
   const dangerResetBtn = document.getElementById('danger-reset-btn');
   if (dangerResetBtn) {
     dangerResetBtn.addEventListener('click', () => {
-      if (confirm('CRITICAL WARNING: This will permanently delete all clients, invoices, proposals, payments, and custom items. Are you absolutely sure?')) {
+      if (confirm('CRITICAL WARNING: This will permanently reset all clients, invoices, proposals, payments, and custom items. Are you absolutely sure?')) {
+        createAutoBackup('danger_reset');
         localStorage.removeItem('nexus_billing_state');
         localStorage.removeItem('nexus_billing_activities');
         showToast('System reset initiated. Reloading...', 'info');
@@ -10751,6 +10992,7 @@ function openReimburseModal(id) {
 
 function deletePendingExpense(id) {
   if (confirm('Are you sure you want to delete this pending/recurring expense?')) {
+    trackDeletedRecord('pending_expenses', id);
     const item = state.pendingExpenses.find(i => i.id === id);
     state.pendingExpenses = state.pendingExpenses.filter(i => i.id !== id);
     logActivity('expense', `Deleted pending expense: ${item ? item.name : 'Unknown'}`);
@@ -10762,6 +11004,7 @@ function deletePendingExpense(id) {
 
 function deleteExpenseHistory(id) {
   if (confirm('Are you sure you want to delete this payment record from your history?')) {
+    trackDeletedRecord('expenses', id);
     const item = state.expenses.find(i => i.id === id);
     state.expenses = state.expenses.filter(i => i.id !== id);
     deleteLinkedTransaction(id);
@@ -10817,12 +11060,158 @@ function viewReceiptImage(id) {
 }
 
 let authMode = 'login'; // 'login' or 'signup'
+let pendingAuthData = {
+  email: '',
+  password: '',
+  name: '',
+  userId: '',
+  session: null
+};
+let otpTimerInterval = null;
 
 function initAuth() {
   const switchLink = document.getElementById('auth-switch-link');
   const authForm = document.getElementById('auth-form-submit');
+  const otpForm = document.getElementById('auth-form-otp');
+  const resendBtn = document.getElementById('auth-btn-resend-otp');
+  const otpBackBtn = document.getElementById('auth-btn-otp-back');
   const logoutBtn = document.getElementById('btn-logout');
 
+  // Helper: Start 60-second OTP resend countdown
+  function startOtpCountdown(seconds = 60) {
+    if (otpTimerInterval) clearInterval(otpTimerInterval);
+    const countdownEl = document.getElementById('auth-otp-countdown');
+    const timerTextEl = document.getElementById('auth-otp-timer-text');
+    if (resendBtn) resendBtn.style.display = 'none';
+    if (timerTextEl) timerTextEl.style.display = 'inline';
+
+    let remaining = seconds;
+    if (countdownEl) countdownEl.textContent = `${remaining}s`;
+
+    otpTimerInterval = setInterval(() => {
+      remaining--;
+      if (countdownEl) countdownEl.textContent = `${remaining}s`;
+      if (remaining <= 0) {
+        clearInterval(otpTimerInterval);
+        otpTimerInterval = null;
+        if (timerTextEl) timerTextEl.style.display = 'none';
+        if (resendBtn) resendBtn.style.display = 'inline-flex';
+      }
+    }, 1000);
+  }
+
+  // Helper: Show OTP Verification View
+  function showOtpVerificationView(email, name, userId, session, password) {
+    pendingAuthData = { email, name, userId, session, password };
+
+    const errorMsg = document.getElementById('auth-error-msg');
+    if (errorMsg) errorMsg.style.display = 'none';
+
+    setElStyle('auth-form-submit', 'display', 'none');
+    setElStyle('auth-switch-container', 'display', 'none');
+    setElStyle('auth-form-otp', 'display', 'flex');
+
+    setElText('auth-card-title', 'Verify Your Email');
+    setElText('auth-card-subtitle', 'Enter the 6-digit confirmation code');
+    setElText('auth-otp-target-email', email);
+
+    // Clear digit inputs
+    const digits = document.querySelectorAll('.auth-otp-digit');
+    digits.forEach(d => {
+      d.value = '';
+      d.classList.remove('has-value', 'error');
+    });
+
+    startOtpCountdown(60);
+
+    // Focus first digit box
+    const firstDigit = document.querySelector('.auth-otp-digit[data-index="0"]');
+    if (firstDigit) {
+      setTimeout(() => firstDigit.focus(), 100);
+    }
+  }
+
+  // Helper: Hide OTP Verification View and return to form
+  function hideOtpVerificationView() {
+    if (otpTimerInterval) {
+      clearInterval(otpTimerInterval);
+      otpTimerInterval = null;
+    }
+    const errorMsg = document.getElementById('auth-error-msg');
+    if (errorMsg) errorMsg.style.display = 'none';
+
+    setElStyle('auth-form-otp', 'display', 'none');
+    setElStyle('auth-form-submit', 'display', 'flex');
+    setElStyle('auth-switch-container', 'display', 'block');
+
+    if (authMode === 'signup') {
+      setElText('auth-card-title', 'Create Account');
+      setElText('auth-card-subtitle', 'Sign up for a new billing workspace');
+    } else {
+      setElText('auth-card-title', 'Welcome to Nexus Billing');
+      setElText('auth-card-subtitle', 'Please sign in to access your dashboard');
+    }
+  }
+
+  // Setup OTP 6-Digit input controls (auto-advance, backspace, paste)
+  const otpDigits = document.querySelectorAll('.auth-otp-digit');
+  otpDigits.forEach((digitInput, idx) => {
+    // Input handling
+    digitInput.addEventListener('input', (e) => {
+      const val = digitInput.value.replace(/\D/g, '');
+      if (val.length > 0) {
+        digitInput.value = val[0];
+        digitInput.classList.add('has-value');
+        digitInput.classList.remove('error');
+        // Auto-advance to next input
+        if (idx < otpDigits.length - 1) {
+          otpDigits[idx + 1].focus();
+          otpDigits[idx + 1].select();
+        }
+      } else {
+        digitInput.value = '';
+        digitInput.classList.remove('has-value');
+      }
+    });
+
+    // Keydown navigation (Backspace & Arrows)
+    digitInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace') {
+        if (!digitInput.value && idx > 0) {
+          e.preventDefault();
+          otpDigits[idx - 1].focus();
+          otpDigits[idx - 1].value = '';
+          otpDigits[idx - 1].classList.remove('has-value', 'error');
+        } else {
+          digitInput.classList.remove('has-value', 'error');
+        }
+      } else if (e.key === 'ArrowLeft' && idx > 0) {
+        otpDigits[idx - 1].focus();
+      } else if (e.key === 'ArrowRight' && idx < otpDigits.length - 1) {
+        otpDigits[idx + 1].focus();
+      }
+    });
+
+    // Paste handling (auto-distribute 6 digits across boxes)
+    digitInput.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const pasteData = (e.clipboardData || window.clipboardData).getData('text');
+      const numericDigits = pasteData.replace(/\D/g, '').slice(0, 6);
+      if (numericDigits.length > 0) {
+        numericDigits.split('').forEach((char, charIdx) => {
+          if (charIdx < otpDigits.length) {
+            otpDigits[charIdx].value = char;
+            otpDigits[charIdx].classList.add('has-value');
+            otpDigits[charIdx].classList.remove('error');
+          }
+        });
+        const targetFocusIndex = Math.min(numericDigits.length, otpDigits.length - 1);
+        otpDigits[targetFocusIndex].focus();
+      }
+    });
+  });
+
+  // Switch between Sign In and Sign Up modes
   if (switchLink) {
     switchLink.addEventListener('click', (e) => {
       e.preventDefault();
@@ -10851,6 +11240,7 @@ function initAuth() {
     });
   }
 
+  // Handle Main Auth Form Submit (Login & Signup)
   if (authForm) {
     authForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -10862,18 +11252,17 @@ function initAuth() {
 
       if (errorMsg) errorMsg.style.display = 'none';
 
-      // Set loading state
       const originalBtnText = submitBtn.innerHTML;
       submitBtn.disabled = true;
       submitBtn.innerHTML = authMode === 'login' 
         ? '<i class="fa-solid fa-spinner fa-spin"></i> Signing in & Syncing...'
-        : '<i class="fa-solid fa-spinner fa-spin"></i> Creating Workspace...';
+        : '<i class="fa-solid fa-spinner fa-spin"></i> Generating Verification Code...';
 
       try {
         if (authMode === 'signup') {
           const name = document.getElementById('auth-input-name').value.trim();
           
-          // Call Supabase Auth Signup
+          // 1. Call Supabase Auth Signup
           const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
             method: 'POST',
             headers: {
@@ -10885,7 +11274,8 @@ function initAuth() {
               password: password,
               options: {
                 data: {
-                  full_name: name
+                  full_name: name,
+                  is_email_verified: false
                 }
               }
             })
@@ -10896,76 +11286,35 @@ function initAuth() {
             throw new Error(errData.msg || errData.error_description || 'Signup failed.');
           }
 
-          const session = await response.json();
-          if (session && session.access_token) {
-            localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
-            loadSupabaseSession();
-            
-            // Full tenant isolation wipe before initializing new blank state
-            localStorage.removeItem('nexus_billing_state');
-            localStorage.removeItem('nexus_billing_activities');
-            localStorage.removeItem('nexus_dirty_tables');
-            localStorage.removeItem('nexus_change_count');
-            localStorage.removeItem('nexus_needs_sync');
-            localStorage.removeItem('nexus_last_sync_time');
-            activities = [];
-            dirtyTables = [];
-            
-            // Seed a blank state locally first
-            state = {
-              clients: [],
-              items: [],
-              invoices: [],
-              proposals: [],
-              payments: [],
-              staff: [],
-              payroll: [],
-              calendarPosts: [],
-              expenses: [],
-              pendingExpenses: [],
-              workLogs: [],
-              clientSocialAccounts: [],
-              settings: {
-                companyName: `${name}'s Agency`,
-                companyEmail: email,
-                companyPhone: '',
-                companyAddress: '',
-                companyTaxId: '',
-                invoicePrefix: 'INV-',
-                nextInvoiceNumber: 1001,
-                proposalPrefix: 'PROP-',
-                nextProposalNumber: 501,
-                defaultTaxRate: 10.0,
-                defaultCurrency: 'AED',
-                emailTemplateInvoice: 'Dear {clientName},\n\nPlease find attached invoice {invoiceNumber} for {invoiceAmount}.\nDue Date: {dueDate}\n\nBest regards,\n{companyName}',
-                emailTemplateProposal: 'Dear {clientName},\n\nWe have prepared a new proposal {proposalNumber} for your review.\nProposed Total: {proposalAmount}\nExpiry Date: {expiryDate}\n\nWarm regards,\n{companyName}',
-                emailTemplateReminder: 'Hi {clientName},\n\nThis is a friendly reminder that invoice {invoiceNumber} for {invoiceAmount} is currently outstanding and was due on {dueDate}.\n\nBest,\n{companyName}'
-              }
-            };
-            activities = [];
+          const sessionData = await response.json();
+          const userId = sessionData?.user?.id || sessionData?.id;
 
-            // Save state locally
-            localStorage.setItem('nexus_billing_state', JSON.stringify(state));
-            localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+          // 2. Dispatch 6-digit OTP via Serverless API
+          try {
+            const otpSendRes = await fetch('/api/auth-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'send-otp',
+                email: email,
+                name: name,
+                userId: userId
+              })
+            });
 
-            // Sync/Push new workspace structure to Supabase
-            await syncStateToSupabase();
-
-            setElStyle('auth-container', "display", 'none');
-            setElStyle('app-workspace-layout', "display", 'flex');
-
-            refreshCurrentPane();
-            showToast(`Workspace created. Welcome, ${name}!`);
-            authForm.reset();
-          } else {
-            showToast('Verification email sent! Please check your inbox.', 'warning');
-            if (errorMsg && errorText) {
-              errorText.textContent = 'Verification email sent. Please verify to sign in.';
-              errorMsg.style.display = 'flex';
-              errorMsg.style.background = 'rgba(255, 152, 0, 0.1)';
-              errorMsg.style.color = 'var(--warning)';
+            const otpSendData = await otpSendRes.json();
+            if (!otpSendRes.ok) {
+              throw new Error(otpSendData.message || 'Failed to send OTP verification email.');
             }
+          } catch (otpErr) {
+            console.error('[OTP Dispatch Error]:', otpErr);
+            throw new Error(otpErr.message || 'Failed to dispatch verification email.');
           }
+
+          // 3. Switch to OTP Verification View (WITHOUT granting workspace access)
+          showOtpVerificationView(email, name, userId, sessionData, password);
+          showToast(`6-digit verification code sent to ${email}!`);
+
         } else {
           // Sign In Mode
           const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
@@ -10987,6 +11336,53 @@ function initAuth() {
 
           const session = await response.json();
           if (session && session.access_token) {
+            // Check if email is verified
+            let isVerified = session.user?.user_metadata?.is_email_verified === true || !!session.user?.email_confirmed_at;
+
+            // If not verified in metadata, check profiles table
+            if (!isVerified && session.user?.id) {
+              try {
+                const profileCheckRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(session.user.id)}&select=is_email_verified`, {
+                  headers: {
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${session.access_token}`
+                  }
+                });
+                if (profileCheckRes.ok) {
+                  const profData = await profileCheckRes.json();
+                  if (Array.isArray(profData) && profData.length > 0 && profData[0].is_email_verified) {
+                    isVerified = true;
+                  }
+                }
+              } catch (e) {
+                console.warn('[Auth Check Warning]: Could not verify profile status:', e);
+              }
+            }
+
+            // Enforce Guardrail: If not verified, withhold workspace access and trigger OTP verification
+            if (!isVerified) {
+              console.warn('[Auth Guardrail]: Account email is unverified. Prompting OTP verification.');
+              try {
+                await fetch('/api/auth-otp', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'send-otp',
+                    email: email,
+                    name: session.user?.user_metadata?.full_name,
+                    userId: session.user?.id
+                  })
+                });
+              } catch (otpErr) {
+                console.warn('[OTP Dispatch Warning]:', otpErr);
+              }
+
+              showOtpVerificationView(email, session.user?.user_metadata?.full_name, session.user?.id, session, password);
+              showToast('Please verify your email address to access your workspace.', 'warning');
+              return;
+            }
+
+            // User is verified: Grant authenticated access
             localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
             localStorage.removeItem('nexus_needs_sync');
             localStorage.removeItem('nexus_change_count');
@@ -10995,7 +11391,7 @@ function initAuth() {
             setElStyle('auth-container', "display", 'none');
             setElStyle('app-workspace-layout', "display", 'flex');
 
-            // Pull latest state from Supabase Structured Database!
+            // Pull latest state from Supabase Structured Database
             await pullStateFromSupabase();
 
             refreshCurrentPane();
@@ -11018,10 +11414,206 @@ function initAuth() {
     });
   }
 
+  // Handle OTP Verification Form Submit
+  if (otpForm) {
+    otpForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorMsg = document.getElementById('auth-error-msg');
+      const errorText = document.getElementById('auth-error-text');
+      const verifyBtn = document.getElementById('auth-btn-verify-otp');
+
+      if (errorMsg) errorMsg.style.display = 'none';
+
+      // Collect 6 digits
+      const digits = Array.from(document.querySelectorAll('.auth-otp-digit'));
+      const otpCode = digits.map(d => d.value.trim()).join('');
+
+      if (otpCode.length !== 6 || !/^\d{6}$/.test(otpCode)) {
+        digits.forEach(d => {
+          if (!d.value) d.classList.add('error');
+        });
+        if (errorMsg && errorText) {
+          errorText.textContent = 'Please enter all 6 digits of the verification code.';
+          errorMsg.style.display = 'flex';
+          errorMsg.style.background = 'var(--danger-bg)';
+          errorMsg.style.color = 'var(--danger)';
+        }
+        return;
+      }
+
+      const originalBtnHtml = verifyBtn.innerHTML;
+      verifyBtn.disabled = true;
+      verifyBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying Code...';
+
+      try {
+        const verifyRes = await fetch('/api/auth-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'verify-otp',
+            email: pendingAuthData.email,
+            otp: otpCode,
+            name: pendingAuthData.name,
+            userId: pendingAuthData.userId
+          })
+        });
+
+        const verifyData = await verifyRes.json();
+        if (!verifyRes.ok || !verifyData.success) {
+          digits.forEach(d => d.classList.add('error'));
+          throw new Error(verifyData.message || 'Verification failed. Please check the code.');
+        }
+
+        // ========================================================
+        // OTP VERIFIED SUCCESSFULLY: GRANT WORKSPACE ACCESS
+        // ========================================================
+        let activeSession = pendingAuthData.session;
+
+        // If session was not established or missing access token, authenticate now
+        if (!activeSession || !activeSession.access_token) {
+          try {
+            const loginRes = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+              method: 'POST',
+              headers: {
+                'apikey': SUPABASE_ANON_KEY,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                email: pendingAuthData.email,
+                password: pendingAuthData.password
+              })
+            });
+            if (loginRes.ok) {
+              activeSession = await loginRes.json();
+            }
+          } catch (loginErr) {
+            console.warn('[Auto-Login After OTP Error]:', loginErr);
+          }
+        }
+
+        if (activeSession && activeSession.user) {
+          activeSession.user.user_metadata = {
+            ...(activeSession.user.user_metadata || {}),
+            is_email_verified: true
+          };
+          localStorage.setItem('nexus_supabase_session', JSON.stringify(activeSession));
+          loadSupabaseSession();
+        }
+
+        if (authMode === 'signup') {
+          // Full tenant isolation wipe before initializing clean workspace state
+          localStorage.removeItem('nexus_billing_state');
+          localStorage.removeItem('nexus_billing_activities');
+          localStorage.removeItem('nexus_dirty_tables');
+          localStorage.removeItem('nexus_change_count');
+          localStorage.removeItem('nexus_needs_sync');
+          localStorage.removeItem('nexus_last_sync_time');
+          activities = [];
+          dirtyTables = [];
+
+          // Initialize clean workspace state for new verified user
+          state = getDefaultState();
+          state.settings.companyName = `${pendingAuthData.name || 'My'}'s Agency`;
+          state.settings.companyEmail = pendingAuthData.email;
+          activities = [];
+
+          localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+          localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+
+          // Sync initial workspace structure to cloud
+          await syncStateToSupabase();
+        } else {
+          // If login mode verification, pull existing data
+          await pullStateFromSupabase();
+        }
+
+        // Switch into workspace
+        setElStyle('auth-container', 'display', 'none');
+        setElStyle('app-workspace-layout', 'display', 'flex');
+
+        refreshCurrentPane();
+        showToast(`Email verified! Welcome to Nexus Billing, ${currentUser?.name || pendingAuthData.name}!`);
+
+        // Reset forms
+        hideOtpVerificationView();
+        authForm.reset();
+        otpForm.reset();
+        pendingAuthData = { email: '', password: '', name: '', userId: '', session: null };
+
+      } catch (err) {
+        console.error('[OTP Verify Handler Error]:', err);
+        if (errorMsg && errorText) {
+          errorText.textContent = err.message || 'Verification failed. Please check the code.';
+          errorMsg.style.display = 'flex';
+          errorMsg.style.background = 'var(--danger-bg)';
+          errorMsg.style.color = 'var(--danger)';
+        }
+      } finally {
+        verifyBtn.disabled = false;
+        verifyBtn.innerHTML = originalBtnHtml;
+      }
+    });
+  }
+
+  // Handle Resend OTP Code
+  if (resendBtn) {
+    resendBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const originalHtml = resendBtn.innerHTML;
+      resendBtn.disabled = true;
+      resendBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Resending...';
+
+      try {
+        const res = await fetch('/api/auth-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'send-otp',
+            email: pendingAuthData.email,
+            name: pendingAuthData.name,
+            userId: pendingAuthData.userId
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.message || 'Failed to resend code.');
+        }
+
+        startOtpCountdown(60);
+        showToast('New 6-digit verification code sent to your email!');
+
+        // Clear digits
+        const digits = document.querySelectorAll('.auth-otp-digit');
+        digits.forEach(d => {
+          d.value = '';
+          d.classList.remove('has-value', 'error');
+        });
+        const firstDigit = document.querySelector('.auth-otp-digit[data-index="0"]');
+        if (firstDigit) firstDigit.focus();
+
+      } catch (err) {
+        showToast(err.message || 'Failed to resend code.', 'danger');
+      } finally {
+        resendBtn.disabled = false;
+        resendBtn.innerHTML = originalHtml;
+      }
+    });
+  }
+
+  // Handle Back Button from OTP View
+  if (otpBackBtn) {
+    otpBackBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      hideOtpVerificationView();
+    });
+  }
+
   if (logoutBtn) {
     logoutBtn.addEventListener('click', (e) => {
       e.preventDefault();
       if (confirm('Are you sure you want to sign out of your billing workspace?')) {
+        createAutoBackup('pre_logout');
         currentUser = null;
         localStorage.removeItem('nexus_supabase_session');
         localStorage.removeItem('nexus_current_user');
@@ -11034,20 +11626,7 @@ function initAuth() {
         localStorage.removeItem('nexus_needs_sync');
         localStorage.removeItem('nexus_last_sync_time');
         
-        state = {
-          clients: [], websiteEnquiries: [], api_keys: [], items: [],
-          invoices: [], proposals: [], payments: [], staff: [], payroll: [],
-          calendarPosts: [], expenses: [], pendingExpenses: [], workLogs: [],
-          clientSocialAccounts: [], transactions: [],
-          settings: {
-            companyName: 'Novarae Nexus', companyEmail: '', companyPhone: '', companyAddress: '',
-            companyTaxId: '', invoicePrefix: 'INV-', nextInvoiceNumber: 1001,
-            proposalPrefix: 'PROP-', nextProposalNumber: 501, defaultTaxRate: 10.0, defaultCurrency: 'AED',
-            emailTemplateInvoice: '', emailTemplateProposal: '', emailTemplateReminder: '',
-            smtp: { host: '', port: '', secure: 'false', senderName: '', user: '', pass: '', debug: 'false' },
-            reminders: { '0days': false, '3days': false, '7days': false }
-          }
-        };
+        state = getDefaultState();
         activities = [];
         dirtyTables = [];
         
@@ -11937,23 +12516,26 @@ async function syncStateToSupabase() {
         });
       }
 
-      // A. Fetch remote IDs first to find deleted ones
-      let remoteIds = [];
-      try {
-        const remoteRes = await supabaseFetch(`/rest/v1/${tableName}?select=id&user_id=eq.${userId}`);
-        const remoteItems = await remoteRes.json();
-        remoteIds = remoteItems.map(item => item.id);
-      } catch (err) {
-        console.warn(`Failed to fetch ${tableName}: ${err.message}. Skipping sync for this table.`);
-        continue;
-      }
-      const localIds = new Set(localArray.map(item => item.id));
-
-      const idsToDelete = remoteIds.filter(id => !localIds.has(id));
-      if (idsToDelete.length > 0) {
-        await supabaseFetch(`/rest/v1/${tableName}?id=in.(${idsToDelete.map(id => `"${id}"`).join(',')})`, {
-          method: 'DELETE'
-        });
+      // A. Safe Deletion: ONLY delete records explicitly queued in nexus_deleted_records
+      const deletedMap = getDeletedRecords();
+      const queuedDeletions = Array.isArray(deletedMap[tableName]) ? deletedMap[tableName] : [];
+      if (queuedDeletions.length > 0) {
+        try {
+          const remoteRes = await supabaseFetch(`/rest/v1/${tableName}?select=id&user_id=eq.${userId}`);
+          const remoteItems = await remoteRes.json();
+          const remoteIds = Array.isArray(remoteItems) ? remoteItems.map(item => item.id) : [];
+          const idsToDelete = queuedDeletions.filter(id => remoteIds.includes(id));
+          if (idsToDelete.length > 0) {
+            await supabaseFetch(`/rest/v1/${tableName}?id=in.(${idsToDelete.map(id => `"${id}"`).join(',')})`, {
+              method: 'DELETE'
+            });
+            console.log(`[Safe Sync] Deleted ${idsToDelete.length} explicitly removed records from ${tableName}.`);
+          }
+          // Remove processed IDs from deletion queue
+          clearDeletedRecordIds(tableName, queuedDeletions);
+        } catch (delErr) {
+          console.warn(`Failed to process safe deletion for ${tableName}:`, delErr.message);
+        }
       }
 
       // Gather valid foreign keys for agreements to avoid 23503 constraint errors
@@ -12149,73 +12731,45 @@ async function pullStateFromSupabase() {
       ['transactions', 'transactions', mapTransactionFromDB]
     ];
 
+    const deletedMap = getDeletedRecords();
+
     for (const [stateKey, tableName, mapper] of tables) {
       try {
         const res = await supabaseFetch(`/rest/v1/${tableName}?user_id=eq.${userId}&select=*`);
         const rows = await res.json();
-        if (stateKey === 'agreements') {
-          if (Array.isArray(rows) && rows.length > 0) {
-            const remoteAgreements = rows.map(mapper);
-            const remoteIds = new Set(remoteAgreements.map(a => a.id));
-            const localOnly = (state.agreements || []).filter(a => a && a.id && !remoteIds.has(a.id));
-            state.agreements = [...remoteAgreements, ...localOnly];
-            if (localOnly.length > 0) {
-              console.log(`[pullStateFromSupabase] Preserved ${localOnly.length} local agreements not yet in remote; queuing sync.`);
-              localStorage.setItem('nexus_needs_sync', 'true');
-            }
-          } else if (Array.isArray(state.agreements) && state.agreements.length > 0) {
-            console.warn(`[pullStateFromSupabase] Remote agreements returned 0 rows. Preserving ${state.agreements.length} local agreements and scheduling push sync.`);
-            localStorage.setItem('nexus_needs_sync', 'true');
-          } else {
-            state.agreements = [];
+        
+        if (Array.isArray(rows)) {
+          const remoteItems = rows.map(mapper);
+          const remoteIds = new Set(remoteItems.map(item => item.id));
+          const deletedForTable = new Set(deletedMap[tableName] || []);
+
+          // Non-destructive two-way merge: preserve local items not yet in remote AND not explicitly deleted
+          const currentLocal = Array.isArray(state[stateKey]) ? state[stateKey] : [];
+          const localOnly = currentLocal.filter(item => 
+            item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id)
+          );
+
+          // Filter out remote items that were explicitly deleted locally and pending sync
+          const filteredRemote = remoteItems.filter(item => !deletedForTable.has(item.id));
+
+          state[stateKey] = [...filteredRemote, ...localOnly];
+
+          if (stateKey === 'agreementTemplates' && state.agreementTemplates.length === 0) {
+            state.agreementTemplates = typeof SEED_AGREEMENT_TEMPLATES !== 'undefined' ? [...SEED_AGREEMENT_TEMPLATES] : [];
           }
-        } else if (stateKey === 'agreementTemplates') {
-          if (Array.isArray(rows) && rows.length > 0) {
-            const remoteTemplates = rows.map(mapper);
-            const remoteIds = new Set(remoteTemplates.map(t => t.id));
-            const localOnly = (state.agreementTemplates || []).filter(t => t && t.id && !remoteIds.has(t.id));
-            state.agreementTemplates = [...remoteTemplates, ...localOnly];
-            if (localOnly.length > 0) {
-              localStorage.setItem('nexus_needs_sync', 'true');
-            }
-          } else if (Array.isArray(state.agreementTemplates) && state.agreementTemplates.length > 0) {
-            console.warn(`[pullStateFromSupabase] Remote agreementTemplates returned 0 rows. Preserving local templates.`);
-          } else {
-            state.agreementTemplates = [...SEED_AGREEMENT_TEMPLATES];
+          if (stateKey === 'staffSignatures' && state.staffSignatures.length === 0) {
+            state.staffSignatures = typeof SEED_STAFF_SIGNATURES !== 'undefined' ? [...SEED_STAFF_SIGNATURES] : [];
           }
+        } else if (Array.isArray(state[stateKey]) && state[stateKey].length > 0) {
+          console.warn(`[pullStateFromSupabase] Non-array response for ${tableName}. Preserving local state.`);
         } else {
-          state[stateKey] = Array.isArray(rows) ? rows.map(mapper) : (state[stateKey] || []);
+          state[stateKey] = [];
         }
       } catch (err) {
-        if (tableName === 'agreement_templates' || tableName === 'agreements') {
-          console.warn(`Failed to pull ${tableName}: ${err.message}. Preserving local state.`);
-          if (!Array.isArray(state[stateKey])) {
-            state[stateKey] = stateKey === 'agreementTemplates' ? [...SEED_AGREEMENT_TEMPLATES] : [...SEED_AGREEMENTS];
-          }
-          continue;
+        console.warn(`[pullStateFromSupabase] Failed to pull ${tableName} (${err.message}). Preserving local ${stateKey}.`);
+        if (!Array.isArray(state[stateKey])) {
+          state[stateKey] = [];
         }
-        if (tableName === 'staff_signatures') {
-          console.warn(`Failed to pull staff_signatures: ${err.message}. Preserving local state.`);
-          if (!Array.isArray(state.staffSignatures) || state.staffSignatures.length === 0) {
-            state.staffSignatures = [...SEED_STAFF_SIGNATURES];
-          }
-          continue;
-        }
-        if (tableName === 'client_social_accounts') {
-          console.warn(`Failed to pull client_social_accounts: ${err.message}. Defaulting to empty.`);
-          if (!Array.isArray(state.clientSocialAccounts)) {
-            state.clientSocialAccounts = [];
-          }
-          continue;
-        }
-        if (tableName === 'transactions') {
-          console.warn(`Failed to pull transactions: ${err.message}. Defaulting to empty.`);
-          if (!Array.isArray(state.transactions)) {
-            state.transactions = [];
-          }
-          continue;
-        }
-        throw err;
       }
     }
 
@@ -12223,14 +12777,11 @@ async function pullStateFromSupabase() {
     try {
       const weRes = await supabaseFetch(`/rest/v1/website_enquiries?user_id=eq.${userId}&select=*`);
       const weRows = await weRes.json();
-      
-      console.log('[Data Fetch] website_enquiries query executed.');
-      console.log('[Data Fetch] website_enquiries row count:', weRows.length);
-      console.log('[Data Fetch] website_enquiries data:', weRows);
-      
-      state.websiteEnquiries = weRows.map(mapEnquiryFromDB);
+      if (Array.isArray(weRows)) {
+        state.websiteEnquiries = weRows.map(mapEnquiryFromDB);
+      }
     } catch (weErr) {
-      console.error('[Data Fetch Error] website_enquiries query failed:', weErr.message);
+      console.warn('[pullStateFromSupabase] website_enquiries query note:', weErr.message);
       if (!Array.isArray(state.websiteEnquiries)) {
         state.websiteEnquiries = [];
       }
@@ -12239,10 +12790,17 @@ async function pullStateFromSupabase() {
     // Backfill any missing transactions and recalculate balance
     generateMissingTransactions();
 
-    // Pull Activities
-    const actRes = await supabaseFetch(`/rest/v1/activities?user_id=eq.${userId}&select=*&order=time.desc&limit=20`);
-    const rows = await actRes.json();
-    activities = rows.map(mapActivityFromDB);
+    // Pull Activities safely
+    try {
+      const actRes = await supabaseFetch(`/rest/v1/activities?user_id=eq.${userId}&select=*&order=time.desc&limit=20`);
+      const rows = await actRes.json();
+      if (Array.isArray(rows)) {
+        activities = rows.map(mapActivityFromDB);
+      }
+    } catch (actErr) {
+      console.warn('Failed to pull activities:', actErr.message);
+      if (!Array.isArray(activities)) activities = [];
+    }
 
     // Save to LocalStorage
     localStorage.setItem('nexus_billing_state', JSON.stringify(state));
@@ -12312,12 +12870,6 @@ async function pullCloudSyncSilent() {
   const session = loadSupabaseSession();
   if (!session) return;
 
-  if (localStorage.getItem('nexus_needs_sync') === 'true') {
-    console.log('Background pull skipped: local state has unsynced changes. Pushing instead.');
-    pushCloudSyncSilent();
-    return;
-  }
-
   try {
     await pullStateFromSupabase();
     if (!isUserInteracting()) {
@@ -12328,6 +12880,11 @@ async function pullCloudSyncSilent() {
     }
   } catch (error) {
     console.warn('Background Supabase state pull failed:', error);
+  }
+
+  // If local edits are pending sync, push them safely after merging
+  if (localStorage.getItem('nexus_needs_sync') === 'true') {
+    pushCloudSyncSilent();
   }
 }
 
@@ -12828,6 +13385,8 @@ function logTransaction({ id, date, description, type, amount, category, payment
 function deleteLinkedTransaction(relatedId) {
   if (!state.transactions) return;
   const initialLen = state.transactions.length;
+  const toDelete = state.transactions.filter(t => t.relatedId === relatedId);
+  toDelete.forEach(t => trackDeletedRecord('transactions', t.id));
   state.transactions = state.transactions.filter(t => t.relatedId !== relatedId);
   if (state.transactions.length !== initialLen) {
     updateFinancials();
@@ -12840,6 +13399,7 @@ function deleteTransaction(id) {
   const tx = state.transactions.find(t => t.id === id);
   if (!tx) return;
   
+  trackDeletedRecord('transactions', id);
   const relatedId = tx.relatedId;
   state.transactions = state.transactions.filter(t => t.id !== id);
   
@@ -13456,6 +14016,7 @@ async function deleteEnquiry(id) {
     
     const idx = state.websiteEnquiries.findIndex(e => e.id === id);
     if (idx > -1) {
+      trackDeletedRecord('website_enquiries', id);
       state.websiteEnquiries.splice(idx, 1);
       saveState();
       renderWebsiteEnquiries();
@@ -14292,6 +14853,7 @@ function deleteStaffSignatureProfile(profileId) {
   }
 
   if (confirm(`Are you sure you want to delete signature profile for "${profile.name}"?`)) {
+    trackDeletedRecord('staff_signatures', profileId);
     state.staffSignatures = state.staffSignatures.filter(s => s.id !== profileId);
     saveState();
     renderStaffSignaturesList();
@@ -15406,6 +15968,7 @@ function deleteAgreement(id) {
   if (!agr) return;
 
   if (confirm(`Are you sure you want to delete agreement ${agr.number}?`)) {
+    trackDeletedRecord('agreements', id);
     state.agreements = state.agreements.filter(a => a.id !== id);
     logActivity('agreement', `Deleted agreement ${agr.number}`);
     saveState();
@@ -17092,6 +17655,7 @@ function deleteAgreementTemplate(templateId) {
   }
 
   if (confirm(`Delete template "${t.name}"?`)) {
+    trackDeletedRecord('agreement_templates', templateId);
     state.agreementTemplates = state.agreementTemplates.filter(tpl => tpl.id !== templateId);
     saveState();
     renderAgreementTemplatesGrid();

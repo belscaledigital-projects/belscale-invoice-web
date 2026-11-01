@@ -1,25 +1,31 @@
 -- ========================================================
 -- SUPABASE DATABASE SCHEMA FOR NOVARAENEXUS INVOICE WEB
 -- ========================================================
+-- CAUTION: DO NOT RUN DROP TABLE STATEMENTS ON AN EXISTING DATABASE!
+-- Running DROP TABLE CASCADE will wipe all existing customer invoices,
+-- proposals, expenses, reimbursements, and client records.
+-- Use non-destructive 'CREATE TABLE IF NOT EXISTS' and 'ALTER TABLE ... ADD COLUMN IF NOT EXISTS'.
+-- ========================================================
 
 -- Disable triggers temporarily during setup if needed
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-DROP FUNCTION IF EXISTS public.handle_new_user();
+-- DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+-- DROP FUNCTION IF EXISTS public.handle_new_user();
 
-DROP TABLE IF EXISTS public.work_logs CASCADE;
-DROP TABLE IF EXISTS public.activities CASCADE;
-DROP TABLE IF EXISTS public.calendar_posts CASCADE;
-DROP TABLE IF EXISTS public.payroll CASCADE;
-DROP TABLE IF EXISTS public.staff CASCADE;
-DROP TABLE IF EXISTS public.payments CASCADE;
-DROP TABLE IF EXISTS public.pending_expenses CASCADE;
-DROP TABLE IF EXISTS public.expenses CASCADE;
-DROP TABLE IF EXISTS public.proposals CASCADE;
-DROP TABLE IF EXISTS public.invoices CASCADE;
-DROP TABLE IF EXISTS public.items CASCADE;
-DROP TABLE IF EXISTS public.clients CASCADE;
-DROP TABLE IF EXISTS public.settings CASCADE;
-DROP TABLE IF EXISTS public.profiles CASCADE;
+-- [DESTRUCTIVE DROPS COMMENTED OUT FOR DATA SAFETY]:
+-- DROP TABLE IF EXISTS public.work_logs CASCADE;
+-- DROP TABLE IF EXISTS public.activities CASCADE;
+-- DROP TABLE IF EXISTS public.calendar_posts CASCADE;
+-- DROP TABLE IF EXISTS public.payroll CASCADE;
+-- DROP TABLE IF EXISTS public.staff CASCADE;
+-- DROP TABLE IF EXISTS public.payments CASCADE;
+-- DROP TABLE IF EXISTS public.pending_expenses CASCADE;
+-- DROP TABLE IF EXISTS public.expenses CASCADE;
+-- DROP TABLE IF EXISTS public.proposals CASCADE;
+-- DROP TABLE IF EXISTS public.invoices CASCADE;
+-- DROP TABLE IF EXISTS public.items CASCADE;
+-- DROP TABLE IF EXISTS public.clients CASCADE;
+-- DROP TABLE IF EXISTS public.settings CASCADE;
+-- DROP TABLE IF EXISTS public.profiles CASCADE;
 
 -- 1. Profiles (Automatically synced with auth.users)
 CREATE TABLE public.profiles (
@@ -536,3 +542,29 @@ CREATE POLICY "Allow public read of staff signatures for client view"
   ON public.staff_signatures FOR SELECT TO anon USING (true);
 
 CREATE INDEX IF NOT EXISTS idx_staff_signatures_user_id ON public.staff_signatures(user_id);
+
+-- ==============================================================================
+-- TABLE: email_otp_tokens (Mandatory Email OTP Verification on User Signup)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.email_otp_tokens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email TEXT NOT NULL,
+    otp_hash TEXT NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    attempts INT DEFAULT 0 NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Indexes for rapid lookup by email and pruning by expiry
+CREATE INDEX IF NOT EXISTS idx_email_otp_tokens_email ON public.email_otp_tokens(email);
+CREATE INDEX IF NOT EXISTS idx_email_otp_tokens_expires_at ON public.email_otp_tokens(expires_at);
+
+-- RLS: Enable row level security
+ALTER TABLE public.email_otp_tokens ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow service and authenticated access to email_otp_tokens" ON public.email_otp_tokens;
+CREATE POLICY "Allow service and authenticated access to email_otp_tokens" 
+    ON public.email_otp_tokens FOR ALL TO authenticated, anon USING (true) WITH CHECK (true);
+
+-- Migration: Add is_email_verified to profiles
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_email_verified BOOLEAN DEFAULT FALSE NOT NULL;

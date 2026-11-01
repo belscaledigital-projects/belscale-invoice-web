@@ -1,0 +1,476 @@
+const crypto = require('crypto');
+const nodemailer = require('nodemailer');
+
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://oygjuqdudgruljzprvji.supabase.co';
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const NEXUS_SALT = process.env.NEXUS_API_SECRET || process.env.CRM_API_KEY || 'nexus_otp_salt_2026';
+
+// In-memory fallback cache for high availability
+global._nexus_otp_cache = global._nexus_otp_cache || new Map();
+
+/**
+ * Shared Supabase REST Fetch helper
+ */
+async function supabaseRestFetch(path, options = {}) {
+  const key = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
+  const url = `${SUPABASE_URL}${path}`;
+  const headers = {
+    'apikey': key,
+    'Authorization': `Bearer ${key}`,
+    'Content-Type': 'application/json',
+    'Prefer': 'return=representation',
+    ...options.headers
+  };
+  const res = await fetch(url, { ...options, headers });
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`Supabase REST error (${res.status}): ${errorText}`);
+  }
+  if (res.status === 204) return null;
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
+/**
+ * Hash an OTP string with server-side salt
+ */
+function hashOtp(otp) {
+  return crypto.createHash('sha256').update(String(otp) + NEXUS_SALT).digest('hex');
+}
+
+/**
+ * Configure Nodemailer SMTP Transporter
+ */
+function getSmtpTransporter() {
+  const host = process.env.SMTP_HOST;
+  const port = parseInt(process.env.SMTP_PORT || '587', 10);
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const secureEnv = process.env.SMTP_SECURE;
+
+  if (!host || !user || !pass) {
+    return null;
+  }
+
+  let secure = secureEnv === 'true';
+  if (port === 465) secure = true;
+  if (port === 587 || port === 25) secure = false;
+
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    auth: { user, pass },
+    tls: { rejectUnauthorized: false }
+  });
+}
+
+/**
+ * Send 6-Digit OTP Email via SMTP
+ */
+async function sendOtpEmail(email, name, otp) {
+  const transporter = getSmtpTransporter();
+  const fromAddress = process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@novaraenexus.com';
+  const displayName = name ? name.trim() : 'Nexus User';
+
+  const htmlContent = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Novarae Nexus Verification Code</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0c0d14;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #e5e7eb;
+    }
+    .wrapper {
+      max-width: 560px;
+      margin: 30px auto;
+      background: #131520;
+      border: 1px solid rgba(168, 85, 247, 0.2);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+    }
+    .header {
+      background: linear-gradient(135deg, #1f1435 0%, #131520 100%);
+      padding: 32px 32px 24px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .brand-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      margin: 0 0 6px 0;
+    }
+    .brand-sub {
+      font-size: 13px;
+      color: #a855f7;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin: 0;
+      font-weight: 600;
+    }
+    .content {
+      padding: 36px 32px;
+    }
+    .greeting {
+      font-size: 16px;
+      color: #ffffff;
+      margin-bottom: 16px;
+    }
+    .text {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #9ca3af;
+      margin-bottom: 24px;
+    }
+    .otp-card {
+      background: rgba(168, 85, 247, 0.08);
+      border: 1.5px dashed rgba(168, 85, 247, 0.4);
+      border-radius: 14px;
+      padding: 24px 16px;
+      text-align: center;
+      margin: 28px 0;
+    }
+    .otp-code {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 38px;
+      font-weight: 800;
+      letter-spacing: 12px;
+      color: #c084fc;
+      margin: 0;
+      text-shadow: 0 0 20px rgba(192, 132, 252, 0.4);
+    }
+    .otp-meta {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 10px;
+    }
+    .footer {
+      background: #0e0f17;
+      padding: 20px 32px;
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1 class="brand-title">Novarae Nexus</h1>
+      <p class="brand-sub">Billing & Invoicing Workspace</p>
+    </div>
+    <div class="content">
+      <div class="greeting">Hello, <b>${displayName}</b></div>
+      <p class="text">
+        Thank you for creating an account with Novarae Nexus. To complete your registration and activate your workspace, please enter the 6-digit verification code below:
+      </p>
+
+      <div class="otp-card">
+        <div class="otp-code">${otp}</div>
+        <div class="otp-meta">This code will expire in <b>10 minutes</b></div>
+      </div>
+
+      <p class="text" style="font-size: 13px; color: #64748b; margin-bottom: 0;">
+        If you did not sign up for a Novarae Nexus workspace, please disregard this email. Never share this code with anyone.
+      </p>
+    </div>
+    <div class="footer">
+      &copy; ${new Date().getFullYear()} Novarae Nexus Inc. All rights reserved.
+    </div>
+  </div>
+</body>
+</html>
+`;
+
+  if (!transporter) {
+    console.warn(`[OTP] No SMTP configured. Verification code for ${email} is: ${otp}`);
+    return { dispatched: false, reason: 'SMTP credentials not configured in environment (logged to server console).' };
+  }
+
+  await transporter.sendMail({
+    from: `"Novarae Nexus" <${fromAddress}>`,
+    to: email,
+    subject: `Your Novarae Nexus Verification Code: ${otp}`,
+    html: htmlContent,
+    text: `Your Novarae Nexus 6-digit verification code is: ${otp}. It will expire in 10 minutes.`
+  });
+
+  return { dispatched: true };
+}
+
+module.exports = async (req, res) => {
+  // CORS configuration
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, X-Api-Key'
+  );
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  if (req.method !== 'POST') {
+    return res.status(405).json({ success: false, message: 'Method Not Allowed. Use POST.' });
+  }
+
+  try {
+    const { action, email, otp, name, userId } = req.body || {};
+
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ success: false, message: 'Valid email address is required.' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // ========================================================
+    // ACTION: SEND OTP
+    // ========================================================
+    if (action === 'send-otp') {
+      const now = Date.now();
+      const existingCache = global._nexus_otp_cache.get(normalizedEmail);
+
+      // Rate limiting: allow at most one request every 60 seconds
+      if (existingCache && (now - existingCache.lastRequested) < 60000) {
+        const waitSeconds = Math.ceil((60000 - (now - existingCache.lastRequested)) / 1000);
+        return res.status(429).json({
+          success: false,
+          message: `Please wait ${waitSeconds}s before requesting a new verification code.`,
+          retryAfter: waitSeconds
+        });
+      }
+
+      // Generate secure 6-digit OTP
+      const otpCode = crypto.randomInt(100000, 1000000).toString();
+      const otpHash = hashOtp(otpCode);
+      const expiresAt = new Date(now + 10 * 60 * 1000).toISOString(); // 10 minutes
+
+      // Store in Memory Cache
+      global._nexus_otp_cache.set(normalizedEmail, {
+        otpHash,
+        expiresAt: new Date(expiresAt).getTime(),
+        attempts: 0,
+        lastRequested: now
+      });
+
+      // Attempt to persist to Supabase Database (if table is created)
+      try {
+        // Delete any expired or prior tokens for this email
+        await supabaseRestFetch(`/rest/v1/email_otp_tokens?email=eq.${encodeURIComponent(normalizedEmail)}`, {
+          method: 'DELETE'
+        }).catch(() => {});
+
+        // Insert new token
+        await supabaseRestFetch('/rest/v1/email_otp_tokens', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: normalizedEmail,
+            otp_hash: otpHash,
+            expires_at: expiresAt,
+            attempts: 0
+          })
+        }).catch(err => {
+          console.warn('[OTP DB Insert Warning]: Failed to insert to remote DB table, memory fallback active:', err.message);
+        });
+      } catch (dbErr) {
+        console.warn('[OTP DB Warning]:', dbErr.message);
+      }
+
+      // Dispatch Email
+      let emailResult = { dispatched: false };
+      try {
+        emailResult = await sendOtpEmail(normalizedEmail, name, otpCode);
+      } catch (mailErr) {
+        console.error('[OTP Mail Error]: Failed to dispatch verification email:', mailErr);
+        return res.status(500).json({
+          success: false,
+          message: `Failed to dispatch verification email: ${mailErr.message || 'SMTP connection error'}`
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: '6-digit verification code sent to your email.',
+        dispatched: emailResult.dispatched,
+        expiresInSeconds: 600
+      });
+    }
+
+    // ========================================================
+    // ACTION: VERIFY OTP
+    // ========================================================
+    if (action === 'verify-otp') {
+      const cleanOtp = (otp || '').toString().trim();
+      if (!cleanOtp || cleanOtp.length !== 6 || !/^\d{6}$/.test(cleanOtp)) {
+        return res.status(400).json({ success: false, message: 'Please provide a valid 6-digit numeric verification code.' });
+      }
+
+      let tokenRecord = null;
+
+      // 1. Check database first
+      try {
+        const rows = await supabaseRestFetch(
+          `/rest/v1/email_otp_tokens?email=eq.${encodeURIComponent(normalizedEmail)}&order=created_at.desc&limit=1`
+        );
+        if (Array.isArray(rows) && rows.length > 0) {
+          tokenRecord = {
+            id: rows[0].id,
+            otpHash: rows[0].otp_hash,
+            expiresAt: new Date(rows[0].expires_at).getTime(),
+            attempts: parseInt(rows[0].attempts || 0, 10),
+            source: 'db'
+          };
+        }
+      } catch (err) {
+        console.warn('[OTP Verify DB Warning]: Reading from remote DB failed, checking memory cache:', err.message);
+      }
+
+      // 2. Fall back to memory cache if DB returned no record
+      if (!tokenRecord) {
+        const cached = global._nexus_otp_cache.get(normalizedEmail);
+        if (cached) {
+          tokenRecord = {
+            otpHash: cached.otpHash,
+            expiresAt: cached.expiresAt,
+            attempts: cached.attempts,
+            source: 'cache'
+          };
+        }
+      }
+
+      if (!tokenRecord) {
+        return res.status(400).json({
+          success: false,
+          message: 'No verification code found for this email, or code has expired. Please request a new code.'
+        });
+      }
+
+      // Check Expiration
+      if (Date.now() > tokenRecord.expiresAt) {
+        global._nexus_otp_cache.delete(normalizedEmail);
+        return res.status(400).json({
+          success: false,
+          message: 'Verification code has expired. Please request a new code.'
+        });
+      }
+
+      // Check Attempts Limit (Max 5)
+      if (tokenRecord.attempts >= 5) {
+        global._nexus_otp_cache.delete(normalizedEmail);
+        if (tokenRecord.id) {
+          await supabaseRestFetch(`/rest/v1/email_otp_tokens?id=eq.${encodeURIComponent(tokenRecord.id)}`, {
+            method: 'DELETE'
+          }).catch(() => {});
+        }
+        return res.status(400).json({
+          success: false,
+          message: 'Too many incorrect attempts. For security, please request a new verification code.'
+        });
+      }
+
+      // Compare Hashes
+      const submittedHash = hashOtp(cleanOtp);
+      if (submittedHash !== tokenRecord.otpHash) {
+        const newAttempts = tokenRecord.attempts + 1;
+        const attemptsLeft = Math.max(0, 5 - newAttempts);
+
+        // Update attempts in DB & Cache
+        if (tokenRecord.id) {
+          await supabaseRestFetch(`/rest/v1/email_otp_tokens?id=eq.${encodeURIComponent(tokenRecord.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ attempts: newAttempts })
+          }).catch(() => {});
+        }
+        const cached = global._nexus_otp_cache.get(normalizedEmail);
+        if (cached) {
+          cached.attempts = newAttempts;
+        }
+
+        return res.status(400).json({
+          success: false,
+          message: attemptsLeft > 0 
+            ? `Incorrect verification code. ${attemptsLeft} attempt${attemptsLeft === 1 ? '' : 's'} remaining.`
+            : 'Too many incorrect attempts. Please request a new code.',
+          attemptsRemaining: attemptsLeft
+        });
+      }
+
+      // ========================================================
+      // OTP VERIFIED SUCCESSFULLY!
+      // ========================================================
+      // Cleanup Token
+      global._nexus_otp_cache.delete(normalizedEmail);
+      if (tokenRecord.id) {
+        await supabaseRestFetch(`/rest/v1/email_otp_tokens?id=eq.${encodeURIComponent(tokenRecord.id)}`, {
+          method: 'DELETE'
+        }).catch(() => {});
+      }
+
+      // Update User Verification Status in Profiles
+      try {
+        const profileUpdateUrl = userId 
+          ? `/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`
+          : `/rest/v1/profiles?email=eq.${encodeURIComponent(normalizedEmail)}`;
+
+        await supabaseRestFetch(profileUpdateUrl, {
+          method: 'PATCH',
+          body: JSON.stringify({ is_email_verified: true })
+        }).catch(err => {
+          console.warn('[OTP Profile Update Warning]: Could not update profile verification status:', err.message);
+        });
+      } catch (profErr) {
+        console.warn('[OTP Profile Update Error]:', profErr.message);
+      }
+
+      // Update Supabase Auth user metadata / confirmation if Service Role Key is available
+      if (SUPABASE_SERVICE_ROLE_KEY && userId) {
+        try {
+          const adminUrl = `${SUPABASE_URL}/auth/v1/admin/users/${userId}`;
+          await fetch(adminUrl, {
+            method: 'PUT',
+            headers: {
+              'apikey': SUPABASE_SERVICE_ROLE_KEY,
+              'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              email_confirm: true,
+              user_metadata: { is_email_verified: true }
+            })
+          });
+        } catch (adminErr) {
+          console.warn('[OTP Admin User Confirmation Warning]:', adminErr.message);
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Email verified successfully! You may now access your workspace.',
+        isEmailVerified: true
+      });
+    }
+
+    return res.status(400).json({ success: false, message: `Unsupported action: '${action}'. Use 'send-otp' or 'verify-otp'.` });
+
+  } catch (error) {
+    console.error('[OTP Endpoint Error]:', error);
+    return res.status(500).json({
+      success: false,
+      message: `Internal server error during OTP processing: ${error.message}`
+    });
+  }
+};

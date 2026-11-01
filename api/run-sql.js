@@ -29,6 +29,22 @@ module.exports = async (req, res) => {
     // 1. Add tasks_checklist column if not exists
     await client.query("ALTER TABLE public.client_portals ADD COLUMN IF NOT EXISTS tasks_checklist JSONB DEFAULT '[]'::jsonb NOT NULL;");
 
+    // 1.5 Add email_otp_tokens and is_email_verified for user signup OTP verification
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.email_otp_tokens (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        email TEXT NOT NULL,
+        otp_hash TEXT NOT NULL,
+        expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        attempts INT DEFAULT 0 NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_email_otp_tokens_email ON public.email_otp_tokens(email);
+      CREATE INDEX IF NOT EXISTS idx_email_otp_tokens_expires_at ON public.email_otp_tokens(expires_at);
+      ALTER TABLE public.email_otp_tokens ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_email_verified BOOLEAN DEFAULT FALSE NOT NULL;
+    `);
+
     // 2. If additional SQL provided, execute it
     let customRes = null;
     if (sql) {
