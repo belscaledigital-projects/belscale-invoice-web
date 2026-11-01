@@ -40,41 +40,37 @@ function hashOtp(otp) {
 }
 
 /**
- * Configure Nodemailer SMTP Transporter
+ * Resolve SMTP Configuration from Environment Variables or Request Body
  */
-function getSmtpTransporter() {
-  const host = process.env.SMTP_HOST;
-  const port = parseInt(process.env.SMTP_PORT || '587', 10);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-  const secureEnv = process.env.SMTP_SECURE;
+function resolveSmtpConfig(customSmtp = {}) {
+  const host = customSmtp.host || process.env.SMTP_HOST || process.env.MAIL_HOST || process.env.EMAIL_HOST;
+  const port = parseInt(customSmtp.port || process.env.SMTP_PORT || process.env.MAIL_PORT || process.env.EMAIL_PORT || '587', 10);
+  const user = customSmtp.user || process.env.SMTP_USER || process.env.MAIL_USER || process.env.EMAIL_USER || process.env.SMTP_USERNAME;
+  const pass = customSmtp.pass || process.env.SMTP_PASS || process.env.SMTP_PASSWORD || process.env.MAIL_PASS || process.env.EMAIL_PASSWORD;
+  const secureEnv = customSmtp.secure !== undefined ? customSmtp.secure : (process.env.SMTP_SECURE || process.env.MAIL_SECURE);
+  const from = customSmtp.from || process.env.SMTP_FROM || process.env.FROM_EMAIL || process.env.MAIL_FROM || process.env.EMAIL_FROM || user;
 
-  if (!host || !user || !pass) {
-    return null;
-  }
-
-  let secure = secureEnv === 'true';
+  let secure = secureEnv === true || secureEnv === 'true';
   if (port === 465) secure = true;
   if (port === 587 || port === 25) secure = false;
 
-  return nodemailer.createTransport({
+  return {
     host,
     port,
+    user,
+    pass,
     secure,
-    auth: { user, pass },
-    tls: { rejectUnauthorized: false }
-  });
+    from: from || user || 'no-reply@novaraenexus.com',
+    senderName: customSmtp.senderName || 'Novarae Nexus',
+    isConfigured: !!(host && user && pass)
+  };
 }
 
 /**
- * Send 6-Digit OTP Email via SMTP
+ * Generate Branded HTML Email Content
  */
-async function sendOtpEmail(email, name, otp) {
-  const transporter = getSmtpTransporter();
-  const fromAddress = process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@novaraenexus.com';
-  const displayName = name ? name.trim() : 'Nexus User';
-
-  const htmlContent = `
+function buildOtpEmailHtml(displayName, otp) {
+  return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -193,21 +189,80 @@ async function sendOtpEmail(email, name, otp) {
 </body>
 </html>
 `;
+}
 
-  if (!transporter) {
-    console.warn(`[OTP] No SMTP configured. Verification code for ${email} is: ${otp}`);
-    return { dispatched: false, reason: 'SMTP credentials not configured in environment (logged to server console).' };
+/**
+ * Dispatch Email via Resend REST API or Nodemailer SMTP
+ */
+async function dispatchEmail(email, name, otp, customSmtp = {}) {
+  const displayName = name ? name.trim() : 'Nexus User';
+  const htmlContent = buildOtpEmailHtml(displayName, otp);
+  const textContent = `Your Novarae Nexus 6-digit verification code is: ${otp}. It will expire in 10 minutes.`;
+
+  // 1. Try Resend API if RESEND_API_KEY is configured
+  const resendApiKey = process.env.RESEND_API_KEY;
+  if (resendApiKey) {
+    console.log("Sending OTP to:", email, "(via Resend API)");
+    const fromResend = process.env.RESEND_FROM || process.env.FROM_EMAIL || 'Novarae Nexus <onboarding@resend.dev>';
+    const resendRes = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${resendApiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: fromResend,
+        to: [email],
+        subject: `Your Novarae Nexus Verification Code: ${otp}`,
+        html: htmlContent,
+        text: textContent
+      })
+    });
+
+    const resendData = await resendRes.json();
+    if (!resendRes.ok) {
+      throw new Error(`Resend API Error: ${resendData.message || JSON.stringify(resendData)}`);
+    }
+    console.log("Email send result:", resendData);
+    return { service: 'resend', result: resendData };
   }
 
-  await transporter.sendMail({
-    from: `"Novarae Nexus" <${fromAddress}>`,
+  // 2. Try Nodemailer SMTP
+  const smtpConfig = resolveSmtpConfig(customSmtp);
+
+  if (!smtpConfig.isConfigured) {
+    const missing = [];
+    if (!smtpConfig.host) missing.push('SMTP_HOST');
+    if (!smtpConfig.user) missing.push('SMTP_USER');
+    if (!smtpConfig.pass) missing.push('SMTP_PASS');
+    throw new Error(`Missing SMTP configuration: [${missing.join(', ')}]. Please configure these in Vercel environment variables or your settings.`);
+  }
+
+  const transporter = nodemailer.createTransport({
+    host: smtpConfig.host,
+    port: smtpConfig.port,
+    secure: smtpConfig.secure,
+    auth: {
+      user: smtpConfig.user,
+      pass: smtpConfig.pass
+    },
+    tls: { rejectUnauthorized: false }
+  });
+
+  console.log("Sending OTP to:", email);
+  console.log("SMTP Config used:", { host: smtpConfig.host, port: smtpConfig.port, secure: smtpConfig.secure, user: smtpConfig.user });
+
+  // Await transport.sendMail properly
+  const sendResult = await transporter.sendMail({
+    from: `"${smtpConfig.senderName}" <${smtpConfig.from}>`,
     to: email,
     subject: `Your Novarae Nexus Verification Code: ${otp}`,
     html: htmlContent,
-    text: `Your Novarae Nexus 6-digit verification code is: ${otp}. It will expire in 10 minutes.`
+    text: textContent
   });
 
-  return { dispatched: true };
+  console.log("Email send result:", sendResult);
+  return { service: 'smtp', result: sendResult };
 }
 
 module.exports = async (req, res) => {
@@ -229,7 +284,7 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const { action, email, otp, name, userId } = req.body || {};
+    const { action, email, otp, name, userId, smtp } = req.body || {};
 
     if (!email || typeof email !== 'string') {
       return res.status(400).json({ success: false, message: 'Valid email address is required.' });
@@ -259,6 +314,11 @@ module.exports = async (req, res) => {
       const otpHash = hashOtp(otpCode);
       const expiresAt = new Date(now + 10 * 60 * 1000).toISOString(); // 10 minutes
 
+      // Print Safety Console Fallback for Local Development & Vercel Logs
+      console.log(`[DEV OTP FALLBACK] ------------------------`);
+      console.log(`OTP for ${normalizedEmail}: ${otpCode}`);
+      console.log(`------------------------------------------`);
+
       // Store in Memory Cache
       global._nexus_otp_cache.set(normalizedEmail, {
         otpHash,
@@ -269,12 +329,10 @@ module.exports = async (req, res) => {
 
       // Attempt to persist to Supabase Database (if table is created)
       try {
-        // Delete any expired or prior tokens for this email
         await supabaseRestFetch(`/rest/v1/email_otp_tokens?email=eq.${encodeURIComponent(normalizedEmail)}`, {
           method: 'DELETE'
         }).catch(() => {});
 
-        // Insert new token
         await supabaseRestFetch('/rest/v1/email_otp_tokens', {
           method: 'POST',
           body: JSON.stringify({
@@ -284,28 +342,36 @@ module.exports = async (req, res) => {
             attempts: 0
           })
         }).catch(err => {
-          console.warn('[OTP DB Insert Warning]: Failed to insert to remote DB table, memory fallback active:', err.message);
+          console.warn('[OTP DB Insert Warning]:', err.message);
         });
       } catch (dbErr) {
         console.warn('[OTP DB Warning]:', dbErr.message);
       }
 
-      // Dispatch Email
-      let emailResult = { dispatched: false };
+      // Dispatch Email via SMTP or Resend
+      let emailSendResult = null;
       try {
-        emailResult = await sendOtpEmail(normalizedEmail, name, otpCode);
-      } catch (mailErr) {
-        console.error('[OTP Mail Error]: Failed to dispatch verification email:', mailErr);
+        emailSendResult = await dispatchEmail(normalizedEmail, name, otpCode, smtp);
+      } catch (error) {
+        console.error("Email send failed with error:", error);
+
+        // Check if DEV fallback is requested or allowed
+        const isDevFallback = process.env.NODE_ENV !== 'production' || !process.env.SMTP_HOST;
+        
         return res.status(500).json({
           success: false,
-          message: `Failed to dispatch verification email: ${mailErr.message || 'SMTP connection error'}`
+          error: error.code || 'EMAIL_SEND_FAILED',
+          message: `Email dispatch failed: ${error.message}`,
+          devFallbackAvailable: isDevFallback,
+          hint: 'Check server logs for [DEV OTP FALLBACK] or configure SMTP credentials.'
         });
       }
 
+      // Only return 200 when email was genuinely dispatched!
       return res.status(200).json({
         success: true,
         message: '6-digit verification code sent to your email.',
-        dispatched: emailResult.dispatched,
+        service: emailSendResult.service,
         expiresInSeconds: 600
       });
     }
@@ -410,9 +476,8 @@ module.exports = async (req, res) => {
       }
 
       // ========================================================
-      // OTP VERIFIED SUCCESSFULLY!
+      // OTP VERIFIED SUCCESSFULLY: CLEANUP & ACTIVATE
       // ========================================================
-      // Cleanup Token
       global._nexus_otp_cache.delete(normalizedEmail);
       if (tokenRecord.id) {
         await supabaseRestFetch(`/rest/v1/email_otp_tokens?id=eq.${encodeURIComponent(tokenRecord.id)}`, {

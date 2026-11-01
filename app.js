@@ -11298,12 +11298,25 @@ function initAuth() {
                 action: 'send-otp',
                 email: email,
                 name: name,
-                userId: userId
+                userId: userId,
+                smtp: state?.settings?.smtp
               })
             });
 
             const otpSendData = await otpSendRes.json();
             if (!otpSendRes.ok) {
+              if (otpSendData.devFallbackAvailable) {
+                // If SMTP is not yet configured, allow switching to OTP screen so developer can enter the DEV OTP from the terminal
+                showToast(`Notice: ${otpSendData.message}`, 'warning');
+                showOtpVerificationView(email, name, userId, sessionData, password);
+                if (errorMsg && errorText) {
+                  errorText.textContent = `${otpSendData.message} (Check terminal logs for DEV OTP)`;
+                  errorMsg.style.display = 'flex';
+                  errorMsg.style.background = 'rgba(234, 179, 8, 0.15)';
+                  errorMsg.style.color = '#eab308';
+                }
+                return;
+              }
               throw new Error(otpSendData.message || 'Failed to send OTP verification email.');
             }
           } catch (otpErr) {
@@ -11571,12 +11584,18 @@ function initAuth() {
             action: 'send-otp',
             email: pendingAuthData.email,
             name: pendingAuthData.name,
-            userId: pendingAuthData.userId
+            userId: pendingAuthData.userId,
+            smtp: state?.settings?.smtp
           })
         });
 
         const data = await res.json();
         if (!res.ok) {
+          if (data.devFallbackAvailable) {
+            showToast(`Notice: ${data.message}`, 'warning');
+            startOtpCountdown(60);
+            return;
+          }
           throw new Error(data.message || 'Failed to resend code.');
         }
 
