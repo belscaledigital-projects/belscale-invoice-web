@@ -11281,15 +11281,70 @@ function initAuth() {
             })
           });
 
+          let sessionData = null;
+          let userId = null;
+          let isExistingUserAttempt = false;
+
           if (!response.ok) {
-            const errData = await response.json();
-            throw new Error(errData.msg || errData.error_description || 'Signup failed.');
+            const errData = await response.json().catch(() => ({}));
+            const errMsg = (errData.msg || errData.error_description || errData.message || '').toLowerCase();
+            if (errMsg.includes('already registered') || errMsg.includes('already exists') || errMsg.includes('user already')) {
+              isExistingUserAttempt = true;
+            } else {
+              throw new Error(errData.msg || errData.error_description || 'Signup failed.');
+            }
+          } else {
+            sessionData = await response.json().catch(() => ({}));
+            userId = sessionData?.user?.id || sessionData?.id;
+            // Supabase returns 200 with empty identities when account enumeration protection is on and user exists
+            if (sessionData?.user && Array.isArray(sessionData.user.identities) && sessionData.user.identities.length === 0) {
+              isExistingUserAttempt = true;
+            }
           }
 
-          const sessionData = await response.json();
-          const userId = sessionData?.user?.id || sessionData?.id;
+          // Handle existing user re-signup attempt (Scenario A: already verified vs Scenario B: unverified retry)
+          if (isExistingUserAttempt) {
+            console.log('[Auth Signup] Existing account detected for email:', email, '- checking verification status...');
+            const retryRes = await fetch('/api/auth-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'handle-existing-signup',
+                email: email,
+                name: name,
+                password: password,
+                smtp: state?.settings?.smtp
+              })
+            });
 
-          // 2. Dispatch 6-digit OTP via Serverless API
+            const retryData = await retryRes.json().catch(() => ({}));
+
+            if (!retryRes.ok) {
+              if (retryData.isAlreadyVerified) {
+                throw new Error(retryData.message || 'An account with this email already exists. Please log in.');
+              }
+              if (retryData.devFallbackAvailable) {
+                showToast(`Notice: ${retryData.message}`, 'warning');
+                showOtpVerificationView(email, name, retryData.userId, null, password);
+                if (errorMsg && errorText) {
+                  errorText.textContent = `${retryData.message} (Check terminal logs for DEV OTP)`;
+                  errorMsg.style.display = 'flex';
+                  errorMsg.style.background = 'rgba(234, 179, 8, 0.15)';
+                  errorMsg.style.color = '#eab308';
+                }
+                return;
+              }
+              throw new Error(retryData.message || 'An account with this email already exists. Please log in.');
+            }
+
+            if (retryData.requiresVerification) {
+              showOtpVerificationView(email, name, retryData.userId, null, password);
+              showToast(retryData.message || `A new verification code has been sent to ${email}!`);
+              return;
+            }
+          }
+
+          // 2. Dispatch 6-digit OTP via Serverless API for new user
           try {
             const otpSendRes = await fetch('/api/auth-otp', {
               method: 'POST',

@@ -377,6 +377,185 @@ module.exports = async (req, res) => {
     }
 
     // ========================================================
+    // ACTION: HANDLE EXISTING SIGNUP (Unverified Retry vs Already Verified)
+    // ========================================================
+    if (action === 'handle-existing-signup') {
+      const { password } = req.body || {};
+
+      let existingProfile = null;
+      let existingUserId = userId || null;
+      let isVerified = false;
+
+      // 1. Check profiles table in Supabase
+      try {
+        const rows = await supabaseRestFetch(`/rest/v1/profiles?email=eq.${encodeURIComponent(normalizedEmail)}&limit=1`);
+        if (Array.isArray(rows) && rows.length > 0) {
+          existingProfile = rows[0];
+          existingUserId = existingProfile.id;
+          isVerified = existingProfile.is_email_verified === true;
+        }
+      } catch (profErr) {
+        console.warn('[Check Existing User] Profile fetch error:', profErr.message);
+      }
+
+      // 2. If Service Role Key is available, check Supabase Auth directly
+      if (SUPABASE_SERVICE_ROLE_KEY) {
+        try {
+          if (existingUserId) {
+            const adminUserRes = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${existingUserId}`, {
+              headers: {
+                'apikey': SUPABASE_SERVICE_ROLE_KEY,
+                'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`
+              }
+            });
+            if (adminUserRes.ok) {
+              const adminUserData = await adminUserRes.json();
+              if (adminUserData && (adminUserData.email_confirmed_at || adminUserData.user_metadata?.is_email_verified === true)) {
+                isVerified = true;
+              }
+            }
+          } else {
+            const listRes = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+              headers: {
+                'apikey': SUPABASE_SERVICE_ROLE_KEY,
+                'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`
+              }
+            });
+            if (listRes.ok) {
+              const listData = await listRes.json();
+              const usersList = listData.users || listData;
+              if (Array.isArray(usersList)) {
+                const matched = usersList.find(u => (u.email || '').toLowerCase() === normalizedEmail);
+                if (matched) {
+                  existingUserId = matched.id;
+                  if (matched.email_confirmed_at || matched.user_metadata?.is_email_verified === true) {
+                    isVerified = true;
+                  }
+                }
+              }
+            }
+          }
+        } catch (adminErr) {
+          console.warn('[Check Existing User] Admin API check error:', adminErr.message);
+        }
+      }
+
+      // ----------------------------------------------------
+      // Scenario A: The account is already verified -> Block signup
+      // ----------------------------------------------------
+      if (isVerified) {
+        console.log(`[Signup Check] User ${normalizedEmail} is ALREADY VERIFIED. Rejecting re-signup.`);
+        return res.status(400).json({
+          success: false,
+          isAlreadyVerified: true,
+          error: "USER_ALREADY_VERIFIED",
+          message: "An account with this email already exists. Please log in."
+        });
+      }
+
+      // ----------------------------------------------------
+      // Scenario B: The account exists but was NEVER verified -> Allow retry
+      // ----------------------------------------------------
+      console.log(`[Signup Check] User ${normalizedEmail} exists but is UNVERIFIED. Allowing retry and refreshing OTP...`);
+
+      // 1. Update existing unverified user details (new password, full_name)
+      if (SUPABASE_SERVICE_ROLE_KEY && existingUserId && password) {
+        try {
+          await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${existingUserId}`, {
+            method: 'PUT',
+            headers: {
+              'apikey': SUPABASE_SERVICE_ROLE_KEY,
+              'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              password: password,
+              user_metadata: {
+                full_name: name || existingProfile?.full_name || 'Nexus User',
+                is_email_verified: false
+              }
+            })
+          });
+          console.log(`[Signup Check] Updated password and metadata for unverified user ${existingUserId}`);
+        } catch (updateErr) {
+          console.warn('[Signup Check] Failed to update user in Supabase Auth Admin:', updateErr.message);
+        }
+      }
+
+      // Also update profiles full_name if profile exists
+      if (existingUserId && name) {
+        await supabaseRestFetch(`/rest/v1/profiles?id=eq.${encodeURIComponent(existingUserId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ full_name: name })
+        }).catch(() => {});
+      }
+
+      // 2. Invalidate any old expired OTP tokens for this email
+      global._nexus_otp_cache.delete(normalizedEmail);
+      try {
+        await supabaseRestFetch(`/rest/v1/email_otp_tokens?email=eq.${encodeURIComponent(normalizedEmail)}`, {
+          method: 'DELETE'
+        }).catch(() => {});
+      } catch (delErr) {
+        console.warn('[Signup Check] Error deleting old tokens:', delErr.message);
+      }
+
+      // 3. Generate a fresh 6-digit OTP and send it via email
+      const newOtp = crypto.randomInt(100000, 1000000).toString();
+      const otpHash = hashOtp(newOtp);
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
+      console.log(`[DEV OTP FALLBACK] ------------------------`);
+      console.log(`OTP for ${normalizedEmail} (Unverified Retry): ${newOtp}`);
+      console.log(`------------------------------------------`);
+
+      // Store in Cache & DB
+      global._nexus_otp_cache.set(normalizedEmail, {
+        otpHash,
+        expiresAt: new Date(expiresAt).getTime(),
+        attempts: 0,
+        lastRequested: Date.now()
+      });
+
+      try {
+        await supabaseRestFetch('/rest/v1/email_otp_tokens', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: normalizedEmail,
+            otp_hash: otpHash,
+            expires_at: expiresAt,
+            attempts: 0
+          })
+        }).catch(() => {});
+      } catch (dbErr) {}
+
+      // Dispatch Email
+      try {
+        await dispatchEmail(normalizedEmail, name || existingProfile?.full_name, newOtp, smtp);
+      } catch (mailErr) {
+        console.error("Email send failed with error:", mailErr);
+        const isDevFallback = process.env.NODE_ENV !== 'production' || !process.env.SMTP_HOST;
+        return res.status(500).json({
+          success: false,
+          error: 'EMAIL_SEND_FAILED',
+          message: `Email dispatch failed: ${mailErr.message}`,
+          devFallbackAvailable: isDevFallback,
+          userId: existingUserId,
+          hint: 'Check server logs for [DEV OTP FALLBACK].'
+        });
+      }
+
+      // 4. Return success so the frontend redirects to the OTP input screen
+      return res.status(200).json({
+        success: true,
+        requiresVerification: true,
+        email: normalizedEmail,
+        userId: existingUserId,
+        message: "A new verification code has been sent to your email."
+      });
+    }
+
+    // ========================================================
     // ACTION: VERIFY OTP
     // ========================================================
     if (action === 'verify-otp') {
@@ -486,9 +665,31 @@ module.exports = async (req, res) => {
       }
 
       // Update User Verification Status in Profiles
+      let effectiveUserId = userId || null;
+      if (!effectiveUserId && SUPABASE_SERVICE_ROLE_KEY) {
+        try {
+          const listRes = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+            headers: {
+              'apikey': SUPABASE_SERVICE_ROLE_KEY,
+              'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`
+            }
+          });
+          if (listRes.ok) {
+            const listData = await listRes.json();
+            const usersList = listData.users || listData;
+            if (Array.isArray(usersList)) {
+              const matched = usersList.find(u => (u.email || '').toLowerCase() === normalizedEmail);
+              if (matched) effectiveUserId = matched.id;
+            }
+          }
+        } catch (adminSearchErr) {
+          console.warn('[OTP Verify User Search Warning]:', adminSearchErr.message);
+        }
+      }
+
       try {
-        const profileUpdateUrl = userId 
-          ? `/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`
+        const profileUpdateUrl = effectiveUserId 
+          ? `/rest/v1/profiles?id=eq.${encodeURIComponent(effectiveUserId)}`
           : `/rest/v1/profiles?email=eq.${encodeURIComponent(normalizedEmail)}`;
 
         await supabaseRestFetch(profileUpdateUrl, {
@@ -502,9 +703,9 @@ module.exports = async (req, res) => {
       }
 
       // Update Supabase Auth user metadata / confirmation if Service Role Key is available
-      if (SUPABASE_SERVICE_ROLE_KEY && userId) {
+      if (SUPABASE_SERVICE_ROLE_KEY && effectiveUserId) {
         try {
-          const adminUrl = `${SUPABASE_URL}/auth/v1/admin/users/${userId}`;
+          const adminUrl = `${SUPABASE_URL}/auth/v1/admin/users/${effectiveUserId}`;
           await fetch(adminUrl, {
             method: 'PUT',
             headers: {
@@ -529,7 +730,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    return res.status(400).json({ success: false, message: `Unsupported action: '${action}'. Use 'send-otp' or 'verify-otp'.` });
+    return res.status(400).json({ success: false, message: `Unsupported action: '${action}'. Use 'send-otp', 'verify-otp', or 'handle-existing-signup'.` });
 
   } catch (error) {
     console.error('[OTP Endpoint Error]:', error);
