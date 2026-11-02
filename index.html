@@ -2281,37 +2281,43 @@
               <i class="fa-solid fa-magnifying-glass"></i>
               <input type="text" class="form-input" id="dedicated-reimbursement-search" placeholder="Search personal expenses by title, claimant, or category...">
             </div>
-            <select class="form-select" id="dedicated-reimbursement-status-filter">
-              <option value="all">All Statuses</option>
-              <option value="PENDING" selected>⏳ Unpaid / Due to You</option>
-              <option value="REIMBURSED">✅ Paid Back / Settled</option>
-            </select>
-            <select class="form-select" id="dedicated-reimbursement-category-filter">
-              <option value="all">All Categories</option>
-              <option value="Software & Subscriptions">Software & AI Tools</option>
-              <option value="Marketing & Advertising">Marketing & Advertising</option>
-              <option value="Hardware & Equipment">Hardware & Equipment</option>
-              <option value="Office Supplies & Utilities">Office Supplies</option>
-              <option value="Travel & Transport">Travel & Transport</option>
-              <option value="Meals & Entertainment">Client Meals & Entertainment</option>
-              <option value="Legal & Professional">Legal & Professional</option>
-              <option value="Other">Other</option>
-            </select>
-            <select class="form-select" id="dedicated-reimbursement-claimant-filter">
-              <option value="all">All Claimants</option>
-            </select>
+            <div class="reimbursement-filters-row">
+              <select class="form-select" id="dedicated-reimbursement-status-filter">
+                <option value="all">All Statuses</option>
+                <option value="PENDING" selected>⏳ Unpaid / Due to You</option>
+                <option value="REIMBURSED">✅ Paid Back / Settled</option>
+              </select>
+              <select class="form-select" id="dedicated-reimbursement-category-filter">
+                <option value="all">All Categories</option>
+                <option value="Software & Subscriptions">Software & AI Tools</option>
+                <option value="Marketing & Advertising">Marketing & Advertising</option>
+                <option value="Hardware & Equipment">Hardware & Equipment</option>
+                <option value="Office Supplies & Utilities">Office Supplies</option>
+                <option value="Travel & Transport">Travel & Transport</option>
+                <option value="Meals & Entertainment">Client Meals & Entertainment</option>
+                <option value="Legal & Professional">Legal & Professional</option>
+                <option value="Other">Other</option>
+              </select>
+              <select class="form-select" id="dedicated-reimbursement-claimant-filter">
+                <option value="all">All Claimants</option>
+              </select>
+            </div>
           </div>
           
           <!-- KPI METRICS GRID -->
-          <div class="dashboard-metrics-grid">
+          <div class="dashboard-metrics-grid reimb-kpi-grid">
             <div class="glass-card metric-card" style="border-left: 4px solid #f59e0b;">
               <div class="metric-card-header">
                 <span>Unpaid / Due to You</span>
                 <i class="fa-solid fa-hand-holding-dollar metric-card-icon" style="color: #f59e0b;"></i>
               </div>
-              <div class="metric-card-value" id="reimb-metric-unpaid" style="color: #f59e0b;">AED 0.00</div>
+              <div class="metric-card-value" id="reimb-metric-unpaid" style="color: #f59e0b;">
+                <div class="skeleton-shimmer animate-pulse" style="height: 28px; width: 110px; border-radius: 6px; margin: 4px 0 6px;"></div>
+              </div>
               <div class="metric-card-footer">
-                <span id="reimb-metric-unpaid-count" style="color: #f59e0b; font-weight: 600;">0 claims awaiting payment</span>
+                <span id="reimb-metric-unpaid-count" style="color: #f59e0b; font-weight: 600;">
+                  <div class="skeleton-shimmer animate-pulse" style="height: 14px; width: 130px; border-radius: 4px;"></div>
+                </span>
               </div>
             </div>
             
@@ -2320,9 +2326,13 @@
                 <span>Total Paid Back</span>
                 <i class="fa-solid fa-circle-check metric-card-icon" style="color: var(--success);"></i>
               </div>
-              <div class="metric-card-value" id="reimb-metric-paid">AED 0.00</div>
+              <div class="metric-card-value" id="reimb-metric-paid">
+                <div class="skeleton-shimmer animate-pulse" style="height: 28px; width: 110px; border-radius: 6px; margin: 4px 0 6px;"></div>
+              </div>
               <div class="metric-card-footer">
-                <span id="reimb-metric-paid-count">0 settled claims</span>
+                <span id="reimb-metric-paid-count">
+                  <div class="skeleton-shimmer animate-pulse" style="height: 14px; width: 100px; border-radius: 4px;"></div>
+                </span>
               </div>
             </div>
             
@@ -2331,9 +2341,13 @@
                 <span>Overdue Repayments</span>
                 <i class="fa-solid fa-triangle-exclamation metric-card-icon" style="color: var(--danger);"></i>
               </div>
-              <div class="metric-card-value" id="reimb-metric-overdue" style="color: var(--danger);">AED 0.00</div>
+              <div class="metric-card-value" id="reimb-metric-overdue" style="color: var(--danger);">
+                <div class="skeleton-shimmer animate-pulse" style="height: 28px; width: 110px; border-radius: 6px; margin: 4px 0 6px;"></div>
+              </div>
               <div class="metric-card-footer">
-                <span id="reimb-metric-overdue-count" style="color: var(--danger); font-weight: 600;">0 claims past due</span>
+                <span id="reimb-metric-overdue-count" style="color: var(--danger); font-weight: 600;">
+                  <div class="skeleton-shimmer animate-pulse" style="height: 14px; width: 120px; border-radius: 4px;"></div>
+                </span>
               </div>
             </div>
             
@@ -2342,7 +2356,9 @@
                 <span>This Month's Spending</span>
                 <i class="fa-solid fa-calendar-check metric-card-icon" style="color: var(--accent);"></i>
               </div>
-              <div class="metric-card-value" id="reimb-metric-month">AED 0.00</div>
+              <div class="metric-card-value" id="reimb-metric-month">
+                <div class="skeleton-shimmer animate-pulse" style="height: 28px; width: 110px; border-radius: 6px; margin: 4px 0 6px;"></div>
+              </div>
               <div class="metric-card-footer">
                 <span>Personal funds logged this month</span>
               </div>
@@ -2351,19 +2367,19 @@
 
           <!-- CLAIMS LEDGER TABLE -->
           <div class="glass-card">
-            <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 16px;">
-              <div>
+            <div class="glass-card-header reimb-ledger-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-light); padding-bottom: 16px; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+              <div style="flex: 1 1 240px; min-width: 0;">
                 <h3 class="glass-card-title"><i class="fa-solid fa-receipt" style="color: #f59e0b;"></i> Personal Out-of-Pocket Expense & Reimbursement Ledger</h3>
                 <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--text-secondary);">
                   Log expenses paid with personal funds/cards, track business repayment status, and mark as paid once reimbursed.
                 </p>
               </div>
-              <button class="btn btn-primary" onclick="openAddPersonalExpenseClaimModal()" style="font-size: 13px;">
-                <i class="fa-solid fa-plus"></i> Log Personal Expense
+              <button class="btn btn-primary reimb-add-btn shrink-0 whitespace-nowrap" onclick="openAddPersonalExpenseClaimModal()" style="font-size: 13px; white-space: nowrap; flex-shrink: 0; padding: 8px 16px;">
+                <i class="fa-solid fa-plus"></i> <span class="reimb-btn-text-full">Log Personal Expense</span><span class="reimb-btn-text-short" style="display: none;">Log Expense</span>
               </button>
             </div>
-            <div class="table-responsive">
-              <table class="custom-table">
+            <div class="table-responsive reimb-table-responsive" style="overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch;">
+              <table class="custom-table reimb-custom-table" style="min-width: 640px; width: 100%;">
                 <thead>
                   <tr>
                     <th style="min-width: 140px;">Date & Category</th>
@@ -2372,11 +2388,12 @@
                     <th style="min-width: 120px;">Amount (AED)</th>
                     <th style="min-width: 180px;">Target Due Date & Status</th>
                     <th style="width: 80px; text-align: center;">Receipt</th>
-                    <th style="min-width: 220px; text-align: right;">Actions</th>
+                    <th style="min-width: 200px; text-align: right;">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="dedicated-reimbursements-table-body">
-                  <!-- Loaded dynamically via JS -->
+                  <tr class="skeleton-row"><td colspan="7"><div class="skeleton-shimmer animate-pulse" style="height: 38px; width: 100%; border-radius: 6px;"></div></td></tr>
+                  <tr class="skeleton-row"><td colspan="7"><div class="skeleton-shimmer animate-pulse" style="height: 38px; width: 100%; border-radius: 6px;"></div></td></tr>
                 </tbody>
               </table>
             </div>

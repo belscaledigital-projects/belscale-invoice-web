@@ -1554,6 +1554,9 @@ document.addEventListener('DOMContentLoaded', () => {
       // On startup, immediately pull and merge latest remote database records
       pullStateFromSupabase().then(() => {
         refreshCurrentPane();
+        if (typeof setupReimbursementsRealtimeSubscription === 'function') {
+          setupReimbursementsRealtimeSubscription();
+        }
         console.log('[Startup] Remote database synced and UI refreshed successfully.');
       }).catch(err => {
         console.warn('[Startup] Initial cloud pull failed, continuing with local state:', err);
@@ -1766,7 +1769,13 @@ function refreshCurrentPane() {
       renderExpenses();
       break;
     case 'reimbursements':
+      if (typeof setupReimbursementsRealtimeSubscription === 'function') {
+        setupReimbursementsRealtimeSubscription();
+      }
       renderReimbursementsView();
+      if (typeof fetchReimbursements === 'function') {
+        fetchReimbursements(false);
+      }
       break;
     case 'calendar':
       renderGlobalCalendar();
@@ -9600,6 +9609,7 @@ function initForms() {
   if (expenseForm) {
     expenseForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      let savedExpenseRecord = null;
       const id = document.getElementById('modal-expense-id').value;
       const name = document.getElementById('modal-expense-name').value.trim();
       const amount = parseFloat(document.getElementById('modal-expense-amount').value);
@@ -9658,6 +9668,7 @@ function initForms() {
               reimbursementNotes: reimbursementNotes || existingExp.reimbursementNotes,
               reimbursementStatus: (isReimbursable && source !== 'BUSINESS_ACCOUNT') ? (existingExp.reimbursementStatus || 'PENDING') : 'NOT_APPLICABLE'
             };
+            savedExpenseRecord = state.expenses[hIdx];
             logActivity('expense', `Updated expense record: ${name}`);
             showToast(`Expense record updated`);
           }
@@ -9672,7 +9683,7 @@ function initForms() {
           const historyId = makeId('exp-h');
           const initialReimbStatus = (isReimbursable && source !== 'BUSINESS_ACCOUNT') ? 'PENDING' : 'NOT_APPLICABLE';
 
-          state.expenses.push({
+          const newExpenseRecord = {
             id: historyId,
             name: name,
             amount: amount,
@@ -9688,7 +9699,9 @@ function initForms() {
             reimbursementDueDate: targetRepayDate,
             reimbursedAt: null,
             reimbursementNotes: reimbursementNotes
-          });
+          };
+          state.expenses.push(newExpenseRecord);
+          savedExpenseRecord = newExpenseRecord;
           
           // If recurring, schedule the NEXT pending one
           if (frequency !== 'One-off') {
@@ -9743,6 +9756,24 @@ function initForms() {
       if (currentView === 'dashboard') {
         renderDashboard();
       }
+
+      // Direct Supabase upsert for immediate cross-device sync
+      if (savedExpenseRecord && currentUser) {
+        (async () => {
+          try {
+            const payload = mapExpenseToDB(savedExpenseRecord, currentUser.id);
+            await supabaseFetch('/rest/v1/expenses?on_conflict=id', {
+              method: 'POST',
+              headers: { 'Prefer': 'resolution=merge-duplicates' },
+              body: JSON.stringify(payload)
+            });
+            console.log('[expenseForm] Direct Supabase upsert succeeded for id:', savedExpenseRecord.id);
+          } catch (syncErr) {
+            console.warn('[expenseForm] Direct upsert failed, falling back to background sync:', syncErr);
+            pushCloudSyncSilent();
+          }
+        })();
+      }
     });
   }
 
@@ -9791,10 +9822,31 @@ function initForms() {
         logActivity('expense', `Paid expense: ${item.name} (${formatCurr(item.amount)})`);
         showToast(`Recorded payment for ${item.name}`);
         saveState();
+
+        if (currentUser) {
+          (async () => {
+            try {
+              const expRec = state.expenses.find(i => i.id === historyId);
+              if (expRec) {
+                const payload = mapExpenseToDB(expRec, currentUser.id);
+                await supabaseFetch('/rest/v1/expenses?on_conflict=id', {
+                  method: 'POST',
+                  headers: { 'Prefer': 'resolution=merge-duplicates' },
+                  body: JSON.stringify(payload)
+                });
+                console.log('[payExpenseForm] Direct Supabase upsert succeeded for id:', historyId);
+              }
+            } catch (syncErr) {
+              console.warn('[payExpenseForm] Direct upsert failed, falling back to background sync:', syncErr);
+              pushCloudSyncSilent();
+            }
+          })();
+        }
       }
       
       closeModal('modal-pay-expense');
       renderExpenses();
+      renderReimbursementsView();
       if (currentView === 'dashboard') {
         renderDashboard();
       }
@@ -9834,6 +9886,27 @@ function initForms() {
       renderReimbursementsView();
       if (currentView === 'dashboard') {
         renderDashboard();
+      }
+
+      // Direct Supabase update for immediate cross-device sync
+      if (currentUser) {
+        (async () => {
+          try {
+            await supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(expId)}`, {
+              method: 'PATCH',
+              headers: { 'Prefer': 'return=representation' },
+              body: JSON.stringify({
+                reimbursement_status: 'REIMBURSED',
+                reimbursed_at: item.reimbursedAt,
+                reimbursement_notes: item.reimbursementNotes
+              })
+            });
+            console.log('[reimburseExpenseForm] Direct Supabase PATCH succeeded for id:', expId);
+          } catch (syncErr) {
+            console.warn('[reimburseExpenseForm] Direct PATCH failed, falling back to background sync:', syncErr);
+            pushCloudSyncSilent();
+          }
+        })();
       }
     });
   }
@@ -10518,7 +10591,13 @@ function switchExpenseTab(tab) {
     if (reimbTab) reimbTab.classList.add('active-tab');
     if (operatingPane) operatingPane.style.display = 'none';
     if (reimbPane) reimbPane.style.display = 'block';
+    if (typeof setupReimbursementsRealtimeSubscription === 'function') {
+      setupReimbursementsRealtimeSubscription();
+    }
     renderReimbursements();
+    if (typeof fetchReimbursements === 'function') {
+      fetchReimbursements(false);
+    }
   } else {
     if (reimbTab) reimbTab.classList.remove('active-tab');
     if (operatingTab) operatingTab.classList.add('active-tab');
@@ -10527,7 +10606,75 @@ function switchExpenseTab(tab) {
   }
 }
 
-function markReimbursementPaidQuick(id) {
+let isReimbursementsLoading = true;
+let reimbursementsChannel = null;
+
+async function fetchReimbursements(showLoading = false) {
+  const session = loadSupabaseSession();
+  if (!session || !currentUser) {
+    isReimbursementsLoading = false;
+    renderReimbursementsView();
+    return;
+  }
+
+  if (showLoading) {
+    isReimbursementsLoading = true;
+    renderReimbursementsView();
+  }
+
+  try {
+    const res = await supabaseFetch(`/rest/v1/expenses?user_id=eq.${currentUser.id}&select=*`);
+    if (res && res.ok) {
+      const rows = await res.json();
+      if (Array.isArray(rows)) {
+        const remoteExpenses = rows.map(mapExpenseFromDB);
+        const deletedMap = typeof getDeletedRecords === 'function' ? getDeletedRecords() : {};
+        const deletedForTable = new Set(deletedMap['expenses'] || []);
+        const filteredRemote = remoteExpenses.filter(item => !deletedForTable.has(item.id));
+        const remoteIds = new Set(filteredRemote.map(item => item.id));
+
+        const currentLocal = Array.isArray(state.expenses) ? state.expenses : [];
+        const localOnly = currentLocal.filter(item => item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id));
+
+        state.expenses = [...filteredRemote, ...localOnly];
+        localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+      }
+    }
+  } catch (err) {
+    console.warn('[fetchReimbursements] Direct fetch error:', err);
+  } finally {
+    isReimbursementsLoading = false;
+    renderReimbursementsView();
+    if (currentView === 'expenses') {
+      renderExpenses();
+    }
+  }
+}
+
+function setupReimbursementsRealtimeSubscription() {
+  if (reimbursementsChannel) return;
+  const client = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
+  if (!client) {
+    console.warn('[Supabase Realtime] Supabase client not available for Realtime subscription.');
+    return;
+  }
+
+  try {
+    reimbursementsChannel = client
+      .channel('reimbursements-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, (payload) => {
+        console.log('[Supabase Realtime] Expense change detected:', payload);
+        fetchReimbursements(false);
+      })
+      .subscribe((status) => {
+        console.log('[Supabase Realtime] Reimbursements channel status:', status);
+      });
+  } catch (e) {
+    console.warn('[Supabase Realtime] Failed to initialize Realtime channel:', e);
+  }
+}
+
+async function markReimbursementPaidQuick(id) {
   const item = state.expenses.find(i => i.id === id);
   if (!item) return;
 
@@ -10547,9 +10694,47 @@ function markReimbursementPaidQuick(id) {
   if (currentView === 'dashboard') {
     renderDashboard();
   }
+
+  // Direct Supabase update for immediate cross-device sync
+  if (currentUser) {
+    try {
+      await supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=representation' },
+        body: JSON.stringify({
+          reimbursement_status: 'REIMBURSED',
+          reimbursed_at: today,
+          reimbursement_notes: item.reimbursementNotes
+        })
+      });
+      console.log('[markReimbursementPaidQuick] Direct Supabase PATCH succeeded for id:', id);
+    } catch (syncErr) {
+      console.warn('[markReimbursementPaidQuick] Direct PATCH failed, falling back to background sync:', syncErr);
+      pushCloudSyncSilent();
+    }
+  }
 }
 
 function renderReimbursementsView() {
+  if (isReimbursementsLoading) {
+    setElHTML('reimb-metric-unpaid', '<div class="skeleton-shimmer animate-pulse" style="height: 28px; width: 110px; border-radius: 6px; margin: 4px 0 6px;"></div>');
+    setElHTML('reimb-metric-unpaid-count', '<div class="skeleton-shimmer animate-pulse" style="height: 14px; width: 130px; border-radius: 4px;"></div>');
+    setElHTML('reimb-metric-paid', '<div class="skeleton-shimmer animate-pulse" style="height: 28px; width: 110px; border-radius: 6px; margin: 4px 0 6px;"></div>');
+    setElHTML('reimb-metric-paid-count', '<div class="skeleton-shimmer animate-pulse" style="height: 14px; width: 100px; border-radius: 4px;"></div>');
+    setElHTML('reimb-metric-overdue', '<div class="skeleton-shimmer animate-pulse" style="height: 28px; width: 110px; border-radius: 6px; margin: 4px 0 6px;"></div>');
+    setElHTML('reimb-metric-overdue-count', '<div class="skeleton-shimmer animate-pulse" style="height: 14px; width: 120px; border-radius: 4px;"></div>');
+    setElHTML('reimb-metric-month', '<div class="skeleton-shimmer animate-pulse" style="height: 28px; width: 110px; border-radius: 6px; margin: 4px 0 6px;"></div>');
+
+    const tbody = document.getElementById('dedicated-reimbursements-table-body');
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr class="skeleton-row"><td colspan="7"><div class="skeleton-shimmer animate-pulse" style="height: 38px; width: 100%; border-radius: 6px;"></div></td></tr>
+        <tr class="skeleton-row"><td colspan="7"><div class="skeleton-shimmer animate-pulse" style="height: 38px; width: 100%; border-radius: 6px;"></div></td></tr>
+      `;
+    }
+    return;
+  }
+
   const searchInput = document.getElementById('dedicated-reimbursement-search');
   const search = searchInput ? searchInput.value.toLowerCase() : '';
   const statusFilter = document.getElementById('dedicated-reimbursement-status-filter')?.value || 'all';
@@ -11016,6 +11201,11 @@ function deleteExpenseHistory(id) {
     if (currentView === 'dashboard') {
       renderDashboard();
     }
+
+    if (currentUser) {
+      supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' })
+        .catch(err => console.warn('[deleteExpenseHistory] Direct delete failed, will sync via queue:', err));
+    }
   }
 }
 
@@ -11462,6 +11652,10 @@ function initAuth() {
             // Pull latest state from Supabase Structured Database
             await pullStateFromSupabase();
 
+            if (typeof setupReimbursementsRealtimeSubscription === 'function') {
+              setupReimbursementsRealtimeSubscription();
+            }
+
             refreshCurrentPane();
             showToast(`Welcome back, ${currentUser.name}!`);
             authForm.reset();
@@ -11600,6 +11794,9 @@ function initAuth() {
         setElStyle('app-workspace-layout', 'display', 'flex');
 
         refreshCurrentPane();
+        if (typeof setupReimbursementsRealtimeSubscription === 'function') {
+          setupReimbursementsRealtimeSubscription();
+        }
         showToast(`Email verified! Welcome to Nexus Billing, ${currentUser?.name || pendingAuthData.name}!`);
 
         // Reset forms
@@ -12888,8 +13085,10 @@ async function pullStateFromSupabase() {
       lastSyncText.style.color = 'var(--text-muted)';
     }
 
+    isReimbursementsLoading = false;
     console.log('Supabase full pull sync completed successfully.');
   } catch (error) {
+    isReimbursementsLoading = false;
     console.error('Error in pullStateFromSupabase:', error);
     const lastSyncText = document.getElementById('sync-last-timestamp');
     const isNetworkError = error instanceof TypeError || error.message.includes('Failed to fetch') || error.message.includes('NetworkError');
@@ -18378,6 +18577,36 @@ window.addEventListener('storage', (event) => {
     }
   }
 });
+
+// Cross-device auto-sync revalidation on focus and visibilitychange (e.g., when opening mobile browser)
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', () => {
+    if (currentUser) {
+      if (typeof fetchReimbursements === 'function') {
+        fetchReimbursements(false);
+      }
+      if (typeof pullCloudSyncSilent === 'function') {
+        pullCloudSyncSilent();
+      }
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && currentUser) {
+      if (typeof fetchReimbursements === 'function') {
+        fetchReimbursements(false);
+      }
+      if (typeof pullCloudSyncSilent === 'function') {
+        pullCloudSyncSilent();
+      }
+    }
+  });
+}
+
+window.fetchReimbursements = fetchReimbursements;
+window.setupReimbursementsRealtimeSubscription = setupReimbursementsRealtimeSubscription;
+window.markReimbursementPaidQuick = markReimbursementPaidQuick;
+window.renderReimbursementsView = renderReimbursementsView;
 
 // Register initialization hook
 document.addEventListener('DOMContentLoaded', () => {

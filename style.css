@@ -4879,6 +4879,28 @@ pre, code {
   box-shadow: 0 4px 18px rgba(212, 175, 55, 0.4) !important;
 }
 
+/* --- SKELETON SHIMMER & HYDRATION SMOOTHING --- */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.animate-pulse {
+  animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.03) 25%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.03) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.5s infinite linear;
+  display: inline-block;
+}
+
+@keyframes skeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 /* --- PERSONAL REIMBURSEMENTS DEDICATED VIEW --- */
 .reimbursement-filter-bar {
   display: flex !important;
@@ -4889,17 +4911,24 @@ pre, code {
 }
 
 .reimbursement-filter-bar .search-input-wrapper {
-  flex: 2 1 280px !important;
-  min-width: 250px !important;
+  flex: 2 1 260px !important;
+  min-width: 220px !important;
 }
 
 .reimbursement-filter-bar .search-input-wrapper .form-input {
   width: 100% !important;
 }
 
-.reimbursement-filter-bar .form-select {
-  flex: 1 1 170px !important;
-  min-width: 160px !important;
+.reimbursement-filters-row {
+  display: flex !important;
+  gap: 10px !important;
+  flex: 3 1 380px !important;
+  flex-wrap: wrap !important;
+}
+
+.reimbursement-filters-row .form-select {
+  flex: 1 1 140px !important;
+  min-width: 130px !important;
   padding: 10px 14px !important;
   font-size: 13px !important;
 }
@@ -4912,15 +4941,109 @@ pre, code {
   flex-wrap: nowrap;
 }
 
+.reimb-add-btn {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Mobile Responsiveness for Reimbursements (< 768px) */
 @media (max-width: 768px) {
   .reimbursement-filter-bar {
     flex-direction: column !important;
     align-items: stretch !important;
+    gap: 10px !important;
   }
-  .reimbursement-filter-bar .search-input-wrapper,
-  .reimbursement-filter-bar .form-select {
+
+  .reimbursement-filter-bar .search-input-wrapper {
     width: 100% !important;
     min-width: 100% !important;
+    flex: none !important;
+  }
+
+  .reimbursement-filters-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+    width: 100% !important;
+    flex: none !important;
+  }
+
+  .reimbursement-filters-row .form-select:last-child {
+    grid-column: span 2 !important;
+  }
+
+  .reimbursement-filters-row .form-select {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 12.5px !important;
+    padding: 8px 10px !important;
+  }
+
+  /* 2x2 Grid for Reimbursement KPI Cards on Mobile */
+  .reimb-kpi-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+    margin-bottom: 18px !important;
+  }
+
+  .reimb-kpi-grid .metric-card {
+    padding: 12px 14px !important;
+    border-radius: 12px !important;
+  }
+
+  .reimb-kpi-grid .metric-card-header {
+    font-size: 11px !important;
+    margin-bottom: 4px !important;
+  }
+
+  .reimb-kpi-grid .metric-card-value {
+    font-size: 17px !important;
+    margin-bottom: 3px !important;
+  }
+
+  .reimb-kpi-grid .metric-card-footer {
+    font-size: 10.5px !important;
+    line-height: 1.3 !important;
+  }
+
+  /* Ledger Header Action Button */
+  .reimb-ledger-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .reimb-add-btn {
+    align-self: flex-start !important;
+    font-size: 12.5px !important;
+    padding: 7px 14px !important;
+  }
+
+  .reimb-btn-text-full {
+    display: none !important;
+  }
+
+  .reimb-btn-text-short {
+    display: inline !important;
+  }
+
+  /* Horizontal Scroll wrapper for Table */
+  .reimb-table-responsive {
+    margin-left: -12px !important;
+    margin-right: -12px !important;
+    width: calc(100% + 24px) !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .reimb-custom-table {
+    min-width: 640px !important;
   }
 }
 
