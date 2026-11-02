@@ -1602,6 +1602,42 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   }, 5000);
+
+  // Window Focus & Tab Switch Auto-Refetch (Supabase single source of truth across devices)
+  let isRefetchingOnFocus = false;
+  let lastFocusRefetchTime = 0;
+  async function refetchFinancialDataOnFocus() {
+    const now = Date.now();
+    // Throttle focus refetch to at most once every 3 seconds to avoid duplicate rapid triggers
+    if (now - lastFocusRefetchTime < 3000) return;
+    if (isRefetchingOnFocus || !currentUser) return;
+    if (typeof isUserInteracting === 'function' && isUserInteracting()) return;
+    
+    isRefetchingOnFocus = true;
+    lastFocusRefetchTime = now;
+    try {
+      console.log('[Auto-Refetch] Window focused / tab active. Fetching fresh financial data from Supabase...');
+      await pullStateFromSupabase();
+      if (typeof fetchReimbursements === 'function') {
+        await fetchReimbursements(false);
+      }
+      if (typeof refreshCurrentPane === 'function') {
+        refreshCurrentPane();
+      }
+      console.log('[Auto-Refetch] Financial data successfully refreshed on focus.');
+    } catch (err) {
+      console.warn('[Auto-Refetch] Focus refetch error:', err);
+    } finally {
+      isRefetchingOnFocus = false;
+    }
+  }
+
+  window.addEventListener('focus', refetchFinancialDataOnFocus);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      refetchFinancialDataOnFocus();
+    }
+  });
 });
 
 function initNavigation() {
@@ -9772,6 +9808,28 @@ function initForms() {
       // Direct Supabase upsert for immediate cross-device sync
       if (savedExpenseRecord && currentUser) {
         (async () => {
+          const session = loadSupabaseSession();
+          const userEmail = (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com';
+          const isReimb = Boolean(savedExpenseRecord.isReimbursable || savedExpenseRecord.paymentSource === 'PERSONAL_ACCOUNT' || savedExpenseRecord.paymentSource === 'CASH');
+
+          if (isReimb) {
+            try {
+              const reimbPayload = mapReimbursementToDB(savedExpenseRecord, userEmail);
+              if (window.supabaseClient) {
+                await window.supabaseClient.from('personal_reimbursements').upsert(reimbPayload, { onConflict: 'id' });
+              } else {
+                await supabaseFetch('/rest/v1/personal_reimbursements?on_conflict=id', {
+                  method: 'POST',
+                  headers: { 'Prefer': 'resolution=merge-duplicates' },
+                  body: JSON.stringify(reimbPayload)
+                });
+              }
+              console.log('[expenseForm] Direct personal_reimbursements upsert succeeded for id:', savedExpenseRecord.id);
+            } catch (reimbErr) {
+              console.warn('[expenseForm] personal_reimbursements upsert note:', reimbErr.message);
+            }
+          }
+
           try {
             const payload = mapExpenseToDB(savedExpenseRecord, currentUser.id);
             await supabaseFetch('/rest/v1/expenses?on_conflict=id', {
@@ -9903,6 +9961,20 @@ function initForms() {
       // Direct Supabase update for immediate cross-device sync
       if (currentUser) {
         (async () => {
+          const reimbUpdate = {
+            status: 'PAID',
+            settled_date: item.reimbursedAt,
+            updated_at: new Date().toISOString()
+          };
+          if (window.supabaseClient) {
+            try { await window.supabaseClient.from('personal_reimbursements').update(reimbUpdate).eq('id', expId); } catch(e){}
+          }
+          supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(expId)}`, {
+            method: 'PATCH',
+            headers: { 'Prefer': 'return=representation' },
+            body: JSON.stringify(reimbUpdate)
+          }).catch(() => {});
+
           try {
             await supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(expId)}`, {
               method: 'PATCH',
@@ -10623,6 +10695,7 @@ let reimbursementsChannel = null;
 
 async function fetchReimbursements(showLoading = false) {
   const session = loadSupabaseSession();
+  const userEmail = (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com';
   if (!session || !currentUser || !currentUser.id) {
     isReimbursementsLoading = false;
     renderReimbursementsView();
@@ -10635,43 +10708,92 @@ async function fetchReimbursements(showLoading = false) {
   }
 
   try {
-    const res = await supabaseFetch(`/rest/v1/expenses?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`);
-    if (res && res.ok) {
-      const rows = await res.json();
-      if (Array.isArray(rows)) {
-        const remoteExpenses = rows.map(mapExpenseFromDB);
-        const deletedMap = typeof getDeletedRecords === 'function' ? getDeletedRecords() : {};
-        const deletedForTable = new Set(deletedMap['expenses'] || []);
-        const filteredRemote = remoteExpenses.filter(item => !deletedForTable.has(item.id));
-        const remoteIds = new Set(filteredRemote.map(item => item.id));
+    let rows = [];
+    const client = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
 
-        const currentLocal = Array.isArray(state.expenses) ? state.expenses : [];
-        const localOnly = currentLocal.filter(item => item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id));
-
-        const hasPendingSync = localStorage.getItem('nexus_needs_sync') === 'true';
-        let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
-        const isExpensesDirtyLocally = hasPendingSync && dirtyTables.includes('expenses');
-
-        if (isExpensesDirtyLocally) {
-          const localMap = new Map(currentLocal.filter(item => item && item.id).map(item => [item.id, item]));
-          const mergedRemote = filteredRemote.map(remoteItem => localMap.get(remoteItem.id) || remoteItem);
-          state.expenses = [...mergedRemote, ...localOnly];
-        } else {
-          // Merge authoritative remote with any uncommitted local-only claims/expenses
-          state.expenses = [...filteredRemote, ...localOnly];
+    // 1. Primary Query: Directly target personal_reimbursements in Supabase filtered by user_email
+    if (client) {
+      try {
+        const { data, error } = await client
+          .from('personal_reimbursements')
+          .select('*')
+          .eq('user_email', userEmail)
+          .order('created_at', { ascending: false });
+        if (!error && Array.isArray(data)) {
+          rows = data;
         }
-
-        if (localOnly.length > 0) {
-          if (!dirtyTables.includes('expenses')) dirtyTables.push('expenses');
-          localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
-          localStorage.setItem('nexus_needs_sync', 'true');
-          pushCloudSyncSilent();
-        }
-
-        generateMissingTransactions();
-        localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+      } catch (clientErr) {
+        console.warn('[fetchReimbursements] supabaseClient query note:', clientErr.message);
       }
     }
+
+    if (rows.length === 0) {
+      try {
+        const res = await supabaseFetch(`/rest/v1/personal_reimbursements?user_email=eq.${encodeURIComponent(userEmail)}&select=*&order=created_at.desc`);
+        if (res && res.ok) {
+          const resData = await res.json();
+          if (Array.isArray(resData)) rows = resData;
+        }
+      } catch (fetchErr) {
+        console.warn('[fetchReimbursements] REST query note:', fetchErr.message);
+      }
+    }
+
+    // 2. Migration fallback: If personal_reimbursements is empty, check legacy expenses for unmigrated claims
+    if (rows.length === 0) {
+      try {
+        const expRes = await supabaseFetch(`/rest/v1/expenses?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`);
+        if (expRes && expRes.ok) {
+          const expRows = await expRes.json();
+          if (Array.isArray(expRows)) {
+            const legacyClaims = expRows.filter(r => r.is_reimbursable || r.payment_source === 'PERSONAL_ACCOUNT');
+            if (legacyClaims.length > 0) {
+              console.log(`[fetchReimbursements] Migrating ${legacyClaims.length} claims to personal_reimbursements...`);
+              for (const r of legacyClaims) {
+                const item = mapExpenseFromDB(r);
+                const reimbPayload = mapReimbursementToDB(item, userEmail);
+                if (client) {
+                  client.from('personal_reimbursements').upsert(reimbPayload, { onConflict: 'id' }).then();
+                } else {
+                  supabaseFetch('/rest/v1/personal_reimbursements?on_conflict=id', {
+                    method: 'POST',
+                    headers: { 'Prefer': 'resolution=merge-duplicates' },
+                    body: JSON.stringify(reimbPayload)
+                  }).catch(() => {});
+                }
+              }
+              rows = legacyClaims.map(r => ({
+                id: r.id,
+                user_email: userEmail,
+                description: r.name,
+                amount: r.amount,
+                category: r.category,
+                paid_by: r.paid_by || 'Staff',
+                payment_source: r.payment_source || 'PERSONAL CARD',
+                target_due_date: r.reimbursement_due_date,
+                settled_date: r.reimbursed_at,
+                status: (r.reimbursement_status === 'REIMBURSED' || r.reimbursed_at) ? 'PAID' : 'UNPAID',
+                receipt_url: r.receipt_image
+              }));
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. Supabase is 100% authoritative single source of truth across mobile & desktop
+    const remoteReimbursements = rows.map(mapReimbursementFromDB);
+    const deletedMap = typeof getDeletedRecords === 'function' ? getDeletedRecords() : {};
+    const deletedForTable = new Set(deletedMap['personal_reimbursements'] || deletedMap['expenses'] || []);
+    const filteredRemote = remoteReimbursements.filter(item => !deletedForTable.has(item.id));
+
+    // Keep business expenses and replace all reimbursables with authoritative Supabase records
+    const businessExpenses = (state.expenses || []).filter(e => !(e.isReimbursable || e.paymentSource === 'PERSONAL_ACCOUNT'));
+    state.expenses = [...businessExpenses, ...filteredRemote];
+    state.personalReimbursements = filteredRemote;
+
+    generateMissingTransactions();
+    localStorage.setItem('nexus_billing_state', JSON.stringify(state));
   } catch (err) {
     console.warn('[fetchReimbursements] Direct fetch error:', err);
   } finally {
@@ -10742,6 +10864,20 @@ async function markReimbursementPaidQuick(id) {
 
   // Direct Supabase update for immediate cross-device sync
   if (currentUser) {
+    const reimbUpdate = {
+      status: 'PAID',
+      settled_date: today,
+      updated_at: new Date().toISOString()
+    };
+    if (window.supabaseClient) {
+      try { window.supabaseClient.from('personal_reimbursements').update(reimbUpdate).eq('id', id); } catch(e){}
+    }
+    supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Prefer': 'return=representation' },
+      body: JSON.stringify(reimbUpdate)
+    }).catch(() => {});
+
     try {
       await supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH',
@@ -11248,6 +11384,10 @@ function deleteExpenseHistory(id) {
     }
 
     if (currentUser) {
+      if (window.supabaseClient) {
+        try { window.supabaseClient.from('personal_reimbursements').delete().eq('id', id); } catch(e){}
+      }
+      supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
       supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' })
         .catch(err => console.warn('[deleteExpenseHistory] Direct delete failed, will sync via queue:', err));
     }
@@ -12224,6 +12364,48 @@ const mapExpenseFromDB = (row) => ({
   reimbursementNotes: row.reimbursement_notes || ''
 });
 
+const mapReimbursementToDB = (item, email = null) => {
+  const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
+  const userEmail = email || (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com';
+  const isSettled = item.reimbursementStatus === 'REIMBURSED' || item.reimbursementStatus === 'PAID' || !!item.reimbursedAt;
+  return {
+    id: item.id,
+    user_email: userEmail,
+    description: item.name || 'Personal Expense',
+    amount: Number(item.amount) || 0,
+    category: (item.category || 'OTHER').toUpperCase(),
+    paid_by: item.paidBy || 'Staff',
+    payment_source: item.paymentSource === 'CASH' ? 'CASH' : 'PERSONAL CARD',
+    target_due_date: item.reimbursementDueDate || null,
+    settled_date: isSettled ? (item.reimbursedAt || (typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10))) : null,
+    status: isSettled ? 'PAID' : 'UNPAID',
+    receipt_url: item.receiptImage || null
+  };
+};
+
+const mapReimbursementFromDB = (row) => {
+  const isSettled = row.status === 'PAID' || row.status === 'SETTLED' || row.status === 'REIMBURSED' || !!row.settled_date;
+  return {
+    id: row.id,
+    name: row.description || row.name || 'Personal Expense',
+    amount: Number(row.amount) || 0,
+    frequency: 'One-off',
+    category: row.category ? (row.category.charAt(0).toUpperCase() + row.category.slice(1).toLowerCase()) : 'Other',
+    paidBy: row.paid_by || 'Staff',
+    paymentSource: row.payment_source || 'PERSONAL_ACCOUNT',
+    paymentMethod: row.payment_source || 'Personal Funds',
+    datePaid: row.settled_date || (row.created_at ? row.created_at.substring(0, 10) : (typeof getUaeDateString === 'function' ? getUaeDateString() : '')),
+    receiptImage: row.receipt_url || '',
+    staffId: '',
+    reference: '',
+    isReimbursable: true,
+    reimbursementStatus: isSettled ? 'REIMBURSED' : 'PENDING',
+    reimbursementDueDate: row.target_due_date || '',
+    reimbursedAt: row.settled_date || null,
+    reimbursementNotes: isSettled ? `Settled on ${row.settled_date || 'N/A'}` : ''
+  };
+};
+
 const mapPendingExpenseToDB = (pe, userId) => ({
   id: pe.id,
   user_id: userId,
@@ -13059,8 +13241,6 @@ async function pullStateFromSupabase() {
     ];
 
     const deletedMap = getDeletedRecords();
-    let hasUnpushedLocalRecords = false;
-    let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
 
     for (const [stateKey, tableName, mapper] of tables) {
       try {
@@ -13071,36 +13251,15 @@ async function pullStateFromSupabase() {
           const remoteItems = rows.map(mapper);
           const remoteIds = new Set(remoteItems.map(item => item.id));
           const deletedForTable = new Set(deletedMap[tableName] || []);
-
-          const currentLocal = Array.isArray(state[stateKey]) ? state[stateKey] : [];
-          const localOnly = currentLocal.filter(item => 
-            item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id)
-          );
           const filteredRemote = remoteItems.filter(item => !deletedForTable.has(item.id));
 
-          const hasPendingSync = localStorage.getItem('nexus_needs_sync') === 'true';
-          const isTableDirtyLocally = hasPendingSync && dirtyTables.includes(stateKey);
+          // Supabase central database is 100% authoritative single source of truth
+          state[stateKey] = filteredRemote;
 
-          if (isTableDirtyLocally) {
-            // Local edits take precedence over remote items
-            const localMap = new Map(currentLocal.filter(item => item && item.id).map(item => [item.id, item]));
-            const mergedRemote = filteredRemote.map(remoteItem => localMap.get(remoteItem.id) || remoteItem);
-            state[stateKey] = [...mergedRemote, ...localOnly];
-            hasUnpushedLocalRecords = true;
-          } else {
-            // Merge authoritative remote with any uncommitted local-only records (e.g. created offline)
-            state[stateKey] = [...filteredRemote, ...localOnly];
-            if (localOnly.length > 0) {
-              hasUnpushedLocalRecords = true;
-              if (!dirtyTables.includes(stateKey)) {
-                dirtyTables.push(stateKey);
-              }
-            }
-            if (deletedForTable.size > 0 && typeof clearDeletedRecordIds === 'function') {
-              const confirmedAbsent = Array.from(deletedForTable).filter(id => !remoteIds.has(id));
-              if (confirmedAbsent.length > 0) {
-                clearDeletedRecordIds(tableName, confirmedAbsent);
-              }
+          if (deletedForTable.size > 0 && typeof clearDeletedRecordIds === 'function') {
+            const confirmedAbsent = Array.from(deletedForTable).filter(id => !remoteIds.has(id));
+            if (confirmedAbsent.length > 0) {
+              clearDeletedRecordIds(tableName, confirmedAbsent);
             }
           }
 
@@ -13123,11 +13282,11 @@ async function pullStateFromSupabase() {
       }
     }
 
-    if (hasUnpushedLocalRecords) {
-      localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
-      localStorage.setItem('nexus_needs_sync', 'true');
-      console.log('[pullStateFromSupabase] Unpushed local records found. Automatically triggering cloud push sync...');
-      pushCloudSyncSilent();
+    // Pull personal_reimbursements directly from Supabase
+    try {
+      await fetchReimbursements(false);
+    } catch (reimbErr) {
+      console.warn('[pullStateFromSupabase] fetchReimbursements note:', reimbErr.message);
     }
 
     // Special handling for website_enquiries
@@ -13844,18 +14003,36 @@ async function deleteTransaction(id, linkedRelatedId = null) {
 
   // 4. If tied to a linked record (expense, payment, payroll, or initial payment), remove or update parent record
   if (relatedId) {
-    // A. Check expenses table
+    // A. Check expenses table & personal_reimbursements
     const exp = (state.expenses || []).find(e => e.id === relatedId);
     if (exp) {
       trackDeletedRecord('expenses', exp.id);
+      trackDeletedRecord('personal_reimbursements', exp.id);
       state.expenses = state.expenses.filter(e => e.id !== exp.id);
       if (session && currentUser) {
         supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(exp.id)}`, { method: 'DELETE' })
           .catch(err => console.warn('[deleteTransaction] Remote Supabase expenses DELETE failed:', err));
+        supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(exp.id)}`, { method: 'DELETE' })
+          .catch(() => {});
       }
       if (typeof window !== 'undefined' && window.supabaseClient) {
         try {
           window.supabaseClient.from('expenses').delete().eq('id', exp.id).then();
+        } catch (e) {}
+        try {
+          window.supabaseClient.from('personal_reimbursements').delete().eq('id', exp.id).then();
+        } catch (e) {}
+      }
+    } else {
+      // Direct remote deletion on personal_reimbursements in case relatedId was a claim
+      trackDeletedRecord('personal_reimbursements', relatedId);
+      if (session && currentUser) {
+        supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(relatedId)}`, { method: 'DELETE' })
+          .catch(() => {});
+      }
+      if (typeof window !== 'undefined' && window.supabaseClient) {
+        try {
+          window.supabaseClient.from('personal_reimbursements').delete().eq('id', relatedId).then();
         } catch (e) {}
       }
     }
@@ -13964,14 +14141,20 @@ async function deleteTransaction(id, linkedRelatedId = null) {
     if (orphanExpenseIdx !== -1) {
       const exp = state.expenses[orphanExpenseIdx];
       trackDeletedRecord('expenses', exp.id);
+      trackDeletedRecord('personal_reimbursements', exp.id);
       state.expenses.splice(orphanExpenseIdx, 1);
       if (session && currentUser) {
         supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(exp.id)}`, { method: 'DELETE' })
           .catch(err => console.warn('[deleteTransaction] Remote Supabase orphan expense DELETE failed:', err));
+        supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(exp.id)}`, { method: 'DELETE' })
+          .catch(() => {});
       }
       if (typeof window !== 'undefined' && window.supabaseClient) {
         try {
           window.supabaseClient.from('expenses').delete().eq('id', exp.id).then();
+        } catch (e) {}
+        try {
+          window.supabaseClient.from('personal_reimbursements').delete().eq('id', exp.id).then();
         } catch (e) {}
       }
     }
@@ -13984,6 +14167,7 @@ async function deleteTransaction(id, linkedRelatedId = null) {
   let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
   if (!dirtyTables.includes('transactions')) dirtyTables.push('transactions');
   if (relatedId && !dirtyTables.includes('expenses')) dirtyTables.push('expenses');
+  if (relatedId && !dirtyTables.includes('personal_reimbursements')) dirtyTables.push('personal_reimbursements');
   localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
   localStorage.setItem('nexus_needs_sync', 'true');
 
