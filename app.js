@@ -14393,8 +14393,17 @@ function renderAgreementsHistory() {
   
   let filtered = (state.agreements || []).filter(a => {
     // Status filter
-    if (activeAgreementStatusFilter !== 'all' && (a.status || 'Draft').toLowerCase() !== activeAgreementStatusFilter) {
-      return false;
+    if (activeAgreementStatusFilter !== 'all') {
+      const s = (a.status || 'Draft').toLowerCase();
+      if (activeAgreementStatusFilter === 'signed') {
+        if (s !== 'signed' && s !== 'completed') return false;
+      } else if (activeAgreementStatusFilter === 'declined') {
+        if (s !== 'declined' && s !== 'rejected') return false;
+      } else if (activeAgreementStatusFilter === 'sent') {
+        if (s !== 'sent' && s !== 'viewed') return false;
+      } else if (s !== activeAgreementStatusFilter) {
+        return false;
+      }
     }
     // Search query
     if (search) {
@@ -14409,12 +14418,8 @@ function renderAgreementsHistory() {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; padding: 48px 20px; color: var(--text-muted);">
-          <div style="font-size: 28px; margin-bottom: 10px; opacity: 0.4;">
-            <i class="fa-solid fa-folder-open"></i>
-          </div>
-          <div style="font-size: 14px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px;">No agreements found</div>
-          <div style="font-size: 12px; color: var(--text-muted);">Try adjusting your filter or search, or click "Create Agreement" to start a new contract.</div>
+        <td colspan="7" style="text-align: center; padding: 40px 16px; color: var(--text-muted);">
+          No agreements found.
         </td>
       </tr>
     `;
@@ -14423,69 +14428,71 @@ function renderAgreementsHistory() {
 
   tbody.innerHTML = filtered.map(a => {
     const statusKey = (a.status || 'Draft').toLowerCase();
-    const curr = a.currency || state.settings.defaultCurrency || 'AED';
+    const curr = a.currency || state.settings?.defaultCurrency || 'AED';
+
+    // 1. Client & Title formatting (Mohammed (VCODE) <br/> Title)
+    const client = (state.clients || []).find(c => c.id === a.clientId);
+    const clientDisplay = client 
+      ? (client.company ? `${client.name} (${client.company})` : client.name) 
+      : (a.companyName ? `${a.clientName || 'Client'} (${a.companyName})` : (a.clientName || 'Unassigned'));
+    const titleDisplay = a.title || 'Master Services Agreement';
+
+    // 2. Dates formatting (clean standard date format e.g. Sep 17, 2026 - no ISO timestamp strings)
+    const createdDate = formatUaeDate(a.createdAt || a.startDate || a.date) || '--';
+    const targetDate = formatUaeDate(a.endDate || a.expiryDate) || '--';
+
+    // 3. Amount formatting (clean primary contract amount e.g. AED 2,750.00)
+    const amountDisplay = formatAgreementCurrencyDisplay(a.totalAmount || 0, curr);
+
+    // 4. Status badge
+    const statusLabel = escapeHtml(a.status || 'Draft');
 
     return `
       <tr>
-        <!-- 1. Agreement # (12%) -->
-        <td style="vertical-align: middle;">
-          <span style="font-weight: 700; color: var(--accent); font-family: 'Fira Code', monospace; font-size: 13px; letter-spacing: 0.5px;">#${escapeHtml(a.number)}</span>
+        <!-- 1. Agreement # -->
+        <td>
+          <span style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="openAgreementEditor('${a.id}')">#${escapeHtml(a.number)}</span>
           ${a.proposalId ? `<span style="font-size: 10px; display: block; color: var(--text-muted); margin-top: 2px;"><i class="fa-solid fa-link" style="font-size: 9px;"></i> Proposal</span>` : ''}
         </td>
 
-        <!-- 2. Title & Client (28%) -->
-        <td style="vertical-align: middle; max-width: 0; overflow: hidden;">
-          <div style="font-weight: 600; color: #fff; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(a.title)}">
-            ${escapeHtml(a.title)}
-          </div>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-            <i class="fa-solid fa-user-tag" style="margin-right: 4px; font-size: 10px; color: var(--text-secondary);"></i>
-            ${escapeHtml(a.clientName || 'Unassigned')}
-            ${a.companyName ? `<span style="color: var(--text-secondary);">(${escapeHtml(a.companyName)})</span>` : ''}
+        <!-- 2. Client & Title -->
+        <td>
+          <div style="font-weight: 600; color: #fff;">${escapeHtml(clientDisplay)}</div>
+          <div class="text-xs text-muted" style="font-size: 12px; color: var(--text-muted); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px;" title="${escapeHtml(titleDisplay)}">
+            ${escapeHtml(titleDisplay)}
           </div>
         </td>
 
-        <!-- 3. Financials (22%) - Isolated LTR currency display -->
-        <td style="vertical-align: middle;">
-          <div style="font-weight: 700; color: #fff; font-size: 13.5px; line-height: 1.2;">
-            <span dir="ltr" style="unicode-bidi: isolate; white-space: nowrap; font-family: 'Outfit', sans-serif;">
-              ${formatAgreementCurrencyDisplay(a.totalAmount || 0, curr)}
-            </span>
-          </div>
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;">
-            <span>Adv: <strong dir="ltr" style="unicode-bidi: isolate; color: var(--text-secondary); font-weight: 600;">${formatAgreementAmountNumber(a.advanceAmount || 0)}</strong></span>
-            <span style="color: var(--border-light);">|</span>
-            <span>Bal: <strong dir="ltr" style="unicode-bidi: isolate; color: var(--accent); font-weight: 600;">${formatAgreementAmountNumber(a.balanceAmount || 0)}</strong></span>
-          </div>
+        <!-- 3. Created Date -->
+        <td style="color: var(--text-secondary);">${createdDate}</td>
+
+        <!-- 4. Expiry / Target Date -->
+        <td style="color: var(--text-secondary);">${targetDate}</td>
+
+        <!-- 5. Status -->
+        <td>
+          <span class="badge-status badge-status-${statusKey}">${statusLabel}</span>
         </td>
 
-        <!-- 4. Status (10%) - Single-line rounded badge -->
-        <td style="vertical-align: middle; text-align: center;">
-          <span class="badge badge-status badge-status-${statusKey}">
-            ${escapeHtml(a.status || 'Draft')}
-          </span>
+        <!-- 6. Amount -->
+        <td style="font-weight: 600; font-family: 'Outfit', sans-serif;">
+          <span dir="ltr">${amountDisplay}</span>
         </td>
 
-        <!-- 5. Dates (16%) - Stacked format -->
-        <td style="vertical-align: middle;">
-          <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.4;">
-            <div><span style="color: var(--text-muted); font-size: 11px;">Start:</span> ${escapeHtml(a.startDate || '--')}</div>
-            <div><span style="color: var(--text-muted); font-size: 11px;">End:</span> ${escapeHtml(a.endDate || '--')}</div>
-          </div>
-          ${a.signedAt ? `<div style="font-size: 10px; color: var(--success); margin-top: 3px; display: flex; align-items: center; gap: 4px;"><i class="fa-solid fa-check-double"></i> Signed ${escapeHtml(a.signedAt)}</div>` : ''}
-        </td>
-
-        <!-- 6. Actions (12%) - Primary action icons + floating portal dropdown -->
-        <td style="vertical-align: middle; text-align: right;">
-          <div style="display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end;">
-            <button type="button" class="btn btn-icon btn-sm" onclick="openAgreementEditor('${a.id}')" title="Edit / View Agreement" style="width: 32px; height: 32px;">
-              <i class="fa-solid fa-pen-to-square"></i>
+        <!-- 7. Actions -->
+        <td style="text-align: right;">
+          <div class="table-action-group" style="display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end;">
+            <button class="btn btn-secondary btn-icon" onclick="openAgreementEditor('${a.id}')" title="Edit Agreement">
+              <i class="fa-solid fa-pen"></i>
             </button>
-            <button type="button" class="btn btn-icon btn-sm" onclick="copyAgreementSigningLink('${a.id}')" title="Copy Client Signing Link" style="width: 32px; height: 32px;">
+            <button class="btn btn-secondary btn-icon" onclick="openClientSigningPreviewTab('${a.id}')" title="Preview / View">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+            <button class="btn btn-secondary btn-icon" onclick="copyAgreementSigningLink('${a.id}')" title="Copy Client Signing Link">
               <i class="fa-solid fa-link"></i>
             </button>
-            <button type="button" class="btn btn-icon btn-sm agr-more-btn" onclick="toggleAgreementActionsDropdown(event, '${a.id}')" title="More Actions" style="width: 32px; height: 32px;">
-              <i class="fa-solid fa-ellipsis-vertical"></i>
+            <button class="btn btn-secondary btn-icon agr-more-btn" onclick="toggleAgreementActionsDropdown(event, '${a.id}')" title="More Actions">
+              <i class="fa-solid fa-ellipsis"></i>
             </button>
           </div>
         </td>
@@ -17757,32 +17764,80 @@ function copyAgreementSigningLink(agreementId) {
   showToast("Public client signing link copied to clipboard!", "success");
 }
 
+// 17b. Dropdown & Template Picker helpers for Create Agreement
+function toggleCreateAgreementDropdown(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  const dropdown = document.getElementById('create-agreement-dropdown');
+  if (!dropdown) return;
+  const isShown = dropdown.style.display === 'block';
+  dropdown.style.display = isShown ? 'none' : 'block';
+}
+
+function hideCreateAgreementDropdown() {
+  const dropdown = document.getElementById('create-agreement-dropdown');
+  if (dropdown) dropdown.style.display = 'none';
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    const trigger = document.getElementById('create-agreement-trigger');
+    const dropdown = document.getElementById('create-agreement-dropdown');
+    if (dropdown && dropdown.style.display === 'block') {
+      if (!trigger?.contains(e.target) && !dropdown?.contains(e.target)) {
+        dropdown.style.display = 'none';
+      }
+    }
+  });
+}
+
+function openAgreementTemplatePickerModal() {
+  renderAgreementPickerModal();
+  openModal('modal-agreement-template-picker');
+}
+
+function renderAgreementPickerModal() {
+  const container = document.getElementById('agreement-picker-templates-grid');
+  if (!container) return;
+
+  const templates = (state.agreementTemplates && state.agreementTemplates.length > 0)
+    ? state.agreementTemplates
+    : (typeof SEED_AGREEMENT_TEMPLATES !== 'undefined' ? SEED_AGREEMENT_TEMPLATES : []);
+
+  container.innerHTML = templates.map(t => `
+    <div class="template-card" style="padding: 16px; border: 1px solid var(--border-light); border-radius: 12px; background: rgba(255, 255, 255, 0.02); display: flex; flex-direction: column; justify-content: space-between;">
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px;">
+          <div style="font-weight: 700; color: #fff; font-size: 14px; line-height: 1.3;">${escapeHtml(t.name)}</div>
+          <span class="badge badge-info" style="font-size: 10px; white-space: nowrap;">${escapeHtml(t.category || 'General')}</span>
+        </div>
+        <p style="font-size: 12px; color: var(--text-muted); line-height: 1.4; margin-bottom: 14px;">
+          ${escapeHtml(t.description || 'Standard agreement contract with predefined clauses.')}
+        </p>
+      </div>
+      <button class="btn btn-secondary w-full" type="button" onclick="closeModal('modal-agreement-template-picker'); openAgreementEditorWithTemplate('${t.id}')" style="padding: 7px 12px; font-size: 12px; width: 100%; justify-content: center;">
+        <i class="fa-solid fa-file-signature" style="margin-right: 6px;"></i> Use Template
+      </button>
+    </div>
+  `).join('');
+}
+
 // 18. Sub-Tab Switcher helper
 function switchAgreementSubTab(tabName) {
   activeAgreementSubTab = tabName;
 
-  const subNavBar = document.getElementById('agreements-sub-nav-bar');
   const historyPanel = document.getElementById('agreements-history-panel');
   const editorPanel = document.getElementById('agreements-editor-panel');
   const templatesPanel = document.getElementById('agreements-templates-panel');
 
-  const tabBtns = document.querySelectorAll('#agreements-sub-tabs .filter-tab');
-  tabBtns.forEach(b => {
-    if (b.getAttribute('data-tab') === tabName) {
-      b.classList.add('active');
-    } else {
-      b.classList.remove('active');
-    }
-  });
-
   if (tabName === 'history') {
-    if (subNavBar) subNavBar.style.display = 'block';
     if (historyPanel) historyPanel.style.display = 'block';
     if (editorPanel) editorPanel.style.display = 'none';
     if (templatesPanel) templatesPanel.style.display = 'none';
     renderAgreementsHistory();
   } else if (tabName === 'editor') {
-    if (subNavBar) subNavBar.style.display = 'none';
     if (historyPanel) historyPanel.style.display = 'none';
     if (editorPanel) editorPanel.style.display = 'block';
     if (templatesPanel) templatesPanel.style.display = 'none';
@@ -17793,7 +17848,6 @@ function switchAgreementSubTab(tabName) {
       resetAgreementForm();
     }
   } else if (tabName === 'templates') {
-    if (subNavBar) subNavBar.style.display = 'block';
     if (historyPanel) historyPanel.style.display = 'none';
     if (editorPanel) editorPanel.style.display = 'none';
     if (templatesPanel) templatesPanel.style.display = 'block';
@@ -17804,14 +17858,6 @@ function switchAgreementSubTab(tabName) {
 
 // 19. Initialize Event Listeners for Agreements Module
 function initAgreementsEvents() {
-  // Sub-tabs clicks
-  document.querySelectorAll('#agreements-sub-tabs .filter-tab').forEach(btn => {
-    btn.onclick = () => {
-      const tab = btn.getAttribute('data-tab');
-      switchAgreementSubTab(tab);
-    };
-  });
-
   // Status filter tabs
   document.querySelectorAll('#agreement-status-filters .filter-tab').forEach(btn => {
     btn.onclick = () => {
@@ -17825,7 +17871,7 @@ function initAgreementsEvents() {
   // Create agreement button trigger
   const createTrigger = document.getElementById('create-agreement-trigger');
   if (createTrigger) {
-    createTrigger.onclick = () => openAgreementEditor(null);
+    createTrigger.onclick = (e) => toggleCreateAgreementDropdown(e);
   }
 
   // Editor Action Buttons
@@ -18293,6 +18339,10 @@ window.setDefaultStaffSignatureProfile = setDefaultStaffSignatureProfile;
 window.populateStaffSignatureDropdown = populateStaffSignatureDropdown;
 window.applyStaffSignatureProfileToAgreement = applyStaffSignatureProfileToAgreement;
 window.useStaffSignatureInAgreement = useStaffSignatureInAgreement;
+window.toggleCreateAgreementDropdown = toggleCreateAgreementDropdown;
+window.hideCreateAgreementDropdown = hideCreateAgreementDropdown;
+window.openAgreementTemplatePickerModal = openAgreementTemplatePickerModal;
+window.renderAgreementPickerModal = renderAgreementPickerModal;
 
 // Close dropdown menus when clicking outside, scrolling, or pressing Escape
 document.addEventListener('click', (e) => {

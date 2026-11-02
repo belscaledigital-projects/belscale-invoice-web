@@ -1232,74 +1232,71 @@
         
         <!-- AGREEMENTS & CONTRACTS VIEW -->
         <section class="view-pane" id="view-agreements">
-          <!-- Sub-Navigation Header Bar -->
-          <div class="glass-card" id="agreements-sub-nav-bar" style="margin-bottom: 20px; padding: 14px 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
-              <div class="filter-tabs" id="agreements-sub-tabs" style="margin: 0;">
-                <button class="filter-tab active" data-tab="history" id="agr-tab-history" onclick="switchAgreementSubTab('history')">
-                  <i class="fa-solid fa-list-check" style="margin-right: 6px;"></i> Agreement History
-                </button>
-                <button class="filter-tab" data-tab="editor" id="agr-tab-editor" onclick="switchAgreementSubTab('editor')">
-                  <i class="fa-solid fa-pen-nib" style="margin-right: 6px;"></i> Visual Agreement Editor
-                </button>
-                <button class="filter-tab" data-tab="templates" id="agr-tab-templates" onclick="switchAgreementSubTab('templates')">
-                  <i class="fa-solid fa-folder-open" style="margin-right: 6px;"></i> Reusable Templates
-                </button>
-              </div>
 
-              <div style="display: flex; gap: 10px; align-items: center;">
-                <button class="btn btn-primary" id="create-agreement-trigger" onclick="openAgreementEditor(null)">
-                  <i class="fa-solid fa-plus"></i> <span>Create Agreement</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- 1. AGREEMENT HISTORY PANEL -->
+          <!-- 1. AGREEMENT LIST PANEL -->
           <div id="agreements-history-panel">
-            <div class="filter-bar agr-history-filter-bar">
-              <div class="agr-filter-tabs-scroll-wrap">
-                <ul class="filter-tabs" id="agreement-status-filters">
-                  <li class="filter-tab active" data-filter="all" onclick="filterAgreementsByStatus('all', this)">All</li>
-                  <li class="filter-tab" data-filter="draft" onclick="filterAgreementsByStatus('draft', this)">Draft</li>
-                  <li class="filter-tab" data-filter="sent" onclick="filterAgreementsByStatus('sent', this)">Sent</li>
-                  <li class="filter-tab" data-filter="viewed" onclick="filterAgreementsByStatus('viewed', this)">Viewed</li>
-                  <li class="filter-tab" data-filter="signed" onclick="filterAgreementsByStatus('signed', this)">Signed</li>
-                  <li class="filter-tab" data-filter="completed" onclick="filterAgreementsByStatus('completed', this)">Completed</li>
-                  <li class="filter-tab" data-filter="declined" onclick="filterAgreementsByStatus('declined', this)">Declined</li>
-                  <li class="filter-tab" data-filter="expired" onclick="filterAgreementsByStatus('expired', this)">Expired</li>
-                </ul>
-              </div>
+            <div class="filter-bar">
+              <ul class="filter-tabs" id="agreement-status-filters">
+                <li class="filter-tab active" data-filter="all" onclick="filterAgreementsByStatus('all', this)">All</li>
+                <li class="filter-tab" data-filter="draft" onclick="filterAgreementsByStatus('draft', this)">Draft</li>
+                <li class="filter-tab" data-filter="sent" onclick="filterAgreementsByStatus('sent', this)">Sent</li>
+                <li class="filter-tab" data-filter="signed" onclick="filterAgreementsByStatus('signed', this)">Signed</li>
+                <li class="filter-tab" data-filter="declined" onclick="filterAgreementsByStatus('declined', this)">Declined</li>
+              </ul>
               
-              <div class="search-input-wrapper agr-search-wrapper">
-                <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="text" class="form-input" id="agreement-search" placeholder="Search agreements by number, client, title...">
+              <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                <div class="search-input-wrapper">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input type="text" class="form-input" id="agreement-search" placeholder="Search agreements by number, client, title...">
+                </div>
+                <div class="dropdown-wrapper" style="position: relative; display: inline-flex;">
+                  <button class="btn btn-primary" id="create-agreement-trigger" type="button" onclick="toggleCreateAgreementDropdown(event)">
+                    <i class="fa-solid fa-plus"></i> Create Agreement <i class="fa-solid fa-chevron-down" style="font-size: 10px; margin-left: 6px; opacity: 0.8;"></i>
+                  </button>
+                  <div class="dropdown-menu agr-create-dropdown" id="create-agreement-dropdown" style="display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 1000; min-width: 250px; background: #121620; border: 1px solid var(--border-light); border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,0.6); padding: 8px;">
+                    <button type="button" class="agr-dropdown-item" onclick="openAgreementEditor(null); hideCreateAgreementDropdown();" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; color: #fff; background: none; border: none; text-align: left; border-radius: 8px; cursor: pointer; font-size: 13px; transition: background 0.15s;">
+                      <i class="fa-solid fa-pen-nib" style="color: var(--accent); width: 16px; font-size: 14px;"></i>
+                      <div>
+                        <div style="font-weight: 600;">Visual Agreement Editor</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">Start from blank contract</div>
+                      </div>
+                    </button>
+                    <button type="button" class="agr-dropdown-item" onclick="openAgreementTemplatePickerModal(); hideCreateAgreementDropdown();" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; color: #fff; background: none; border: none; text-align: left; border-radius: 8px; cursor: pointer; font-size: 13px; transition: background 0.15s;">
+                      <i class="fa-solid fa-file-contract" style="color: #60a5fa; width: 16px; font-size: 14px;"></i>
+                      <div>
+                        <div style="font-weight: 600;">Choose from Template</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">MSA, Retainer, NDA, etc.</div>
+                      </div>
+                    </button>
+                    <div style="height: 1px; background: var(--border-light); margin: 6px 0;"></div>
+                    <button type="button" class="agr-dropdown-item" onclick="switchAgreementSubTab('templates'); hideCreateAgreementDropdown();" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; color: #fff; background: none; border: none; text-align: left; border-radius: 8px; cursor: pointer; font-size: 13px; transition: background 0.15s;">
+                      <i class="fa-solid fa-sliders" style="color: var(--text-secondary); width: 16px; font-size: 14px;"></i>
+                      <div>
+                        <div style="font-weight: 600;">Manage Templates & Signatures</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">Configure templates & staff</div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="table-container glass-card agr-history-table-container">
-              <div style="overflow-x: auto; border-radius: 16px;">
-                <table class="custom-table agr-history-table">
-                  <colgroup>
-                    <col style="width: 12%;">
-                    <col style="width: 28%;">
-                    <col style="width: 22%;">
-                    <col style="width: 10%;">
-                    <col style="width: 16%;">
-                    <col style="width: 12%;">
-                  </colgroup>
+            <div class="glass-card">
+              <div class="table-responsive">
+                <table class="custom-table">
                   <thead>
                     <tr>
-                      <th style="width: 12%;">Agreement #</th>
-                      <th style="width: 28%;">Title & Client</th>
-                      <th style="width: 22%;">Financials</th>
-                      <th style="width: 10%; text-align: center;">Status</th>
-                      <th style="width: 16%;">Dates</th>
-                      <th style="width: 12%; text-align: right;">Actions</th>
+                      <th>Agreement #</th>
+                      <th>Client & Title</th>
+                      <th>Created Date</th>
+                      <th>Expiry / Target Date</th>
+                      <th>Status</th>
+                      <th>Amount</th>
+                      <th style="width: 150px; text-align: right;">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="agreements-list-body">
-                    <!-- Populated dynamically -->
+                    <!-- Populated dynamically via renderAgreementsHistory() -->
                   </tbody>
                 </table>
               </div>
@@ -1314,7 +1311,7 @@
                 <!-- Left: Back button + Title + Status Badge -->
                 <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
                   <button class="btn btn-secondary" id="agr-editor-back-btn" onclick="switchAgreementSubTab('history')" style="padding: 7px 14px; font-size: 13px;">
-                    <i class="fa-solid fa-arrow-left"></i> Back to History
+                    <i class="fa-solid fa-arrow-left"></i> Back to Agreements
                   </button>
                   <div style="height: 22px; width: 1px; background: var(--border-light);"></div>
                   <div style="display: flex; align-items: center; gap: 10px;">
@@ -1774,15 +1771,20 @@
           <!-- 3. REUSABLE TEMPLATES PANEL -->
           <div id="agreements-templates-panel" style="display: none;">
             <!-- Sub-Navigation for Templates & Staff Signatures -->
-            <div class="filter-bar" style="margin-bottom: 20px;">
-              <ul class="filter-tabs" id="templates-type-tabs">
-                <li class="filter-tab active" id="tab-templates-contracts" onclick="switchTemplatesSubTab('contracts')">
-                  <i class="fa-solid fa-file-contract" style="margin-right: 6px;"></i> Contract Templates
-                </li>
-                <li class="filter-tab" id="tab-templates-staff" onclick="switchTemplatesSubTab('staff')">
-                  <i class="fa-solid fa-signature" style="margin-right: 6px;"></i> Staff Signature Profiles
-                </li>
-              </ul>
+            <div class="filter-bar" style="margin-bottom: 24px;">
+              <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                <button class="btn btn-secondary" onclick="switchAgreementSubTab('history')">
+                  <i class="fa-solid fa-arrow-left"></i> Back to Agreements
+                </button>
+                <ul class="filter-tabs" id="templates-type-tabs" style="margin: 0;">
+                  <li class="filter-tab active" id="tab-templates-contracts" onclick="switchTemplatesSubTab('contracts')">
+                    <i class="fa-solid fa-file-contract" style="margin-right: 6px;"></i> Contract Templates
+                  </li>
+                  <li class="filter-tab" id="tab-templates-staff" onclick="switchTemplatesSubTab('staff')">
+                    <i class="fa-solid fa-signature" style="margin-right: 6px;"></i> Staff Signature Profiles
+                  </li>
+                </ul>
+              </div>
             </div>
 
             <!-- Subpanel A: Contract Templates -->
@@ -3718,6 +3720,45 @@
         <button type="button" class="btn btn-success flex-1 sm:flex-initial" id="modal-document-email-btn">
           <i class="fa-solid fa-paper-plane"></i> Send Email
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AGREEMENT TEMPLATE PICKER MODAL -->
+  <div class="modal-overlay" id="modal-agreement-template-picker">
+    <div class="modal-wrapper modal-lg" style="max-width: 840px;">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title"><i class="fa-solid fa-folder-open" style="color: var(--accent); margin-right: 8px;"></i> Choose an Agreement Template</h3>
+          <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Select a standardized template or start from a blank custom agreement.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('modal-agreement-template-picker')">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <!-- Option: Blank Custom Agreement -->
+        <div class="glass-card" style="margin-bottom: 20px; padding: 16px 20px; cursor: pointer; border: 1px dashed var(--accent); background: rgba(212, 175, 55, 0.05); display: flex; justify-content: space-between; align-items: center; transition: background 0.15s, border-color 0.15s;" onclick="closeModal('modal-agreement-template-picker'); openAgreementEditor(null);">
+          <div style="display: flex; align-items: center; gap: 14px;">
+            <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(212, 175, 55, 0.15); display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 18px;">
+              <i class="fa-solid fa-pen-nib"></i>
+            </div>
+            <div>
+              <div style="font-weight: 700; color: #fff; font-size: 14.5px;">Blank Custom Agreement</div>
+              <div style="font-size: 12px; color: var(--text-muted);">Start from scratch and build customized services, clauses, and milestones.</div>
+            </div>
+          </div>
+          <button class="btn btn-primary" type="button" style="padding: 6px 16px; font-size: 12px; pointer-events: none;">Start Blank</button>
+        </div>
+
+        <div style="font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); margin-bottom: 12px;">Available Master Templates</div>
+        <div class="template-cards-grid" id="agreement-picker-templates-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px;">
+          <!-- Populated dynamically via renderAgreementPickerModal() -->
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-agreement-template-picker'); switchAgreementSubTab('templates');" style="font-size: 12px;">
+          <i class="fa-solid fa-sliders" style="margin-right: 6px;"></i> Manage Master Templates
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-agreement-template-picker')">Cancel</button>
       </div>
     </div>
   </div>
