@@ -26,7 +26,7 @@ async function supabaseRestFetch(path, options = {}) {
     'Content-Type': 'application/json',
     ...options.headers
   };
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(url, { cache: 'no-store', ...options, headers });
   if (!res.ok) {
     const errorText = await res.text();
     throw new Error(`Supabase REST error (${res.status}): ${errorText}`);
@@ -37,6 +37,14 @@ async function supabaseRestFetch(path, options = {}) {
 }
 
 module.exports = async (req, res) => {
+  // Prevent all caching across Vercel serverless / edge / browser
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.setHeader('Surrogate-Control', 'no-store');
+  res.setHeader('CDN-Cache-Control', 'no-store');
+  res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
+
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST,PATCH');

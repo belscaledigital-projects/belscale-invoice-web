@@ -178,10 +178,18 @@ async function supabaseFetch(path, options = {}) {
     }
   }
 
-  const url = `${SUPABASE_URL}${path}`;
+  // Ensure GET requests always bust browser/proxy cache for live cross-device consistency
+  const isGet = !options.method || options.method.toUpperCase() === 'GET';
+  const sep = path.includes('?') ? '&' : '?';
+  const cacheBuster = isGet ? `${sep}_cb=${Date.now()}_${Math.random().toString(36).substring(2, 7)}` : '';
+  const url = `${SUPABASE_URL}${path}${cacheBuster}`;
+
   const headers = {
     'apikey': SUPABASE_ANON_KEY,
     'Content-Type': 'application/json',
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    'Pragma': 'no-cache',
+    'Expires': '0',
     ...options.headers
   };
   
@@ -190,6 +198,7 @@ async function supabaseFetch(path, options = {}) {
   }
 
   const response = await fetch(url, {
+    cache: 'no-store',
     ...options,
     headers
   });
@@ -1554,8 +1563,8 @@ document.addEventListener('DOMContentLoaded', () => {
       // On startup, immediately pull and merge latest remote database records
       pullStateFromSupabase().then(() => {
         refreshCurrentPane();
-        if (typeof setupReimbursementsRealtimeSubscription === 'function') {
-          setupReimbursementsRealtimeSubscription();
+        if (typeof setupGlobalRealtimeSubscription === 'function') {
+          setupGlobalRealtimeSubscription();
         }
         console.log('[Startup] Remote database synced and UI refreshed successfully.');
       }).catch(err => {
@@ -1567,12 +1576,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Start background auto-pull interval every 30 seconds to sync multi-device changes
+  // Start background auto-pull interval every 15 seconds to sync multi-device changes
   setInterval(() => {
     if (currentUser) {
       pullCloudSyncSilent();
     }
-  }, 30000);
+  }, 15000);
 
   // Fast polling for website enquiries to ensure they appear immediately
   setInterval(async () => {
@@ -1712,6 +1721,11 @@ function switchView(viewName) {
 
   // Render updates
   refreshCurrentPane();
+
+  // Fresh revalidation: pull latest central state from Supabase when switching views
+  if (currentUser && typeof pullCloudSyncSilent === 'function') {
+    pullCloudSyncSilent();
+  }
 }
 
 function refreshCurrentPane() {
@@ -10633,10 +10647,18 @@ async function fetchReimbursements(showLoading = false) {
         const filteredRemote = remoteExpenses.filter(item => !deletedForTable.has(item.id));
         const remoteIds = new Set(filteredRemote.map(item => item.id));
 
-        const currentLocal = Array.isArray(state.expenses) ? state.expenses : [];
-        const localOnly = currentLocal.filter(item => item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id));
+        const hasPendingSync = localStorage.getItem('nexus_needs_sync') === 'true';
+        const dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+        const isExpensesDirtyLocally = hasPendingSync && dirtyTables.includes('expenses');
 
-        state.expenses = [...filteredRemote, ...localOnly];
+        if (isExpensesDirtyLocally) {
+          const currentLocal = Array.isArray(state.expenses) ? state.expenses : [];
+          const localOnly = currentLocal.filter(item => item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id));
+          state.expenses = [...filteredRemote, ...localOnly];
+        } else {
+          // Live database is 100% authoritative!
+          state.expenses = remoteExpenses;
+        }
         localStorage.setItem('nexus_billing_state', JSON.stringify(state));
       }
     }
@@ -10651,27 +10673,40 @@ async function fetchReimbursements(showLoading = false) {
   }
 }
 
-function setupReimbursementsRealtimeSubscription() {
-  if (reimbursementsChannel) return;
+let globalRealtimeChannel = null;
+
+function setupGlobalRealtimeSubscription() {
+  if (globalRealtimeChannel) return;
   const client = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
-  if (!client) {
-    console.warn('[Supabase Realtime] Supabase client not available for Realtime subscription.');
+  if (!client || !currentUser) {
     return;
   }
 
   try {
-    reimbursementsChannel = client
-      .channel('reimbursements-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, (payload) => {
-        console.log('[Supabase Realtime] Expense change detected:', payload);
-        fetchReimbursements(false);
+    const channelName = 'global-realtime-sync-' + currentUser.id;
+    globalRealtimeChannel = client
+      .channel(channelName)
+      .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
+        console.log(`[Supabase Realtime Global] Remote change in ${payload.table} (${payload.eventType}):`, payload);
+        if (typeof isUserInteracting === 'function' && isUserInteracting()) {
+          console.log('[Supabase Realtime Global] User is actively interacting. Deferring background pull.');
+          return;
+        }
+        if (typeof pullCloudSyncSilent === 'function') {
+          pullCloudSyncSilent();
+        }
       })
       .subscribe((status) => {
-        console.log('[Supabase Realtime] Reimbursements channel status:', status);
+        console.log('[Supabase Realtime Global] Channel status:', status);
       });
   } catch (e) {
-    console.warn('[Supabase Realtime] Failed to initialize Realtime channel:', e);
+    console.warn('[Supabase Realtime Global] Failed to initialize channel:', e);
   }
+}
+
+// Backwards-compatible alias
+function setupReimbursementsRealtimeSubscription() {
+  setupGlobalRealtimeSubscription();
 }
 
 async function markReimbursementPaidQuick(id) {
@@ -11644,16 +11679,21 @@ function initAuth() {
             localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
             localStorage.removeItem('nexus_needs_sync');
             localStorage.removeItem('nexus_change_count');
+            localStorage.removeItem('nexus_billing_state');
+            localStorage.removeItem('nexus_billing_activities');
+            localStorage.removeItem('nexus_dirty_tables');
+            localStorage.removeItem('nexus_deleted_records');
+            state = getDefaultState();
             loadSupabaseSession();
 
             setElStyle('auth-container', "display", 'none');
             setElStyle('app-workspace-layout', "display", 'flex');
 
-            // Pull latest state from Supabase Structured Database
+            // Pull latest authoritative state from Supabase Structured Database
             await pullStateFromSupabase();
 
-            if (typeof setupReimbursementsRealtimeSubscription === 'function') {
-              setupReimbursementsRealtimeSubscription();
+            if (typeof setupGlobalRealtimeSubscription === 'function') {
+              setupGlobalRealtimeSubscription();
             }
 
             refreshCurrentPane();
@@ -11785,7 +11825,12 @@ function initAuth() {
           // Sync initial workspace structure to cloud
           await syncStateToSupabase();
         } else {
-          // If login mode verification, pull existing data
+          // If login mode verification, clear old local state and pull fresh authoritative data
+          localStorage.removeItem('nexus_billing_state');
+          localStorage.removeItem('nexus_billing_activities');
+          localStorage.removeItem('nexus_dirty_tables');
+          localStorage.removeItem('nexus_deleted_records');
+          state = getDefaultState();
           await pullStateFromSupabase();
         }
 
@@ -11794,8 +11839,8 @@ function initAuth() {
         setElStyle('app-workspace-layout', 'display', 'flex');
 
         refreshCurrentPane();
-        if (typeof setupReimbursementsRealtimeSubscription === 'function') {
-          setupReimbursementsRealtimeSubscription();
+        if (typeof setupGlobalRealtimeSubscription === 'function') {
+          setupGlobalRealtimeSubscription();
         }
         showToast(`Email verified! Welcome to Nexus Billing, ${currentUser?.name || pendingAuthData.name}!`);
 
@@ -13014,16 +13059,28 @@ async function pullStateFromSupabase() {
           const remoteIds = new Set(remoteItems.map(item => item.id));
           const deletedForTable = new Set(deletedMap[tableName] || []);
 
-          // Non-destructive two-way merge: preserve local items not yet in remote AND not explicitly deleted
-          const currentLocal = Array.isArray(state[stateKey]) ? state[stateKey] : [];
-          const localOnly = currentLocal.filter(item => 
-            item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id)
-          );
+          // Database is the authoritative single source of truth across all devices.
+          // Only preserve local items if this client specifically created an item offline
+          // that has pending uncommitted sync (nexus_needs_sync === 'true' and table is in dirtyTables).
+          const hasPendingSync = localStorage.getItem('nexus_needs_sync') === 'true';
+          const dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+          const isTableDirtyLocally = hasPendingSync && dirtyTables.includes(stateKey);
 
-          // Filter out remote items that were explicitly deleted locally and pending sync
-          const filteredRemote = remoteItems.filter(item => !deletedForTable.has(item.id));
-
-          state[stateKey] = [...filteredRemote, ...localOnly];
+          if (isTableDirtyLocally) {
+            const currentLocal = Array.isArray(state[stateKey]) ? state[stateKey] : [];
+            const localOnly = currentLocal.filter(item => 
+              item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id)
+            );
+            const filteredRemote = remoteItems.filter(item => !deletedForTable.has(item.id));
+            state[stateKey] = [...filteredRemote, ...localOnly];
+          } else {
+            // Live database is 100% authoritative!
+            // Updates and deletions made on Laptop or Mobile immediately reflect everywhere.
+            state[stateKey] = remoteItems;
+            if (deletedForTable.size > 0 && typeof clearDeletedRecordIds === 'function') {
+              clearDeletedRecordIds(tableName, Array.from(deletedForTable));
+            }
+          }
 
           if (stateKey === 'agreementTemplates' && state.agreementTemplates.length === 0) {
             state.agreementTemplates = typeof SEED_AGREEMENT_TEMPLATES !== 'undefined' ? [...SEED_AGREEMENT_TEMPLATES] : [];
@@ -18605,6 +18662,7 @@ if (typeof window !== 'undefined') {
 
 window.fetchReimbursements = fetchReimbursements;
 window.setupReimbursementsRealtimeSubscription = setupReimbursementsRealtimeSubscription;
+window.setupGlobalRealtimeSubscription = setupGlobalRealtimeSubscription;
 window.markReimbursementPaidQuick = markReimbursementPaidQuick;
 window.renderReimbursementsView = renderReimbursementsView;
 

@@ -19,6 +19,7 @@ async function supabaseFetch(path, options = {}) {
   };
   
   const response = await fetch(url, {
+    cache: 'no-store',
     ...options,
     headers
   });
