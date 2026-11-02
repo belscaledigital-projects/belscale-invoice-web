@@ -178,11 +178,7 @@ async function supabaseFetch(path, options = {}) {
     }
   }
 
-  // Ensure GET requests always bust browser/proxy cache for live cross-device consistency
-  const isGet = !options.method || options.method.toUpperCase() === 'GET';
-  const sep = path.includes('?') ? '&' : '?';
-  const cacheBuster = isGet ? `${sep}_cb=${Date.now()}_${Math.random().toString(36).substring(2, 7)}` : '';
-  const url = `${SUPABASE_URL}${path}${cacheBuster}`;
+  const url = `${SUPABASE_URL}${path}`;
 
   const headers = {
     'apikey': SUPABASE_ANON_KEY,
@@ -1585,9 +1581,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Fast polling for website enquiries to ensure they appear immediately
   setInterval(async () => {
-    if (currentUser && !isSyncing && localStorage.getItem('nexus_needs_sync') !== 'true') {
+    if (currentUser && currentUser.id && !isSyncing && localStorage.getItem('nexus_needs_sync') !== 'true') {
       try {
-        const weRes = await supabaseFetch(`/rest/v1/website_enquiries?user_id=eq.${currentUser.id}&select=*`);
+        const weRes = await supabaseFetch(`/rest/v1/website_enquiries?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`);
         const weRows = await weRes.json();
         const newData = weRows.map(mapEnquiryFromDB);
         
@@ -3486,15 +3482,17 @@ async function openProposalWebsiteModal(proposalId) {
       if (p.clientId) portalQueryParts.push(`client_id.eq.${encodeURIComponent(p.clientId)}`);
       if (cleanSlug) portalQueryParts.push(`slug.eq.${encodeURIComponent(cleanSlug)}`);
 
-      const portalQuery = portalQueryParts.length > 1 
-        ? `or=(${portalQueryParts.join(',')})` 
-        : portalQueryParts[0];
+      if (portalQueryParts.length > 0) {
+        const portalQuery = portalQueryParts.length > 1 
+          ? `or=(${portalQueryParts.join(',')})` 
+          : portalQueryParts[0];
 
-      const portRes = await supabaseFetch(`/rest/v1/client_portals?${portalQuery}&select=id,slug,client_id,project_title&limit=1`);
-      if (portRes && portRes.ok) {
-        const portRows = await portRes.json();
-        if (Array.isArray(portRows) && portRows.length > 0) {
-          portalRecord = portRows[0];
+        const portRes = await supabaseFetch(`/rest/v1/client_portals?${portalQuery}&select=id,slug,client_id,project_title&limit=1`);
+        if (portRes && portRes.ok) {
+          const portRows = await portRes.json();
+          if (Array.isArray(portRows) && portRows.length > 0) {
+            portalRecord = portRows[0];
+          }
         }
       }
     } catch(e) {
@@ -10625,7 +10623,7 @@ let reimbursementsChannel = null;
 
 async function fetchReimbursements(showLoading = false) {
   const session = loadSupabaseSession();
-  if (!session || !currentUser) {
+  if (!session || !currentUser || !currentUser.id) {
     isReimbursementsLoading = false;
     renderReimbursementsView();
     return;
@@ -10637,7 +10635,7 @@ async function fetchReimbursements(showLoading = false) {
   }
 
   try {
-    const res = await supabaseFetch(`/rest/v1/expenses?user_id=eq.${currentUser.id}&select=*`);
+    const res = await supabaseFetch(`/rest/v1/expenses?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`);
     if (res && res.ok) {
       const rows = await res.json();
       if (Array.isArray(rows)) {
@@ -13012,12 +13010,12 @@ async function syncStateToSupabase() {
 
 async function pullStateFromSupabase() {
   const session = loadSupabaseSession();
-  if (!session || !currentUser) {
-    console.warn('Pull cancelled: No active Supabase session.');
+  if (!session || !currentUser || !currentUser.id) {
+    console.warn('Pull cancelled: No active Supabase session or currentUser.id.');
     return;
   }
 
-  const userId = currentUser.id;
+  const userId = encodeURIComponent(currentUser.id);
 
   try {
     // 1. Pull Settings
@@ -16668,13 +16666,17 @@ async function openPublicSigningPortal(tokenOrId, isPreview = false) {
         }
       }
     } catch (e) {}
-    if (!agr) {
+    if (!agr && tokenOrId && String(tokenOrId).trim()) {
       try {
-        const encoded = encodeURIComponent(tokenOrId);
+        const encoded = encodeURIComponent(String(tokenOrId).trim());
         const restRes = await fetch(`${SUPABASE_URL}/rest/v1/agreements?or=(id.eq.${encoded},number.eq.${encoded},signing_token.eq.${encoded})&select=*&limit=1`, {
+          cache: 'no-store',
           headers: {
             'apikey': SUPABASE_ANON_KEY,
-            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0'
           }
         });
         if (restRes.ok) {
