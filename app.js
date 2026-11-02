@@ -13097,7 +13097,10 @@ async function pullStateFromSupabase() {
               }
             }
             if (deletedForTable.size > 0 && typeof clearDeletedRecordIds === 'function') {
-              clearDeletedRecordIds(tableName, Array.from(deletedForTable));
+              const confirmedAbsent = Array.from(deletedForTable).filter(id => !remoteIds.has(id));
+              if (confirmedAbsent.length > 0) {
+                clearDeletedRecordIds(tableName, confirmedAbsent);
+              }
             }
           }
 
@@ -13408,13 +13411,13 @@ function generateMissingTransactions() {
   state.transactions = state.transactions.filter(t => {
     if (!t.relatedId) return true; // Keep manual transactions
 
-    if (t.relatedId.startsWith('payl-')) {
+    if (t.relatedId.startsWith('payl-') || activePayrollIds.has(t.relatedId)) {
       return activePayrollIds.has(t.relatedId);
     }
-    if (t.relatedId.startsWith('pay-')) {
+    if (t.relatedId.startsWith('pay-') || t.relatedId.startsWith('pmt-') || activePaymentIds.has(t.relatedId)) {
       return activePaymentIds.has(t.relatedId);
     }
-    if (t.relatedId.startsWith('exp-h-') || t.relatedId.startsWith('exps-')) {
+    if (t.relatedId.startsWith('exp') || activeExpenseIds.has(t.relatedId)) {
       return activeExpenseIds.has(t.relatedId);
     }
     if (t.relatedId.startsWith('inv-init-')) {
@@ -13797,70 +13800,148 @@ function deleteLinkedTransaction(relatedId) {
   if (!state.transactions) return;
   const initialLen = state.transactions.length;
   const toDelete = state.transactions.filter(t => t.relatedId === relatedId);
-  toDelete.forEach(t => trackDeletedRecord('transactions', t.id));
+  toDelete.forEach(t => {
+    trackDeletedRecord('transactions', t.id);
+    const session = loadSupabaseSession();
+    if (session && currentUser) {
+      supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(t.id)}`, { method: 'DELETE' })
+        .catch(err => console.warn('[deleteLinkedTransaction] Direct delete failed:', err));
+    }
+  });
   state.transactions = state.transactions.filter(t => t.relatedId !== relatedId);
   if (state.transactions.length !== initialLen) {
     updateFinancials();
   }
 }
 
-function deleteTransaction(id) {
-  if (!confirm('Are you sure you want to delete this transaction record?')) return;
+async function deleteTransaction(id, linkedRelatedId = null) {
+  if (!confirm('Are you sure you want to permanently delete this transaction record?')) return;
   
-  const tx = state.transactions.find(t => t.id === id);
-  if (!tx) return;
-  
-  trackDeletedRecord('transactions', id);
-  const relatedId = tx.relatedId;
-  state.transactions = state.transactions.filter(t => t.id !== id);
-  
+  const tx = (state.transactions || []).find(t => t.id === id);
+  const relatedId = (tx && tx.relatedId) ? tx.relatedId : (linkedRelatedId || null);
+
+  // 1. Immediately remove from local memory state
+  state.transactions = (state.transactions || []).filter(t => t.id !== id);
   if (relatedId) {
-    if (relatedId.startsWith('payl-')) {
-      const pay = state.payroll.find(p => p.id === relatedId);
-      if (pay) {
-        if (pay.workLogId) {
-          const wl = state.workLogs.find(x => x.id === pay.workLogId);
-          if (wl) {
-            wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - pay.amount);
-            if (wl.amountPaid >= wl.commissionEarned - 0.01) {
-              wl.amountPaid = wl.commissionEarned;
-              wl.paymentStatus = 'Paid';
-            } else if (wl.amountPaid > 0) {
-              wl.paymentStatus = 'Partially Paid';
-            } else {
-              wl.paymentStatus = 'Unpaid';
-            }
-          }
-        }
-        state.payroll = state.payroll.filter(p => p.id !== relatedId);
+    state.transactions = state.transactions.filter(t => t.relatedId !== relatedId);
+  }
+
+  // 2. Track deleted transaction ID for safe sync
+  trackDeletedRecord('transactions', id);
+
+  const session = loadSupabaseSession();
+
+  // 3. Direct remote Supabase DELETE query for the transaction
+  if (session && currentUser) {
+    supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' })
+      .catch(err => console.warn('[deleteTransaction] Remote Supabase transactions DELETE failed:', err));
+  }
+  if (typeof window !== 'undefined' && window.supabaseClient) {
+    try {
+      window.supabaseClient.from('transactions').delete().eq('id', id).then();
+    } catch (e) {}
+  }
+
+  // 4. If tied to a linked record (expense, payment, payroll, or initial payment), remove or update parent record
+  if (relatedId) {
+    // A. Check expenses table
+    const exp = (state.expenses || []).find(e => e.id === relatedId);
+    if (exp) {
+      trackDeletedRecord('expenses', exp.id);
+      state.expenses = state.expenses.filter(e => e.id !== exp.id);
+      if (session && currentUser) {
+        supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(exp.id)}`, { method: 'DELETE' })
+          .catch(err => console.warn('[deleteTransaction] Remote Supabase expenses DELETE failed:', err));
       }
-    } else if (relatedId.startsWith('pay-')) {
-      const pay = state.payments.find(p => p.id === relatedId);
-      if (pay) {
-        state.payments = state.payments.filter(p => p.id !== relatedId);
-        const inv = state.invoices.find(i => i.id === pay.invoiceId);
-        if (inv) {
-          const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-          const totalPaid = (inv.totals.amountPaid || 0) + paidOnInv;
-          if (totalPaid >= (inv.totals.total - 0.01)) {
-            inv.status = 'Paid';
-          } else if (totalPaid > 0) {
-            inv.status = 'Partially Paid';
+      if (typeof window !== 'undefined' && window.supabaseClient) {
+        try {
+          window.supabaseClient.from('expenses').delete().eq('id', exp.id).then();
+        } catch (e) {}
+      }
+    }
+
+    // B. Check pending_expenses table
+    const pexp = (state.pendingExpenses || []).find(pe => pe.id === relatedId);
+    if (pexp) {
+      trackDeletedRecord('pending_expenses', pexp.id);
+      state.pendingExpenses = state.pendingExpenses.filter(pe => pe.id !== pexp.id);
+      if (session && currentUser) {
+        supabaseFetch(`/rest/v1/pending_expenses?id=eq.${encodeURIComponent(pexp.id)}`, { method: 'DELETE' })
+          .catch(err => console.warn('[deleteTransaction] Remote Supabase pending_expenses DELETE failed:', err));
+      }
+      if (typeof window !== 'undefined' && window.supabaseClient) {
+        try {
+          window.supabaseClient.from('pending_expenses').delete().eq('id', pexp.id).then();
+        } catch (e) {}
+      }
+    }
+
+    // C. Check payroll table
+    const pay = (state.payroll || []).find(p => p.id === relatedId);
+    if (pay) {
+      trackDeletedRecord('payroll', pay.id);
+      if (pay.workLogId) {
+        const wl = (state.workLogs || []).find(x => x.id === pay.workLogId);
+        if (wl) {
+          wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - pay.amount);
+          if (wl.amountPaid >= wl.commissionEarned - 0.01) {
+            wl.paymentStatus = 'Paid';
+          } else if (wl.amountPaid > 0) {
+            wl.paymentStatus = 'Partially Paid';
           } else {
-            const due = new Date(inv.dueDate);
-            const today = new Date();
-            inv.status = (due < today) ? 'Overdue' : 'Unpaid';
+            wl.paymentStatus = 'Unpaid';
           }
         }
       }
-    } else if (relatedId.startsWith('exp-h-') || relatedId.startsWith('exps-')) {
-      state.expenses = state.expenses.filter(e => e.id !== relatedId);
-    } else if (relatedId.startsWith('inv-init-')) {
+      state.payroll = state.payroll.filter(p => p.id !== pay.id);
+      if (session && currentUser) {
+        supabaseFetch(`/rest/v1/payroll?id=eq.${encodeURIComponent(pay.id)}`, { method: 'DELETE' })
+          .catch(err => console.warn('[deleteTransaction] Remote Supabase payroll DELETE failed:', err));
+      }
+      if (typeof window !== 'undefined' && window.supabaseClient) {
+        try {
+          window.supabaseClient.from('payroll').delete().eq('id', pay.id).then();
+        } catch (e) {}
+      }
+    }
+
+    // D. Check payments table
+    const pmt = (state.payments || []).find(p => p.id === relatedId);
+    if (pmt) {
+      trackDeletedRecord('payments', pmt.id);
+      state.payments = state.payments.filter(p => p.id !== pmt.id);
+      const inv = (state.invoices || []).find(i => i.id === pmt.invoiceId);
+      if (inv) {
+        const paidOnInv = (state.payments || []).filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+        const totalPaid = (inv.totals.amountPaid || 0) + paidOnInv;
+        if (totalPaid >= (inv.totals.total - 0.01)) {
+          inv.status = 'Paid';
+        } else if (totalPaid > 0) {
+          inv.status = 'Partially Paid';
+        } else {
+          const due = new Date(inv.dueDate);
+          const today = new Date();
+          inv.status = (due < today) ? 'Overdue' : 'Unpaid';
+        }
+      }
+      if (session && currentUser) {
+        supabaseFetch(`/rest/v1/payments?id=eq.${encodeURIComponent(pmt.id)}`, { method: 'DELETE' })
+          .catch(err => console.warn('[deleteTransaction] Remote Supabase payments DELETE failed:', err));
+      }
+      if (typeof window !== 'undefined' && window.supabaseClient) {
+        try {
+          window.supabaseClient.from('payments').delete().eq('id', pmt.id).then();
+        } catch (e) {}
+      }
+    }
+
+    // E. Check invoice initial payment (inv-init-)
+    if (relatedId.startsWith('inv-init-')) {
       const invId = relatedId.replace('inv-init-', '');
-      const inv = state.invoices.find(i => i.id === invId);
+      const inv = (state.invoices || []).find(i => i.id === invId);
       if (inv) {
         inv.totals.amountPaid = 0;
-        const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+        const paidOnInv = (state.payments || []).filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
         if (paidOnInv >= (inv.totals.total - 0.01)) {
           inv.status = 'Paid';
         } else if (paidOnInv > 0) {
@@ -13873,9 +13954,46 @@ function deleteTransaction(id) {
       }
     }
   }
-  
-  showToast('Transaction deleted successfully.');
+
+  // Also check if any expense in state.expenses matches this transaction's description & amount
+  // in case relatedId was somehow missing or null
+  if (!relatedId && tx && tx.type === 'Expense') {
+    const orphanExpenseIdx = (state.expenses || []).findIndex(e => 
+      Number(e.amount) === Number(tx.amount) && (e.name === tx.description || (tx.description && tx.description.includes(e.name)))
+    );
+    if (orphanExpenseIdx !== -1) {
+      const exp = state.expenses[orphanExpenseIdx];
+      trackDeletedRecord('expenses', exp.id);
+      state.expenses.splice(orphanExpenseIdx, 1);
+      if (session && currentUser) {
+        supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(exp.id)}`, { method: 'DELETE' })
+          .catch(err => console.warn('[deleteTransaction] Remote Supabase orphan expense DELETE failed:', err));
+      }
+      if (typeof window !== 'undefined' && window.supabaseClient) {
+        try {
+          window.supabaseClient.from('expenses').delete().eq('id', exp.id).then();
+        } catch (e) {}
+      }
+    }
+  }
+
+  // 5. Clear from local storage cache immediately so sync doesn't restore it
+  localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+
+  // 6. Update dirty queues to guarantee background push doesn't re-upload deleted records
+  let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+  if (!dirtyTables.includes('transactions')) dirtyTables.push('transactions');
+  if (relatedId && !dirtyTables.includes('expenses')) dirtyTables.push('expenses');
+  localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+  localStorage.setItem('nexus_needs_sync', 'true');
+
+  // 7. Update UI, recalculate running balance, and refresh ledger view
+  saveState();
   updateFinancials();
+  renderStatement();
+  if (currentView === 'expenses') renderExpenses();
+  if (currentView === 'reimbursements') renderReimbursementsView();
+  showToast('Transaction permanently deleted.');
 }
 
 function editTransaction(id) {
@@ -14063,7 +14181,7 @@ function renderStatement() {
           : `<button class="btn btn-secondary btn-sm" onclick="restoreTransaction('${t.id}')" title="Restore Transaction" style="padding: 4px 8px; font-size: 11px;"><i class="fa-solid fa-check"></i> Restore</button>`;
         
         const editButton = `<button class="btn btn-secondary btn-sm" onclick="editTransaction('${t.id}')" title="Edit" style="padding: 4px 8px; font-size: 11px;"><i class="fa-solid fa-pen-to-square"></i></button>`;
-        const deleteButton = `<button class="btn btn-danger btn-sm" onclick="deleteTransaction('${t.id}')" title="Delete" style="padding: 4px 8px; font-size: 11px;"><i class="fa-solid fa-trash"></i></button>`;
+        const deleteButton = `<button class="btn btn-danger btn-sm" onclick="deleteTransaction('${t.id}', '${t.relatedId || ''}')" title="Delete" style="padding: 4px 8px; font-size: 11px;"><i class="fa-solid fa-trash"></i></button>`;
 
         const actionsHtml = `
           <div style="display: flex; gap: 6px; justify-content: flex-end;">
