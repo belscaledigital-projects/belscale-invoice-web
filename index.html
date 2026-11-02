@@ -298,6 +298,9 @@
           <p id="view-subtitle">Welcome back, here is your business at a glance.</p>
         </div>
         <div class="header-actions">
+          <button class="btn btn-secondary" id="header-sync-btn" title="Sync local changes with cloud database" onclick="forcePushLocalStateToCloud()">
+            <i class="fa-solid fa-arrows-rotate" id="header-sync-icon"></i> <span>Sync</span>
+          </button>
           <button class="btn btn-secondary" id="export-state-btn" title="Export State to JSON">
             <i class="fa-solid fa-download"></i> <span>Backup</span>
           </button>
@@ -3012,9 +3015,17 @@
                         <input type="password" class="form-input" id="settings-admin-password" required placeholder="••••••••">
                       </div>
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap;">
-                        <button type="submit" class="btn btn-primary" id="btn-save-credentials">
-                          <i class="fa-solid fa-cloud-arrow-up"></i> Update & Sync Credentials
-                        </button>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                          <button type="submit" class="btn btn-primary" id="btn-save-credentials">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Update & Sync Credentials
+                          </button>
+                          <button type="button" class="btn btn-secondary" id="btn-force-cloud-push" onclick="forcePushLocalStateToCloud()">
+                            <i class="fa-solid fa-cloud-arrow-up sync-rotate-icon"></i> Push Local to Cloud
+                          </button>
+                          <button type="button" class="btn btn-secondary" id="btn-force-cloud-pull" onclick="forcePullCloudToLocal()">
+                            <i class="fa-solid fa-cloud-arrow-down sync-rotate-icon"></i> Pull Latest from Cloud
+                          </button>
+                        </div>
                         <span id="sync-last-timestamp" style="font-size: 12px; color: var(--text-muted); font-weight: 500;">Last synced: Never</span>
                       </div>
                     </form>

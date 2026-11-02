@@ -10645,18 +10645,30 @@ async function fetchReimbursements(showLoading = false) {
         const filteredRemote = remoteExpenses.filter(item => !deletedForTable.has(item.id));
         const remoteIds = new Set(filteredRemote.map(item => item.id));
 
+        const currentLocal = Array.isArray(state.expenses) ? state.expenses : [];
+        const localOnly = currentLocal.filter(item => item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id));
+
         const hasPendingSync = localStorage.getItem('nexus_needs_sync') === 'true';
-        const dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+        let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
         const isExpensesDirtyLocally = hasPendingSync && dirtyTables.includes('expenses');
 
         if (isExpensesDirtyLocally) {
-          const currentLocal = Array.isArray(state.expenses) ? state.expenses : [];
-          const localOnly = currentLocal.filter(item => item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id));
-          state.expenses = [...filteredRemote, ...localOnly];
+          const localMap = new Map(currentLocal.filter(item => item && item.id).map(item => [item.id, item]));
+          const mergedRemote = filteredRemote.map(remoteItem => localMap.get(remoteItem.id) || remoteItem);
+          state.expenses = [...mergedRemote, ...localOnly];
         } else {
-          // Live database is 100% authoritative!
-          state.expenses = remoteExpenses;
+          // Merge authoritative remote with any uncommitted local-only claims/expenses
+          state.expenses = [...filteredRemote, ...localOnly];
         }
+
+        if (localOnly.length > 0) {
+          if (!dirtyTables.includes('expenses')) dirtyTables.push('expenses');
+          localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+          localStorage.setItem('nexus_needs_sync', 'true');
+          pushCloudSyncSilent();
+        }
+
+        generateMissingTransactions();
         localStorage.setItem('nexus_billing_state', JSON.stringify(state));
       }
     }
@@ -12763,7 +12775,8 @@ async function syncStateToSupabase() {
     return;
   }
 
-  const userId = currentUser.id;
+  const rawUserId = currentUser.id;
+  const userId = encodeURIComponent(currentUser.id);
   const syncStartCount = localStorage.getItem('nexus_change_count') || '0';
 
   try {
@@ -12771,7 +12784,7 @@ async function syncStateToSupabase() {
     let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
     if (state.settings && (dirtyTables.length === 0 || dirtyTables.includes('settings'))) {
       try {
-        const settingsPayload = mapSettingsToDB(state.settings, userId);
+        const settingsPayload = mapSettingsToDB(state.settings, rawUserId);
         await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
           method: 'POST',
           headers: {
@@ -12874,7 +12887,7 @@ async function syncStateToSupabase() {
 
       // B. Upsert local items
       if (localArray.length > 0) {
-        let payload = localArray.map(item => mapper(item, userId, validFk));
+        let payload = localArray.map(item => mapper(item, rawUserId, validFk));
         if (tableName === 'work_logs') {
           console.log("Initial work_logs payload:", JSON.stringify(payload));
         }
@@ -13046,6 +13059,8 @@ async function pullStateFromSupabase() {
     ];
 
     const deletedMap = getDeletedRecords();
+    let hasUnpushedLocalRecords = false;
+    let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
 
     for (const [stateKey, tableName, mapper] of tables) {
       try {
@@ -13057,24 +13072,30 @@ async function pullStateFromSupabase() {
           const remoteIds = new Set(remoteItems.map(item => item.id));
           const deletedForTable = new Set(deletedMap[tableName] || []);
 
-          // Database is the authoritative single source of truth across all devices.
-          // Only preserve local items if this client specifically created an item offline
-          // that has pending uncommitted sync (nexus_needs_sync === 'true' and table is in dirtyTables).
+          const currentLocal = Array.isArray(state[stateKey]) ? state[stateKey] : [];
+          const localOnly = currentLocal.filter(item => 
+            item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id)
+          );
+          const filteredRemote = remoteItems.filter(item => !deletedForTable.has(item.id));
+
           const hasPendingSync = localStorage.getItem('nexus_needs_sync') === 'true';
-          const dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
           const isTableDirtyLocally = hasPendingSync && dirtyTables.includes(stateKey);
 
           if (isTableDirtyLocally) {
-            const currentLocal = Array.isArray(state[stateKey]) ? state[stateKey] : [];
-            const localOnly = currentLocal.filter(item => 
-              item && item.id && !remoteIds.has(item.id) && !deletedForTable.has(item.id)
-            );
-            const filteredRemote = remoteItems.filter(item => !deletedForTable.has(item.id));
-            state[stateKey] = [...filteredRemote, ...localOnly];
+            // Local edits take precedence over remote items
+            const localMap = new Map(currentLocal.filter(item => item && item.id).map(item => [item.id, item]));
+            const mergedRemote = filteredRemote.map(remoteItem => localMap.get(remoteItem.id) || remoteItem);
+            state[stateKey] = [...mergedRemote, ...localOnly];
+            hasUnpushedLocalRecords = true;
           } else {
-            // Live database is 100% authoritative!
-            // Updates and deletions made on Laptop or Mobile immediately reflect everywhere.
-            state[stateKey] = remoteItems;
+            // Merge authoritative remote with any uncommitted local-only records (e.g. created offline)
+            state[stateKey] = [...filteredRemote, ...localOnly];
+            if (localOnly.length > 0) {
+              hasUnpushedLocalRecords = true;
+              if (!dirtyTables.includes(stateKey)) {
+                dirtyTables.push(stateKey);
+              }
+            }
             if (deletedForTable.size > 0 && typeof clearDeletedRecordIds === 'function') {
               clearDeletedRecordIds(tableName, Array.from(deletedForTable));
             }
@@ -13097,6 +13118,13 @@ async function pullStateFromSupabase() {
           state[stateKey] = [];
         }
       }
+    }
+
+    if (hasUnpushedLocalRecords) {
+      localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+      localStorage.setItem('nexus_needs_sync', 'true');
+      console.log('[pullStateFromSupabase] Unpushed local records found. Automatically triggering cloud push sync...');
+      pushCloudSyncSilent();
     }
 
     // Special handling for website_enquiries
@@ -13215,6 +13243,61 @@ async function pullCloudSyncSilent() {
     pushCloudSyncSilent();
   }
 }
+
+async function forcePushLocalStateToCloud() {
+  const session = loadSupabaseSession();
+  if (!session || !currentUser) {
+    showToast('Please log in first to sync data with the cloud.', 'error');
+    return;
+  }
+  const syncIcons = document.querySelectorAll('.sync-rotate-icon, #header-sync-icon');
+  syncIcons.forEach(icon => icon.classList.add('fa-spin'));
+  try {
+    showToast('Pushing local state to database...', 'info');
+    generateMissingTransactions();
+
+    const allTables = [
+      'settings', 'clients', 'staff', 'workLogs', 'items', 'invoices', 
+      'proposals', 'agreementTemplates', 'staffSignatures', 'agreements', 
+      'expenses', 'pendingExpenses', 'payments', 'payroll', 'transactions', 
+      'calendarPosts', 'clientSocialAccounts', 'activities', 'websiteEnquiries'
+    ];
+    localStorage.setItem('nexus_dirty_tables', JSON.stringify(allTables));
+    localStorage.setItem('nexus_needs_sync', 'true');
+
+    await syncStateToSupabase();
+    showToast('All local data (claims, balance, invoices) successfully pushed to central database!', 'success');
+    if (typeof refreshCurrentPane === 'function') refreshCurrentPane();
+  } catch (err) {
+    console.error('Manual force push failed:', err);
+    showToast(`Sync push failed: ${err.message}`, 'error');
+  } finally {
+    syncIcons.forEach(icon => icon.classList.remove('fa-spin'));
+  }
+}
+window.forcePushLocalStateToCloud = forcePushLocalStateToCloud;
+
+async function forcePullCloudToLocal() {
+  const session = loadSupabaseSession();
+  if (!session || !currentUser) {
+    showToast('Please log in first to sync data with the cloud.', 'error');
+    return;
+  }
+  const syncIcons = document.querySelectorAll('.sync-rotate-icon, #header-sync-icon');
+  syncIcons.forEach(icon => icon.classList.add('fa-spin'));
+  try {
+    showToast('Pulling latest state from cloud database...', 'info');
+    await pullStateFromSupabase();
+    if (typeof refreshCurrentPane === 'function') refreshCurrentPane();
+    showToast('State successfully synced from cloud database!', 'success');
+  } catch (err) {
+    console.error('Manual force pull failed:', err);
+    showToast(`Sync pull failed: ${err.message}`, 'error');
+  } finally {
+    syncIcons.forEach(icon => icon.classList.remove('fa-spin'));
+  }
+}
+window.forcePullCloudToLocal = forcePullCloudToLocal;
 
 function initCredentialsSettings() {
   const credForm = document.getElementById('settings-credentials-form');
@@ -16229,8 +16312,8 @@ async function saveAgreement(statusOverride = null) {
       let validFk = {};
       try {
         const [cRes, pRes, tRes] = await Promise.all([
-          supabaseFetch(`/rest/v1/clients?select=id&user_id=eq.${currentUser.id}`),
-          supabaseFetch(`/rest/v1/proposals?select=id&user_id=eq.${currentUser.id}`),
+          supabaseFetch(`/rest/v1/clients?select=id&user_id=eq.${encodeURIComponent(currentUser.id)}`),
+          supabaseFetch(`/rest/v1/proposals?select=id&user_id=eq.${encodeURIComponent(currentUser.id)}`),
           supabaseFetch(`/rest/v1/agreement_templates?select=id`)
         ]);
         const [cData, pData, tData] = await Promise.all([cRes.json(), pRes.json(), tRes.json()]);
@@ -16315,7 +16398,7 @@ function deleteAgreement(id) {
 
     const session = loadSupabaseSession();
     if (session && currentUser) {
-      supabaseFetch(`/rest/v1/agreements?id=eq.${encodeURIComponent(id)}&user_id=eq.${currentUser.id}`, {
+      supabaseFetch(`/rest/v1/agreements?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(currentUser.id)}`, {
         method: 'DELETE'
       }).catch(e => console.warn('[deleteAgreement] Direct Supabase delete note:', e.message));
     }
