@@ -1050,6 +1050,9 @@ function loadState() {
     state = getDefaultState();
   }
   deduplicateAllState();
+  if (typeof generateMissingTransactions === 'function') {
+    generateMissingTransactions();
+  }
 }
 
 function saveState() {
@@ -3480,7 +3483,12 @@ function deleteInvoice(invoiceId) {
   
   if (confirm(`Are you sure you want to delete Invoice ${inv.number}? This will also delete any payment logs pointing to this invoice.`)) {
     trackDeletedRecord('invoices', invoiceId);
-    (state.payments || []).filter(p => p.invoiceId === invoiceId).forEach(p => trackDeletedRecord('payments', p.id));
+    (state.payments || []).filter(p => p.invoiceId === invoiceId).forEach(p => {
+      trackDeletedRecord('payments', p.id);
+      deleteLinkedTransaction(p.id);
+    });
+    deleteLinkedTransaction(`inv-init-${invoiceId}`);
+    deleteLinkedTransaction(invoiceId);
     state.invoices = state.invoices.filter(i => i.id !== invoiceId);
     state.payments = state.payments.filter(p => p.invoiceId !== invoiceId);
     saveState();
@@ -5042,7 +5050,167 @@ function updateLogPaymentSummary() {
   }
 }
 
-function handlePaymentSubmit() {
+/**
+ * Automatically records a payment on an invoice, updates invoice status,
+ * creates an INCOME transaction in the Bank Statement Ledger, and syncs directly to Supabase.
+ */
+async function handleRecordPayment({
+  invoiceId,
+  invoiceNumber,
+  clientName,
+  paymentAmount,
+  paymentMethod = 'Bank Transfer',
+  paymentDate,
+  reference = '',
+  proofImage = ''
+}) {
+  if (!invoiceId) {
+    throw new Error('Please select a valid invoice.');
+  }
+
+  const inv = (state.invoices || []).find(i => i.id === invoiceId);
+  if (!inv) {
+    throw new Error('The selected invoice does not exist or has been deleted.');
+  }
+
+  const numAmount = Number(paymentAmount);
+  if (isNaN(numAmount) || numAmount <= 0) {
+    throw new Error('Payment amount must be greater than zero.');
+  }
+
+  const initialPaid = Number(inv.totals?.amountPaid) || 0;
+  const paidOnInv = (state.payments || [])
+    .filter(p => p.invoiceId === invoiceId)
+    .reduce((sum, p) => sum + Number(p.amount), 0);
+  const totalInvoice = Number(inv.totals?.total) || 0;
+  const remainingBal = totalInvoice - initialPaid - paidOnInv;
+
+  if (numAmount > (remainingBal + 0.01)) {
+    throw new Error(`Payment must not exceed outstanding balance of ${formatCurr(remainingBal, inv.currency)}`);
+  }
+
+  const txDate = paymentDate || getUaeDateString();
+  const pData = {
+    id: makeId('pay'),
+    invoiceId: invoiceId,
+    date: txDate,
+    amount: numAmount,
+    method: paymentMethod,
+    reference: reference || '',
+    proofImage: proofImage || ''
+  };
+
+  if (!state.payments) state.payments = [];
+  state.payments.push(pData);
+
+  // 1. Recalculate invoice status
+  const finalPaid = initialPaid + paidOnInv + numAmount;
+  if (finalPaid >= (totalInvoice - 0.01)) {
+    inv.status = 'Paid';
+  } else {
+    inv.status = 'Partially Paid';
+  }
+
+  // 2. Automatically create & log a transaction in Bank Statement Ledger
+  const client = (state.clients || []).find(c => c.id === inv.clientId);
+  const resolvedClientName = clientName || (client ? client.name : 'Client');
+  const resolvedInvNum = invoiceNumber || inv.number || '';
+  const txDesc = `Payment received for Invoice ${resolvedInvNum} (${resolvedClientName}) via ${paymentMethod}${reference ? ` - Ref: ${reference}` : ''}`;
+  const txId = makeId('tx');
+
+  const txData = {
+    id: txId,
+    date: txDate,
+    description: txDesc,
+    type: 'Income',
+    amount: numAmount,
+    category: 'Invoice Payment',
+    paymentMethod: paymentMethod,
+    reference: reference || null,
+    relatedId: pData.id,
+    reference_id: invoiceId,
+    status: 'Completed'
+  };
+
+  logTransaction(txData);
+  saveState();
+
+  // 3. Direct insert to Supabase transactions table for instant cross-device sync
+  const session = loadSupabaseSession();
+  const currentUserObj = currentUser || (session ? session.user : null);
+  if (currentUserObj) {
+    const rawUserId = currentUserObj.id;
+    const userEmail = (session?.user?.email) || currentUserObj.email || 'novaraenexus@gmail.com';
+
+    const txPayload = {
+      id: txId,
+      user_id: rawUserId,
+      user_email: userEmail,
+      description: txDesc,
+      category: 'Invoice Payment',
+      type: 'Income',
+      amount: numAmount,
+      status: 'Completed',
+      date: txDate,
+      payment_method: paymentMethod,
+      reference: reference || null,
+      related_id: pData.id
+    };
+
+    (async () => {
+      try {
+        if (window.supabaseClient) {
+          const { error: txError } = await window.supabaseClient
+            .from('transactions')
+            .insert(txPayload);
+          if (txError) {
+            console.warn('[handleRecordPayment] Supabase client transaction insert warning, retrying via REST:', txError);
+            await supabaseFetch('/rest/v1/transactions?on_conflict=id', {
+              method: 'POST',
+              headers: { 'Prefer': 'resolution=merge-duplicates' },
+              body: JSON.stringify(txPayload)
+            });
+          }
+        } else {
+          await supabaseFetch('/rest/v1/transactions?on_conflict=id', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates' },
+            body: JSON.stringify(txPayload)
+          });
+        }
+        console.log('[handleRecordPayment] Bank ledger transaction successfully inserted to Supabase:', txId);
+      } catch (err) {
+        console.error('Failed to log bank ledger transaction:', err);
+      }
+
+      // Also directly sync payment and invoice records to Supabase
+      try {
+        const payPayload = mapPaymentToDB(pData, rawUserId);
+        const invPayload = mapInvoiceToDB(inv, rawUserId);
+        await Promise.all([
+          supabaseFetch('/rest/v1/payments?on_conflict=id', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates' },
+            body: JSON.stringify(payPayload)
+          }),
+          supabaseFetch('/rest/v1/invoices?on_conflict=id', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates' },
+            body: JSON.stringify(invPayload)
+          })
+        ]);
+        console.log('[handleRecordPayment] Payment and Invoice synced to Supabase successfully.');
+      } catch (syncErr) {
+        console.warn('[handleRecordPayment] Payment/Invoice direct sync note:', syncErr.message);
+        pushCloudSyncSilent();
+      }
+    })();
+  }
+
+  return { payment: pData, transaction: txData, invoice: inv };
+}
+
+async function handlePaymentSubmit() {
   const invoiceId = document.getElementById('modal-payment-invoice').value;
   const amount = Number(document.getElementById('modal-payment-amount').value);
   const date = document.getElementById('modal-payment-date').value;
@@ -5054,18 +5222,9 @@ function handlePaymentSubmit() {
     return;
   }
   
-  const inv = state.invoices.find(i => i.id === invoiceId);
+  const inv = (state.invoices || []).find(i => i.id === invoiceId);
   if (!inv) {
     showToast('The selected invoice does not exist or has been deleted.', 'error');
-    return;
-  }
-  
-  const initialPaid = Number(inv.totals.amountPaid) || 0;
-  const paidOnInv = state.payments.filter(p => p.invoiceId === invoiceId).reduce((sum, p) => sum + Number(p.amount), 0);
-  const remainingBal = inv.totals.total - initialPaid - paidOnInv;
-  
-  if (amount <= 0 || amount > (remainingBal + 0.01)) {
-    showToast(`Payment must be positive and not exceed outstanding balance of ${formatCurr(remainingBal, inv.currency)}`, 'error');
     return;
   }
   
@@ -5073,38 +5232,34 @@ function handlePaymentSubmit() {
     showToast('Please upload a proof of payment receipt image.', 'error');
     return;
   }
-  
-  const pData = {
-    id: makeId('pay'),
-    invoiceId: invoiceId,
-    date: date,
-    amount: amount,
-    method: method,
-    reference: ref,
-    proofImage: paymentProofBase64 || ''
-  };
-  
-  state.payments.push(pData);
-  
-  // Recalculate invoice status
-  const finalPaid = initialPaid + paidOnInv + amount;
-  if (finalPaid >= (inv.totals.total - 0.01)) {
-    inv.status = 'Paid';
-  } else {
-    inv.status = 'Partially Paid';
+
+  const client = (state.clients || []).find(c => c.id === inv.clientId);
+  const clientName = client ? client.name : 'Client';
+  const proofImg = paymentProofBase64 || '';
+
+  try {
+    await handleRecordPayment({
+      invoiceId: invoiceId,
+      invoiceNumber: inv.number,
+      clientName: clientName,
+      paymentAmount: amount,
+      paymentMethod: method,
+      paymentDate: date,
+      reference: ref,
+      proofImage: proofImg
+    });
+
+    // Reset preview variable
+    paymentProofBase64 = null;
+    closeModal('modal-payment');
+    
+    logActivity('paid', `${clientName} paid ${formatCurr(amount, inv.currency)} on Invoice ${inv.number}`);
+    showToast(`Recorded payment of ${formatCurr(amount, inv.currency)} against ${inv.number}`);
+    
+    refreshCurrentPane();
+  } catch (err) {
+    showToast(err.message || 'Failed to record payment.', 'error');
   }
-  
-  // Reset preview variable
-  paymentProofBase64 = null;
-  
-  saveState();
-  closeModal('modal-payment');
-  
-  const client = state.clients.find(c => c.id === inv.clientId);
-  logActivity('paid', `${client ? client.name : 'Client'} paid ${formatCurr(amount, inv.currency)} on Invoice ${inv.number}`);
-  showToast(`Recorded payment of ${formatCurr(amount, inv.currency)} against ${inv.number}`);
-  
-  refreshCurrentPane();
 }
 
 function deletePayment(paymentId) {
@@ -13650,6 +13805,11 @@ async function pullStateFromSupabase() {
     // Universal Deduplication across all sections
     deduplicateAllState();
 
+    // Ensure any partial invoice payments or initial payments have their ledger transactions generated
+    if (typeof generateMissingTransactions === 'function') {
+      generateMissingTransactions();
+    }
+
     // Pull Activities safely
     try {
       const actRes = await supabaseFetch(`/rest/v1/activities?user_id=eq.${userId}&select=*&order=time.desc&limit=20`);
@@ -13920,6 +14080,9 @@ function generateMissingTransactions() {
     state.transactions = state.transactions.filter(t => {
       if (!t.relatedId) return true; // Keep manual transactions
 
+      if (state.invoices && state.invoices.some(i => i.id === t.relatedId)) {
+        return true;
+      }
       if (t.relatedId.startsWith('payl-') || activePayrollIds.has(t.relatedId)) {
         return activePayrollIds.has(t.relatedId);
       }
@@ -13954,7 +14117,8 @@ function generateMissingTransactions() {
         
         let tx = state.transactions.find(t => 
           t.relatedId === p.id ||
-          (t.type === 'Income' && t.date === p.date && Math.abs(t.amount - p.amount) < 0.01 && t.description && t.description.includes(invNum))
+          t.related_id === p.id ||
+          ((t.type || '').toUpperCase() === 'INCOME' && t.date === p.date && Math.abs(t.amount - p.amount) < 0.01 && t.description && t.description.includes(invNum))
         );
         if (!tx) {
           state.transactions.push({
@@ -14001,7 +14165,8 @@ function generateMissingTransactions() {
             const initKey = `inv-init-${inv.id}`;
             let tx = state.transactions.find(t => 
               t.relatedId === initKey ||
-              (t.type === 'Income' && t.date === inv.date && Math.abs(t.amount - unloggedAmt) < 0.01 && t.description && t.description.includes(inv.number))
+              t.related_id === initKey ||
+              ((t.type || '').toUpperCase() === 'INCOME' && t.date === inv.date && Math.abs(t.amount - unloggedAmt) < 0.01 && t.description && t.description.includes(inv.number))
             );
             let clientName = 'Unknown Client';
             const client = state.clients ? state.clients.find(c => c.id === inv.clientId) : null;
@@ -14178,6 +14343,9 @@ function generateMissingTransactions() {
     }
 
     setTransactions(state.transactions);
+    if (updated) {
+      saveState();
+    }
   } finally {
     isGeneratingTransactions = false;
   }
@@ -14188,10 +14356,13 @@ function recalculateBankBalance() {
   if (!state.transactions) return 0;
   let balance = 0;
   state.transactions.forEach(t => {
-    if (t.status === 'Completed') {
-      if (t.type === 'Income') {
+    const isCompleted = (t.status || '').toString().trim().toUpperCase() === 'COMPLETED';
+    const isIncome = (t.type || '').toString().trim().toUpperCase() === 'INCOME';
+    const isExpense = (t.type || '').toString().trim().toUpperCase() === 'EXPENSE';
+    if (isCompleted) {
+      if (isIncome) {
         balance += Number(t.amount) || 0;
-      } else if (t.type === 'Expense') {
+      } else if (isExpense) {
         balance -= Number(t.amount) || 0;
       }
     }
@@ -14342,18 +14513,31 @@ function logTransaction({ id, date, description, type, amount, category, payment
 }
 
 function deleteLinkedTransaction(relatedId) {
-  if (!state.transactions) return;
+  if (!state.transactions || !relatedId) return;
   const initialLen = state.transactions.length;
-  const toDelete = state.transactions.filter(t => t.relatedId === relatedId);
+  const toDelete = state.transactions.filter(t => 
+    t.relatedId === relatedId || 
+    t.related_id === relatedId || 
+    t.reference_id === relatedId ||
+    (t.reference && t.reference === relatedId)
+  );
   toDelete.forEach(t => {
     trackDeletedRecord('transactions', t.id);
     const session = loadSupabaseSession();
     if (session && currentUser) {
+      if (window.supabaseClient) {
+        try { window.supabaseClient.from('transactions').delete().eq('id', t.id).then(); } catch(e){}
+      }
       supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(t.id)}`, { method: 'DELETE' })
         .catch(err => console.warn('[deleteLinkedTransaction] Direct delete failed:', err));
     }
   });
-  state.transactions = state.transactions.filter(t => t.relatedId !== relatedId);
+  state.transactions = state.transactions.filter(t => 
+    t.relatedId !== relatedId && 
+    t.related_id !== relatedId && 
+    t.reference_id !== relatedId &&
+    (!t.reference || t.reference !== relatedId)
+  );
   if (state.transactions.length !== initialLen) {
     updateFinancials();
   }
@@ -14625,6 +14809,9 @@ window.deduplicateAllState = deduplicateAllState;
 // ==========================================
 
 function getStatementTransactions() {
+  if (typeof generateMissingTransactions === 'function') {
+    generateMissingTransactions();
+  }
   setTransactions(state.transactions || []);
   if (!state.transactions) state.transactions = [];
   
@@ -14633,8 +14820,10 @@ function getStatementTransactions() {
 
   let running = 0;
   transactions.forEach(t => {
-    if (t.status === 'Completed') {
-      if (t.type === 'Income') {
+    const isCompleted = (t.status || '').toString().trim().toUpperCase() === 'COMPLETED';
+    const isIncome = (t.type || '').toString().trim().toUpperCase() === 'INCOME';
+    if (isCompleted) {
+      if (isIncome) {
         running += Number(t.amount) || 0;
       } else {
         running -= Number(t.amount) || 0;
@@ -14709,11 +14898,13 @@ function renderStatement() {
   let totalIncome = 0;
   let totalExpenses = 0;
   transactions.forEach(t => {
-    if (t.status === 'Completed') {
-      if (t.type === 'Income') {
-        totalIncome += t.amount;
+    const isCompleted = (t.status || '').toString().trim().toUpperCase() === 'COMPLETED';
+    const isIncome = (t.type || '').toString().trim().toUpperCase() === 'INCOME';
+    if (isCompleted) {
+      if (isIncome) {
+        totalIncome += Number(t.amount) || 0;
       } else {
-        totalExpenses += t.amount;
+        totalExpenses += Number(t.amount) || 0;
       }
     }
   });
@@ -14742,20 +14933,22 @@ function renderStatement() {
         
         const tr = document.createElement('tr');
         
-        const typeBadge = t.type === 'Income' 
+        const isIncome = (t.type || '').toString().trim().toUpperCase() === 'INCOME';
+        const typeBadge = isIncome 
           ? `<span class="badge badge-paid">Income</span>`
           : `<span class="badge badge-overdue">Expense</span>`;
         
-        const amountVal = t.type === 'Income'
+        const amountVal = isIncome
           ? `<span style="color: var(--success); font-weight: 600;">+${formatCurr(t.amount)}</span>`
           : `<span style="color: var(--danger); font-weight: 600;">-${formatCurr(t.amount)}</span>`;
 
         const balanceVal = `<span style="font-weight: 600;">${formatCurr(t.runningBalance)}</span>`;
 
-        const statusClass = t.status === 'Completed' ? 'badge-paid' : (t.status === 'Reversed' ? 'badge-draft' : 'badge-overdue');
-        const statusBadge = `<span class="badge ${statusClass}">${t.status}</span>`;
+        const normStatus = (t.status || '').toString().trim().toUpperCase();
+        const statusClass = normStatus === 'COMPLETED' ? 'badge-paid' : (normStatus === 'REVERSED' ? 'badge-draft' : 'badge-overdue');
+        const statusBadge = `<span class="badge ${statusClass}">${t.status || 'Completed'}</span>`;
 
-        const isReversible = t.status === 'Completed';
+        const isReversible = normStatus === 'COMPLETED';
         const actionButton = isReversible
           ? `<button class="btn btn-secondary btn-sm" onclick="reverseTransaction('${t.id}')" title="Reverse Transaction" style="padding: 4px 8px; font-size: 11px;"><i class="fa-solid fa-rotate-left"></i> Reverse</button>`
           : `<button class="btn btn-secondary btn-sm" onclick="restoreTransaction('${t.id}')" title="Restore Transaction" style="padding: 4px 8px; font-size: 11px;"><i class="fa-solid fa-check"></i> Restore</button>`;
@@ -14771,7 +14964,7 @@ function renderStatement() {
           </div>
         `;
         
-        const textStyle = t.status !== 'Completed' ? 'text-decoration: line-through; opacity: 0.6;' : '';
+        const textStyle = normStatus !== 'COMPLETED' ? 'text-decoration: line-through; opacity: 0.6;' : '';
 
         tr.innerHTML = `
           <td style="color: var(--text-secondary); ${textStyle}">${formattedDate}</td>
@@ -19448,6 +19641,8 @@ window.setupReimbursementsRealtimeSubscription = setupReimbursementsRealtimeSubs
 window.setupGlobalRealtimeSubscription = setupGlobalRealtimeSubscription;
 window.markReimbursementPaidQuick = markReimbursementPaidQuick;
 window.renderReimbursementsView = renderReimbursementsView;
+window.handleRecordPayment = handleRecordPayment;
+window.handlePaymentSubmit = handlePaymentSubmit;
 
 // Register initialization hook
 document.addEventListener('DOMContentLoaded', () => {
