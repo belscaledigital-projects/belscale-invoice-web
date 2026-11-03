@@ -799,6 +799,195 @@ function deduplicateTransactions(list) {
   return uniqueList;
 }
 
+// Universal Deduplication Utility: deduplicateLedger
+function deduplicateLedger(items) {
+  if (!Array.isArray(items)) return [];
+  const seen = new Set();
+  const seenIds = new Set();
+  const seenRelatedIds = new Set();
+
+  return items.filter(item => {
+    if (!item) return false;
+
+    // Deduplicate by ID if present
+    if (item.id) {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+    }
+
+    // Deduplicate by source link if present
+    if (item.relatedId) {
+      if (seenRelatedIds.has(item.relatedId)) return false;
+      seenRelatedIds.add(item.relatedId);
+    }
+
+    // Deduplicate by content fingerprint
+    const desc = (item.description || item.name || '').replace(/[–—\-]/g, '-').replace(/\s+/g, ' ').trim().toLowerCase();
+    const amt = Math.round((Number(item.amount) || 0) * 100) / 100;
+    const date = item.date || item.created_at || item.datePaid || item.dueDate || '';
+    const type = item.type || '';
+    const key = `${type}-${desc}-${amt}-${date}`;
+
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function deduplicateExpenses(items) {
+  if (!Array.isArray(items)) return [];
+  const seenIds = new Set();
+  const seenFingerprints = new Set();
+  return items.filter(item => {
+    if (!item) return false;
+    if (item.id) {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+    }
+    const name = (item.name || item.description || '').trim().toLowerCase();
+    const amt = Math.round((Number(item.amount) || 0) * 100) / 100;
+    const date = item.datePaid || item.dueDate || item.date || item.created_at || '';
+    const fingerprint = `${name}:${amt}:${date}`;
+    if (seenFingerprints.has(fingerprint)) return false;
+    seenFingerprints.add(fingerprint);
+    return true;
+  });
+}
+
+function deduplicatePendingExpenses(items) {
+  if (!Array.isArray(items)) return [];
+  const seenIds = new Set();
+  const seenFingerprints = new Set();
+  return items.filter(item => {
+    if (!item) return false;
+    if (item.id) {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+    }
+    const name = (item.name || '').trim().toLowerCase();
+    const amt = Math.round((Number(item.amount) || 0) * 100) / 100;
+    const date = item.dueDate || '';
+    const fingerprint = `${name}:${amt}:${date}`;
+    if (seenFingerprints.has(fingerprint)) return false;
+    seenFingerprints.add(fingerprint);
+    return true;
+  });
+}
+
+function deduplicateInvoices(items) {
+  if (!Array.isArray(items)) return [];
+  const seenIds = new Set();
+  const seenNumbers = new Set();
+  return items.filter(item => {
+    if (!item) return false;
+    if (item.id) {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+    }
+    const num = (item.number || '').trim().toLowerCase();
+    if (num) {
+      if (seenNumbers.has(num)) return false;
+      seenNumbers.add(num);
+    }
+    return true;
+  });
+}
+
+function deduplicateClients(items) {
+  if (!Array.isArray(items)) return [];
+  const seenIds = new Set();
+  const seenFingerprints = new Set();
+  return items.filter(item => {
+    if (!item) return false;
+    if (item.id) {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+    }
+    const name = (item.name || '').trim().toLowerCase();
+    const email = (item.email || '').trim().toLowerCase();
+    const fingerprint = `${name}:${email}`;
+    if (name && seenFingerprints.has(fingerprint)) return false;
+    if (name) seenFingerprints.add(fingerprint);
+    return true;
+  });
+}
+
+function deduplicatePayroll(items) {
+  if (!Array.isArray(items)) return [];
+  const seenIds = new Set();
+  const seenFingerprints = new Set();
+  return items.filter(item => {
+    if (!item) return false;
+    if (item.id) {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+    }
+    const staffId = item.staffId || '';
+    const amt = Math.round((Number(item.amount) || 0) * 100) / 100;
+    const date = item.date || '';
+    const wlId = item.workLogId || '';
+    const fingerprint = `${staffId}:${amt}:${date}:${wlId}`;
+    if (seenFingerprints.has(fingerprint)) return false;
+    seenFingerprints.add(fingerprint);
+    return true;
+  });
+}
+
+function deduplicatePayments(items) {
+  if (!Array.isArray(items)) return [];
+  const seenIds = new Set();
+  const seenFingerprints = new Set();
+  return items.filter(item => {
+    if (!item) return false;
+    if (item.id) {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+    }
+    const invId = item.invoiceId || '';
+    const amt = Math.round((Number(item.amount) || 0) * 100) / 100;
+    const date = item.date || '';
+    const fingerprint = `${invId}:${amt}:${date}`;
+    if (seenFingerprints.has(fingerprint)) return false;
+    seenFingerprints.add(fingerprint);
+    return true;
+  });
+}
+
+function deduplicateWorkLogs(items) {
+  if (!Array.isArray(items)) return [];
+  const seenIds = new Set();
+  const seenFingerprints = new Set();
+  return items.filter(item => {
+    if (!item) return false;
+    if (item.id) {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+    }
+    const staffId = item.staffId || '';
+    const details = (item.taskDetails || '').trim().toLowerCase();
+    const date = item.completionDate || '';
+    const val = Math.round((Number(item.taskValue) || 0) * 100) / 100;
+    const fingerprint = `${staffId}:${details}:${date}:${val}`;
+    if (details && seenFingerprints.has(fingerprint)) return false;
+    if (details) seenFingerprints.add(fingerprint);
+    return true;
+  });
+}
+
+// Master collection deduplicator across all state entities
+function deduplicateAllState() {
+  if (!state || typeof state !== 'object') return;
+  if (Array.isArray(state.transactions)) state.transactions = deduplicateTransactions(state.transactions);
+  if (Array.isArray(state.expenses)) state.expenses = deduplicateExpenses(state.expenses);
+  if (Array.isArray(state.pendingExpenses)) state.pendingExpenses = deduplicatePendingExpenses(state.pendingExpenses);
+  if (Array.isArray(state.personalReimbursements)) state.personalReimbursements = deduplicateExpenses(state.personalReimbursements);
+  if (Array.isArray(state.invoices)) state.invoices = deduplicateInvoices(state.invoices);
+  if (Array.isArray(state.clients)) state.clients = deduplicateClients(state.clients);
+  if (Array.isArray(state.payroll)) state.payroll = deduplicatePayroll(state.payroll);
+  if (Array.isArray(state.payments)) state.payments = deduplicatePayments(state.payments);
+  if (Array.isArray(state.workLogs)) state.workLogs = deduplicateWorkLogs(state.workLogs);
+}
+
 // Directly replace state with unique transactions (Do NOT append)
 function setTransactions(fetchedTransactions) {
   state.transactions = deduplicateTransactions(Array.isArray(fetchedTransactions) ? fetchedTransactions : []);
@@ -860,11 +1049,11 @@ function loadState() {
     // Brand new session / new deployment: start with clean default state without saving or dirtying
     state = getDefaultState();
   }
-  setTransactions(state.transactions);
+  deduplicateAllState();
 }
 
 function saveState() {
-  setTransactions(state.transactions);
+  deduplicateAllState();
 
   let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
   const oldStateStr = localStorage.getItem('nexus_billing_state');
@@ -2136,6 +2325,7 @@ function renderDashboard() {
     
     if (!state.pendingExpenses) state.pendingExpenses = [];
     if (!state.expenses) state.expenses = [];
+  state.expenses = deduplicateExpenses(state.expenses);
     
     // Use UAE date for midnight comparison
     const todayStr = typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10);
@@ -2334,6 +2524,8 @@ let currentCalendarDate = new Date();
 let selectedPostId = null;
 
 function renderClients() {
+  if (!state.clients) state.clients = [];
+  state.clients = deduplicateClients(state.clients);
   const search = document.getElementById('client-search').value.toLowerCase();
   const grid = document.getElementById('clients-card-grid');
   grid.innerHTML = '';
@@ -2784,6 +2976,8 @@ function calculateBuilderTotals(tbodyId) {
 let activeInvoiceFilter = 'all';
 
 function renderInvoices() {
+  if (!state.invoices) state.invoices = [];
+  state.invoices = deduplicateInvoices(state.invoices);
   const search = document.getElementById('invoice-search').value.toLowerCase();
   const tbody = document.getElementById('invoices-list-body');
   tbody.innerHTML = '';
@@ -4637,6 +4831,8 @@ function deleteProposal(proposalId) {
 // ==========================================
 
 function renderPayments() {
+  if (!state.payments) state.payments = [];
+  state.payments = deduplicatePayments(state.payments);
   const search = document.getElementById('payment-search').value.toLowerCase();
   const tbody = document.getElementById('payments-list-body');
   tbody.innerHTML = '';
@@ -6221,6 +6417,10 @@ function deleteWorkLog(workLogId) {
 }
 
 function renderCommissions() {
+  if (!state.workLogs) state.workLogs = [];
+  if (!state.payroll) state.payroll = [];
+  state.workLogs = deduplicateWorkLogs(state.workLogs);
+  state.payroll = deduplicatePayroll(state.payroll);
   const dateType = document.getElementById('commission-filter-date-type')?.value || 'all';
   const singleDate = document.getElementById('commission-filter-date-single')?.value;
   const startDate = document.getElementById('commission-filter-date-start')?.value;
@@ -10500,6 +10700,8 @@ function renderExpenses() {
   
   if (!state.expenses) state.expenses = [];
   if (!state.pendingExpenses) state.pendingExpenses = [];
+  state.expenses = deduplicateExpenses(state.expenses);
+  state.pendingExpenses = deduplicatePendingExpenses(state.pendingExpenses);
 
   // Calculate metric values
   const totalPaid = state.expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
@@ -11037,6 +11239,7 @@ function renderReimbursementsView() {
   const claimantFilter = document.getElementById('dedicated-reimbursement-claimant-filter')?.value || 'all';
 
   if (!state.expenses) state.expenses = [];
+  state.expenses = deduplicateExpenses(state.expenses);
 
   // Filter all personal out-of-pocket claims
   const allClaims = state.expenses.filter(item => 
@@ -13370,6 +13573,20 @@ async function pullStateFromSupabase() {
           // Supabase central database is 100% authoritative single source of truth
           if (stateKey === 'transactions') {
             setTransactions(filteredRemote);
+          } else if (stateKey === 'expenses') {
+            state.expenses = deduplicateExpenses(filteredRemote);
+          } else if (stateKey === 'pendingExpenses') {
+            state.pendingExpenses = deduplicatePendingExpenses(filteredRemote);
+          } else if (stateKey === 'invoices') {
+            state.invoices = deduplicateInvoices(filteredRemote);
+          } else if (stateKey === 'clients') {
+            state.clients = deduplicateClients(filteredRemote);
+          } else if (stateKey === 'payroll') {
+            state.payroll = deduplicatePayroll(filteredRemote);
+          } else if (stateKey === 'payments') {
+            state.payments = deduplicatePayments(filteredRemote);
+          } else if (stateKey === 'workLogs') {
+            state.workLogs = deduplicateWorkLogs(filteredRemote);
           } else {
             state[stateKey] = filteredRemote;
           }
@@ -13421,8 +13638,8 @@ async function pullStateFromSupabase() {
       }
     }
 
-    // Deduplicate transactions and recalculate balance
-    setTransactions(state.transactions);
+    // Universal Deduplication across all sections
+    deduplicateAllState();
 
     // Pull Activities safely
     try {
@@ -14383,6 +14600,16 @@ window.reverseTransaction = reverseTransaction;
 window.restoreTransaction = restoreTransaction;
 window.editTransaction = editTransaction;
 window.deleteTransaction = deleteTransaction;
+window.deduplicateLedger = deduplicateLedger;
+window.deduplicateTransactions = deduplicateTransactions;
+window.deduplicateExpenses = deduplicateExpenses;
+window.deduplicatePendingExpenses = deduplicatePendingExpenses;
+window.deduplicateInvoices = deduplicateInvoices;
+window.deduplicateClients = deduplicateClients;
+window.deduplicatePayroll = deduplicatePayroll;
+window.deduplicatePayments = deduplicatePayments;
+window.deduplicateWorkLogs = deduplicateWorkLogs;
+window.deduplicateAllState = deduplicateAllState;
 
 // ==========================================
 // BANK STATEMENT MODULE LOGIC
