@@ -10128,9 +10128,11 @@ function initForms() {
     staffPositionSelect.addEventListener('change', updateStaffSalaryFieldBasedOnPosition);
   }
 
+
+
   const expenseForm = document.getElementById('modal-expense-form');
   if (expenseForm) {
-    expenseForm.addEventListener('submit', (e) => {
+    expenseForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       let savedExpenseRecord = null;
       const id = document.getElementById('modal-expense-id').value;
@@ -10144,9 +10146,43 @@ function initForms() {
 
       const isReimbCheckbox = document.getElementById('modal-expense-is-reimbursable');
       const isReimbursable = isReimbCheckbox ? isReimbCheckbox.checked : (source === 'PERSONAL_ACCOUNT' || source === 'CASH');
+      const isPersonalClaim = Boolean(isReimbursable || source === 'PERSONAL_ACCOUNT' || source === 'CASH');
       const paidBy = document.getElementById('modal-expense-paid-by')?.value || '';
       const targetRepayDate = document.getElementById('modal-expense-reimburse-due-date')?.value || dueDate;
       const reimbursementNotes = document.getElementById('modal-expense-notes')?.value || '';
+
+      if (isPersonalClaim) {
+        const submitBtn = document.getElementById('modal-expense-submit-btn');
+        const origBtnText = submitBtn ? submitBtn.textContent : '';
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Saving Claim...';
+        }
+
+        try {
+          await handleSubmitClaim({
+            id: id || null,
+            name: name,
+            description: name,
+            amount: amount,
+            category: category,
+            paidBy: paidBy || 'Raees',
+            paymentSource: source,
+            targetDueDate: targetRepayDate,
+            reimbursementDueDate: targetRepayDate,
+            receiptImage: expenseReceiptBase64 || null,
+            status: 'UNPAID'
+          });
+
+          expenseReceiptBase64 = null;
+          return;
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = origBtnText;
+          }
+        }
+      }
 
       if (id) {
         // Check if editing an existing pending expense
@@ -10982,6 +11018,144 @@ function renderExpenses() {
         historyTbody.appendChild(tr);
       });
     }
+  }
+}
+
+/**
+ * Submits or updates an out-of-pocket claim directly in Supabase personal_reimbursements table.
+ * Strictly adheres to database columns (user_email, description, amount, category, paid_by,
+ * payment_source, target_due_date, settled_date, status, receipt_url) and avoids optimistic
+ * flicker by awaiting confirmed database persistence.
+ */
+async function handleSubmitClaim(formData) {
+  try {
+    const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
+    const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com').toString().trim().toLowerCase();
+    const isEdit = Boolean(formData.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(formData.id));
+
+    const payload = {
+      user_email: userEmail,
+      description: formData.description || formData.title || formData.name || 'Personal Claim',
+      amount: parseFloat(formData.amount) || 0,
+      category: (formData.category || 'OTHER').toUpperCase(),
+      paid_by: formData.paidBy || formData.paid_by || 'Raees',
+      payment_source: (formData.paymentSource === 'CASH' || formData.payment_source === 'CASH') ? 'CASH' : 'PERSONAL CARD',
+      target_due_date: formData.targetDueDate || formData.reimbursementDueDate || null,
+      settled_date: (formData.status === 'PAID' || formData.reimbursementStatus === 'REIMBURSED') ? (formData.settledDate || (typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10))) : null,
+      status: (formData.status === 'PAID' || formData.reimbursementStatus === 'REIMBURSED') ? 'PAID' : 'UNPAID',
+      receipt_url: formData.receiptUrl || formData.receiptImage || null
+    };
+
+    let confirmedRow = null;
+    const client = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
+
+    if (isEdit) {
+      if (client) {
+        const { data, error } = await client
+          .from('personal_reimbursements')
+          .update(payload)
+          .eq('id', formData.id)
+          .select();
+
+        if (error) {
+          console.error('Supabase Reimbursement Update Error:', error);
+          showToast(`Failed to update claim: ${error.message}`, 'error');
+          return null;
+        }
+        if (data && data.length > 0) confirmedRow = data[0];
+      }
+      if (!confirmedRow) {
+        const res = await supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(formData.id)}`, {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=representation' },
+          body: JSON.stringify(payload)
+        });
+        if (res && res.ok) {
+          const resData = await res.json();
+          if (Array.isArray(resData) && resData.length > 0) confirmedRow = resData[0];
+        }
+      }
+    } else {
+      // New claim insertion - omit id so Supabase generates the UUID
+      if (client) {
+        const { data, error } = await client
+          .from('personal_reimbursements')
+          .insert([payload])
+          .select();
+
+        if (error) {
+          console.error('Supabase Reimbursement Insert Error:', error);
+          showToast(`Failed to save claim: ${error.message}`, 'error');
+          return null;
+        }
+        if (data && data.length > 0) confirmedRow = data[0];
+      }
+      if (!confirmedRow) {
+        const res = await supabaseFetch('/rest/v1/personal_reimbursements', {
+          method: 'POST',
+          headers: { 'Prefer': 'return=representation' },
+          body: JSON.stringify(payload)
+        });
+        if (res && res.ok) {
+          const resData = await res.json();
+          if (Array.isArray(resData) && resData.length > 0) confirmedRow = resData[0];
+        } else {
+          const errText = await res.text();
+          console.error('Supabase Reimbursement REST Insert Error:', errText);
+          showToast(`Failed to save claim: ${errText}`, 'error');
+          return null;
+        }
+      }
+    }
+
+    if (!confirmedRow) {
+      showToast('Claim could not be saved to remote database.', 'error');
+      return null;
+    }
+
+    // Convert database row to frontend model
+    const confirmedRecord = mapReimbursementFromDB(confirmedRow);
+
+    // Update state with confirmed Supabase returned row
+    if (!state.personalReimbursements) state.personalReimbursements = [];
+    state.personalReimbursements = [
+      confirmedRecord,
+      ...state.personalReimbursements.filter(c => c.id !== confirmedRecord.id && c.id !== formData.id)
+    ];
+
+    if (!state.expenses) state.expenses = [];
+    state.expenses = [
+      confirmedRecord,
+      ...state.expenses.filter(e => e.id !== confirmedRecord.id && e.id !== formData.id)
+    ];
+
+    // Mirror to expenses table for dual-table compatibility if currentUser exists
+    if (currentUser) {
+      try {
+        const expPayload = mapExpenseToDB(confirmedRecord, currentUser.id);
+        await supabaseFetch('/rest/v1/expenses?on_conflict=id', {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates' },
+          body: JSON.stringify(expPayload)
+        });
+      } catch (expSyncErr) {
+        console.warn('Expense dual-sync note:', expSyncErr.message);
+      }
+    }
+
+    saveState();
+    closeModal('modal-expense');
+    logActivity('expense', `Logged out-of-pocket claim: ${confirmedRecord.name} (${formatCurr(confirmedRecord.amount)}) by ${confirmedRecord.paidBy || 'Staff'}`);
+    showToast(`Claim successfully saved & synced!`, 'success');
+    renderReimbursementsView();
+    if (currentView === 'expenses') renderExpenses();
+    if (currentView === 'dashboard') renderDashboard();
+
+    return confirmedRecord;
+  } catch (err) {
+    console.error('Unexpected error saving claim:', err);
+    showToast(`Error saving claim: ${err.message}`, 'error');
+    return null;
   }
 }
 
@@ -11852,8 +12026,12 @@ function deletePendingExpense(id) {
 function deleteExpenseHistory(id) {
   if (confirm('Are you sure you want to delete this payment record from your history?')) {
     trackDeletedRecord('expenses', id);
+    trackDeletedRecord('personal_reimbursements', id);
     const item = state.expenses.find(i => i.id === id);
     state.expenses = state.expenses.filter(i => i.id !== id);
+    if (state.personalReimbursements) {
+      state.personalReimbursements = state.personalReimbursements.filter(i => i.id !== id);
+    }
     deleteLinkedTransaction(id);
     logActivity('expense', `Deleted paid expense record: ${item ? item.name : 'Unknown'}`);
     showToast('Paid history record deleted.');
@@ -12847,21 +13025,25 @@ const mapExpenseFromDB = (row) => ({
 
 const mapReimbursementToDB = (item, email = null) => {
   const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
-  const userEmail = email || (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com';
+  const userEmail = (email || (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com').toString().trim().toLowerCase();
   const isSettled = item.reimbursementStatus === 'REIMBURSED' || item.reimbursementStatus === 'PAID' || !!item.reimbursedAt;
-  return {
-    id: item.id,
+  const isUuid = item.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id);
+  const payload = {
     user_email: userEmail,
-    description: item.name || 'Personal Expense',
+    description: item.name || item.description || 'Personal Expense',
     amount: Number(item.amount) || 0,
     category: (item.category || 'OTHER').toUpperCase(),
-    paid_by: item.paidBy || 'Staff',
-    payment_source: item.paymentSource === 'CASH' ? 'CASH' : 'PERSONAL CARD',
-    target_due_date: item.reimbursementDueDate || null,
-    settled_date: isSettled ? (item.reimbursedAt || (typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10))) : null,
+    paid_by: item.paidBy || item.paid_by || 'Raees',
+    payment_source: (item.paymentSource === 'CASH' || item.payment_source === 'CASH') ? 'CASH' : 'PERSONAL CARD',
+    target_due_date: item.reimbursementDueDate || item.target_due_date || null,
+    settled_date: isSettled ? (item.reimbursedAt || item.settled_date || (typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10))) : null,
     status: isSettled ? 'PAID' : 'UNPAID',
-    receipt_url: item.receiptImage || null
+    receipt_url: item.receiptImage || item.receipt_url || null
   };
+  if (isUuid) {
+    payload.id = item.id;
+  }
+  return payload;
 };
 
 const mapReimbursementFromDB = (row) => {
@@ -12869,10 +13051,11 @@ const mapReimbursementFromDB = (row) => {
   return {
     id: row.id,
     name: row.description || row.name || 'Personal Expense',
+    description: row.description || row.name || 'Personal Expense',
     amount: Number(row.amount) || 0,
     frequency: 'One-off',
     category: row.category ? (row.category.charAt(0).toUpperCase() + row.category.slice(1).toLowerCase()) : 'Other',
-    paidBy: row.paid_by || 'Staff',
+    paidBy: row.paid_by || 'Raees',
     paymentSource: row.payment_source || 'PERSONAL_ACCOUNT',
     paymentMethod: row.payment_source || 'Personal Funds',
     datePaid: row.settled_date || (row.created_at ? row.created_at.substring(0, 10) : (typeof getUaeDateString === 'function' ? getUaeDateString() : '')),
@@ -19643,6 +19826,7 @@ window.markReimbursementPaidQuick = markReimbursementPaidQuick;
 window.renderReimbursementsView = renderReimbursementsView;
 window.handleRecordPayment = handleRecordPayment;
 window.handlePaymentSubmit = handlePaymentSubmit;
+window.handleSubmitClaim = handleSubmitClaim;
 
 // Register initialization hook
 document.addEventListener('DOMContentLoaded', () => {
