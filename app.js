@@ -2172,25 +2172,32 @@ function renderDashboard() {
   let unpaidCount = 0;
   
   // Payments sum
-  state.payments.forEach(p => {
-    totalRevenue += Number(p.amount);
+  (state.payments || []).forEach(p => {
+    totalRevenue += Number(p.amount) || 0;
   });
   
   // Initial payments sum (revenue) & outstanding balances
-  state.invoices.forEach(inv => {
-    if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
-      totalRevenue += Number(inv.totals.amountPaid || 0);
+  const allInvoices = state.invoices || [];
+  allInvoices.forEach(inv => {
+    const status = (inv.status || '').toString().trim().toUpperCase();
+    if (status !== 'CANCELLED' && status !== 'DRAFT') {
+      const initialPaid = Number(inv.totals?.amountPaid) || 0;
+      totalRevenue += initialPaid;
       
-      const isOverdue = new Date(inv.dueDate) < new Date() && inv.status !== 'Paid';
-      const initialPaid = Number(inv.totals.amountPaid) || 0;
-      const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-      const bal = Math.max(0, Number(inv.totals.total) - initialPaid - paidOnInv);
+      const paidOnInv = (state.payments || []).filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount || 0), 0);
+      const totalAmount = Number(inv.totals?.total) || 0;
+      const bal = Math.max(0, totalAmount - initialPaid - paidOnInv);
+      const balanceDue = typeof inv.balanceDue !== 'undefined' ? Number(inv.balanceDue) : bal;
+
+      // Case-insensitive, whitespace-safe, and balance-aware check
+      const isPaid = status === 'PAID' || inv.isPaid === true || (totalAmount > 0 && balanceDue <= 0.001);
       
-      if (inv.status === 'Paid') {
+      if (isPaid) {
         paidCount++;
       } else {
         unpaidCount++;
         totalOutstanding += bal;
+        const isOverdue = inv.dueDate && (new Date(inv.dueDate) < new Date());
         if (isOverdue) {
           overdueCount++;
           overdueAmount += bal;
@@ -2227,6 +2234,7 @@ function renderDashboard() {
   setMetric('dashboard-metric-bank-balance', formatCurr(bankBalance));
   setMetric('dashboard-metric-revenue', formatCurr(totalRevenue));
   setMetric('dashboard-metric-outstanding', formatCurr(totalOutstanding));
+  setMetric('dashboard-metric-paid', paidCount);
   setMetric('dashboard-metric-paid-count', paidCount);
   setMetric('dashboard-metric-overdue', formatCurr(overdueAmount));
   setMetric('dashboard-metric-payroll', formatCurr(totalPayroll));
@@ -6984,26 +6992,27 @@ function previewInvoice(invoiceId, showModal = true) {
   const remainingBal = Math.max(0, inv.totals.total - totalPaid);
   const payPercentage = inv.totals.total > 0 ? ((totalPaid / inv.totals.total) * 100).toFixed(0) : '0';
   
+  const invStatus = (inv.status || '').toString().trim().toUpperCase();
   let statusBannerHtml = '';
-  if (inv.status === 'Paid') {
+  if (invStatus === 'PAID' || remainingBal <= 0.001) {
     statusBannerHtml = `
       <div style="background: rgba(47, 133, 90, 0.1); border: 1px solid #2f855a; color: #2f855a; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 700; text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
         <i class="fa-solid fa-circle-check"></i> Paid - Thank You!
       </div>
     `;
-  } else if (inv.status === 'Partially Paid') {
+  } else if (invStatus === 'PARTIALLY PAID' || (totalPaid > 0 && remainingBal > 0.001)) {
     statusBannerHtml = `
       <div style="background: rgba(183, 121, 31, 0.1); border: 1px solid #b7791f; color: #b7791f; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 700; text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
         <i class="fa-solid fa-circle-notch fa-spin"></i> Partially Paid <span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${payPercentage}% Paid)</span> - Balance Due: ${formatCurr(remainingBal, inv.currency)}
       </div>
     `;
-  } else if (inv.status === 'Overdue') {
+  } else if (invStatus === 'OVERDUE' || (inv.dueDate && new Date(inv.dueDate) < new Date())) {
     statusBannerHtml = `
       <div style="background: rgba(197, 48, 48, 0.1); border: 1px solid #c53030; color: #c53030; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 700; text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
         <i class="fa-solid fa-triangle-exclamation"></i> Overdue - Balance Due: ${formatCurr(remainingBal, inv.currency)}
       </div>
     `;
-  } else if (inv.status === 'Unpaid') {
+  } else if (invStatus === 'UNPAID') {
     statusBannerHtml = `
       <div style="background: rgba(74, 85, 104, 0.1); border: 1px solid #4a5568; color: #4a5568; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 700; text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
         <i class="fa-solid fa-clock"></i> Unpaid - Balance Due: ${formatCurr(remainingBal, inv.currency)}
