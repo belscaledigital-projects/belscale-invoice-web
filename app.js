@@ -696,6 +696,114 @@ function compressStateImages() {
   }
 }
 
+// Helper: Normalize description strings to prevent unicode/hyphen discrepancies
+function normalizeTxDesc(desc) {
+  if (!desc) return '';
+  return desc.replace(/[–—\-]/g, '-').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+// Master Deduplication: Deduplicate transactions by ID, relatedId, and semantic content
+function deduplicateTransactions(list) {
+  if (!Array.isArray(list)) return [];
+  
+  const uniqueList = [];
+  const seenIds = new Set();
+  const seenRelatedIds = new Set();
+  const duplicateIdsToDelete = [];
+
+  // Sort list so transactions with explicit relatedId come first, prefer concrete records over synthetic, then prefer newest IDs
+  const sorted = [...list].sort((a, b) => {
+    const aHasRel = Boolean(a && a.relatedId);
+    const bHasRel = Boolean(b && b.relatedId);
+    if (aHasRel && !bHasRel) return -1;
+    if (!aHasRel && bHasRel) return 1;
+
+    // Prefer real payment records (pay-/payl-/exp-) over synthetic init (inv-init-)
+    const aIsInit = Boolean(a && a.relatedId && a.relatedId.startsWith('inv-init-'));
+    const bIsInit = Boolean(b && b.relatedId && b.relatedId.startsWith('inv-init-'));
+    if (!aIsInit && bIsInit) return -1;
+    if (aIsInit && !bIsInit) return 1;
+
+    return (b && b.id ? b.id : '').localeCompare(a && a.id ? a.id : '');
+  });
+
+  for (const t of sorted) {
+    if (!t || !t.id) continue;
+
+    // 1. Check exact ID duplicate
+    if (seenIds.has(t.id)) {
+      duplicateIdsToDelete.push(t.id);
+      continue;
+    }
+
+    // 2. Check relatedId duplicate (only 1 transaction per linked record allowed)
+    if (t.relatedId && seenRelatedIds.has(t.relatedId)) {
+      duplicateIdsToDelete.push(t.id);
+      continue;
+    }
+
+    // 3. Check semantic duplicate (same type, same amount, same date, matching description)
+    const normDesc = normalizeTxDesc(t.description);
+    const amt = Math.round((Number(t.amount) || 0) * 100) / 100;
+    const isSemanticDup = uniqueList.some(existing => {
+      const existingAmt = Math.round((Number(existing.amount) || 0) * 100) / 100;
+      if (existing.type !== t.type) return false;
+      if (Math.abs(existingAmt - amt) > 0.005) return false;
+      if (existing.date !== t.date) return false;
+      
+      const existingNorm = normalizeTxDesc(existing.description);
+      if (existingNorm === normDesc) return true;
+
+      // Match commission payments for the same staff member
+      if (normDesc.includes('commission payment') && existingNorm.includes('commission payment')) {
+        const staffA = (normDesc.split('commission payment')[1] || '').replace(/[^a-z0-9]/g, '');
+        const staffB = (existingNorm.split('commission payment')[1] || '').replace(/[^a-z0-9]/g, '');
+        if (staffA && staffB && (staffA === staffB || staffA.includes(staffB) || staffB.includes(staffA))) return true;
+      }
+      // Match salary payments for the same staff member
+      if (normDesc.includes('salary payment') && existingNorm.includes('salary payment')) {
+        const staffA = (normDesc.split('salary payment')[1] || '').replace(/[^a-z0-9]/g, '');
+        const staffB = (existingNorm.split('salary payment')[1] || '').replace(/[^a-z0-9]/g, '');
+        if (staffA && staffB && (staffA === staffB || staffA.includes(staffB) || staffB.includes(staffA))) return true;
+      }
+      // Match invoice payments for the same invoice number
+      if (normDesc.includes('invoice') && existingNorm.includes('invoice')) {
+        const invMatchA = normDesc.match(/inv-?[a-z0-9\-]+/);
+        const invMatchB = existingNorm.match(/inv-?[a-z0-9\-]+/);
+        if (invMatchA && invMatchB && invMatchA[0] === invMatchB[0]) return true;
+      }
+      return false;
+    });
+
+    if (isSemanticDup) {
+      duplicateIdsToDelete.push(t.id);
+      continue;
+    }
+
+    seenIds.add(t.id);
+    if (t.relatedId) seenRelatedIds.add(t.relatedId);
+    uniqueList.push(t);
+  }
+
+  // Permanently delete duplicate transaction rows from Supabase so they don't return on next sync
+  if (duplicateIdsToDelete.length > 0) {
+    duplicateIdsToDelete.forEach(id => {
+      trackDeletedRecord('transactions', id);
+      if (typeof window !== 'undefined' && window.supabaseClient) {
+        try { window.supabaseClient.from('transactions').delete().eq('id', id).then(); } catch(e){}
+      }
+      supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+    });
+  }
+
+  return uniqueList;
+}
+
+// Directly replace state with unique transactions (Do NOT append)
+function setTransactions(fetchedTransactions) {
+  state.transactions = deduplicateTransactions(Array.isArray(fetchedTransactions) ? fetchedTransactions : []);
+}
+
 function loadState() {
   const defaultState = getDefaultState();
   const savedState = localStorage.getItem('nexus_billing_state');
@@ -752,11 +860,11 @@ function loadState() {
     // Brand new session / new deployment: start with clean default state without saving or dirtying
     state = getDefaultState();
   }
-  generateMissingTransactions();
+  setTransactions(state.transactions);
 }
 
 function saveState() {
-  generateMissingTransactions();
+  setTransactions(state.transactions);
 
   let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
   const oldStateStr = localStorage.getItem('nexus_billing_state');
@@ -5784,7 +5892,10 @@ function syncWorkLogPayroll(wl) {
     return;
   }
 
-  // Clear existing payrolls for this worklog to rebuild cleanly
+  // Clear existing payrolls and their linked ledger transactions for this worklog to rebuild cleanly
+  existingPayrolls.forEach(p => {
+    deleteLinkedTransaction(p.id);
+  });
   state.payroll = state.payroll.filter(p => p.workLogId !== wl.id);
   
   if (targetAmount > 0) {
@@ -10788,11 +10899,14 @@ async function fetchReimbursements(showLoading = false) {
     const filteredRemote = remoteReimbursements.filter(item => !deletedForTable.has(item.id));
 
     // Keep business expenses and replace all reimbursables with authoritative Supabase records
-    const businessExpenses = (state.expenses || []).filter(e => !(e.isReimbursable || e.paymentSource === 'PERSONAL_ACCOUNT'));
+    const remoteIds = new Set(filteredRemote.map(r => r.id));
+    const businessExpenses = (state.expenses || []).filter(e => 
+      !remoteIds.has(e.id) && !(e.isReimbursable || e.paymentSource === 'PERSONAL_ACCOUNT')
+    );
     state.expenses = [...businessExpenses, ...filteredRemote];
     state.personalReimbursements = filteredRemote;
 
-    generateMissingTransactions();
+    setTransactions(state.transactions);
     localStorage.setItem('nexus_billing_state', JSON.stringify(state));
   } catch (err) {
     console.warn('[fetchReimbursements] Direct fetch error:', err);
@@ -13254,7 +13368,11 @@ async function pullStateFromSupabase() {
           const filteredRemote = remoteItems.filter(item => !deletedForTable.has(item.id));
 
           // Supabase central database is 100% authoritative single source of truth
-          state[stateKey] = filteredRemote;
+          if (stateKey === 'transactions') {
+            setTransactions(filteredRemote);
+          } else {
+            state[stateKey] = filteredRemote;
+          }
 
           if (deletedForTable.size > 0 && typeof clearDeletedRecordIds === 'function') {
             const confirmedAbsent = Array.from(deletedForTable).filter(id => !remoteIds.has(id));
@@ -13303,8 +13421,8 @@ async function pullStateFromSupabase() {
       }
     }
 
-    // Backfill any missing transactions and recalculate balance
-    generateMissingTransactions();
+    // Deduplicate transactions and recalculate balance
+    setTransactions(state.transactions);
 
     // Pull Activities safely
     try {
@@ -13552,263 +13670,295 @@ function generateMissingTransactions() {
     if (!state.transactions) state.transactions = [];
     let updated = false;
 
-  // 1. Prune orphaned/deleted transactions
-  const activePaymentIds = new Set(state.payments ? state.payments.map(p => p.id) : []);
-  const activeExpenseIds = new Set(state.expenses ? state.expenses.map(e => e.id) : []);
-  const activePayrollIds = new Set(state.payroll ? state.payroll.map(p => p.id) : []);
-  const activeInvoiceInitKeys = new Set();
-  
-  if (state.invoices) {
-    state.invoices.forEach(inv => {
-      if (inv.status !== 'Cancelled' && inv.status !== 'Draft' && Number(inv.totals.amountPaid || 0) > 0) {
-        activeInvoiceInitKeys.add(`inv-init-${inv.id}`);
-      }
-    });
-  }
-
-  const originalLen = state.transactions.length;
-  state.transactions = state.transactions.filter(t => {
-    if (!t.relatedId) return true; // Keep manual transactions
-
-    if (t.relatedId.startsWith('payl-') || activePayrollIds.has(t.relatedId)) {
-      return activePayrollIds.has(t.relatedId);
-    }
-    if (t.relatedId.startsWith('pay-') || t.relatedId.startsWith('pmt-') || activePaymentIds.has(t.relatedId)) {
-      return activePaymentIds.has(t.relatedId);
-    }
-    if (t.relatedId.startsWith('exp') || activeExpenseIds.has(t.relatedId)) {
-      return activeExpenseIds.has(t.relatedId);
-    }
-    if (t.relatedId.startsWith('inv-init-')) {
-      return activeInvoiceInitKeys.has(t.relatedId);
-    }
-    return true; // Keep other types
-  });
-
-  if (state.transactions.length !== originalLen) {
-    updated = true;
-  }
-
-  // 2. Backfill and sync from payments
-  if (state.payments) {
-    state.payments.forEach(p => {
-      const inv = state.invoices.find(i => i.id === p.invoiceId);
-      let clientName = 'Unknown Client';
-      let invNum = 'N/A';
-      if (inv) {
-        invNum = inv.number;
-        const client = state.clients.find(c => c.id === inv.clientId);
-        if (client) clientName = client.name;
-      }
-      const desc = `Payment received for Invoice ${invNum} (${clientName}) via ${p.method || 'Bank Transfer'}${p.reference ? ` - Ref: ${p.reference}` : ''}`;
-      
-      let tx = state.transactions.find(t => t.relatedId === p.id);
-      if (!tx) {
-        state.transactions.push({
-          id: makeId('tx'),
-          date: p.date,
-          description: desc,
-          type: 'Income',
-          amount: Number(p.amount) || 0,
-          category: 'Invoice Payment',
-          paymentMethod: p.method || 'Bank Transfer',
-          reference: p.reference || null,
-          relatedId: p.id,
-          status: 'Completed'
-        });
-        updated = true;
-      } else {
-        if (tx.amount !== (Number(p.amount) || 0) ||
-            tx.date !== p.date ||
-            tx.description !== desc ||
-            tx.paymentMethod !== (p.method || 'Bank Transfer') ||
-            tx.reference !== (p.reference || null)) {
-          tx.amount = Number(p.amount) || 0;
-          tx.date = p.date;
-          tx.description = desc;
-          tx.paymentMethod = p.method || 'Bank Transfer';
-          tx.reference = p.reference || null;
-          updated = true;
+    // 1. Prune orphaned/deleted transactions
+    const activePaymentIds = new Set((state.payments || []).map(p => p.id));
+    const activeExpenseIds = new Set((state.expenses || []).map(e => e.id));
+    const activePayrollIds = new Set((state.payroll || []).map(p => p.id));
+    const activeInvoiceInitKeys = new Set();
+    
+    if (state.invoices) {
+      state.invoices.forEach(inv => {
+        if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
+          const loggedPaymentsSum = (state.payments || [])
+            .filter(p => p.invoiceId === inv.id)
+            .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+          const unloggedInit = Math.max(0, Number(inv.totals?.amountPaid || 0) - loggedPaymentsSum);
+          if (unloggedInit > 0.01) {
+            activeInvoiceInitKeys.add(`inv-init-${inv.id}`);
+          }
         }
+      });
+    }
+
+    const originalLen = state.transactions.length;
+    state.transactions = state.transactions.filter(t => {
+      if (!t.relatedId) return true; // Keep manual transactions
+
+      if (t.relatedId.startsWith('payl-') || activePayrollIds.has(t.relatedId)) {
+        return activePayrollIds.has(t.relatedId);
       }
+      if (t.relatedId.startsWith('pay-') || t.relatedId.startsWith('pmt-') || activePaymentIds.has(t.relatedId)) {
+        return activePaymentIds.has(t.relatedId);
+      }
+      if (t.relatedId.startsWith('exp') || activeExpenseIds.has(t.relatedId)) {
+        return activeExpenseIds.has(t.relatedId);
+      }
+      if (t.relatedId.startsWith('inv-init-')) {
+        return activeInvoiceInitKeys.has(t.relatedId);
+      }
+      return true; // Keep other types
     });
-  }
 
-  // 3. Backfill and sync initial payments
-  if (state.invoices) {
-    state.invoices.forEach(inv => {
-      if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
-        const amtPaid = Number(inv.totals.amountPaid || 0);
-        if (amtPaid > 0) {
-          const initKey = `inv-init-${inv.id}`;
-          let tx = state.transactions.find(t => t.relatedId === initKey);
-          let clientName = 'Unknown Client';
-          const client = state.clients.find(c => c.id === inv.clientId);
+    if (state.transactions.length !== originalLen) {
+      updated = true;
+    }
+
+    // 2. Backfill and sync from payments
+    if (state.payments) {
+      state.payments.forEach(p => {
+        const inv = state.invoices ? state.invoices.find(i => i.id === p.invoiceId) : null;
+        let clientName = 'Unknown Client';
+        let invNum = 'N/A';
+        if (inv) {
+          invNum = inv.number;
+          const client = state.clients ? state.clients.find(c => c.id === inv.clientId) : null;
           if (client) clientName = client.name;
-          const desc = `Initial payment received for Invoice ${inv.number} (${clientName})`;
-
-          if (!tx) {
-            state.transactions.push({
-              id: makeId('tx'),
-              date: inv.date,
-              description: desc,
-              type: 'Income',
-              amount: amtPaid,
-              category: 'Invoice Payment',
-              paymentMethod: 'Bank Transfer',
-              reference: null,
-              relatedId: initKey,
-              status: 'Completed'
-            });
+        }
+        const desc = `Payment received for Invoice ${invNum} (${clientName}) via ${p.method || 'Bank Transfer'}${p.reference ? ` - Ref: ${p.reference}` : ''}`;
+        
+        let tx = state.transactions.find(t => 
+          t.relatedId === p.id ||
+          (t.type === 'Income' && t.date === p.date && Math.abs(t.amount - p.amount) < 0.01 && t.description && t.description.includes(invNum))
+        );
+        if (!tx) {
+          state.transactions.push({
+            id: makeId('tx'),
+            date: p.date,
+            description: desc,
+            type: 'Income',
+            amount: Number(p.amount) || 0,
+            category: 'Invoice Payment',
+            paymentMethod: p.method || 'Bank Transfer',
+            reference: p.reference || null,
+            relatedId: p.id,
+            status: 'Completed'
+          });
+          updated = true;
+        } else {
+          tx.relatedId = p.id;
+          if (tx.amount !== (Number(p.amount) || 0) ||
+              tx.date !== p.date ||
+              tx.description !== desc ||
+              tx.paymentMethod !== (p.method || 'Bank Transfer') ||
+              tx.reference !== (p.reference || null)) {
+            tx.amount = Number(p.amount) || 0;
+            tx.date = p.date;
+            tx.description = desc;
+            tx.paymentMethod = p.method || 'Bank Transfer';
+            tx.reference = p.reference || null;
             updated = true;
-          } else {
-            if (tx.amount !== amtPaid || tx.date !== inv.date || tx.description !== desc) {
-              tx.amount = amtPaid;
-              tx.date = inv.date;
-              tx.description = desc;
+          }
+        }
+      });
+    }
+
+    // 3. Backfill and sync initial payments (only if remaining unlogged amount > 0)
+    if (state.invoices) {
+      state.invoices.forEach(inv => {
+        if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
+          const loggedPaymentsSum = (state.payments || [])
+            .filter(p => p.invoiceId === inv.id)
+            .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+          const unloggedAmt = Math.max(0, Number(inv.totals?.amountPaid || 0) - loggedPaymentsSum);
+          
+          if (unloggedAmt > 0.01) {
+            const initKey = `inv-init-${inv.id}`;
+            let tx = state.transactions.find(t => 
+              t.relatedId === initKey ||
+              (t.type === 'Income' && t.date === inv.date && Math.abs(t.amount - unloggedAmt) < 0.01 && t.description && t.description.includes(inv.number))
+            );
+            let clientName = 'Unknown Client';
+            const client = state.clients ? state.clients.find(c => c.id === inv.clientId) : null;
+            if (client) clientName = client.name;
+            const desc = `Initial payment received for Invoice ${inv.number} (${clientName})`;
+
+            if (!tx) {
+              state.transactions.push({
+                id: makeId('tx'),
+                date: inv.date,
+                description: desc,
+                type: 'Income',
+                amount: unloggedAmt,
+                category: 'Invoice Payment',
+                paymentMethod: 'Bank Transfer',
+                reference: null,
+                relatedId: initKey,
+                status: 'Completed'
+              });
               updated = true;
+            } else {
+              tx.relatedId = initKey;
+              if (tx.amount !== unloggedAmt || tx.date !== inv.date || tx.description !== desc) {
+                tx.amount = unloggedAmt;
+                tx.date = inv.date;
+                tx.description = desc;
+                updated = true;
+              }
             }
           }
         }
-      }
-    });
-  }
+      });
+    }
 
-  // 4. Backfill and sync from expenses
-  if (state.expenses) {
-    state.expenses.forEach(e => {
-      const isPersonal = e.paymentSource === 'PERSONAL_ACCOUNT' || e.paymentSource === 'CASH';
-      const isReimbursable = e.isReimbursable || isPersonal;
-      const isPending = isReimbursable && e.reimbursementStatus === 'PENDING';
-      
-      let desc = `Expense: ${e.name} (${e.paymentMethod || 'Bank Transfer'}${e.reference ? ` - Ref: ${e.reference}` : ''})`;
-      if (isPending) {
-        desc = `Out-of-Pocket Expense (Owed to ${e.paidBy || 'Staff'}): ${e.name}`;
-      } else if (isReimbursable && e.reimbursementStatus === 'REIMBURSED') {
-        desc = `Reimbursement Settled to ${e.paidBy || 'Staff'}: ${e.name}`;
-      }
+    // 4. Backfill and sync from expenses
+    if (state.expenses) {
+      state.expenses.forEach(e => {
+        const isPersonal = e.paymentSource === 'PERSONAL_ACCOUNT' || e.paymentSource === 'CASH';
+        const isReimbursable = e.isReimbursable || isPersonal;
+        const isPending = isReimbursable && e.reimbursementStatus === 'PENDING';
+        
+        let desc = `Expense: ${e.name} (${e.paymentMethod || 'Bank Transfer'}${e.reference ? ` - Ref: ${e.reference}` : ''})`;
+        if (isPending) {
+          desc = `Out-of-Pocket Expense (Owed to ${e.paidBy || 'Staff'}): ${e.name}`;
+        } else if (isReimbursable && e.reimbursementStatus === 'REIMBURSED') {
+          desc = `Reimbursement Settled to ${e.paidBy || 'Staff'}: ${e.name}`;
+        }
 
-      const cat = e.category || (e.staffId ? 'Salary' : 'Expense Payment');
-      const txStatus = isPending ? 'Pending Reimbursement' : 'Completed';
-      const txDate = (e.reimbursementStatus === 'REIMBURSED' && e.reimbursedAt) ? (typeof e.reimbursedAt === 'string' ? e.reimbursedAt.substring(0, 10) : e.datePaid) : e.datePaid;
-      const txMethod = (e.reimbursementStatus === 'REIMBURSED' && e.reimbursementNotes) ? e.reimbursementNotes : (e.paymentMethod || 'Bank Transfer');
-      
-      let tx = state.transactions.find(t => t.relatedId === e.id);
-      if (!tx) {
-        state.transactions.push({
-          id: makeId('tx'),
-          date: txDate,
-          description: desc,
-          type: 'Expense',
-          amount: Number(e.amount) || 0,
-          category: cat,
-          paymentMethod: txMethod,
-          reference: e.reference || null,
-          relatedId: e.id,
-          status: txStatus
-        });
-        updated = true;
-      } else {
-        if (tx.amount !== (Number(e.amount) || 0) ||
-            tx.date !== txDate ||
-            tx.description !== desc ||
-            tx.category !== cat ||
-            tx.status !== txStatus ||
-            tx.paymentMethod !== txMethod ||
-            tx.reference !== (e.reference || null)) {
-          tx.amount = Number(e.amount) || 0;
-          tx.date = txDate;
-          tx.description = desc;
-          tx.category = cat;
-          tx.status = txStatus;
-          tx.paymentMethod = txMethod;
-          tx.reference = e.reference || null;
+        const cat = e.category || (e.staffId ? 'Salary' : 'Expense Payment');
+        const txStatus = isPending ? 'Pending Reimbursement' : 'Completed';
+        const txDate = (e.reimbursementStatus === 'REIMBURSED' && e.reimbursedAt) ? (typeof e.reimbursedAt === 'string' ? e.reimbursedAt.substring(0, 10) : e.datePaid) : e.datePaid;
+        const txMethod = (e.reimbursementStatus === 'REIMBURSED' && e.reimbursementNotes) ? e.reimbursementNotes : (e.paymentMethod || 'Bank Transfer');
+        
+        let tx = state.transactions.find(t => 
+          t.relatedId === e.id ||
+          (t.type === 'Expense' && t.date === txDate && Math.abs(t.amount - e.amount) < 0.01 && t.description && (t.description === desc || t.description.includes(e.name)))
+        );
+        if (!tx) {
+          state.transactions.push({
+            id: makeId('tx'),
+            date: txDate,
+            description: desc,
+            type: 'Expense',
+            amount: Number(e.amount) || 0,
+            category: cat,
+            paymentMethod: txMethod,
+            reference: e.reference || null,
+            relatedId: e.id,
+            status: txStatus
+          });
+          updated = true;
+        } else {
+          tx.relatedId = e.id;
+          if (tx.amount !== (Number(e.amount) || 0) ||
+              tx.date !== txDate ||
+              tx.description !== desc ||
+              tx.category !== cat ||
+              tx.status !== txStatus ||
+              tx.paymentMethod !== txMethod ||
+              tx.reference !== (e.reference || null)) {
+            tx.amount = Number(e.amount) || 0;
+            tx.date = txDate;
+            tx.description = desc;
+            tx.category = cat;
+            tx.status = txStatus;
+            tx.paymentMethod = txMethod;
+            tx.reference = e.reference || null;
+            updated = true;
+          }
+        }
+      });
+    }
+
+    // 4.5. Repair legacy commission payments without payroll records
+    if (state.workLogs) {
+      state.workLogs.forEach(wl => {
+        // Auto-correct any bloated amountPaid records from previous bug
+        if (wl.amountPaid > wl.commissionEarned) {
+          wl.amountPaid = wl.commissionEarned;
+          wl.paymentStatus = 'Paid';
           updated = true;
         }
-      }
-    });
-  }
-
-  // 4.5. Repair legacy commission payments without payroll records
-  if (state.workLogs) {
-    state.workLogs.forEach(wl => {
-      // Auto-correct any bloated amountPaid records from previous bug
-      if (wl.amountPaid > wl.commissionEarned) {
-        wl.amountPaid = wl.commissionEarned;
-        wl.paymentStatus = 'Paid';
-        updated = true;
-      }
-      
-      const targetAmount = Number(wl.amountPaid) || 0;
-      if (targetAmount > 0) {
-        if (!state.payroll) state.payroll = [];
-        const existingPayrolls = state.payroll.filter(p => p.workLogId === wl.id);
-        const totalPayrollAmount = existingPayrolls.reduce((sum, p) => sum + Number(p.amount), 0);
-        if (Math.abs(totalPayrollAmount - targetAmount) > 0.01) {
-          syncWorkLogPayroll(wl);
-          updated = true;
+        
+        const targetAmount = Number(wl.amountPaid) || 0;
+        if (targetAmount > 0) {
+          if (!state.payroll) state.payroll = [];
+          const existingPayrolls = state.payroll.filter(p => p.workLogId === wl.id);
+          const totalPayrollAmount = existingPayrolls.reduce((sum, p) => sum + Number(p.amount), 0);
+          if (Math.abs(totalPayrollAmount - targetAmount) > 0.01) {
+            syncWorkLogPayroll(wl);
+            updated = true;
+          }
         }
-      }
-    });
-  }
+      });
+    }
 
-  // 5. Backfill and sync from payroll
-  if (state.payroll) {
-    state.payroll.forEach(p => {
-      let staffName = 'Unknown Staff';
-      if (state.staff) {
-        const s = state.staff.find(x => x.id === p.staffId);
-        if (s) staffName = s.name;
-      }
-      let desc, cat;
-      if (p.workLogId) {
-        desc = `Commission Payment – ${staffName}`;
-        cat = 'Commission Payment';
-      } else {
-        desc = `Salary Payment – ${staffName}`;
-        cat = 'Salary Payment';
-      }
-
-      let tx = state.transactions.find(t => t.relatedId === p.id);
-      if (!tx) {
-        state.transactions.push({
-          id: makeId('tx'),
-          date: p.date,
-          description: desc,
-          type: 'Expense',
-          amount: Number(p.amount) || 0,
-          category: cat,
-          paymentMethod: p.method || 'Bank Transfer',
-          reference: p.reference || null,
-          relatedId: p.id,
-          status: 'Completed'
-        });
-        updated = true;
-      } else {
-        if (tx.amount !== (Number(p.amount) || 0) ||
-            tx.date !== p.date ||
-            tx.description !== desc ||
-            tx.category !== cat ||
-            tx.paymentMethod !== (p.method || 'Bank Transfer') ||
-            tx.reference !== (p.reference || null)) {
-          tx.amount = Number(p.amount) || 0;
-          tx.date = p.date;
-          tx.description = desc;
-          tx.category = cat;
-          tx.paymentMethod = p.method || 'Bank Transfer';
-          tx.reference = p.reference || null;
-          updated = true;
+    // 5. Backfill and sync from payroll
+    if (state.payroll) {
+      state.payroll.forEach(p => {
+        let staffName = 'Unknown Staff';
+        if (state.staff) {
+          const s = state.staff.find(x => x.id === p.staffId);
+          if (s) staffName = s.name;
         }
-      }
-    });
-  }
+        let desc, cat;
+        if (p.workLogId) {
+          desc = `Commission Payment – ${staffName}`;
+          cat = 'Commission Payment';
+        } else {
+          desc = `Salary Payment – ${staffName}`;
+          cat = 'Salary Payment';
+        }
+
+        let tx = state.transactions.find(t => 
+          t.relatedId === p.id ||
+          (t.type === 'Expense' && t.date === p.date && Math.abs(t.amount - p.amount) < 0.01 && (
+            t.description === desc || 
+            (p.workLogId && t.description && t.description.includes('Commission') && t.description.includes(staffName)) ||
+            (!p.workLogId && t.description && t.description.includes('Salary') && t.description.includes(staffName))
+          ))
+        );
+        if (!tx) {
+          state.transactions.push({
+            id: makeId('tx'),
+            date: p.date,
+            description: desc,
+            type: 'Expense',
+            amount: Number(p.amount) || 0,
+            category: cat,
+            paymentMethod: p.method || 'Bank Transfer',
+            reference: p.reference || null,
+            relatedId: p.id,
+            status: 'Completed'
+          });
+          updated = true;
+        } else {
+          tx.relatedId = p.id;
+          if (tx.amount !== (Number(p.amount) || 0) ||
+              tx.date !== p.date ||
+              tx.description !== desc ||
+              tx.category !== cat ||
+              tx.paymentMethod !== (p.method || 'Bank Transfer') ||
+              tx.reference !== (p.reference || null)) {
+            tx.amount = Number(p.amount) || 0;
+            tx.date = p.date;
+            tx.description = desc;
+            tx.category = cat;
+            tx.paymentMethod = p.method || 'Bank Transfer';
+            tx.reference = p.reference || null;
+            updated = true;
+          }
+        }
+      });
+    }
+
+    setTransactions(state.transactions);
   } finally {
     isGeneratingTransactions = false;
   }
 }
 
 function recalculateBankBalance() {
-  generateMissingTransactions();
+  setTransactions(state.transactions || []);
   if (!state.transactions) return 0;
   let balance = 0;
   state.transactions.forEach(t => {
@@ -13842,6 +13992,15 @@ function logTransaction({ id, date, description, type, amount, category, payment
   } else if (id) {
     tx = state.transactions.find(t => t.id === id);
   }
+  if (!tx) {
+    const normDesc = normalizeTxDesc(description);
+    tx = state.transactions.find(t => 
+      t.date === date && 
+      Math.abs(Number(t.amount) - Number(amount)) < 0.01 && 
+      t.type === type && 
+      normalizeTxDesc(t.description) === normDesc
+    );
+  }
 
   const oldAmount = tx ? tx.amount : 0;
   const isNewTx = !tx;
@@ -13855,6 +14014,7 @@ function logTransaction({ id, date, description, type, amount, category, payment
     tx.paymentMethod = paymentMethod;
     tx.reference = reference || null;
     tx.status = status;
+    if (relatedId) tx.relatedId = relatedId;
     relatedId = tx.relatedId;
   } else {
     tx = {
@@ -14229,7 +14389,7 @@ window.deleteTransaction = deleteTransaction;
 // ==========================================
 
 function getStatementTransactions() {
-  generateMissingTransactions();
+  setTransactions(state.transactions || []);
   if (!state.transactions) state.transactions = [];
   
   const transactions = JSON.parse(JSON.stringify(state.transactions));
