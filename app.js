@@ -19,6 +19,67 @@ function getElText(idOrEl) { const el = typeof idOrEl === 'string' ? document.ge
 // ==========================================
 const UAE_TIMEZONE = 'Asia/Dubai';
 
+/**
+ * Universal Date Display Helper
+ * Formats ISO strings, dates, or timestamps into clean DD/MM/YYYY
+ * Resolves glitches with raw ISO timestamps and manual string slicing
+ */
+function formatDisplayDate(rawDate) {
+  if (window.NovaraeTimezone && typeof window.NovaraeTimezone.formatDisplayDate === 'function') {
+    return window.NovaraeTimezone.formatDisplayDate(rawDate);
+  }
+  if (!rawDate) return 'N/A';
+  try {
+    const str = String(rawDate).trim();
+    if (!str || str === 'N/A' || str === '—' || str === 'undefined' || str === 'null') return 'N/A';
+
+    // Already in DD/MM/YYYY format
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+      return str;
+    }
+
+    // Handle ISO strings directly: extract YYYY-MM-DD regardless of trailing timezone
+    const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+      const [, year, month, day] = isoMatch;
+      return `${day}/${month}/${year}`;
+    }
+
+    // Fallback to Date object parsing
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+      const day = String(parsed.getDate()).padStart(2, '0');
+      const month = String(parsed.getMonth() + 1).padStart(2, '0');
+      const year = parsed.getFullYear();
+      return `${day}/${month}/${year}`;
+    }
+
+    return str;
+  } catch {
+    return String(rawDate).split('T')[0] || 'N/A';
+  }
+}
+
+/**
+ * Normalizes any date or ISO string to standard HTML5 input value (YYYY-MM-DD)
+ */
+function formatInputDate(rawDate) {
+  if (window.NovaraeTimezone && typeof window.NovaraeTimezone.formatInputDate === 'function') {
+    return window.NovaraeTimezone.formatInputDate(rawDate);
+  }
+  if (!rawDate) return '';
+  const str = String(rawDate).trim();
+  const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (match) return match[1];
+  try {
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      return d.toISOString().substring(0, 10);
+    }
+  } catch (e) {}
+  return '';
+}
+
 function getUaeDateString(dateInput) {
   if (window.NovaraeTimezone && typeof window.NovaraeTimezone.getUaeDateString === 'function') {
     return window.NovaraeTimezone.getUaeDateString(dateInput);
@@ -4907,7 +4968,7 @@ function renderPayments() {
       
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${p.date}</td>
+      <td>${formatDisplayDate(p.date)}</td>
       <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="previewInvoice('${p.invoiceId}')">${invText}</td>
       <td>${clientText}</td>
       <td style="color: var(--success); font-weight: 600;">${formatCurr(p.amount, inv ? inv.currency : null)}</td>
@@ -5424,7 +5485,7 @@ function openStaffProfile(staffId) {
 
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td>${p.date}</td>
+        <td>${formatDisplayDate(p.date)}</td>
         <td>${typeBadge}</td>
         <td style="color: var(--success); font-weight: 600;">+ ${formatCurr(p.amount)}</td>
         <td>${p.method}</td>
@@ -5472,7 +5533,7 @@ function openStaffProfile(staffId) {
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${e.datePaid}</td>
+          <td>${formatDisplayDate(e.datePaid || e.date)}</td>
           <td style="font-weight: 600;">
             <div>${cleanTitle}</div>
             <div style="margin-top: 2px;">${reimbBadge}</div>
@@ -6745,7 +6806,7 @@ function renderCommissions() {
 
         const row = document.createElement('tr');
         row.innerHTML = `
-          <td>${wl.completionDate}</td>
+          <td>${formatDisplayDate(wl.completionDate)}</td>
           <td style="font-weight: 500;">${staffName}</td>
           <td>${clientName}</td>
           <td>${wl.taskDetails}</td>
@@ -8646,12 +8707,12 @@ function timeTo24h(timeStr) {
 
 function formatUpcomingDate(dateStr, timeStr) {
   if (!dateStr) return '';
-  const parts = dateStr.split('-');
-  if (parts.length !== 3) return `${dateStr} at <code>${timeStr}</code>`;
+  const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return `${dateStr} at <code>${timeStr}</code>`;
   
-  const year = parts[0];
-  const monthIdx = parseInt(parts[1], 10) - 1;
-  const day = parseInt(parts[2], 10);
+  const [, year, month, day] = match;
+  const monthIdx = parseInt(month, 10) - 1;
+  const dayNum = parseInt(day, 10);
   
   const shortMonths = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   const monthName = shortMonths[monthIdx] || 'DATE';
@@ -8660,7 +8721,7 @@ function formatUpcomingDate(dateStr, timeStr) {
     <div class="upcoming-date-badge-container">
       <div class="upcoming-date-calendar-card">
         <div class="upcoming-date-month">${monthName}</div>
-        <div class="upcoming-date-day">${day}</div>
+        <div class="upcoming-date-day">${dayNum}</div>
       </div>
       <div class="upcoming-date-details">
         <span class="upcoming-date-year">${year}</span>
@@ -10942,7 +11003,7 @@ function renderExpenses() {
           <td style="font-weight: 600; color: var(--text-primary);">${item.name}</td>
           <td style="font-weight: 600;">${formatCurr(item.amount)}</td>
           <td class="hide-mobile"><span class="badge-frequency ${(item.frequency || 'Monthly').toLowerCase().replace(' ', '-')}">${item.frequency || 'Monthly'}</span></td>
-          <td style="color: var(--text-secondary);">${item.dueDate}</td>
+          <td style="color: var(--text-secondary);">${formatDisplayDate(item.dueDate)}</td>
           <td>
             <div class="table-action-group" style="justify-content: flex-end;">
               <button class="btn btn-success btn-icon" onclick="openPayExpenseModal('${item.id}')" title="Pay Expense"><i class="fa-solid fa-wallet"></i></button>
@@ -11016,7 +11077,7 @@ function renderExpenses() {
               ${reimbBadge}
             </div>
           </td>
-          <td style="color: var(--success); font-weight: 500;">${item.datePaid}</td>
+          <td style="color: var(--success); font-weight: 500;">${formatDisplayDate(item.datePaid || item.date)}</td>
           <td>
             <div class="table-action-group" style="justify-content: flex-end; gap: 4px;">
               ${receiptBtn}
@@ -11450,7 +11511,7 @@ function renderReimbursements() {
         <div>
           <span class="badge badge-unreimbursed"><i class="fa-solid fa-hourglass-half"></i> Unreimbursed</span>
           ${relativePill}
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Target Repay: ${targetDateStr}</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Target Repay: ${formatDisplayDate(targetDateStr)}</div>
         </div>
       `;
     } else {
@@ -11458,7 +11519,7 @@ function renderReimbursements() {
       statusHtml = `
         <div>
           <span class="badge badge-reimbursed"><i class="fa-solid fa-circle-check"></i> Reimbursed</span>
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;" title="${item.reimbursementNotes || ''}">Settled on ${settledDate}</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;" title="${item.reimbursementNotes || ''}">Settled on ${formatDisplayDate(settledDate)}</div>
         </div>
       `;
     }
@@ -11475,7 +11536,7 @@ function renderReimbursements() {
 
     tr.innerHTML = `
       <td>
-        <div style="font-weight: 500; color: var(--text-primary); font-size: 13px;">${item.datePaid}</div>
+        <div style="font-weight: 500; color: var(--text-primary); font-size: 13px;">${formatDisplayDate(item.datePaid || item.date)}</div>
         <div style="margin-top: 2px;">${catBadge}</div>
       </td>
       <td>
@@ -11913,7 +11974,7 @@ function renderReimbursementsView() {
         <div>
           <span class="badge badge-unreimbursed"><i class="fa-solid fa-clock"></i> UNPAID</span>
           ${relativePill}
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Due Date: ${targetDateStr}</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Due Date: ${formatDisplayDate(targetDateStr)}</div>
         </div>
       `;
     } else {
@@ -11921,7 +11982,7 @@ function renderReimbursementsView() {
       statusHtml = `
         <div>
           <span class="badge badge-reimbursed"><i class="fa-solid fa-circle-check"></i> PAID BACK</span>
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;" title="${item.reimbursementNotes || ''}">Settled on ${settledDate}</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;" title="${item.reimbursementNotes || ''}">Settled on ${formatDisplayDate(settledDate)}</div>
         </div>
       `;
     }
@@ -11956,7 +12017,7 @@ function renderReimbursementsView() {
 
     tr.innerHTML = `
       <td style="white-space: nowrap;">
-        <div style="font-weight: 500; color: var(--text-primary); font-size: 13px;">${item.datePaid}</div>
+        <div style="font-weight: 500; color: var(--text-primary); font-size: 13px;">${formatDisplayDate(item.datePaid || item.date)}</div>
         <div style="margin-top: 2px;">${catBadge}</div>
       </td>
       <td>
@@ -12135,7 +12196,7 @@ function openEditExpenseModal(id) {
   }
   
   populateClaimantDropdown(item.paidBy);
-  setElVal('modal-expense-reimburse-due-date', item.reimbursementDueDate || item.dueDate || item.datePaid || '');
+  setElVal('modal-expense-reimburse-due-date', formatInputDate(item.reimbursementDueDate || item.dueDate || item.datePaid || ''));
   setElVal('modal-expense-notes', item.reimbursementNotes || '');
 
   const isReimbCheckbox = document.getElementById('modal-expense-is-reimbursable');
@@ -12146,12 +12207,12 @@ function openEditExpenseModal(id) {
   toggleExpensePaymentSourceFields();
 
   if (isFromPending) {
-    setElVal('modal-expense-due-date', item.dueDate);
+    setElVal('modal-expense-due-date', formatInputDate(item.dueDate));
     document.getElementById('modal-expense-log-paid').checked = false;
     setElStyle('modal-expense-paid-fields', "display", 'none');
   } else {
-    setElVal('modal-expense-due-date', item.datePaid);
-    setElVal('modal-expense-date-paid', item.datePaid);
+    setElVal('modal-expense-due-date', formatInputDate(item.datePaid || item.date));
+    setElVal('modal-expense-date-paid', formatInputDate(item.datePaid || item.date));
     setElVal('modal-expense-method', item.paymentMethod || 'Credit Card');
     document.getElementById('modal-expense-log-paid').checked = true;
     setElStyle('modal-expense-paid-fields', "display", 'block');
@@ -12186,7 +12247,7 @@ function openReimburseModal(id) {
   setElText('modal-reimburse-claimant', item.paidBy || 'Team Member / Owner');
   setElText('modal-reimburse-amount', formatCurr(item.amount));
   setElText('modal-reimburse-item-name', item.name);
-  setElText('modal-reimburse-original-date', `(Paid on ${item.datePaid || 'N/A'}${item.category ? ' • ' + item.category : ''})`);
+  setElText('modal-reimburse-original-date', `(Paid on ${formatDisplayDate(item.datePaid || item.date)}${item.category ? ' • ' + item.category : ''})`);
   
   // Set default repayment date to today in UAE timezone
   const todayUae = typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10);
@@ -15137,7 +15198,7 @@ function editTransaction(id) {
   typeSelect.dispatchEvent(new Event('change'));
   
   setElVal('modal-transaction-category', tx.category);
-  setElVal('modal-transaction-date', tx.date);
+  setElVal('modal-transaction-date', formatInputDate(tx.date));
   setElVal('modal-transaction-method', tx.paymentMethod || 'Bank Transfer');
   setElVal('modal-transaction-ref', tx.reference || '');
   setElVal('modal-transaction-status', tx.status || 'Completed');
@@ -15222,7 +15283,7 @@ function renderStatement() {
     const singleDateEl = document.getElementById('statement-filter-date-single');
     const singleDate = singleDateEl ? singleDateEl.value : '';
     if (singleDate) {
-      transactions = transactions.filter(t => t.date === singleDate);
+      transactions = transactions.filter(t => (t.date || '').substring(0, 10) === singleDate);
     }
   } else if (filterType === 'range') {
     const startEl = document.getElementById('statement-filter-date-start');
@@ -15230,10 +15291,10 @@ function renderStatement() {
     const startDate = startEl ? startEl.value : '';
     const endDate = endEl ? endEl.value : '';
     if (startDate) {
-      transactions = transactions.filter(t => t.date >= startDate);
+      transactions = transactions.filter(t => (t.date || '').substring(0, 10) >= startDate);
     }
     if (endDate) {
-      transactions = transactions.filter(t => t.date <= endDate);
+      transactions = transactions.filter(t => (t.date || '').substring(0, 10) <= endDate);
     }
   } else if (filterType === 'month') {
     const monthEl = document.getElementById('statement-filter-month');
@@ -15243,13 +15304,13 @@ function renderStatement() {
     
     if (selectedMonth && selectedMonth !== 'all') {
       transactions = transactions.filter(t => {
-        const tMonth = t.date.substring(5, 7);
+        const tMonth = (t.date || '').substring(5, 7);
         return tMonth === selectedMonth;
       });
     }
     if (selectedYear && selectedYear !== 'all') {
       transactions = transactions.filter(t => {
-        const tYear = t.date.substring(0, 4);
+        const tYear = (t.date || '').substring(0, 4);
         return tYear === selectedYear;
       });
     }
@@ -15258,7 +15319,7 @@ function renderStatement() {
     const selectedYear = yearOnlyEl ? yearOnlyEl.value : 'all';
     if (selectedYear && selectedYear !== 'all') {
       transactions = transactions.filter(t => {
-        const tYear = t.date.substring(0, 4);
+        const tYear = (t.date || '').substring(0, 4);
         return tYear === selectedYear;
       });
     }
@@ -15301,8 +15362,7 @@ function renderStatement() {
     } else {
       const displayList = [...transactions].reverse();
       displayList.forEach(t => {
-        const parts = t.date.split('-');
-        const formattedDate = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : t.date;
+        const formattedDate = formatDisplayDate(t.date);
         
         const tr = document.createElement('tr');
         
@@ -20018,6 +20078,8 @@ window.handleRecordPayment = handleRecordPayment;
 window.handlePaymentSubmit = handlePaymentSubmit;
 window.handleSubmitClaim = handleSubmitClaim;
 window.handleAddExpense = handleAddExpense;
+window.formatDisplayDate = formatDisplayDate;
+window.formatInputDate = formatInputDate;
 
 // Register initialization hook
 document.addEventListener('DOMContentLoaded', () => {

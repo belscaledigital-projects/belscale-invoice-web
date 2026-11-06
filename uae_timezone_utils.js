@@ -142,6 +142,61 @@
   }
 
   /**
+   * Universal Date Display Helper
+   * Formats ISO strings, dates, or timestamps into clean DD/MM/YYYY
+   * Resolves glitches with raw ISO timestamps and manual string slicing
+   */
+  function formatDisplayDate(rawDate) {
+    if (!rawDate) return 'N/A';
+    try {
+      const str = String(rawDate).trim();
+      if (!str || str === 'N/A' || str === '—' || str === 'undefined' || str === 'null') return 'N/A';
+
+      // Already in DD/MM/YYYY format
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+        return str;
+      }
+
+      // Handle ISO strings directly: extract YYYY-MM-DD regardless of trailing timezone
+      const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) {
+        const [, year, month, day] = isoMatch;
+        return `${day}/${month}/${year}`;
+      }
+
+      // Fallback to Date object parsing
+      const parsed = new Date(str);
+      if (!isNaN(parsed.getTime())) {
+        const day = String(parsed.getDate()).padStart(2, '0');
+        const month = String(parsed.getMonth() + 1).padStart(2, '0');
+        const year = parsed.getFullYear();
+        return `${day}/${month}/${year}`;
+      }
+
+      return str;
+    } catch {
+      return String(rawDate).split('T')[0] || 'N/A';
+    }
+  }
+
+  /**
+   * Normalizes any date or ISO string to standard HTML5 input value (YYYY-MM-DD)
+   */
+  function formatInputDate(rawDate) {
+    if (!rawDate) return '';
+    const str = String(rawDate).trim();
+    const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+    try {
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        return d.toISOString().substring(0, 10);
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  /**
    * Accurately calculates elapsed days/business days starting from Day 1 on kickoff date.
    * Rolls over to Day 2, Day 3, etc. immediately after 12:00 AM (midnight) UAE calendar time.
    * Business days count Monday through Friday (skipping Saturday and Sunday).
@@ -185,6 +240,8 @@
     getUaeYMD,
     formatUaeDate,
     formatUaeDateTime,
+    formatDisplayDate,
+    formatInputDate,
     addUaeDays,
     calculateUaeElapsedDays
   };
