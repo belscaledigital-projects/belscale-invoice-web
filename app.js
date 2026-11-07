@@ -5378,7 +5378,7 @@ function renderStaff() {
   
   filtered.forEach(s => {
     let displayedSalary = '';
-    if (s.position === 'CEO / FOUNDER' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
+    if (s.position === 'CEO / FOUNDER' || s.position === 'COO / CO-FOUNDER' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTOR' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
       displayedSalary = 'Profit / Share';
     } else if (s.position === 'SENIOR EDITOR' || s.position === 'JUNIOR EDITOR') {
       displayedSalary = 'Commision based';
@@ -5438,7 +5438,7 @@ function openStaffProfile(staffId) {
   }
   
   let displayedSalary = '';
-  if (s.position === 'CEO / FOUNDER' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
+  if (s.position === 'CEO / FOUNDER' || s.position === 'COO / CO-FOUNDER' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTOR' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
     displayedSalary = 'Profit / Share';
   } else if (s.position === 'SENIOR EDITOR' || s.position === 'JUNIOR EDITOR') {
     displayedSalary = 'Commision based';
@@ -5561,27 +5561,28 @@ function editStaff(staffId) {
   setElVal('modal-staff-id', s.id);
   setElVal('modal-staff-name', s.name);
   
-  const standardPositions = ['CEO / FOUNDER', 'MANAGING DIRECTOR / CREATIVE DIRECTTOR', 'SENIOR EDITOR', 'JUNIOR EDITOR', 'FREELANCER'];
+  const standardPositions = ['CEO / FOUNDER', 'COO / CO-FOUNDER', 'MANAGING DIRECTOR / CREATIVE DIRECTOR', 'MANAGING DIRECTOR / CREATIVE DIRECTTOR', 'SENIOR EDITOR', 'JUNIOR EDITOR', 'FREELANCER'];
   const posSelect = document.getElementById('modal-staff-position');
   if (posSelect) {
     Array.from(posSelect.options).forEach(opt => {
       if (opt.dataset.temp) opt.remove();
     });
-    if (s.position && !standardPositions.includes(s.position)) {
+    const normalizedPos = (s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') ? 'MANAGING DIRECTOR / CREATIVE DIRECTOR' : s.position;
+    if (normalizedPos && !standardPositions.includes(normalizedPos)) {
       const opt = document.createElement('option');
-      opt.value = s.position;
-      opt.textContent = s.position;
+      opt.value = normalizedPos;
+      opt.textContent = normalizedPos;
       opt.dataset.temp = "true";
       posSelect.appendChild(opt);
     }
-    posSelect.value = s.position;
+    posSelect.value = normalizedPos;
   }
   
   setElVal('modal-staff-email', s.email);
   setElVal('modal-staff-phone', s.phone || '');
   
   let displayedSalary = '';
-  if (s.position === 'CEO / FOUNDER' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
+  if (s.position === 'CEO / FOUNDER' || s.position === 'COO / CO-FOUNDER' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTOR' || s.position === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
     displayedSalary = 'Profit / Share';
   } else if (s.position === 'SENIOR EDITOR' || s.position === 'JUNIOR EDITOR') {
     displayedSalary = 'Commision based';
@@ -5658,7 +5659,7 @@ function updateSalaryModalHint() {
     const pos = opt.getAttribute('data-pos');
     
     let labelText = 'Salary Amount Paid (AED)';
-    if (pos === 'CEO / FOUNDER' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTOR') {
+    if (pos === 'CEO / FOUNDER' || pos === 'COO / CO-FOUNDER' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTOR') {
       labelText = 'Share Amount Paid (AED)';
     } else if (pos === 'SENIOR EDITOR' || pos === 'JUNIOR EDITOR') {
       labelText = 'Commission Amount Paid (AED)';
@@ -5668,7 +5669,7 @@ function updateSalaryModalHint() {
       labelEl.textContent = labelText;
     }
     
-    if (pos === 'CEO / FOUNDER' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTOR') {
+    if (pos === 'CEO / FOUNDER' || pos === 'COO / CO-FOUNDER' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTOR') {
       amtInput.value = '';
       hintEl.textContent = 'Compensation scheme: Profit / Share';
     } else if (pos === 'SENIOR EDITOR' || pos === 'JUNIOR EDITOR') {
@@ -5816,7 +5817,7 @@ function deletePayroll(payrollId) {
 function isEligibleForPersonalExpense(position) {
   if (!position) return false;
   const p = position.toLowerCase();
-  const allowed = ['ceo', 'founder', 'creative director', 'managing director'];
+  const allowed = ['ceo', 'coo', 'founder', 'co-founder', 'creative director', 'managing director'];
   return allowed.some(pos => p.includes(pos));
 }
 
@@ -9338,7 +9339,7 @@ function updateStaffSalaryFieldBasedOnPosition() {
   if (!posSelect || !salInput) return;
   
   const val = posSelect.value;
-  if (val === 'CEO / FOUNDER' || val === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
+  if (val === 'CEO / FOUNDER' || val === 'COO / CO-FOUNDER' || val === 'MANAGING DIRECTOR / CREATIVE DIRECTOR' || val === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR') {
     salInput.value = 'Profit / Share';
   } else if (val === 'SENIOR EDITOR' || val === 'JUNIOR EDITOR') {
     salInput.value = 'Commision based';
@@ -9923,6 +9924,12 @@ function initForms() {
   if (addStaffTrig) {
     addStaffTrig.addEventListener('click', () => {
       document.getElementById('modal-staff-form').reset();
+      const posSelect = document.getElementById('modal-staff-position');
+      if (posSelect) {
+        Array.from(posSelect.options).forEach(opt => {
+          if (opt.dataset.temp) opt.remove();
+        });
+      }
       setElVal('modal-staff-id', '');
       setElText('modal-staff-title', 'Add Staff Member');
       setElText('modal-staff-submit-btn', 'Save Member');
