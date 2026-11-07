@@ -791,6 +791,17 @@ function deduplicateTransactions(list) {
   for (const t of sorted) {
     if (!t || !t.id) continue;
 
+    // Filter out unsettled out-of-pocket claims, pending reimbursements, or cancelled transactions
+    const normStatus = (t.status || '').toString().trim().toUpperCase();
+    if (t.is_claim || normStatus === 'PENDING REIMBURSEMENT' || normStatus === 'PENDING' || normStatus === 'UNPAID' || t.is_void) {
+      duplicateIdsToDelete.push(t.id);
+      continue;
+    }
+    if (t.description && (t.description.startsWith('Out-of-Pocket Expense (Owed to') || t.description.toLowerCase().includes('out-of-pocket expense (owed to'))) {
+      duplicateIdsToDelete.push(t.id);
+      continue;
+    }
+
     // 1. Check exact ID duplicate
     if (seenIds.has(t.id)) {
       duplicateIdsToDelete.push(t.id);
@@ -14519,6 +14530,14 @@ function generateMissingTransactions() {
 
     const originalLen = state.transactions.length;
     state.transactions = state.transactions.filter(t => {
+      // Exclude out-of-pocket pending claims that haven't been reimbursed
+      if (t.is_claim || t.is_void) return false;
+      const tNormStatus = (t.status || '').toString().trim().toUpperCase();
+      if (tNormStatus === 'PENDING REIMBURSEMENT' || tNormStatus === 'PENDING' || tNormStatus === 'UNPAID' || tNormStatus === 'CANCELLED') return false;
+      if (t.description && (t.description.startsWith('Out-of-Pocket Expense (Owed to') || t.description.toLowerCase().includes('out-of-pocket expense (owed to'))) {
+        return false;
+      }
+
       if (!t.relatedId) return true; // Keep manual transactions
 
       if (state.invoices && state.invoices.some(i => i.id === t.relatedId)) {
@@ -14649,15 +14668,18 @@ function generateMissingTransactions() {
         const isReimbursable = e.isReimbursable || isPersonal;
         const isPending = isReimbursable && e.reimbursementStatus === 'PENDING';
         
-        let desc = `Expense: ${e.name} (${e.paymentMethod || 'Bank Transfer'}${e.reference ? ` - Ref: ${e.reference}` : ''})`;
+        // Exclude out-of-pocket pending claims that haven't been reimbursed
         if (isPending) {
-          desc = `Out-of-Pocket Expense (Owed to ${e.paidBy || 'Staff'}): ${e.name}`;
-        } else if (isReimbursable && e.reimbursementStatus === 'REIMBURSED') {
+          return;
+        }
+
+        let desc = `Expense: ${e.name} (${e.paymentMethod || 'Bank Transfer'}${e.reference ? ` - Ref: ${e.reference}` : ''})`;
+        if (isReimbursable && e.reimbursementStatus === 'REIMBURSED') {
           desc = `Reimbursement Settled to ${e.paidBy || 'Staff'}: ${e.name}`;
         }
 
         const cat = e.category || (e.staffId ? 'Salary' : 'Expense Payment');
-        const txStatus = isPending ? 'Pending Reimbursement' : 'Completed';
+        const txStatus = 'Completed';
         const txDate = (e.reimbursementStatus === 'REIMBURSED' && e.reimbursedAt) ? (typeof e.reimbursedAt === 'string' ? e.reimbursedAt.substring(0, 10) : e.datePaid) : e.datePaid;
         const txMethod = (e.reimbursementStatus === 'REIMBURSED' && e.reimbursementNotes) ? e.reimbursementNotes : (e.paymentMethod || 'Bank Transfer');
         
@@ -14676,7 +14698,9 @@ function generateMissingTransactions() {
             paymentMethod: txMethod,
             reference: e.reference || null,
             relatedId: e.id,
-            status: txStatus
+            status: txStatus,
+            created_at: e.created_at || e.createdAt || new Date().toISOString(),
+            createdAt: e.createdAt || e.created_at || new Date().toISOString()
           });
           updated = true;
         } else {
@@ -14797,7 +14821,15 @@ function recalculateBankBalance() {
   if (!state.transactions) return 0;
   let balance = 0;
   state.transactions.forEach(t => {
-    const isCompleted = (t.status || '').toString().trim().toUpperCase() === 'COMPLETED';
+    // Exclude out-of-pocket pending claims that haven't been reimbursed
+    const normStatus = (t.status || '').toString().trim().toUpperCase();
+    if (t.is_claim || normStatus === 'PENDING' || normStatus === 'UNPAID' || normStatus.includes('PENDING') || t.is_void || normStatus === 'CANCELLED') {
+      return;
+    }
+    if (t.description && (t.description.startsWith('Out-of-Pocket Expense (Owed to') || t.description.toLowerCase().includes('out-of-pocket expense (owed to'))) {
+      return;
+    }
+    const isCompleted = normStatus === 'COMPLETED';
     const isIncome = (t.type || '').toString().trim().toUpperCase() === 'INCOME';
     const isExpense = (t.type || '').toString().trim().toUpperCase() === 'EXPENSE';
     if (isCompleted) {
@@ -15244,6 +15276,32 @@ window.deduplicatePayroll = deduplicatePayroll;
 window.deduplicatePayments = deduplicatePayments;
 window.deduplicateWorkLogs = deduplicateWorkLogs;
 window.deduplicateAllState = deduplicateAllState;
+window.sortTransactionsDeterministic = sortTransactionsDeterministic;
+
+// Deterministic Multi-Tier Transaction Sorting Utility
+function sortTransactionsDeterministic(transactions, order = 'desc') {
+  if (!Array.isArray(transactions)) return [];
+  return [...transactions].sort((a, b) => {
+    // 1. Primary: Sort by transaction date
+    const dateA = new Date(a.date || 0).getTime();
+    const dateB = new Date(b.date || 0).getTime();
+    if (dateB !== dateA) {
+      return order === 'desc' ? dateB - dateA : dateA - dateB;
+    }
+
+    // 2. Secondary tie-breaker: Sort by created_at timestamp
+    const createdA = new Date(a.created_at || a.createdAt || 0).getTime();
+    const createdB = new Date(b.created_at || b.createdAt || 0).getTime();
+    if (createdB !== createdA) {
+      return order === 'desc' ? createdB - createdA : createdA - createdB;
+    }
+
+    // 3. Final absolute tie-breaker: Unique ID comparison (guarantees fixed position)
+    return order === 'desc'
+      ? String(b.id || '').localeCompare(String(a.id || ''))
+      : String(a.id || '').localeCompare(String(b.id || ''));
+  });
+}
 
 // ==========================================
 // BANK STATEMENT MODULE LOGIC
@@ -15256,8 +15314,44 @@ function getStatementTransactions() {
   setTransactions(state.transactions || []);
   if (!state.transactions) state.transactions = [];
   
-  const transactions = JSON.parse(JSON.stringify(state.transactions));
-  transactions.sort((a, b) => new Date(a.date) - new Date(b.date));
+  let transactions = JSON.parse(JSON.stringify(state.transactions));
+
+  // Filter out unsettled out-of-pocket claims, pending reimbursements, or cancelled transactions
+  transactions = transactions.filter(tx => {
+    // Exclude out-of-pocket pending claims that haven't been reimbursed
+    if (tx.is_claim || tx.status === 'PENDING' || tx.status === 'UNPAID' || tx.is_void) {
+      return false;
+    }
+    const normStatus = (tx.status || '').toString().trim().toUpperCase();
+    if (normStatus === 'PENDING' || normStatus === 'UNPAID' || normStatus.includes('PENDING') || normStatus === 'CANCELLED') {
+      return false;
+    }
+    // Remove items marked with strikethrough/cancelled text
+    if (tx.description && (tx.description.startsWith('Out-of-Pocket Expense (Owed to') || tx.description.toLowerCase().includes('out-of-pocket expense (owed to'))) {
+      return false;
+    }
+    return true;
+  });
+
+  // Multi-tier deterministic sort ascending (for chronologically sound running balance calculation)
+  transactions.sort((a, b) => {
+    // 1. Primary: Sort by transaction date ascending
+    const dateA = new Date(a.date || 0).getTime();
+    const dateB = new Date(b.date || 0).getTime();
+    if (dateA !== dateB) {
+      return dateA - dateB;
+    }
+
+    // 2. Secondary tie-breaker: Sort by created_at timestamp ascending
+    const createdA = new Date(a.created_at || a.createdAt || 0).getTime();
+    const createdB = new Date(b.created_at || b.createdAt || 0).getTime();
+    if (createdA !== createdB) {
+      return createdA - createdB;
+    }
+
+    // 3. Final absolute tie-breaker: Unique ID comparison ascending
+    return String(a.id || '').localeCompare(String(b.id || ''));
+  });
 
   let running = 0;
   transactions.forEach(t => {
@@ -15284,6 +15378,24 @@ function renderStatement() {
   const filterType = filterTypeEl ? filterTypeEl.value : 'all';
   
   let transactions = getStatementTransactions();
+
+  // Filter Out Unsettled / Strikethrough Rows
+  const displayTransactions = transactions.filter(tx => {
+    // Exclude out-of-pocket pending claims that haven't been reimbursed
+    if (tx.is_claim || tx.status === 'PENDING' || tx.status === 'UNPAID' || tx.is_void) {
+      return false;
+    }
+    const normStatus = (tx.status || '').toString().trim().toUpperCase();
+    if (normStatus === 'PENDING' || normStatus === 'UNPAID' || normStatus.includes('PENDING') || normStatus === 'CANCELLED') {
+      return false;
+    }
+    // Remove items marked with strikethrough/cancelled text
+    if (tx.description && (tx.description.startsWith('Out-of-Pocket Expense (Owed to') || tx.description.toLowerCase().includes('out-of-pocket expense (owed to'))) {
+      return false;
+    }
+    return true;
+  });
+  transactions = displayTransactions;
 
   // Apply filters
   if (filterType === 'single') {
@@ -15367,8 +15479,26 @@ function renderStatement() {
     if (transactions.length === 0) {
       tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No transactions found matching the filters.</td></tr>`;
     } else {
-      const displayList = [...transactions].reverse();
-      displayList.forEach(t => {
+      const sortedTransactions = [...transactions].sort((a, b) => {
+        // 1. Primary: Sort by transaction date descending
+        const dateA = new Date(a.date || 0).getTime();
+        const dateB = new Date(b.date || 0).getTime();
+        if (dateB !== dateA) {
+          return dateB - dateA;
+        }
+
+        // 2. Secondary tie-breaker: Sort by created_at timestamp
+        const createdA = new Date(a.created_at || a.createdAt || 0).getTime();
+        const createdB = new Date(b.created_at || b.createdAt || 0).getTime();
+        if (createdB !== createdA) {
+          return createdB - createdA;
+        }
+
+        // 3. Final absolute tie-breaker: Unique ID comparison (guarantees fixed position)
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
+
+      sortedTransactions.forEach(t => {
         const formattedDate = formatDisplayDate(t.date);
         
         const tr = document.createElement('tr');
