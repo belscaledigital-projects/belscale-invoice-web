@@ -763,6 +763,23 @@ function normalizeTxDesc(desc) {
   return desc.replace(/[–—\-]/g, '-').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
+// Helper: Extract clean entity name from transaction/expense/payroll description
+function extractCleanEntityName(desc) {
+  if (!desc) return '';
+  return desc
+    .replace(/^Expense:\s*/i, '')
+    .replace(/^Reimbursement Settled to [^:]+:\s*/i, '')
+    .replace(/^Salary Payment\s*[-–—]\s*/i, '')
+    .replace(/^Commission Payment\s*[-–—]\s*/i, '')
+    .replace(/^Payment received for Invoice [^\(]+\(([^)]+)\).*/i, '$1')
+    .replace(/^Initial payment received for Invoice [^\(]+\(([^)]+)\).*/i, '$1')
+    .replace(/\s*\([^)]*\)\s*$/g, '')
+    .replace(/ - Ref:.*$/i, '')
+    .replace(/\s*\([^)]*\)\s*$/g, '')
+    .replace(/[–—\-]/g, '-')
+    .trim();
+}
+
 // Master Deduplication: Deduplicate transactions by ID, relatedId, and semantic content
 function deduplicateTransactions(list) {
   if (!Array.isArray(list)) return [];
@@ -771,6 +788,33 @@ function deduplicateTransactions(list) {
   const seenIds = new Set();
   const seenRelatedIds = new Set();
   const duplicateIdsToDelete = [];
+
+  // Active expense counts to prevent repeating/duplicate transactions for the same expense
+  const activeExpenseCounts = {};
+  if (typeof state !== 'undefined' && Array.isArray(state.expenses)) {
+    state.expenses.forEach(e => {
+      const name = extractCleanEntityName(e.name || e.description || '').toLowerCase();
+      const amt = Math.round((Number(e.amount) || 0) * 100) / 100;
+      const key = `${name}:${amt}`;
+      activeExpenseCounts[key] = (activeExpenseCounts[key] || 0) + 1;
+    });
+  }
+
+  // Active payroll counts to prevent repeating/duplicate transactions for the same payroll log
+  const activePayrollCounts = {};
+  if (typeof state !== 'undefined' && Array.isArray(state.payroll)) {
+    state.payroll.forEach(p => {
+      const emp = state.staff ? state.staff.find(s => s.id === p.staffId) : null;
+      const sName = emp ? emp.name.toLowerCase() : '';
+      const amt = Math.round((Number(p.amount) || 0) * 100) / 100;
+      const typeKey = p.workLogId ? 'comm' : 'sal';
+      const key = `${sName}:${typeKey}:${amt}`;
+      activePayrollCounts[key] = (activePayrollCounts[key] || 0) + 1;
+    });
+  }
+
+  const seenExpenseCounts = {};
+  const seenPayrollCounts = {};
 
   // Sort list so transactions with explicit relatedId come first, prefer concrete records over synthetic, then prefer newest IDs
   const sorted = [...list].sort((a, b) => {
@@ -814,9 +858,55 @@ function deduplicateTransactions(list) {
       continue;
     }
 
-    // 3. Check semantic duplicate (same type, same amount, same date, matching description)
+    // 3. Repeating / Orphan Check for Generated Expense Transactions (e.g. multiple "Claude Pro" rows across different dates/methods)
     const normDesc = normalizeTxDesc(t.description);
+    const cleanEntity = extractCleanEntityName(t.description).toLowerCase();
     const amt = Math.round((Number(t.amount) || 0) * 100) / 100;
+    const isGeneratedExpense = t.type === 'Expense' && (
+      normDesc.startsWith('expense:') || 
+      normDesc.startsWith('reimbursement settled') ||
+      Boolean(t.relatedId && (t.relatedId.startsWith('exp') || (typeof state !== 'undefined' && state.expenses && state.expenses.some(e => e.id === t.relatedId))))
+    );
+
+    if (isGeneratedExpense && cleanEntity && typeof state !== 'undefined' && Array.isArray(state.expenses)) {
+      const expKey = `${cleanEntity}:${amt}`;
+      const allowedCount = activeExpenseCounts[expKey] || 0;
+      if (allowedCount === 0) {
+        // Parent expense was deleted! Orphan transaction!
+        duplicateIdsToDelete.push(t.id);
+        continue;
+      }
+      const currentSeen = seenExpenseCounts[expKey] || 0;
+      if (currentSeen >= allowedCount) {
+        // Surplus repeating transaction for the same expense across different dates or payment methods!
+        duplicateIdsToDelete.push(t.id);
+        continue;
+      }
+      seenExpenseCounts[expKey] = currentSeen + 1;
+    }
+
+    // 4. Repeating / Orphan Check for Generated Payroll Transactions
+    const isGeneratedSalary = t.type === 'Expense' && (normDesc.includes('salary payment') || normDesc.includes('commission payment'));
+    if (isGeneratedSalary && typeof state !== 'undefined' && Array.isArray(state.payroll)) {
+      const isComm = normDesc.includes('commission payment');
+      const staffA = (normDesc.split(isComm ? 'commission payment' : 'salary payment')[1] || '').replace(/[^a-z0-9]/g, '');
+      const typeKey = isComm ? 'comm' : 'sal';
+      const payKey = `${staffA}:${typeKey}:${amt}`;
+      const allowedCount = activePayrollCounts[payKey] || 0;
+      if (allowedCount === 0 && (!state.staff || !state.staff.some(s => s.name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(staffA)))) {
+        // Orphan payroll transaction
+        duplicateIdsToDelete.push(t.id);
+        continue;
+      }
+      const currentSeen = seenPayrollCounts[payKey] || 0;
+      if (allowedCount > 0 && currentSeen >= allowedCount) {
+        duplicateIdsToDelete.push(t.id);
+        continue;
+      }
+      seenPayrollCounts[payKey] = currentSeen + 1;
+    }
+
+    // 5. Check semantic duplicate (same type, same amount, same date, matching description)
     const isSemanticDup = uniqueList.some(existing => {
       const existingAmt = Math.round((Number(existing.amount) || 0) * 100) / 100;
       if (existing.type !== t.type) return false;
@@ -864,7 +954,9 @@ function deduplicateTransactions(list) {
       if (typeof window !== 'undefined' && window.supabaseClient) {
         try { window.supabaseClient.from('transactions').delete().eq('id', id).then(); } catch(e){}
       }
-      supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+      if (typeof supabaseFetch === 'function') {
+        supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+      }
     });
   }
 
@@ -1060,9 +1152,25 @@ function deduplicateAllState() {
   if (Array.isArray(state.workLogs)) state.workLogs = deduplicateWorkLogs(state.workLogs);
 }
 
-// Directly replace state with unique transactions (Do NOT append)
+// State Setters with universal deduplication & functional updater support
 function setTransactions(fetchedTransactions) {
-  state.transactions = deduplicateTransactions(Array.isArray(fetchedTransactions) ? fetchedTransactions : []);
+  const list = typeof fetchedTransactions === 'function' ? fetchedTransactions(state.transactions || []) : fetchedTransactions;
+  state.transactions = deduplicateTransactions(Array.isArray(list) ? list : []);
+}
+
+function setExpenses(updater) {
+  const list = typeof updater === 'function' ? updater(state.expenses || []) : updater;
+  state.expenses = deduplicateExpenses(Array.isArray(list) ? list : []);
+}
+
+function setPayroll(updater) {
+  const list = typeof updater === 'function' ? updater(state.payroll || []) : updater;
+  state.payroll = deduplicatePayroll(Array.isArray(list) ? list : []);
+}
+
+function setPersonalReimbursements(updater) {
+  const list = typeof updater === 'function' ? updater(state.personalReimbursements || []) : updater;
+  state.personalReimbursements = deduplicateExpenses(Array.isArray(list) ? list : []);
 }
 
 function loadState() {
@@ -5340,6 +5448,13 @@ function deletePayment(paymentId) {
   
   if (confirm('Are you sure you want to delete this payment receipt? This will revert the paid status on the invoice.')) {
     trackDeletedRecord('payments', paymentId);
+    const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+    if (client) {
+      try { client.from('payments').delete().eq('id', paymentId).then().catch(() => {}); } catch(e){}
+    }
+    if (typeof supabaseFetch === 'function') {
+      supabaseFetch(`/rest/v1/payments?id=eq.${encodeURIComponent(paymentId)}`, { method: 'DELETE' }).catch(() => {});
+    }
     state.payments = state.payments.filter(p => p.id !== paymentId);
     deleteLinkedTransaction(paymentId);
     
@@ -5610,24 +5725,57 @@ function editStaff(staffId) {
   openModal('modal-staff');
 }
 
-function deleteStaff(staffId) {
-  const s = state.staff.find(x => x.id === staffId);
+async function deleteStaff(staffId) {
+  const s = (state.staff || []).find(x => x.id === staffId);
   if (!s) return;
   
-  if (confirm(`Are you sure you want to remove staff member ${s.name}? This will also delete all payroll history records associated with them.`)) {
-    trackDeletedRecord('staff', staffId);
-    (state.payroll || []).filter(p => p.staffId === staffId).forEach(p => trackDeletedRecord('payroll', p.id));
-    state.staff = state.staff.filter(x => x.id !== staffId);
-    state.payroll = state.payroll.filter(p => p.staffId !== staffId);
-    saveState();
-    
-    logActivity('client', `Removed employee: ${s.name} (${s.position})`);
-    showToast(`Staff member ${s.name} removed from system.`);
-    
-    // Go back to main staff list if we were in profile view
-    document.getElementById('staff-profile-back-btn').click();
-    renderStaff();
+  if (!confirm(`Are you sure you want to remove staff member ${s.name}? This will also delete all payroll history records associated with them.`)) return;
+
+  const staffName = s.name;
+  trackDeletedRecord('staff', staffId);
+
+  // 1. Delete all associated payroll records and cascade delete their transactions
+  const staffPayrolls = (state.payroll || []).filter(p => p.staffId === staffId);
+  for (const p of staffPayrolls) {
+    trackDeletedRecord('payroll', p.id);
+    await cascadeDeleteTransactions({
+      sourceId: p.id,
+      description: staffName,
+      amount: Number(p.amount) || 0,
+      entityType: 'payroll'
+    });
   }
+
+  // Also cascade delete any remaining transactions matching staff name for salary/commission
+  await cascadeDeleteTransactions({
+    sourceId: staffId,
+    description: staffName,
+    amount: 0,
+    entityType: 'payroll'
+  });
+
+  const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+  if (client) {
+    try { client.from('payroll').delete().eq('staff_id', staffId).then().catch(() => {}); } catch(e){}
+    try { client.from('staff').delete().eq('id', staffId).then().catch(() => {}); } catch(e){}
+  }
+  if (typeof supabaseFetch === 'function') {
+    supabaseFetch(`/rest/v1/payroll?staff_id=eq.${encodeURIComponent(staffId)}`, { method: 'DELETE' }).catch(() => {});
+    supabaseFetch(`/rest/v1/staff?id=eq.${encodeURIComponent(staffId)}`, { method: 'DELETE' }).catch(() => {});
+  }
+
+  state.staff = (state.staff || []).filter(x => x.id !== staffId);
+  state.payroll = (state.payroll || []).filter(p => p.staffId !== staffId);
+  saveState();
+  
+  logActivity('client', `Removed employee: ${staffName} (${s.position})`);
+  showToast(`Staff member ${staffName} removed from system.`);
+  
+  // Go back to main staff list if we were in profile view
+  const backBtn = document.getElementById('staff-profile-back-btn');
+  if (backBtn) backBtn.click();
+  renderStaff();
+  if (typeof renderStatement === 'function') renderStatement();
 }
 
 function triggerLogSalaryForStaff(staffId) {
@@ -5788,40 +5936,23 @@ function handlePayrollSubmit() {
   }
 }
 
-function deletePayroll(payrollId) {
-  const pay = state.payroll.find(p => p.id === payrollId);
+async function deletePayroll(payrollId) {
+  const pay = (state.payroll || []).find(p => p.id === payrollId);
   if (!pay) return;
   
-  if (confirm('Are you sure you want to delete this payment record?')) {
-    const staffId = pay.staffId;
-    
-    // If it's a commission payment, update the associated work log!
-    if (pay.workLogId) {
-      const wl = state.workLogs.find(x => x.id === pay.workLogId);
-      if (wl) {
-        wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - pay.amount);
-        // Recalculate status
-        if (wl.amountPaid >= wl.commissionEarned - 0.01) {
-          wl.amountPaid = wl.commissionEarned;
-          wl.paymentStatus = 'Paid';
-        } else if (wl.amountPaid > 0) {
-          wl.paymentStatus = 'Partially Paid';
-        } else {
-          wl.paymentStatus = 'Unpaid';
-        }
-      }
-    }
-    trackDeletedRecord('payroll', payrollId);
-    state.payroll = state.payroll.filter(p => p.id !== payrollId);
-    deleteLinkedTransaction(payrollId);
-    saveState();
-    
-    showToast('Payment record deleted.');
-    if (selectedStaffId === staffId) {
-      openStaffProfile(staffId);
-    } else {
-      refreshCurrentPane();
-    }
+  if (!confirm('Are you sure you want to delete this payment record?')) return;
+
+  const staffId = pay.staffId;
+  const emp = state.staff ? state.staff.find(s => s.id === staffId) : null;
+  const staffName = emp ? emp.name : 'Unknown Staff';
+  const amount = Number(pay.amount) || 0;
+
+  await handleDeletePayroll(payrollId, staffName, amount, pay.workLogId);
+  showToast('Payment record deleted.');
+  if (selectedStaffId === staffId) {
+    openStaffProfile(staffId);
+  } else {
+    refreshCurrentPane();
   }
 }
 
@@ -5924,21 +6055,21 @@ function handleStaffExpenseSubmit() {
   }
 }
 
-function deleteStaffExpense(expenseId) {
-  if (confirm('Are you sure you want to delete this personal expense record?')) {
-    trackDeletedRecord('expenses', expenseId);
-    const item = state.expenses.find(i => i.id === expenseId);
-    const staffId = item ? item.staffId : null;
-    state.expenses = state.expenses.filter(i => i.id !== expenseId);
-    deleteLinkedTransaction(expenseId);
-    logActivity('expense', `Deleted staff expense record: ${item ? item.name : 'Unknown'}`);
-    showToast('Personal expense record deleted.');
-    saveState();
-    if (selectedStaffId === staffId) {
-      openStaffProfile(staffId);
-    } else {
-      refreshCurrentPane();
-    }
+async function deleteStaffExpense(expenseId) {
+  if (!confirm('Are you sure you want to delete this personal expense record?')) return;
+  const item = (state.expenses || []).find(i => i.id === expenseId) || 
+               (state.personalReimbursements || []).find(i => i.id === expenseId);
+  const staffId = item ? item.staffId : null;
+  const desc = item ? (item.name || item.description || '') : '';
+  const amount = item ? (Number(item.amount) || 0) : 0;
+
+  await handleDeleteExpense(expenseId, desc, amount);
+  logActivity('expense', `Deleted staff expense record: ${desc || 'Unknown'}`);
+  showToast('Personal expense record deleted.');
+  if (selectedStaffId === staffId) {
+    openStaffProfile(staffId);
+  } else {
+    refreshCurrentPane();
   }
 }
 
@@ -6634,22 +6765,42 @@ function disburseAllCommissionsForStaff(staffId) {
   }
 }
 
-function deleteWorkLog(workLogId) {
-  const wl = state.workLogs.find(x => x.id === workLogId);
+async function deleteWorkLog(workLogId) {
+  const wl = (state.workLogs || []).find(x => x.id === workLogId);
   if (!wl) return;
 
-  if (confirm(`Are you sure you want to delete this work log?`)) {
-    trackDeletedRecord('work_logs', workLogId);
-    state.workLogs = state.workLogs.filter(x => x.id !== workLogId);
-    if (state.payroll) {
-      state.payroll.filter(p => p.workLogId === workLogId).forEach(p => trackDeletedRecord('payroll', p.id));
-      state.payroll = state.payroll.filter(p => p.workLogId !== workLogId);
-    }
-    logActivity('system', `Deleted work log: ${wl.taskDetails}`);
-    showToast(`Work log deleted.`);
-    saveState();
-    refreshCurrentPane();
+  if (!confirm(`Are you sure you want to delete this work log?`)) return;
+
+  trackDeletedRecord('work_logs', workLogId);
+  
+  // Associated payroll records
+  const linkedPayrolls = (state.payroll || []).filter(p => p.workLogId === workLogId);
+  for (const p of linkedPayrolls) {
+    trackDeletedRecord('payroll', p.id);
+    await cascadeDeleteTransactions({
+      sourceId: p.id,
+      description: '',
+      amount: Number(p.amount) || 0,
+      entityType: 'payroll'
+    });
   }
+
+  const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+  if (client) {
+    try { client.from('payroll').delete().eq('work_log_id', workLogId).then().catch(() => {}); } catch(e){}
+    try { client.from('work_logs').delete().eq('id', workLogId).then().catch(() => {}); } catch(e){}
+  }
+  if (typeof supabaseFetch === 'function') {
+    supabaseFetch(`/rest/v1/payroll?work_log_id=eq.${encodeURIComponent(workLogId)}`, { method: 'DELETE' }).catch(() => {});
+    supabaseFetch(`/rest/v1/work_logs?id=eq.${encodeURIComponent(workLogId)}`, { method: 'DELETE' }).catch(() => {});
+  }
+
+  state.workLogs = (state.workLogs || []).filter(x => x.id !== workLogId);
+  state.payroll = (state.payroll || []).filter(p => p.workLogId !== workLogId);
+  saveState();
+  logActivity('system', `Deleted work log: ${wl.taskDetails}`);
+  showToast(`Work log deleted.`);
+  refreshCurrentPane();
 }
 
 function renderCommissions() {
@@ -12277,46 +12428,51 @@ function openReimburseModal(id) {
   openModal('modal-reimburse-expense');
 }
 
-function deletePendingExpense(id) {
-  if (confirm('Are you sure you want to delete this pending/recurring expense?')) {
-    trackDeletedRecord('pending_expenses', id);
-    const item = state.pendingExpenses.find(i => i.id === id);
-    state.pendingExpenses = state.pendingExpenses.filter(i => i.id !== id);
-    logActivity('expense', `Deleted pending expense: ${item ? item.name : 'Unknown'}`);
-    showToast('Pending expense deleted.');
-    saveState();
-    renderExpenses();
+async function deletePendingExpense(id) {
+  if (!confirm('Are you sure you want to delete this pending/recurring expense?')) return;
+  const item = (state.pendingExpenses || []).find(i => i.id === id);
+  const desc = item ? (item.name || item.description || '') : '';
+  const amount = item ? (Number(item.amount) || 0) : 0;
+
+  trackDeletedRecord('pending_expenses', id);
+  const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+  if (client) {
+    try { await client.from('pending_expenses').delete().eq('id', id); } catch(e){}
   }
+  if (typeof supabaseFetch === 'function') {
+    supabaseFetch(`/rest/v1/pending_expenses?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+  }
+
+  // Cascade delete any transactions that may have been generated or associated
+  await cascadeDeleteTransactions({
+    sourceId: id,
+    description: desc,
+    amount: amount,
+    entityType: 'expense'
+  });
+
+  state.pendingExpenses = (state.pendingExpenses || []).filter(i => i.id !== id);
+  logActivity('expense', `Deleted pending expense: ${desc || 'Unknown'}`);
+  showToast('Pending expense deleted.');
+  saveState();
+  renderExpenses();
+  if (typeof renderStatement === 'function') renderStatement();
 }
 
-function deleteExpenseHistory(id) {
-  if (confirm('Are you sure you want to delete this payment record from your history?')) {
-    trackDeletedRecord('expenses', id);
-    trackDeletedRecord('personal_reimbursements', id);
-    const item = state.expenses.find(i => i.id === id);
-    state.expenses = state.expenses.filter(i => i.id !== id);
-    if (state.personalReimbursements) {
-      state.personalReimbursements = state.personalReimbursements.filter(i => i.id !== id);
-    }
-    deleteLinkedTransaction(id);
-    logActivity('expense', `Deleted paid expense record: ${item ? item.name : 'Unknown'}`);
-    showToast('Paid history record deleted.');
-    saveState();
-    renderExpenses();
-    renderReimbursementsView();
-    if (currentView === 'dashboard') {
-      renderDashboard();
-    }
+async function deleteExpenseHistory(id) {
+  if (!confirm('Are you sure you want to delete this payment record from your history?')) return;
+  const item = (state.expenses && state.expenses.find(i => i.id === id)) || 
+               (state.personalReimbursements && state.personalReimbursements.find(i => i.id === id));
+  const desc = item ? (item.name || item.description || '') : '';
+  const amount = item ? (Number(item.amount) || 0) : 0;
 
-    if (currentUser) {
-      if (window.supabaseClient) {
-        try { window.supabaseClient.from('personal_reimbursements').delete().eq('id', id); } catch(e){}
-      }
-      supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
-      supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' })
-        .catch(err => console.warn('[deleteExpenseHistory] Direct delete failed, will sync via queue:', err));
-    }
+  if (item && (item.paymentSource === 'PERSONAL_ACCOUNT' || item.paymentSource === 'CASH' || item.isReimbursable || (state.personalReimbursements && state.personalReimbursements.some(r => r.id === id)))) {
+    await handleDeleteReimbursement(id, desc, amount);
+  } else {
+    await handleDeleteExpense(id, desc, amount);
   }
+  logActivity('expense', `Deleted paid expense record: ${desc || 'Unknown'}`);
+  showToast('Paid history record deleted.');
 }
 
 function openPayExpenseModal(id) {
@@ -14512,6 +14668,8 @@ function generateMissingTransactions() {
     const activePaymentIds = new Set((state.payments || []).map(p => p.id));
     const activeExpenseIds = new Set((state.expenses || []).map(e => e.id));
     const activePayrollIds = new Set((state.payroll || []).map(p => p.id));
+    const activeStaffNames = new Set((state.staff || []).map(s => (s.name || '').trim().toLowerCase()));
+    const activeExpenseNames = new Set((state.expenses || []).map(e => extractCleanEntityName(e.name || e.description || '').toLowerCase()));
     const activeInvoiceInitKeys = new Set();
     
     if (state.invoices) {
@@ -14528,37 +14686,89 @@ function generateMissingTransactions() {
       });
     }
 
-    const originalLen = state.transactions.length;
+    const prunedTxIds = [];
     state.transactions = state.transactions.filter(t => {
       // Exclude out-of-pocket pending claims that haven't been reimbursed
-      if (t.is_claim || t.is_void) return false;
+      if (t.is_claim || t.is_void) {
+        if (t.id) prunedTxIds.push(t.id);
+        return false;
+      }
       const tNormStatus = (t.status || '').toString().trim().toUpperCase();
-      if (tNormStatus === 'PENDING REIMBURSEMENT' || tNormStatus === 'PENDING' || tNormStatus === 'UNPAID' || tNormStatus === 'CANCELLED') return false;
+      if (tNormStatus === 'PENDING REIMBURSEMENT' || tNormStatus === 'PENDING' || tNormStatus === 'UNPAID' || tNormStatus === 'CANCELLED') {
+        if (t.id) prunedTxIds.push(t.id);
+        return false;
+      }
       if (t.description && (t.description.startsWith('Out-of-Pocket Expense (Owed to') || t.description.toLowerCase().includes('out-of-pocket expense (owed to'))) {
+        if (t.id) prunedTxIds.push(t.id);
         return false;
       }
 
-      if (!t.relatedId) return true; // Keep manual transactions
+      if (t.relatedId) {
+        if (state.invoices && state.invoices.some(i => i.id === t.relatedId)) {
+          return true;
+        }
+        if (t.relatedId.startsWith('payl-') || activePayrollIds.has(t.relatedId)) {
+          const keep = activePayrollIds.has(t.relatedId);
+          if (!keep && t.id) prunedTxIds.push(t.id);
+          return keep;
+        }
+        if (t.relatedId.startsWith('pay-') || t.relatedId.startsWith('pmt-') || activePaymentIds.has(t.relatedId)) {
+          const keep = activePaymentIds.has(t.relatedId);
+          if (!keep && t.id) prunedTxIds.push(t.id);
+          return keep;
+        }
+        if (t.relatedId.startsWith('exp') || activeExpenseIds.has(t.relatedId)) {
+          const keep = activeExpenseIds.has(t.relatedId);
+          if (!keep && t.id) prunedTxIds.push(t.id);
+          return keep;
+        }
+        if (t.relatedId.startsWith('inv-init-')) {
+          const keep = activeInvoiceInitKeys.has(t.relatedId);
+          if (!keep && t.id) prunedTxIds.push(t.id);
+          return keep;
+        }
+      }
 
-      if (state.invoices && state.invoices.some(i => i.id === t.relatedId)) {
-        return true;
+      // Also check unlinked or synthetic expense transactions whose parent expense was deleted
+      const normDesc = normalizeTxDesc(t.description);
+      const cleanEntity = extractCleanEntityName(t.description).toLowerCase();
+      const isGeneratedExpense = t.type === 'Expense' && (
+        normDesc.startsWith('expense:') || 
+        normDesc.startsWith('reimbursement settled') ||
+        Boolean(t.relatedId && (t.relatedId.startsWith('exp') || activeExpenseIds.has(t.relatedId)))
+      );
+      if (isGeneratedExpense && cleanEntity && !activeExpenseNames.has(cleanEntity)) {
+        if (t.id) prunedTxIds.push(t.id);
+        return false;
       }
-      if (t.relatedId.startsWith('payl-') || activePayrollIds.has(t.relatedId)) {
-        return activePayrollIds.has(t.relatedId);
+
+      // Also check unlinked or synthetic payroll transactions whose parent payroll was deleted
+      const isGeneratedPayroll = t.type === 'Expense' && (
+        normDesc.includes('salary payment') || normDesc.includes('commission payment')
+      );
+      if (isGeneratedPayroll) {
+        const isComm = normDesc.includes('commission payment');
+        const staffA = (normDesc.split(isComm ? 'commission payment' : 'salary payment')[1] || '').replace(/[^a-z0-9]/g, '');
+        const staffExists = state.staff && state.staff.some(s => s.name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(staffA));
+        if (!staffExists && (!t.relatedId || !activePayrollIds.has(t.relatedId))) {
+          if (t.id) prunedTxIds.push(t.id);
+          return false;
+        }
       }
-      if (t.relatedId.startsWith('pay-') || t.relatedId.startsWith('pmt-') || activePaymentIds.has(t.relatedId)) {
-        return activePaymentIds.has(t.relatedId);
-      }
-      if (t.relatedId.startsWith('exp') || activeExpenseIds.has(t.relatedId)) {
-        return activeExpenseIds.has(t.relatedId);
-      }
-      if (t.relatedId.startsWith('inv-init-')) {
-        return activeInvoiceInitKeys.has(t.relatedId);
-      }
-      return true; // Keep other types
+
+      return true; // Keep manual transactions or other non-orphans
     });
 
-    if (state.transactions.length !== originalLen) {
+    if (prunedTxIds.length > 0) {
+      prunedTxIds.forEach(id => {
+        trackDeletedRecord('transactions', id);
+        if (typeof window !== 'undefined' && window.supabaseClient) {
+          try { window.supabaseClient.from('transactions').delete().eq('id', id).then(); } catch(e){}
+        }
+        if (typeof supabaseFetch === 'function') {
+          supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+        }
+      });
       updated = true;
     }
 
@@ -14575,12 +14785,12 @@ function generateMissingTransactions() {
         }
         const desc = `Payment received for Invoice ${invNum} (${clientName}) via ${p.method || 'Bank Transfer'}${p.reference ? ` - Ref: ${p.reference}` : ''}`;
         
-        let tx = state.transactions.find(t => 
+        let matchingTxs = state.transactions.filter(t => 
           t.relatedId === p.id ||
           t.related_id === p.id ||
           ((t.type || '').toUpperCase() === 'INCOME' && t.date === p.date && Math.abs(t.amount - p.amount) < 0.01 && t.description && t.description.includes(invNum))
         );
-        if (!tx) {
+        if (matchingTxs.length === 0) {
           state.transactions.push({
             id: makeId('tx'),
             date: p.date,
@@ -14595,6 +14805,7 @@ function generateMissingTransactions() {
           });
           updated = true;
         } else {
+          const tx = matchingTxs[0];
           tx.relatedId = p.id;
           if (tx.amount !== (Number(p.amount) || 0) ||
               tx.date !== p.date ||
@@ -14607,6 +14818,20 @@ function generateMissingTransactions() {
             tx.paymentMethod = p.method || 'Bank Transfer';
             tx.reference = p.reference || null;
             updated = true;
+          }
+          if (matchingTxs.length > 1) {
+            for (let k = 1; k < matchingTxs.length; k++) {
+              const extraTx = matchingTxs[k];
+              state.transactions = state.transactions.filter(t => t.id !== extraTx.id);
+              trackDeletedRecord('transactions', extraTx.id);
+              if (typeof window !== 'undefined' && window.supabaseClient) {
+                try { window.supabaseClient.from('transactions').delete().eq('id', extraTx.id).then(); } catch(err){}
+              }
+              if (typeof supabaseFetch === 'function') {
+                supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(extraTx.id)}`, { method: 'DELETE' }).catch(() => {});
+              }
+              updated = true;
+            }
           }
         }
       });
@@ -14623,7 +14848,7 @@ function generateMissingTransactions() {
           
           if (unloggedAmt > 0.01) {
             const initKey = `inv-init-${inv.id}`;
-            let tx = state.transactions.find(t => 
+            let matchingTxs = state.transactions.filter(t => 
               t.relatedId === initKey ||
               t.related_id === initKey ||
               ((t.type || '').toUpperCase() === 'INCOME' && t.date === inv.date && Math.abs(t.amount - unloggedAmt) < 0.01 && t.description && t.description.includes(inv.number))
@@ -14633,7 +14858,7 @@ function generateMissingTransactions() {
             if (client) clientName = client.name;
             const desc = `Initial payment received for Invoice ${inv.number} (${clientName})`;
 
-            if (!tx) {
+            if (matchingTxs.length === 0) {
               state.transactions.push({
                 id: makeId('tx'),
                 date: inv.date,
@@ -14648,12 +14873,27 @@ function generateMissingTransactions() {
               });
               updated = true;
             } else {
+              const tx = matchingTxs[0];
               tx.relatedId = initKey;
               if (tx.amount !== unloggedAmt || tx.date !== inv.date || tx.description !== desc) {
                 tx.amount = unloggedAmt;
                 tx.date = inv.date;
                 tx.description = desc;
                 updated = true;
+              }
+              if (matchingTxs.length > 1) {
+                for (let k = 1; k < matchingTxs.length; k++) {
+                  const extraTx = matchingTxs[k];
+                  state.transactions = state.transactions.filter(t => t.id !== extraTx.id);
+                  trackDeletedRecord('transactions', extraTx.id);
+                  if (typeof window !== 'undefined' && window.supabaseClient) {
+                    try { window.supabaseClient.from('transactions').delete().eq('id', extraTx.id).then(); } catch(err){}
+                  }
+                  if (typeof supabaseFetch === 'function') {
+                    supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(extraTx.id)}`, { method: 'DELETE' }).catch(() => {});
+                  }
+                  updated = true;
+                }
               }
             }
           }
@@ -14682,12 +14922,25 @@ function generateMissingTransactions() {
         const txStatus = 'Completed';
         const txDate = (e.reimbursementStatus === 'REIMBURSED' && e.reimbursedAt) ? (typeof e.reimbursedAt === 'string' ? e.reimbursedAt.substring(0, 10) : e.datePaid) : e.datePaid;
         const txMethod = (e.reimbursementStatus === 'REIMBURSED' && e.reimbursementNotes) ? e.reimbursementNotes : (e.paymentMethod || 'Bank Transfer');
+        const cleanExpName = extractCleanEntityName(e.name || e.description || '').toLowerCase();
         
-        let tx = state.transactions.find(t => 
+        // Match existing transaction by relatedId OR matching clean entity name for Expense
+        let matchingTxs = state.transactions.filter(t => 
           t.relatedId === e.id ||
-          (t.type === 'Expense' && t.date === txDate && Math.abs(t.amount - e.amount) < 0.01 && t.description && (t.description === desc || t.description.includes(e.name)))
+          t.related_id === e.id
         );
-        if (!tx) {
+        if (matchingTxs.length === 0) {
+          // If not matched by ID, try matching unlinked transaction with same clean name & expense type
+          const unlinked = state.transactions.filter(t => 
+            !t.relatedId && t.type === 'Expense' && extractCleanEntityName(t.description).toLowerCase() === cleanExpName
+          );
+          if (unlinked.length > 0) {
+            const exact = unlinked.find(t => t.date === txDate && Math.abs(Number(t.amount) - Number(e.amount)) < 0.01);
+            matchingTxs = [exact || unlinked[0]];
+          }
+        }
+
+        if (matchingTxs.length === 0) {
           state.transactions.push({
             id: makeId('tx'),
             date: txDate,
@@ -14704,6 +14957,7 @@ function generateMissingTransactions() {
           });
           updated = true;
         } else {
+          const tx = matchingTxs[0];
           tx.relatedId = e.id;
           if (tx.amount !== (Number(e.amount) || 0) ||
               tx.date !== txDate ||
@@ -14720,6 +14974,22 @@ function generateMissingTransactions() {
             tx.paymentMethod = txMethod;
             tx.reference = e.reference || null;
             updated = true;
+          }
+
+          // If there are duplicate surplus transactions linked to the same expense, prune them and delete from Supabase
+          if (matchingTxs.length > 1) {
+            for (let k = 1; k < matchingTxs.length; k++) {
+              const extraTx = matchingTxs[k];
+              state.transactions = state.transactions.filter(t => t.id !== extraTx.id);
+              trackDeletedRecord('transactions', extraTx.id);
+              if (typeof window !== 'undefined' && window.supabaseClient) {
+                try { window.supabaseClient.from('transactions').delete().eq('id', extraTx.id).then(); } catch(err){}
+              }
+              if (typeof supabaseFetch === 'function') {
+                supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(extraTx.id)}`, { method: 'DELETE' }).catch(() => {});
+              }
+              updated = true;
+            }
           }
         }
       });
@@ -14765,15 +15035,28 @@ function generateMissingTransactions() {
           cat = 'Salary Payment';
         }
 
-        let tx = state.transactions.find(t => 
+        const cleanStaff = (staffName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+        let matchingTxs = state.transactions.filter(t => 
           t.relatedId === p.id ||
-          (t.type === 'Expense' && t.date === p.date && Math.abs(t.amount - p.amount) < 0.01 && (
-            t.description === desc || 
-            (p.workLogId && t.description && t.description.includes('Commission') && t.description.includes(staffName)) ||
-            (!p.workLogId && t.description && t.description.includes('Salary') && t.description.includes(staffName))
-          ))
+          t.related_id === p.id
         );
-        if (!tx) {
+        if (matchingTxs.length === 0) {
+          // If not matched by ID, try matching unlinked payroll transaction for this staff & payment type
+          const unlinked = state.transactions.filter(t => {
+            if (t.relatedId || t.type !== 'Expense') return false;
+            const normDesc = normalizeTxDesc(t.description);
+            if (p.workLogId && !normDesc.includes('commission payment')) return false;
+            if (!p.workLogId && !normDesc.includes('salary payment')) return false;
+            return normDesc.replace(/[^a-z0-9]/g, '').includes(cleanStaff);
+          });
+          if (unlinked.length > 0) {
+            const exact = unlinked.find(t => t.date === p.date && Math.abs(Number(t.amount) - Number(p.amount)) < 0.01);
+            matchingTxs = [exact || unlinked[0]];
+          }
+        }
+
+        if (matchingTxs.length === 0) {
           state.transactions.push({
             id: makeId('tx'),
             date: p.date,
@@ -14788,6 +15071,7 @@ function generateMissingTransactions() {
           });
           updated = true;
         } else {
+          const tx = matchingTxs[0];
           tx.relatedId = p.id;
           if (tx.amount !== (Number(p.amount) || 0) ||
               tx.date !== p.date ||
@@ -14802,6 +15086,22 @@ function generateMissingTransactions() {
             tx.paymentMethod = p.method || 'Bank Transfer';
             tx.reference = p.reference || null;
             updated = true;
+          }
+
+          // If there are duplicate surplus transactions linked to the same payroll record, prune them:
+          if (matchingTxs.length > 1) {
+            for (let k = 1; k < matchingTxs.length; k++) {
+              const extraTx = matchingTxs[k];
+              state.transactions = state.transactions.filter(t => t.id !== extraTx.id);
+              trackDeletedRecord('transactions', extraTx.id);
+              if (typeof window !== 'undefined' && window.supabaseClient) {
+                try { window.supabaseClient.from('transactions').delete().eq('id', extraTx.id).then(); } catch(err){}
+              }
+              if (typeof supabaseFetch === 'function') {
+                supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(extraTx.id)}`, { method: 'DELETE' }).catch(() => {});
+              }
+              updated = true;
+            }
           }
         }
       });
@@ -14985,35 +15285,258 @@ function logTransaction({ id, date, description, type, amount, category, payment
   return tx;
 }
 
-function deleteLinkedTransaction(relatedId) {
-  if (!state.transactions || !relatedId) return;
-  const initialLen = state.transactions.length;
-  const toDelete = state.transactions.filter(t => 
-    t.relatedId === relatedId || 
-    t.related_id === relatedId || 
-    t.reference_id === relatedId ||
-    (t.reference && t.reference === relatedId)
-  );
-  toDelete.forEach(t => {
-    trackDeletedRecord('transactions', t.id);
-    const session = loadSupabaseSession();
-    if (session && currentUser) {
-      if (window.supabaseClient) {
-        try { window.supabaseClient.from('transactions').delete().eq('id', t.id).then(); } catch(e){}
+/**
+ * Master Cascade Deletion Engine for Transactions
+ * Ensures that deleting an expense, reimbursement, payroll, payment, or staff member
+ * permanently removes all linked ledger records from Supabase and local memory.
+ */
+async function cascadeDeleteTransactions({ sourceId, description = '', amount = 0, entityType = '' }) {
+  if (!sourceId && !description) return;
+  const rawDesc = (description || '').trim();
+  const cleanName = extractCleanEntityName(rawDesc);
+  const amt = Number(amount) || 0;
+  
+  const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+
+  // 1. Find all matching transactions in memory
+  const txMatches = (state.transactions || []).filter(t => {
+    if (!t) return false;
+    if (sourceId && (t.id === sourceId || t.relatedId === sourceId || t.related_id === sourceId || t.reference_id === sourceId || t.reference === sourceId)) {
+      return true;
+    }
+    if (cleanName) {
+      const tDesc = (t.description || '').toLowerCase();
+      const matchesDesc = tDesc.includes(cleanName.toLowerCase()) || (rawDesc && tDesc.includes(rawDesc.toLowerCase()));
+      const matchesAmt = amt > 0 ? (Math.abs((Number(t.amount) || 0) - amt) < 0.01) : true;
+      if (matchesDesc && matchesAmt) {
+        return true;
       }
-      supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(t.id)}`, { method: 'DELETE' })
-        .catch(err => console.warn('[deleteLinkedTransaction] Direct delete failed:', err));
+    }
+    return false;
+  });
+
+  // Track and delete each found transaction ID directly
+  txMatches.forEach(t => {
+    trackDeletedRecord('transactions', t.id);
+    if (client) {
+      try { client.from('transactions').delete().eq('id', t.id).then().catch(() => {}); } catch(e){}
+    }
+    if (typeof supabaseFetch === 'function') {
+      supabaseFetch(`/rest/v1/transactions?id=eq.${encodeURIComponent(t.id)}`, { method: 'DELETE' }).catch(() => {});
     }
   });
-  state.transactions = state.transactions.filter(t => 
-    t.relatedId !== relatedId && 
-    t.related_id !== relatedId && 
-    t.reference_id !== relatedId &&
-    (!t.reference || t.reference !== relatedId)
-  );
-  if (state.transactions.length !== initialLen) {
-    updateFinancials();
+
+  // 2. Cascade delete from Supabase transactions table by source ID or matching signature
+  if (client) {
+    if (sourceId) {
+      // By reference_id or matching signature (exact syntax requested by user)
+      if (cleanName && amt > 0) {
+        try {
+          client.from('transactions').delete().or(`reference_id.eq.${sourceId},and(description.ilike.%${cleanName}%,amount.eq.${amt})`).then().catch(() => {});
+        } catch(e){}
+        try {
+          client.from('transactions').delete().or(`related_id.eq.${sourceId},and(description.ilike.%${cleanName}%,amount.eq.${amt})`).then().catch(() => {});
+        } catch(e){}
+      }
+      try { client.from('transactions').delete().eq('reference_id', sourceId).then().catch(() => {}); } catch(e){}
+      try { client.from('transactions').delete().eq('related_id', sourceId).then().catch(() => {}); } catch(e){}
+      try { client.from('transactions').delete().eq('reference', sourceId).then().catch(() => {}); } catch(e){}
+    } else if (cleanName && amt > 0) {
+      try {
+        client.from('transactions').delete().ilike('description', `%${cleanName}%`).eq('amount', amt).then().catch(() => {});
+      } catch(e){}
+    }
   }
+
+  // Also execute cascade delete via REST API
+  if (typeof supabaseFetch === 'function') {
+    if (sourceId) {
+      if (cleanName && amt > 0) {
+        const encDesc = encodeURIComponent(`%${cleanName}%`);
+        supabaseFetch(`/rest/v1/transactions?or=(reference_id.eq.${encodeURIComponent(sourceId)},and(description.ilike.${encDesc},amount.eq.${amt}))`, { method: 'DELETE' }).catch(() => {});
+        supabaseFetch(`/rest/v1/transactions?or=(related_id.eq.${encodeURIComponent(sourceId)},and(description.ilike.${encDesc},amount.eq.${amt}))`, { method: 'DELETE' }).catch(() => {});
+      }
+      supabaseFetch(`/rest/v1/transactions?or=(related_id.eq.${encodeURIComponent(sourceId)},reference.eq.${encodeURIComponent(sourceId)})`, { method: 'DELETE' }).catch(() => {});
+    } else if (cleanName && amt > 0) {
+      supabaseFetch(`/rest/v1/transactions?description=ilike.%25${encodeURIComponent(cleanName)}%25&amount=eq.${amt}`, { method: 'DELETE' }).catch(() => {});
+    }
+  }
+
+  // 3. Immediately update local state
+  state.transactions = (state.transactions || []).filter(t => {
+    if (!t) return false;
+    if (sourceId && (t.id === sourceId || t.relatedId === sourceId || t.related_id === sourceId || t.reference_id === sourceId || t.reference === sourceId)) {
+      return false;
+    }
+    if (cleanName) {
+      const tDesc = (t.description || '').toLowerCase();
+      const matchesDesc = tDesc.includes(cleanName.toLowerCase()) || (rawDesc && tDesc.includes(rawDesc.toLowerCase()));
+      const matchesAmt = amt > 0 ? (Math.abs((Number(t.amount) || 0) - amt) < 0.01) : true;
+      if (matchesDesc && matchesAmt) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  setTransactions(state.transactions);
+  updateFinancials();
+}
+
+/**
+ * Delete handler for Expenses: deletes source entity and cascade-deletes associated ledger record
+ */
+const handleDeleteExpense = async (expenseId, expenseDescription, expenseAmount) => {
+  if (!expenseId) return;
+  const desc = (expenseDescription || '').trim();
+  const amt = Number(expenseAmount) || 0;
+
+  // 1. Delete from expenses table (and personal_reimbursements if applicable)
+  trackDeletedRecord('expenses', expenseId);
+  trackDeletedRecord('personal_reimbursements', expenseId);
+
+  const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+  if (client) {
+    try { await client.from('expenses').delete().eq('id', expenseId); } catch(e){}
+    try { await client.from('personal_reimbursements').delete().eq('id', expenseId); } catch(e){}
+  }
+  if (typeof supabaseFetch === 'function') {
+    supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(expenseId)}`, { method: 'DELETE' }).catch(() => {});
+    supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(expenseId)}`, { method: 'DELETE' }).catch(() => {});
+  }
+
+  // 2. Cascade delete from transactions table (by reference_id or matching signature)
+  await cascadeDeleteTransactions({
+    sourceId: expenseId,
+    description: desc,
+    amount: amt,
+    entityType: 'expense'
+  });
+
+  // 3. Update local state immediately
+  setExpenses(prev => prev.filter(e => e.id !== expenseId));
+  if (state.personalReimbursements) {
+    state.personalReimbursements = state.personalReimbursements.filter(r => r.id !== expenseId);
+  }
+  if (state.pendingExpenses) {
+    state.pendingExpenses = state.pendingExpenses.filter(pe => pe.id !== expenseId);
+  }
+  setTransactions(prev => prev.filter(t => t.reference_id !== expenseId && t.relatedId !== expenseId && (!desc || !t.description.toLowerCase().includes(desc.toLowerCase()))));
+
+  saveState();
+  renderExpenses();
+  renderReimbursementsView();
+  if (typeof renderStatement === 'function') renderStatement();
+  if (currentView === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
+};
+
+/**
+ * Delete handler for Personal Reimbursements: deletes claim and cascade-deletes associated ledger record
+ */
+const handleDeleteReimbursement = async (reimbursementId, description, amount) => {
+  if (!reimbursementId) return;
+  const desc = (description || '').trim();
+  const amt = Number(amount) || 0;
+
+  // 1. Delete from personal_reimbursements table and expenses table
+  trackDeletedRecord('personal_reimbursements', reimbursementId);
+  trackDeletedRecord('expenses', reimbursementId);
+
+  const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+  if (client) {
+    try { await client.from('personal_reimbursements').delete().eq('id', reimbursementId); } catch(e){}
+    try { await client.from('expenses').delete().eq('id', reimbursementId); } catch(e){}
+  }
+  if (typeof supabaseFetch === 'function') {
+    supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(reimbursementId)}`, { method: 'DELETE' }).catch(() => {});
+    supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(reimbursementId)}`, { method: 'DELETE' }).catch(() => {});
+  }
+
+  // 2. Cascade delete from transactions table (by reference_id or matching signature)
+  await cascadeDeleteTransactions({
+    sourceId: reimbursementId,
+    description: desc,
+    amount: amt,
+    entityType: 'reimbursement'
+  });
+
+  // 3. Update local state immediately
+  setPersonalReimbursements(prev => prev.filter(r => r.id !== reimbursementId));
+  setExpenses(prev => prev.filter(e => e.id !== reimbursementId));
+  setTransactions(prev => prev.filter(t => t.reference_id !== reimbursementId && t.relatedId !== reimbursementId && (!desc || !t.description.toLowerCase().includes(desc.toLowerCase()))));
+
+  saveState();
+  renderReimbursementsView();
+  renderExpenses();
+  if (typeof renderStatement === 'function') renderStatement();
+  if (currentView === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
+};
+
+/**
+ * Delete handler for Payroll: deletes payroll record and cascade-deletes associated ledger record
+ */
+const handleDeletePayroll = async (payrollId, staffName, amount, workLogId = null) => {
+  if (!payrollId) return;
+  const name = (staffName || '').trim();
+  const amt = Number(amount) || 0;
+
+  // 1. Revert workLog if commission
+  if (workLogId && state.workLogs) {
+    const wl = state.workLogs.find(x => x.id === workLogId);
+    if (wl) {
+      wl.amountPaid = Math.max(0, (wl.amountPaid || 0) - amt);
+      if (wl.amountPaid >= wl.commissionEarned - 0.01) {
+        wl.amountPaid = wl.commissionEarned;
+        wl.paymentStatus = 'Paid';
+      } else if (wl.amountPaid > 0) {
+        wl.paymentStatus = 'Partially Paid';
+      } else {
+        wl.paymentStatus = 'Unpaid';
+      }
+      if (currentUser) {
+        try {
+          const wlPayload = mapWorkLogToDB(wl, currentUser.id);
+          supabaseFetch(`/rest/v1/work_logs?id=eq.${encodeURIComponent(wl.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(wlPayload)
+          }).catch(() => {});
+        } catch(e){}
+      }
+    }
+  }
+
+  // 2. Delete from payroll table in Supabase
+  trackDeletedRecord('payroll', payrollId);
+  const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+  if (client) {
+    try { await client.from('payroll').delete().eq('id', payrollId); } catch(e){}
+  }
+  if (typeof supabaseFetch === 'function') {
+    supabaseFetch(`/rest/v1/payroll?id=eq.${encodeURIComponent(payrollId)}`, { method: 'DELETE' }).catch(() => {});
+  }
+
+  // 3. Cascade delete from transactions table (by reference_id or matching signature)
+  await cascadeDeleteTransactions({
+    sourceId: payrollId,
+    description: name,
+    amount: amt,
+    entityType: 'payroll'
+  });
+
+  // 4. Update local state immediately
+  setPayroll(prev => prev.filter(p => p.id !== payrollId));
+  setTransactions(prev => prev.filter(t => t.reference_id !== payrollId && t.relatedId !== payrollId && (!name || !t.description.toLowerCase().includes(name.toLowerCase()))));
+
+  saveState();
+  if (typeof renderStaff === 'function') renderStaff();
+  if (typeof renderCommissions === 'function') renderCommissions();
+  if (typeof renderStatement === 'function') renderStatement();
+  if (currentView === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
+};
+
+function deleteLinkedTransaction(relatedId, description = '', amount = 0) {
+  if (!relatedId) return;
+  cascadeDeleteTransactions({ sourceId: relatedId, description, amount });
 }
 
 async function deleteTransaction(id, linkedRelatedId = null) {
@@ -20215,6 +20738,14 @@ window.handleRecordPayment = handleRecordPayment;
 window.handlePaymentSubmit = handlePaymentSubmit;
 window.handleSubmitClaim = handleSubmitClaim;
 window.handleAddExpense = handleAddExpense;
+window.handleDeleteExpense = handleDeleteExpense;
+window.handleDeleteReimbursement = handleDeleteReimbursement;
+window.handleDeletePayroll = handleDeletePayroll;
+window.cascadeDeleteTransactions = cascadeDeleteTransactions;
+window.setExpenses = setExpenses;
+window.setPayroll = setPayroll;
+window.setPersonalReimbursements = setPersonalReimbursements;
+window.setTransactions = setTransactions;
 window.formatDisplayDate = formatDisplayDate;
 window.formatInputDate = formatInputDate;
 

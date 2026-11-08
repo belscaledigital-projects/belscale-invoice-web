@@ -4,7 +4,7 @@ const path = require('path');
 
 console.log('Running Bank Statement Verification Script...');
 
-const appJsPath = path.join('c:', 'Users', 'avmko', 'Downloads', 'digital marketing', 'Antigravity', 'novarae nexus invoice web', 'app.js');
+const appJsPath = path.join(__dirname, '..', 'app.js');
 let code = fs.readFileSync(appJsPath, 'utf8').replace('let state = {', 'state = {');
 
 // Mock DOM elements dictionary to inspect values updated by renderStatement()
@@ -133,6 +133,7 @@ const context = {
   console: consoleMock,
   setTimeout: () => {},
   setInterval: () => {},
+  localStorage: windowMock.localStorage,
   state: stateMock,
   Chart: function() { return { destroy: () => {} }; },
   SUPABASE_URL: 'https://placeholder.supabase.co',
@@ -176,6 +177,7 @@ const list = getStatementTransactions();
 
 console.log('Expected transaction count: 4');
 console.log('Actual transaction count:', list.length);
+console.log('Transactions in list:', list);
 
 if (list.length !== 4) {
   console.error('FAILURE: Expected 4 transactions.');
