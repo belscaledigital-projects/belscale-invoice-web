@@ -157,17 +157,21 @@ module.exports = async (req, res) => {
     }
 
     // 4. Setup Mail Options
-    const senderName = 'Novarae Nexus';
+    const senderName = finalSmtp.senderName || 'BelScale Digital';
     const fromAddress = finalSmtp.from;
 
     // Attach official logo if present
-    const logoPath = path.join(process.cwd(), 'Novarae Nexus with tagline wt bck.png');
-    if (fs.existsSync(logoPath)) {
-      mailAttachments.push({
-        filename: 'logo.png',
-        content: fs.readFileSync(logoPath),
-        cid: 'logo'
-      });
+    const logoFileCandidates = ['belreach_concept-A_ripple_1080x1350.png', 'Novarae Nexus with tagline wt bck.png', 'novarae nexus logo.jpg'];
+    for (const cand of logoFileCandidates) {
+      const candidatePath = path.join(process.cwd(), cand);
+      if (fs.existsSync(candidatePath)) {
+        mailAttachments.push({
+          filename: 'logo.png',
+          content: fs.readFileSync(candidatePath),
+          cid: 'logo'
+        });
+        break;
+      }
     }
 
     const htmlBody = body.replace(/\n/g, '<br>');
@@ -244,14 +248,14 @@ module.exports = async (req, res) => {
 <body>
   <div class="email-container">
     <div class="email-header">
-      <img src="cid:logo" alt="Novarae Nexus">
+      <img src="cid:logo" alt="BelScale Digital">
     </div>
     <div class="email-body">
       ${htmlBody}
     </div>
     <div class="email-footer">
-      <p>This is an automated notification from <strong>Novarae Nexus</strong>.</p>
-      <p>&copy; ${new Date().getFullYear()} Novarae Nexus. All rights reserved.</p>
+      <p>This is an automated notification from <strong>BelScale Digital</strong>.</p>
+      <p>&copy; ${new Date().getFullYear()} BelScale Digital. All rights reserved.</p>
     </div>
   </div>
 </body>

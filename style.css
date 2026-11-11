@@ -1573,6 +1573,13 @@ input[type="file"].form-input::file-selector-button:hover {
   width: 100%;
 }
 
+@media (min-width: 768px) {
+  .settings-container {
+    grid-template-columns: 240px 1fr;
+    gap: 24px;
+  }
+}
+
 @media (min-width: 1024px) {
   .settings-container {
     grid-template-columns: 260px 1fr;
@@ -1583,7 +1590,7 @@ input[type="file"].form-input::file-selector-button:hover {
 .settings-tabs-sidebar {
   display: flex !important;
   flex-direction: column !important;
-  gap: 4px !important;
+  gap: 8px !important;
   background-color: #131b2e !important;
   border: 1px solid #1e293b !important;
   border-radius: 16px !important;
@@ -1591,13 +1598,20 @@ input[type="file"].form-input::file-selector-button:hover {
   width: 100% !important;
 }
 
+@media (min-width: 768px) {
+  .settings-tabs-sidebar {
+    width: 240px !important;
+    min-width: 240px !important;
+    flex-shrink: 0 !important;
+    position: sticky;
+    top: 24px;
+  }
+}
+
 @media (min-width: 1024px) {
   .settings-tabs-sidebar {
     width: 260px !important;
     min-width: 260px !important;
-    flex-shrink: 0 !important;
-    position: sticky;
-    top: 24px;
   }
 }
 
@@ -4571,9 +4585,12 @@ pre, code {
 .rounded-2xl { border-radius: 16px !important; }
 .rounded-xl { border-radius: 12px !important; }
 .p-3 { padding: 12px !important; }
+.p-6 { padding: 24px !important; }
 .px-4 { padding-left: 16px !important; padding-right: 16px !important; }
 .py-3 { padding-top: 12px !important; padding-bottom: 12px !important; }
+.text-left { text-align: left !important; }
 .text-sm { font-size: 14px !important; }
+.text-lg { font-size: 18px !important; }
 .font-semibold { font-weight: 600 !important; }
 .font-bold { font-weight: 700 !important; }
 .text-white { color: #ffffff !important; }
@@ -4582,6 +4599,7 @@ pre, code {
 .bg-\[\#131b2e\] { background-color: #131b2e !important; }
 .bg-purple-600 { background-color: #9333ea !important; }
 .shadow-purple-600\/30 { box-shadow: 0 10px 15px -3px rgba(147, 51, 234, 0.3) !important; }
+.hover\:bg-slate-800\/60:hover { background-color: rgba(30, 41, 59, 0.6) !important; }
 .space-y-6 > * + * { margin-top: 24px !important; }
 .transition-all { transition-property: all !important; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important; transition-duration: 150ms !important; }
 
@@ -4594,6 +4612,9 @@ pre, code {
 }
 
 @media (min-width: 768px) {
+  .md\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .md\:col-span-3 { grid-column: span 3 / span 3 !important; }
+  .md\:col-span-1 { grid-column: span 1 / span 1 !important; }
   .md\:flex-row { flex-direction: row !important; }
   .md\:w-64 { width: 16rem !important; min-width: 16rem !important; }
   .md\:shrink-0 { flex-shrink: 0 !important; }
