@@ -7245,6 +7245,9 @@ function renderReports() {
 // ==========================================
 
 function renderSettings() {
+  if (typeof switchSettingsTab === 'function') {
+    switchSettingsTab(activeSettingsTab);
+  }
   const s = state.settings;
   
   // Company Form
@@ -7297,22 +7300,52 @@ function renderSettings() {
   }
 }
 
+// Active Settings Tab State ('profile' | 'billing' | 'templates' | 'smtp' | 'security')
+let activeSettingsTab = 'smtp';
+try {
+  const savedTab = localStorage.getItem('nexus_active_settings_tab');
+  if (savedTab) activeSettingsTab = savedTab;
+} catch (e) {}
+
+const SETTINGS_TAB_ALIASES = {
+  profile: ['profile', 'company'],
+  company: ['profile', 'company'],
+  billing: ['billing', 'formats'],
+  formats: ['billing', 'formats'],
+  templates: ['templates', 'emails'],
+  emails: ['templates', 'emails'],
+  smtp: ['smtp'],
+  security: ['security', 'system'],
+  system: ['security', 'system']
+};
+
 function initSettingsTabs() {
   const tabs = document.querySelectorAll('.settings-tab-btn');
   tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
+    tab.addEventListener('click', (e) => {
+      e.preventDefault();
       const tabName = tab.getAttribute('data-tab');
       switchSettingsTab(tabName);
     });
   });
+  switchSettingsTab(activeSettingsTab);
 }
 
 function switchSettingsTab(tabName) {
+  if (!tabName) tabName = 'smtp';
+  activeSettingsTab = tabName;
+  try {
+    localStorage.setItem('nexus_active_settings_tab', tabName);
+  } catch (e) {}
+
+  const matchKeys = SETTINGS_TAB_ALIASES[tabName] || [tabName];
+
   const tabs = document.querySelectorAll('.settings-tab-btn');
   const panes = document.querySelectorAll('.settings-pane');
   
   tabs.forEach(t => {
-    if (t.getAttribute('data-tab') === tabName) {
+    const tVal = t.getAttribute('data-tab');
+    if (matchKeys.includes(tVal)) {
       t.classList.add('active');
     } else {
       t.classList.remove('active');
@@ -7320,13 +7353,21 @@ function switchSettingsTab(tabName) {
   });
   
   panes.forEach(p => {
-    if (p.id === `settings-pane-${tabName}`) {
+    const paneKey = p.id.replace('settings-pane-', '');
+    const paneAlias = p.getAttribute('data-alias');
+    if (matchKeys.includes(paneKey) || (paneAlias && matchKeys.includes(paneAlias))) {
       p.classList.add('active');
+      p.style.display = 'block';
     } else {
       p.classList.remove('active');
+      p.style.display = 'none';
     }
   });
 }
+
+// Global exports
+window.activeSettingsTab = activeSettingsTab;
+window.switchSettingsTab = switchSettingsTab;
 
 // ==========================================
 // DOCUMENTS PREVIEW SHEET & PDF GENERATOR

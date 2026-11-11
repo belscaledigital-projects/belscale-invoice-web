@@ -2788,30 +2788,40 @@
 
         <!-- SETTINGS VIEW -->
         <section class="view-pane" id="view-settings">
-          <div class="settings-container flex flex-col md:flex-row gap-6 items-start w-full">
-            <!-- Settings Tabs Sidebar -->
-            <div class="settings-tabs-sidebar w-full md:w-64 shrink-0 flex flex-col gap-2">
-              <button class="settings-tab-btn active" data-tab="company">
-                <i class="fa-solid fa-building"></i> <span>Company Profile</span>
+          <div class="settings-view-header" style="margin-bottom: 24px;">
+            <h1 style="font-size: 24px; font-weight: 700; color: #ffffff; margin-bottom: 6px;">Settings & Agency Configuration</h1>
+            <p style="font-size: 14px; color: #94a3b8; margin: 0;">Manage details, invoice preferences, prefixes, and notifications.</p>
+          </div>
+
+          <div class="settings-container grid grid-cols-1 lg:grid-cols-4 gap-6 items-start w-full">
+            <!-- Left: Tab Navigation Menu -->
+            <div class="settings-tabs-sidebar bg-[#131b2e] border border-slate-800 rounded-2xl p-3 flex flex-col gap-1 w-full" id="settings-tab-sidebar">
+              <button type="button" class="settings-tab-btn" data-tab="profile" onclick="switchSettingsTab('profile')">
+                <i class="fa-solid fa-building" style="width: 18px; font-size: 15px;"></i>
+                <span>Company Profile</span>
               </button>
-              <button class="settings-tab-btn" data-tab="formats">
-                <i class="fa-solid fa-receipt"></i> <span>Billing Formats</span>
+              <button type="button" class="settings-tab-btn" data-tab="billing" onclick="switchSettingsTab('billing')">
+                <i class="fa-solid fa-receipt" style="width: 18px; font-size: 15px;"></i>
+                <span>Billing Formats</span>
               </button>
-              <button class="settings-tab-btn" data-tab="emails">
-                <i class="fa-solid fa-envelope-open-text"></i> <span>Email Templates</span>
+              <button type="button" class="settings-tab-btn" data-tab="templates" onclick="switchSettingsTab('templates')">
+                <i class="fa-solid fa-envelope-open-text" style="width: 18px; font-size: 15px;"></i>
+                <span>Email Templates</span>
               </button>
-              <button class="settings-tab-btn" data-tab="smtp">
-                <i class="fa-solid fa-envelope"></i> <span>SMTP Settings</span>
+              <button type="button" class="settings-tab-btn active" data-tab="smtp" onclick="switchSettingsTab('smtp')">
+                <i class="fa-solid fa-paper-plane" style="width: 18px; font-size: 15px;"></i>
+                <span>SMTP Settings</span>
               </button>
-              <button class="settings-tab-btn" data-tab="system">
-                <i class="fa-solid fa-triangle-exclamation"></i> <span>System & Security</span>
+              <button type="button" class="settings-tab-btn" data-tab="security" onclick="switchSettingsTab('security')">
+                <i class="fa-solid fa-shield-halved" style="width: 18px; font-size: 15px;"></i>
+                <span>System & Security</span>
               </button>
             </div>
 
-            <!-- Settings Content Area -->
-            <div class="settings-content-area flex-1 w-full">
+            <!-- Right: Active Tab Content Area -->
+            <div class="settings-content-area lg:col-span-3 space-y-6 flex-1 w-full" id="settings-content-area">
               <!-- Company Settings -->
-              <div class="settings-pane active" id="settings-pane-company">
+              <div class="settings-pane" id="settings-pane-profile" data-alias="company">
                 <div class="glass-card">
                   <div class="glass-card-header">
                     <h3 class="glass-card-title"><i class="fa-solid fa-building"></i> Company Information</h3>
@@ -2843,7 +2853,7 @@
               </div>
 
               <!-- Billing Formats -->
-              <div class="settings-pane" id="settings-pane-formats">
+              <div class="settings-pane" id="settings-pane-billing" data-alias="formats">
                 <div class="glass-card">
                   <div class="glass-card-header">
                     <h3 class="glass-card-title"><i class="fa-solid fa-receipt"></i> Invoice & Proposal Formats</h3>
@@ -2896,7 +2906,7 @@
               </div>
 
               <!-- Email Templates -->
-              <div class="settings-pane" id="settings-pane-emails">
+              <div class="settings-pane" id="settings-pane-templates" data-alias="emails">
                 <div class="glass-card">
                   <div class="glass-card-header">
                     <h3 class="glass-card-title"><i class="fa-solid fa-envelope-open-text"></i> Client Notification Email Templates</h3>
@@ -2996,7 +3006,7 @@
               </div>
 
               <!-- System & Security settings -->
-              <div class="settings-pane" id="settings-pane-system">
+              <div class="settings-pane" id="settings-pane-security" data-alias="system">
                 <div style="display: flex; flex-direction: column; gap: 24px;">
                   <!-- Custom Credentials & Multi-Device Sync -->
                   <div class="glass-card">
