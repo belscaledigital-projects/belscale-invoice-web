@@ -133,6 +133,18 @@ if (typeof window !== 'undefined') {
   window.supabaseClient = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
 }
 
+function isValidUUID(str) {
+  if (!str || typeof str !== 'string') return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str.trim());
+}
+
+function cleanUserIdForDB(userId) {
+  if (userId && isValidUUID(userId)) {
+    return userId;
+  }
+  return null;
+}
+
 function loadSupabaseSession() {
   const sessionData = localStorage.getItem('nexus_supabase_session');
   if (sessionData) {
@@ -147,10 +159,29 @@ function loadSupabaseSession() {
           return null;
         }
 
+        // Clean up legacy or corrupted non-UUID user id (e.g. "admin_user_novaraenexus_gmail_com")
+        let sessionModified = false;
+        if (session.user.id && !isValidUUID(session.user.id)) {
+          console.warn('[Auth Guard] Sanitizing non-UUID user.id from session:', session.user.id);
+          session.user.id = null;
+          sessionModified = true;
+        }
+
+        if (session.user.email === 'novaraenexus@gmail.com') {
+          session.user.email = 'belscaledigital@gmail.com';
+          sessionModified = true;
+        }
+
+        if (sessionModified) {
+          try {
+            localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+          } catch (e) {}
+        }
+
         currentUser = {
           id: session.user.id,
-          name: session.user.user_metadata?.full_name || session.user.email.split('@')[0],
-          email: session.user.email,
+          name: session.user.user_metadata?.full_name || (session.user.email ? session.user.email.split('@')[0] : 'Administrator'),
+          email: session.user.email || 'belscaledigital@gmail.com',
           isEmailVerified: true
         };
         return session;
@@ -2061,9 +2092,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Fast polling for website enquiries to ensure they appear immediately
   setInterval(async () => {
-    if (currentUser && currentUser.id && !isSyncing && localStorage.getItem('nexus_needs_sync') !== 'true') {
+    if (currentUser && !isSyncing && localStorage.getItem('nexus_needs_sync') !== 'true') {
       try {
-        const weRes = await supabaseFetch(`/rest/v1/website_enquiries?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`);
+        const weQuery = (currentUser.id && isValidUUID(currentUser.id))
+          ? `/rest/v1/website_enquiries?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`
+          : `/rest/v1/website_enquiries?select=*`;
+        const weRes = await supabaseFetch(weQuery);
         const weRows = await weRes.json();
         const newData = weRows.map(mapEnquiryFromDB);
         
@@ -5331,7 +5365,7 @@ async function handleRecordPayment({
 
     const txPayload = {
       id: txId,
-      user_id: rawUserId,
+      user_id: cleanUserIdForDB(rawUserId),
       user_email: userEmail,
       description: txDesc,
       category: 'Invoice Payment',
@@ -11459,7 +11493,7 @@ async function handleAddExpense(formData) {
   try {
     const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
     const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com').toString().trim().toLowerCase();
-    const effectiveUserId = (currentUser && currentUser.id) || (session && session.user && session.user.id) || null;
+    const effectiveUserId = cleanUserIdForDB((currentUser && currentUser.id) || (session && session.user && session.user.id));
 
     const expenseName = (formData.name || formData.description || formData.title || 'Expense').trim();
     const amountVal = parseFloat(formData.amount) || 0;
@@ -11812,7 +11846,7 @@ let reimbursementsChannel = null;
 async function fetchReimbursements(showLoading = false) {
   const session = loadSupabaseSession();
   const userEmail = (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com';
-  if (!session || !currentUser || !currentUser.id) {
+  if (!session || !currentUser) {
     isReimbursementsLoading = false;
     renderReimbursementsView();
     return;
@@ -11858,7 +11892,10 @@ async function fetchReimbursements(showLoading = false) {
     // 2. Migration fallback: If personal_reimbursements is empty, check legacy expenses for unmigrated claims
     if (rows.length === 0) {
       try {
-        const expRes = await supabaseFetch(`/rest/v1/expenses?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`);
+        const expQuery = (currentUser && currentUser.id && isValidUUID(currentUser.id))
+          ? `/rest/v1/expenses?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`
+          : `/rest/v1/expenses?user_email=eq.${encodeURIComponent(userEmail)}&select=*`;
+        const expRes = await supabaseFetch(expQuery);
         if (expRes && expRes.ok) {
           const expRows = await expRes.json();
           if (Array.isArray(expRows)) {
@@ -13162,11 +13199,15 @@ function initAuth() {
         }
 
         if (!activeSession || !activeSession.access_token) {
+          const validUid = (pendingAuthData.userId && isValidUUID(pendingAuthData.userId))
+            ? pendingAuthData.userId
+            : null;
+
           activeSession = {
             access_token: SUPABASE_ANON_KEY,
             user: {
-              id: pendingAuthData.userId || ('admin_user_' + (pendingAuthData.email || 'belscaledigital_gmail_com').replace(/[^a-zA-Z0-9]/g, '_')),
-              email: pendingAuthData.email,
+              id: validUid,
+              email: pendingAuthData.email || 'belscaledigital@gmail.com',
               user_metadata: {
                 full_name: pendingAuthData.name || 'BelScale Digital',
                 is_email_verified: true
@@ -13353,7 +13394,7 @@ let isSyncing = false;
 
 const mapClientToDB = (c, userId) => ({
   id: c.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   name: c.name || '',
   client_name: c.clientName || c.client_name || c.name || '',
   service_type: c.serviceType || c.service_type || c.packageTier || parseClientPackage(c.notes || '') || 'Website Development',
@@ -13368,7 +13409,7 @@ const mapClientToDB = (c, userId) => ({
 
 const mapEnquiryToDB = (e, userId) => ({
   id: e.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   enquiry_number: e.enquiryNumber,
   full_name: e.fullName,
   company_name: e.companyName || '',
@@ -13427,7 +13468,7 @@ const mapEnquiryFromDB = (row) => ({
 
 const mapSocialAccountToDB = (sa, userId) => ({
   id: sa.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   client_id: sa.clientId,
   platform: sa.platform,
   handle: sa.handle || '',
@@ -13450,7 +13491,7 @@ const mapSocialAccountFromDB = (row) => ({
 
 const mapItemToDB = (item, userId) => ({
   id: item.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   name: item.name || '',
   sku: item.sku || '',
   category: item.category || '',
@@ -13473,7 +13514,7 @@ const mapItemFromDB = (row) => ({
 
 const mapInvoiceToDB = (inv, userId) => ({
   id: inv.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   client_id: inv.clientId,
   number: inv.number,
   date: inv.date,
@@ -13500,7 +13541,7 @@ const mapInvoiceFromDB = (row) => ({
 
 const mapProposalToDB = (prop, userId) => ({
   id: prop.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   client_id: prop.clientId,
   number: prop.number,
   date: prop.date,
@@ -13560,7 +13601,7 @@ const mapExpenseToDB = (exp, userId) => {
   const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com').toString().trim().toLowerCase();
   return {
     id: exp.id,
-    user_id: userId,
+    user_id: cleanUserIdForDB(userId),
     user_email: userEmail,
     name: exp.name || exp.description || exp.title || 'Expense',
     amount: Number(exp.amount) || 0,
@@ -13648,7 +13689,7 @@ const mapReimbursementFromDB = (row) => {
 
 const mapPendingExpenseToDB = (pe, userId) => ({
   id: pe.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   name: pe.name || '',
   amount: Number(pe.amount) || 0,
   frequency: pe.frequency || 'Monthly',
@@ -13677,7 +13718,7 @@ const mapPendingExpenseFromDB = (row) => ({
 
 const mapPaymentToDB = (p, userId) => ({
   id: p.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   invoice_id: p.invoiceId,
   date: p.date,
   amount: Number(p.amount) || 0,
@@ -13698,7 +13739,7 @@ const mapPaymentFromDB = (row) => ({
 
 const mapTransactionToDB = (t, userId) => ({
   id: t.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   date: t.date,
   description: t.description || '',
   type: t.type,
@@ -13730,7 +13771,7 @@ const mapStaffToDB = (s, userId) => {
   }
   return {
     id: s.id,
-    user_id: userId,
+    user_id: cleanUserIdForDB(userId),
     name: s.name || '',
     position: s.position || '',
     email: s.email || '',
@@ -13754,7 +13795,7 @@ const mapStaffFromDB = (row) => ({
 
 const mapPayrollToDB = (pr, userId) => ({
   id: pr.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   staff_id: pr.staffId,
   amount: Number(pr.amount) || 0,
   date: pr.date,
@@ -13781,7 +13822,7 @@ const mapPayrollFromDB = (row) => ({
 
 const mapCalendarPostToDB = (cp, userId) => ({
   id: cp.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   client_id: cp.clientId,
   title: cp.title || '',
   platform: cp.platform || 'Instagram',
@@ -13817,7 +13858,7 @@ const mapWorkLogToDB = (wl, userId) => {
 
   return {
     id: wl.id,
-    user_id: userId,
+    user_id: cleanUserIdForDB(userId),
     staff_id: wl.staffId,
     client_id: wl.clientId,
     task_details: wl.taskDetails || '',
@@ -13865,7 +13906,7 @@ const mapWorkLogFromDB = (row) => {
 
 const mapActivityToDB = (act, userId) => ({
   id: act.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   type: act.type || 'system',
   text: act.text || '',
   time: act.time || new Date().toISOString()
@@ -13924,7 +13965,7 @@ function injectSmtpSettings(templateStr, smtpObj) {
 }
 
 const mapSettingsToDB = (s, userId) => ({
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   company_name: s.companyName || '',
   company_email: s.companyEmail || '',
   company_phone: s.companyPhone || '',
@@ -13969,7 +14010,7 @@ const mapSettingsFromDB = (row) => {
 
 const mapApiKeyToDB = (k, userId) => ({
   id: k.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   name: k.name,
   api_key: k.api_key,
   status: k.status,
@@ -13989,7 +14030,7 @@ const mapApiKeyFromDB = row => ({
 
 const mapAgreementTemplateToDB = (tpl, userId) => ({
   id: tpl.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   name: tpl.name,
   description: tpl.description || '',
   category: tpl.category || 'General',
@@ -14008,7 +14049,7 @@ const mapAgreementTemplateFromDB = (row) => ({
 
 const mapStaffSignatureToDB = (sig, userId) => ({
   id: sig.id,
-  user_id: userId,
+  user_id: cleanUserIdForDB(userId),
   name: sig.name,
   designation: sig.designation || 'Authorized Signatory',
   signature_type: sig.signatureType || sig.signature_type || 'draw',
@@ -14065,7 +14106,7 @@ const mapAgreementToDB = (agr, userId, validForeignKeys = {}) => {
 
   return {
     id: agr.id,
-    user_id: userId,
+    user_id: cleanUserIdForDB(userId),
     number: agr.number || 'AGR-301',
     title: getCleanAgreementTitle(agr.title, 'Master Services Agreement'),
     status: agr.status || 'Draft',
@@ -14197,27 +14238,30 @@ async function syncStateToSupabase() {
     return;
   }
 
-  const rawUserId = currentUser.id;
-  const userId = encodeURIComponent(currentUser.id);
+  const rawUserId = cleanUserIdForDB(currentUser.id);
+  const hasValidUuid = Boolean(rawUserId && isValidUUID(rawUserId));
+  const userId = hasValidUuid ? encodeURIComponent(rawUserId) : '';
   const syncStartCount = localStorage.getItem('nexus_change_count') || '0';
 
   try {
     // 1. Sync Settings
     let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
     if (state.settings && (dirtyTables.length === 0 || dirtyTables.includes('settings'))) {
-      try {
-        const settingsPayload = mapSettingsToDB(state.settings, rawUserId);
-        await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
-          method: 'POST',
-          headers: {
-            'Prefer': 'resolution=merge-duplicates'
-          },
-          body: JSON.stringify(settingsPayload)
-        });
-        dirtyTables = dirtyTables.filter(t => t !== 'settings');
-        localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
-      } catch (err) {
-        console.warn('Failed to sync settings:', err.message);
+      if (hasValidUuid) {
+        try {
+          const settingsPayload = mapSettingsToDB(state.settings, rawUserId);
+          await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
+            method: 'POST',
+            headers: {
+              'Prefer': 'resolution=merge-duplicates'
+            },
+            body: JSON.stringify(settingsPayload)
+          });
+          dirtyTables = dirtyTables.filter(t => t !== 'settings');
+          localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+        } catch (err) {
+          console.warn('Failed to sync settings:', err.message);
+        }
       }
     }
 
@@ -14270,7 +14314,8 @@ async function syncStateToSupabase() {
       const queuedDeletions = Array.isArray(deletedMap[tableName]) ? deletedMap[tableName] : [];
       if (queuedDeletions.length > 0) {
         try {
-          const remoteRes = await supabaseFetch(`/rest/v1/${tableName}?select=id&user_id=eq.${userId}`);
+          const filterParam = hasValidUuid ? `&user_id=eq.${userId}` : '';
+          const remoteRes = await supabaseFetch(`/rest/v1/${tableName}?select=id${filterParam}`);
           const remoteItems = await remoteRes.json();
           const remoteIds = Array.isArray(remoteItems) ? remoteItems.map(item => item.id) : [];
           const idsToDelete = queuedDeletions.filter(id => remoteIds.includes(id));
@@ -14291,9 +14336,11 @@ async function syncStateToSupabase() {
       let validFk = {};
       if (tableName === 'agreements') {
         try {
+          const clientFilter = hasValidUuid ? `&user_id=eq.${userId}` : '';
+          const propFilter = hasValidUuid ? `&user_id=eq.${userId}` : '';
           const [cRes, pRes, tRes] = await Promise.all([
-            supabaseFetch(`/rest/v1/clients?select=id&user_id=eq.${userId}`),
-            supabaseFetch(`/rest/v1/proposals?select=id&user_id=eq.${userId}`),
+            supabaseFetch(`/rest/v1/clients?select=id${clientFilter}`),
+            supabaseFetch(`/rest/v1/proposals?select=id${propFilter}`),
             supabaseFetch(`/rest/v1/agreement_templates?select=id`)
           ]);
           const [cData, pData, tData] = await Promise.all([cRes.json(), pRes.json(), tRes.json()]);
@@ -14445,18 +14492,39 @@ async function syncStateToSupabase() {
 
 async function pullStateFromSupabase() {
   const session = loadSupabaseSession();
-  if (!session || !currentUser || !currentUser.id) {
-    console.warn('Pull cancelled: No active Supabase session or currentUser.id.');
+  if (!session || !currentUser) {
+    console.warn('Pull cancelled: No active Supabase session.');
     return;
   }
 
-  const userId = encodeURIComponent(currentUser.id);
+  const rawUserId = cleanUserIdForDB(currentUser.id);
+  const hasValidUuid = Boolean(rawUserId && isValidUUID(rawUserId));
+  const userId = hasValidUuid ? encodeURIComponent(rawUserId) : '';
 
   try {
     // 1. Pull Settings
-    const settingsRes = await supabaseFetch(`/rest/v1/settings?user_id=eq.${userId}&select=*`);
-    const settingsRows = await settingsRes.json();
-    if (settingsRows && settingsRows.length > 0) {
+    let settingsRows = null;
+    try {
+      const settingsUrl = hasValidUuid
+        ? `/rest/v1/settings?user_id=eq.${userId}&select=*`
+        : `/rest/v1/settings?select=*&limit=1`;
+      const settingsRes = await supabaseFetch(settingsUrl);
+      settingsRows = await settingsRes.json();
+      if (!Array.isArray(settingsRows) || settingsRows.length === 0) {
+        // Fallback to query any agency settings record
+        const fallbackRes = await supabaseFetch('/rest/v1/settings?select=*&limit=1');
+        settingsRows = await fallbackRes.json();
+      }
+    } catch (sErr) {
+      console.warn('[pullStateFromSupabase] settings query note:', sErr.message);
+      try {
+        const fallbackRes = await supabaseFetch('/rest/v1/settings?select=*&limit=1');
+        settingsRows = await fallbackRes.json();
+      } catch (fbErr) {
+        console.warn('[pullStateFromSupabase] settings fallback note:', fbErr.message);
+      }
+    }
+    if (Array.isArray(settingsRows) && settingsRows.length > 0) {
       state.settings = mapSettingsFromDB(settingsRows[0]);
     }
 
@@ -14484,7 +14552,8 @@ async function pullStateFromSupabase() {
 
     for (const [stateKey, tableName, mapper] of tables) {
       try {
-        const res = await supabaseFetch(`/rest/v1/${tableName}?user_id=eq.${userId}&select=*`);
+        // For single-tenant agency workspace, query all agency records without invalid UUID filtering
+        const res = await supabaseFetch(`/rest/v1/${tableName}?select=*`);
         const rows = await res.json();
         
         if (Array.isArray(rows)) {
@@ -14549,7 +14618,7 @@ async function pullStateFromSupabase() {
 
     // Special handling for website_enquiries
     try {
-      const weRes = await supabaseFetch(`/rest/v1/website_enquiries?user_id=eq.${userId}&select=*`);
+      const weRes = await supabaseFetch('/rest/v1/website_enquiries?select=*');
       const weRows = await weRes.json();
       if (Array.isArray(weRows)) {
         state.websiteEnquiries = weRows.map(mapEnquiryFromDB);
@@ -14571,7 +14640,7 @@ async function pullStateFromSupabase() {
 
     // Pull Activities safely
     try {
-      const actRes = await supabaseFetch(`/rest/v1/activities?user_id=eq.${userId}&select=*&order=time.desc&limit=20`);
+      const actRes = await supabaseFetch('/rest/v1/activities?select=*&order=time.desc&limit=20');
       const rows = await actRes.json();
       if (Array.isArray(rows)) {
         activities = rows.map(mapActivityFromDB);
@@ -14595,6 +14664,14 @@ async function pullStateFromSupabase() {
 
     isReimbursementsLoading = false;
     console.log('Supabase full pull sync completed successfully.');
+
+    // Recalculate and update dashboard summary counters immediately
+    if (typeof renderDashboard === 'function') {
+      renderDashboard();
+    }
+    if (typeof refreshCurrentPane === 'function' && typeof currentView !== 'undefined' && currentView !== 'dashboard') {
+      refreshCurrentPane();
+    }
   } catch (error) {
     isReimbursementsLoading = false;
     console.error('Error in pullStateFromSupabase:', error);
@@ -18446,9 +18523,12 @@ async function saveAgreement(statusOverride = null) {
     try {
       let validFk = {};
       try {
+        const hasValidUid = currentUser?.id && isValidUUID(currentUser.id);
+        const clientFilter = hasValidUid ? `&user_id=eq.${encodeURIComponent(currentUser.id)}` : '';
+        const propFilter = hasValidUid ? `&user_id=eq.${encodeURIComponent(currentUser.id)}` : '';
         const [cRes, pRes, tRes] = await Promise.all([
-          supabaseFetch(`/rest/v1/clients?select=id&user_id=eq.${encodeURIComponent(currentUser.id)}`),
-          supabaseFetch(`/rest/v1/proposals?select=id&user_id=eq.${encodeURIComponent(currentUser.id)}`),
+          supabaseFetch(`/rest/v1/clients?select=id${clientFilter}`),
+          supabaseFetch(`/rest/v1/proposals?select=id${propFilter}`),
           supabaseFetch(`/rest/v1/agreement_templates?select=id`)
         ]);
         const [cData, pData, tData] = await Promise.all([cRes.json(), pRes.json(), tRes.json()]);
@@ -18533,7 +18613,9 @@ function deleteAgreement(id) {
 
     const session = loadSupabaseSession();
     if (session && currentUser) {
-      supabaseFetch(`/rest/v1/agreements?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(currentUser.id)}`, {
+      const hasValidUid = currentUser?.id && isValidUUID(currentUser.id);
+      const userFilter = hasValidUid ? `&user_id=eq.${encodeURIComponent(currentUser.id)}` : '';
+      supabaseFetch(`/rest/v1/agreements?id=eq.${encodeURIComponent(id)}${userFilter}`, {
         method: 'DELETE'
       }).catch(e => console.warn('[deleteAgreement] Direct Supabase delete note:', e.message));
     }
