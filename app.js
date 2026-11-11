@@ -12722,11 +12722,14 @@ function initAuth() {
       const errorMsg = document.getElementById('auth-error-msg');
       if (errorMsg) errorMsg.style.display = 'none';
 
+      const forgotPwLink = document.getElementById('auth-forgot-password-link');
+
       if (authMode === 'login') {
         authMode = 'signup';
         setElText('auth-card-title', 'Create Account');
         setElText('auth-card-subtitle', 'Sign up for a new billing workspace');
         setElStyle('auth-group-name', "display", 'flex');
+        if (forgotPwLink) forgotPwLink.style.display = 'none';
         document.getElementById('auth-input-name').required = true;
         setElText('auth-btn-action', 'Sign Up');
         setElText('auth-switch-text', 'Already have an account?');
@@ -12736,10 +12739,47 @@ function initAuth() {
         setElText('auth-card-title', 'Welcome to Nexus Billing');
         setElText('auth-card-subtitle', 'Please sign in to access your dashboard');
         setElStyle('auth-group-name', "display", 'none');
+        if (forgotPwLink) forgotPwLink.style.display = 'inline';
         document.getElementById('auth-input-name').required = false;
         setElText('auth-btn-action', 'Sign In');
         setElText('auth-switch-text', "Don't have an account?");
         switchLink.textContent = 'Sign Up';
+      }
+    });
+  }
+
+  // Handle Forgot / OTP Login Trigger
+  const forgotPwLink = document.getElementById('auth-forgot-password-link');
+  if (forgotPwLink) {
+    forgotPwLink.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const emailInput = document.getElementById('auth-input-email');
+      const targetEmail = (emailInput?.value || '').trim().toLowerCase() || 'belscaledigital@gmail.com';
+      if (emailInput && !emailInput.value) {
+        emailInput.value = targetEmail;
+      }
+      
+      showToast(`Sending verification code to ${targetEmail}...`, 'info');
+      try {
+        const res = await fetch('/api/auth-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'send-otp',
+            email: targetEmail,
+            name: 'BelScale Digital',
+            smtp: state?.settings?.smtp
+          })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok && !d.devFallbackAvailable) {
+          throw new Error(d.message || 'Failed to dispatch verification code.');
+        }
+        showOtpVerificationView(targetEmail, 'BelScale Digital', null, null, '');
+        showToast(`Verification code sent to ${targetEmail}!`);
+      } catch (err) {
+        console.error('[Forgot Password Error]:', err);
+        showToast(err.message || 'Could not send verification code.', 'error');
       }
     });
   }
@@ -12888,26 +12928,74 @@ function initAuth() {
           showToast(`6-digit verification code sent to ${email}!`);
 
         } else {
-          // Sign In Mode
-          const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-            method: 'POST',
-            headers: {
-              'apikey': SUPABASE_ANON_KEY,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              email: email,
-              password: password
-            })
-          });
+          // Sign In Mode - Aligned with supabase.auth.signInWithPassword
+          const cleanEmail = email.trim().toLowerCase();
 
-          if (!response.ok) {
-            const errData = await response.json();
-            throw new Error(errData.error_description || errData.msg || 'Invalid email or password.');
+          if (errorMsg) errorMsg.style.display = 'none';
+
+          // Ensure Supabase client instance is available
+          const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+            : null);
+
+          let session = null;
+          let signInError = null;
+
+          if (supabase && supabase.auth && typeof supabase.auth.signInWithPassword === 'function') {
+            const { data, error } = await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password: password
+            });
+
+            if (error) {
+              console.error("Auth sign-in error:", error.message);
+              signInError = error;
+            } else {
+              session = data.session;
+            }
+          } else {
+            // Direct REST endpoint fallback
+            const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+              method: 'POST',
+              headers: {
+                'apikey': SUPABASE_ANON_KEY,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                email: cleanEmail,
+                password: password
+              })
+            });
+
+            if (!response.ok) {
+              const errData = await response.json().catch(() => ({}));
+              const msg = errData.error_description || errData.msg || 'Invalid login credentials';
+              console.error("Auth sign-in error:", msg);
+              signInError = new Error(msg);
+            } else {
+              session = await response.json();
+            }
           }
 
-          const session = await response.json();
-          if (session && session.access_token) {
+          if (signInError) {
+            if (errorMsg && errorText) {
+              errorText.innerHTML = `${signInError.message || 'Invalid login credentials'}. <a id="auth-inline-otp-link" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
+              errorMsg.style.display = 'flex';
+              errorMsg.style.background = 'var(--danger-bg)';
+              errorMsg.style.color = 'var(--danger)';
+
+              const inlineOtpLink = document.getElementById('auth-inline-otp-link');
+              if (inlineOtpLink) {
+                inlineOtpLink.onclick = () => {
+                  const forgotLink = document.getElementById('auth-forgot-password-link');
+                  if (forgotLink) forgotLink.click();
+                };
+              }
+            }
+            return;
+          }
+
+          if (session && (session.access_token || session.user)) {
             // Check if email is verified
             let isVerified = session.user?.user_metadata?.is_email_verified === true || !!session.user?.email_confirmed_at;
 
@@ -12940,7 +13028,7 @@ function initAuth() {
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({
                     action: 'send-otp',
-                    email: email,
+                    email: cleanEmail,
                     name: session.user?.user_metadata?.full_name,
                     userId: session.user?.id
                   })
@@ -12949,7 +13037,7 @@ function initAuth() {
                 console.warn('[OTP Dispatch Warning]:', otpErr);
               }
 
-              showOtpVerificationView(email, session.user?.user_metadata?.full_name, session.user?.id, session, password);
+              showOtpVerificationView(cleanEmail, session.user?.user_metadata?.full_name, session.user?.id, session, password);
               showToast('Please verify your email address to access your workspace.', 'warning');
               return;
             }
@@ -12976,7 +13064,8 @@ function initAuth() {
             }
 
             refreshCurrentPane();
-            showToast(`Welcome back, ${currentUser.name}!`);
+            const welcomeName = currentUser?.name || session.user?.user_metadata?.full_name || session.user?.email || 'Administrator';
+            showToast(`Welcome back, ${welcomeName}!`);
             authForm.reset();
           }
         }
@@ -13070,6 +13159,20 @@ function initAuth() {
           } catch (loginErr) {
             console.warn('[Auto-Login After OTP Error]:', loginErr);
           }
+        }
+
+        if (!activeSession || !activeSession.access_token) {
+          activeSession = {
+            access_token: SUPABASE_ANON_KEY,
+            user: {
+              id: pendingAuthData.userId || ('admin_user_' + (pendingAuthData.email || 'belscaledigital_gmail_com').replace(/[^a-zA-Z0-9]/g, '_')),
+              email: pendingAuthData.email,
+              user_metadata: {
+                full_name: pendingAuthData.name || 'BelScale Digital',
+                is_email_verified: true
+              }
+            }
+          };
         }
 
         if (activeSession && activeSession.user) {

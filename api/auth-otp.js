@@ -60,8 +60,8 @@ function resolveSmtpConfig(customSmtp = {}) {
     user,
     pass,
     secure,
-    from: from || user || 'no-reply@novaraenexus.com',
-    senderName: customSmtp.senderName || 'Novarae Nexus',
+    from: from || user || 'belscaledigital@gmail.com',
+    senderName: customSmtp.senderName || 'BelScale Digital',
     isConfigured: !!(host && user && pass)
   };
 }
@@ -76,7 +76,7 @@ function buildOtpEmailHtml(displayName, otp) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Your Novarae Nexus Verification Code</title>
+  <title>Your BelScale Digital Verification Code</title>
   <style>
     body {
       margin: 0;
@@ -164,13 +164,13 @@ function buildOtpEmailHtml(displayName, otp) {
 <body>
   <div class="wrapper">
     <div class="header">
-      <h1 class="brand-title">Novarae Nexus</h1>
+      <h1 class="brand-title">BelScale Digital</h1>
       <p class="brand-sub">Billing & Invoicing Workspace</p>
     </div>
     <div class="content">
       <div class="greeting">Hello, <b>${displayName}</b></div>
       <p class="text">
-        Thank you for creating an account with Novarae Nexus. To complete your registration and activate your workspace, please enter the 6-digit verification code below:
+        Thank you for creating an account with BelScale Digital. To complete your registration and activate your workspace, please enter the 6-digit verification code below:
       </p>
 
       <div class="otp-card">
@@ -179,11 +179,11 @@ function buildOtpEmailHtml(displayName, otp) {
       </div>
 
       <p class="text" style="font-size: 13px; color: #64748b; margin-bottom: 0;">
-        If you did not sign up for a Novarae Nexus workspace, please disregard this email. Never share this code with anyone.
+        If you did not sign up for a BelScale Digital workspace, please disregard this email. Never share this code with anyone.
       </p>
     </div>
     <div class="footer">
-      &copy; ${new Date().getFullYear()} Novarae Nexus Inc. All rights reserved.
+      &copy; ${new Date().getFullYear()} BelScale Digital. All rights reserved.
     </div>
   </div>
 </body>
@@ -197,13 +197,13 @@ function buildOtpEmailHtml(displayName, otp) {
 async function dispatchEmail(email, name, otp, customSmtp = {}) {
   const displayName = name ? name.trim() : 'Nexus User';
   const htmlContent = buildOtpEmailHtml(displayName, otp);
-  const textContent = `Your Novarae Nexus 6-digit verification code is: ${otp}. It will expire in 10 minutes.`;
+  const textContent = `Your BelScale Digital 6-digit verification code is: ${otp}. It will expire in 10 minutes.`;
 
   // 1. Try Resend API if RESEND_API_KEY is configured
   const resendApiKey = process.env.RESEND_API_KEY;
   if (resendApiKey) {
     console.log("Sending OTP to:", email, "(via Resend API)");
-    const fromResend = process.env.RESEND_FROM || process.env.FROM_EMAIL || 'Novarae Nexus <onboarding@resend.dev>';
+    const fromResend = process.env.RESEND_FROM || process.env.FROM_EMAIL || 'BelScale Digital <onboarding@resend.dev>';
     const resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -213,7 +213,7 @@ async function dispatchEmail(email, name, otp, customSmtp = {}) {
       body: JSON.stringify({
         from: fromResend,
         to: [email],
-        subject: `Your Novarae Nexus Verification Code: ${otp}`,
+        subject: `Your BelScale Digital Verification Code: ${otp}`,
         html: htmlContent,
         text: textContent
       })
@@ -256,7 +256,7 @@ async function dispatchEmail(email, name, otp, customSmtp = {}) {
   const sendResult = await transporter.sendMail({
     from: `"${smtpConfig.senderName}" <${smtpConfig.from}>`,
     to: email,
-    subject: `Your Novarae Nexus Verification Code: ${otp}`,
+    subject: `Your BelScale Digital Verification Code: ${otp}`,
     html: htmlContent,
     text: textContent
   });
