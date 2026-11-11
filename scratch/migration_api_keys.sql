@@ -23,12 +23,12 @@ WITH CHECK (auth.uid() = user_id);
 CREATE INDEX IF NOT EXISTS idx_api_keys_user_id ON public.api_keys(user_id);
 CREATE INDEX IF NOT EXISTS idx_api_keys_key ON public.api_keys(api_key);
 
--- Insert the default API key for the admin user novaraenexus@gmail.com if they exist
+-- Insert the default API key for the admin user belscaledigital@gmail.com if they exist
 DO $$
 DECLARE
     admin_id uuid;
 BEGIN
-    SELECT id INTO admin_id FROM auth.users WHERE email = 'novaraenexus@gmail.com' LIMIT 1;
+    SELECT id INTO admin_id FROM auth.users WHERE email = 'belscaledigital@gmail.com' LIMIT 1;
     
     IF admin_id IS NOT NULL THEN
         INSERT INTO public.api_keys (id, user_id, name, api_key, status, created_at)

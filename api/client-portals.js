@@ -82,7 +82,7 @@ module.exports = async (req, res) => {
         portal.ctaDesc = portal.cta_desc || portal.ctaDesc;
         portal.whatsappTemplate = portal.whatsapp_template || portal.whatsappTemplate;
         portal.contactPhone = (portal.contact_phone || portal.contactPhone || '').trim() || '+971 54 271 3775';
-        portal.contactEmail = (portal.contact_email || portal.contactEmail || '').trim() || 'novaraenexus@gmail.com';
+        portal.contactEmail = (portal.contact_email || portal.contactEmail || '').trim() || 'belscaledigital@gmail.com';
         portal.completionPctOverride = typeof portal.completion_pct_override === 'number' ? portal.completion_pct_override : null;
         portal.completedDelivOverride = typeof portal.completed_deliv_override === 'number' ? portal.completed_deliv_override : null;
         portal.totalDelivOverride = typeof portal.total_deliv_override === 'number' ? portal.total_deliv_override : null;
@@ -174,7 +174,7 @@ module.exports = async (req, res) => {
       payload.contact_phone = phone || '+971 54 271 3775';
 
       const email = (updates.contactEmail || updates.contact_email || '').trim();
-      payload.contact_email = email || 'novaraenexus@gmail.com';
+      payload.contact_email = email || 'belscaledigital@gmail.com';
 
       // Kickoff date (support DB column name)
       const kickoffVal = updates.kickoffDate || updates.kickoff_date || updates.kick_off_date;

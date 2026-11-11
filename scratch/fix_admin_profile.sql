@@ -7,7 +7,7 @@ DECLARE
     admin_email text;
 BEGIN
     -- Get the ID of the administrator user created earlier
-    SELECT id, email INTO admin_id, admin_email FROM auth.users WHERE email = 'novaraenexus@gmail.com' LIMIT 1;
+    SELECT id, email INTO admin_id, admin_email FROM auth.users WHERE email = 'belscaledigital@gmail.com' LIMIT 1;
     
     IF admin_id IS NULL THEN
         RAISE NOTICE 'Administrator user not found in auth.users. Please sign up the admin user first.';

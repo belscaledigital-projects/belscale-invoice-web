@@ -1548,7 +1548,7 @@
       </div>
 
       <div class="direct-contact-row">
-        <div><i class="fa-solid fa-envelope" style="color: var(--gold-primary); margin-right: 6px;"></i> <a href="mailto:novaraenexus@gmail.com" id="contact-email-link">novaraenexus@gmail.com</a></div>
+        <div><i class="fa-solid fa-envelope" style="color: var(--gold-primary); margin-right: 6px;"></i> <a href="mailto:belscaledigital@gmail.com" id="contact-email-link">belscaledigital@gmail.com</a></div>
         <div><i class="fa-solid fa-phone" style="color: var(--gold-primary); margin-right: 6px;"></i> <a href="tel:+971542713775" id="contact-phone-link">+971 54 271 3775</a></div>
         <div><i class="fa-solid fa-globe" style="color: var(--gold-primary); margin-right: 6px;"></i> Dubai, United Arab Emirates</div>
       </div>
@@ -1779,7 +1779,7 @@
           <div class="form-grid-2">
             <div class="edit-form-group">
               <label class="edit-label">Contact Email</label>
-              <input type="email" class="edit-input" id="edit-contact-email" placeholder="novaraenexus@gmail.com">
+              <input type="email" class="edit-input" id="edit-contact-email" placeholder="belscaledigital@gmail.com">
             </div>
             <div class="edit-form-group">
               <label class="edit-label">Contact Phone</label>
@@ -2006,7 +2006,7 @@
         nextSteps: Array.isArray(data.next_steps) ? data.next_steps : (Array.isArray(data.nextSteps) ? data.nextSteps : []),
         ctaHeadline: data.cta_headline || data.ctaHeadline || `Let's build ${clientName}'s new home online.`,
         ctaSubtext: data.cta_subtext || data.ctaSubtext || 'Accept this proposal online or connect directly with our engineering team.',
-        contactEmail: data.contact_email || data.contactEmail || 'novaraenexus@gmail.com',
+        contactEmail: data.contact_email || data.contactEmail || 'belscaledigital@gmail.com',
         contactPhone: data.contact_phone || data.contactPhone || '+971 54 271 3775',
         whatsappTemplate: data.whatsapp_template || data.whatsappTemplate || 'Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.',
         footerDisclaimer: data.footer_disclaimer || data.footerDisclaimer || '© 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.'
@@ -2842,7 +2842,7 @@
         `${clientName}`
       );
       showToast('Opening email client to confirm acceptance...');
-      window.location.href = `mailto:${(currentProposal && currentProposal.contactEmail) ? currentProposal.contactEmail : 'novaraenexus@gmail.com'}?subject=${subject}&body=${body}`;
+      window.location.href = `mailto:${(currentProposal && currentProposal.contactEmail) ? currentProposal.contactEmail : 'belscaledigital@gmail.com'}?subject=${subject}&body=${body}`;
     }
 
     function acceptProposalViaWhatsApp() {
@@ -2983,7 +2983,7 @@
       // Tab 6: CTA & Contact
       document.getElementById('edit-cta-headline').value = p.ctaHeadline || '';
       document.getElementById('edit-cta-subtext').value = p.ctaSubtext || '';
-      document.getElementById('edit-contact-email').value = p.contactEmail || 'novaraenexus@gmail.com';
+      document.getElementById('edit-contact-email').value = p.contactEmail || 'belscaledigital@gmail.com';
       document.getElementById('edit-contact-phone').value = p.contactPhone || '+971 54 271 3775';
       document.getElementById('edit-whatsapp-template').value = p.whatsappTemplate || 'Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.';
       document.getElementById('edit-footer-disclaimer').value = p.footerDisclaimer || '© 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.';

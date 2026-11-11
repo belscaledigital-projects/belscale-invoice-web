@@ -130,7 +130,7 @@ CREATE TABLE public.proposals (
     payment_terms JSONB DEFAULT '[]'::jsonb,
     deliverables JSONB DEFAULT '[]'::jsonb,
     next_steps JSONB DEFAULT '[]'::jsonb,
-    contact_email TEXT DEFAULT 'novaraenexus@gmail.com',
+    contact_email TEXT DEFAULT 'belscaledigital@gmail.com',
     contact_phone TEXT DEFAULT '+971 54 271 3775',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );

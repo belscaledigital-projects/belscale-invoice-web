@@ -11,7 +11,7 @@ async function run() {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        email: 'novaraenexus@gmail.com',
+        email: 'belscaledigital@gmail.com',
         password: 'Omf academy@097'
       })
     });

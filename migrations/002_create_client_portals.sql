@@ -25,7 +25,7 @@ ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS total_fee NUMERIC DEFAULT 
 ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS payment_terms JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS deliverables JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS next_steps JSONB DEFAULT '[]'::jsonb;
-ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS contact_email TEXT DEFAULT 'novaraenexus@gmail.com';
+ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS contact_email TEXT DEFAULT 'belscaledigital@gmail.com';
 ALTER TABLE public.proposals ADD COLUMN IF NOT EXISTS contact_phone TEXT DEFAULT '+971 54 271 3775';
 
 -- Create unique index on slug for fast public lookup
@@ -58,7 +58,7 @@ ADD COLUMN IF NOT EXISTS total_deliv_override INTEGER DEFAULT NULL,
 ADD COLUMN IF NOT EXISTS completion_pct_override INTEGER DEFAULT NULL;
 ALTER TABLE public.client_portals 
 ADD COLUMN IF NOT EXISTS contact_phone TEXT DEFAULT '+971 54 271 3775',
-ADD COLUMN IF NOT EXISTS contact_email TEXT DEFAULT 'novaraenexus@gmail.com';
+ADD COLUMN IF NOT EXISTS contact_email TEXT DEFAULT 'belscaledigital@gmail.com';
 
 CREATE INDEX IF NOT EXISTS idx_client_portals_client_id ON public.client_portals(client_id);
 CREATE INDEX IF NOT EXISTS idx_client_portals_slug ON public.client_portals(slug);

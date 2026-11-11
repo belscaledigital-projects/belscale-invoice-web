@@ -1747,7 +1747,7 @@
             </div>
             <div class="edit-form-group">
               <label class="edit-label">Agency Contact Email</label>
-              <input type="email" class="edit-input" id="edit-contact-email" placeholder="novaraenexus@gmail.com">
+              <input type="email" class="edit-input" id="edit-contact-email" placeholder="belscaledigital@gmail.com">
             </div>
           </div>
           <div class="edit-form-group">
@@ -2223,7 +2223,7 @@
         ctaDesc: data.cta_desc || data.ctaDesc,
         whatsappTemplate: data.whatsapp_template || data.whatsappTemplate,
         contactPhone: (data.contact_phone || data.contactPhone || '').trim() || '+971 54 271 3775',
-        contactEmail: (data.contact_email || data.contactEmail || '').trim() || 'novaraenexus@gmail.com',
+        contactEmail: (data.contact_email || data.contactEmail || '').trim() || 'belscaledigital@gmail.com',
         completionPctOverride: (typeof data.completion_pct_override === 'number' && !isNaN(data.completion_pct_override))
           ? data.completion_pct_override
           : ((typeof data.completionPctOverride === 'number' && !isNaN(data.completionPctOverride)) ? data.completionPctOverride : null),
@@ -3330,7 +3330,7 @@
       document.getElementById('edit-cta-desc').value = p.ctaDesc || 'Our dedicated team is on standby to adjust deliverables, answer questions, or schedule a strategy review.';
       document.getElementById('edit-contact-phone').value = p.contactPhone || '+971 54 271 3775';
       const emailInput = document.getElementById('edit-contact-email');
-      if (emailInput) emailInput.value = p.contactEmail || 'novaraenexus@gmail.com';
+      if (emailInput) emailInput.value = p.contactEmail || 'belscaledigital@gmail.com';
       document.getElementById('edit-whatsapp-template').value = p.whatsappTemplate || 'Hi Novarae Nexus Team! We have a quick question/request regarding our ongoing {project_name} ({client_name}).';
 
       switchPortalTab(defaultTab);
@@ -3474,7 +3474,7 @@
       p.contactPhone = (phoneInput && phoneInput.value.trim()) ? phoneInput.value.trim() : (p.contactPhone || '+971 54 271 3775');
 
       const emailInput = document.getElementById('edit-contact-email');
-      p.contactEmail = (emailInput && emailInput.value.trim()) ? emailInput.value.trim() : (p.contactEmail || 'novaraenexus@gmail.com');
+      p.contactEmail = (emailInput && emailInput.value.trim()) ? emailInput.value.trim() : (p.contactEmail || 'belscaledigital@gmail.com');
 
       p.ctaTitle = document.getElementById('edit-cta-title').value.trim() || p.ctaTitle;
       p.ctaDesc = document.getElementById('edit-cta-desc').value.trim() || p.ctaDesc;
@@ -3511,7 +3511,7 @@
             payments: p.payments,
             files_and_links: p.filesAndLinks,
             contact_phone: p.contactPhone || '+971 54 271 3775',
-            contact_email: p.contactEmail || 'novaraenexus@gmail.com',
+            contact_email: p.contactEmail || 'belscaledigital@gmail.com',
             updated_at: getUaeIsoString()
           };
 
@@ -3623,7 +3623,7 @@
           payments: p.payments,
           files_and_links: p.filesAndLinks,
           contact_phone: p.contactPhone || '+971 54 271 3775',
-          contact_email: p.contactEmail || 'novaraenexus@gmail.com',
+          contact_email: p.contactEmail || 'belscaledigital@gmail.com',
           cta_title: p.ctaTitle,
           cta_desc: p.ctaDesc,
           whatsapp_template: p.whatsappTemplate

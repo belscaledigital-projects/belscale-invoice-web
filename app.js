@@ -298,7 +298,7 @@ let state = {
   transactions: [],
   settings: {
     companyName: 'Novarae Nexus',
-    companyEmail: 'novaraenexus@gmail.com',
+    companyEmail: 'belscaledigital@gmail.com',
     companyPhone: '+1 (555) 123-4567',
     companyAddress: '456 Innovation Way, Suite 300\nSan Francisco, CA 94107\nUnited States',
     companyTaxId: 'US-987654321',
@@ -586,7 +586,7 @@ function getDefaultState() {
     clientPortals: [],
     settings: {
       companyName: 'Novarae Nexus',
-      companyEmail: 'novaraenexus@gmail.com',
+      companyEmail: 'belscaledigital@gmail.com',
       companyPhone: '+1 (555) 123-4567',
       companyAddress: '456 Innovation Way, Suite 300\nSan Francisco, CA 94107\nUnited States',
       companyTaxId: 'US-987654321',
@@ -2243,10 +2243,17 @@ function switchView(viewName) {
 function refreshCurrentPane() {
   // Always update user details in sidebar footer
   if (currentUser) {
-    setElText('sidebar-user-name', currentUser.name);
-    setElText('sidebar-user-email', currentUser.email);
-    const initials = currentUser.name.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
-    setElText('sidebar-user-avatar', initials || 'U');
+    setElText('sidebar-user-name', currentUser.name || 'Belscale Digital');
+    setElText('sidebar-user-email', currentUser.email || 'belscaledigital@gmail.com');
+    let initials = '';
+    if (currentUser.name && currentUser.name !== currentUser.email && currentUser.name.includes(' ')) {
+      initials = currentUser.name.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
+    } else if (currentUser.email && currentUser.email.toLowerCase().includes('belscale')) {
+      initials = 'BD';
+    } else if (currentUser.name) {
+      initials = currentUser.name.substring(0, 2).toUpperCase();
+    }
+    setElText('sidebar-user-avatar', initials || 'BD');
   }
 
   switch (currentView) {
@@ -5320,7 +5327,7 @@ async function handleRecordPayment({
   const currentUserObj = currentUser || (session ? session.user : null);
   if (currentUserObj) {
     const rawUserId = currentUserObj.id;
-    const userEmail = (session?.user?.email) || currentUserObj.email || 'novaraenexus@gmail.com';
+    const userEmail = (session?.user?.email) || currentUserObj.email || 'belscaledigital@gmail.com';
 
     const txPayload = {
       id: txId,
@@ -8517,7 +8524,7 @@ function updateReportContent(client, periodValue) {
           Your account manager is scheduled for a weekly sync every Thursday at 2:00 PM (GST).
         </p>
         <div style="display: flex; gap: 8px;">
-          <a class="btn btn-primary" href="mailto:novaraenexus@gmail.com" style="background: var(--accent); border: none; font-size: 12px; padding: 6px 12px;">
+          <a class="btn btn-primary" href="mailto:belscaledigital@gmail.com" style="background: var(--accent); border: none; font-size: 12px; padding: 6px 12px;">
             <i class="fa-solid fa-calendar-check"></i> Reschedule Sync
           </a>
           <span style="font-size: 12px; color: var(--text-muted); align-self: center;">Priority Slack channel is active for daily chat.</span>
@@ -10464,7 +10471,7 @@ function initForms() {
               // Also update in personal_reimbursements if it exists there
               try {
                 const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
-                const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com').toString().trim().toLowerCase();
+                const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com').toString().trim().toLowerCase();
                 const reimbPayload = {
                   user_email: userEmail,
                   description: name,
@@ -11271,7 +11278,7 @@ function renderExpenses() {
 async function handleSubmitClaim(formData) {
   try {
     const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
-    const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com').toString().trim().toLowerCase();
+    const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com').toString().trim().toLowerCase();
     const isEdit = Boolean(formData.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(formData.id));
 
     const payload = {
@@ -11410,7 +11417,7 @@ async function handleSubmitClaim(formData) {
 async function handleAddExpense(formData) {
   try {
     const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
-    const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com').toString().trim().toLowerCase();
+    const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com').toString().trim().toLowerCase();
     const effectiveUserId = (currentUser && currentUser.id) || (session && session.user && session.user.id) || null;
 
     const expenseName = (formData.name || formData.description || formData.title || 'Expense').trim();
@@ -11763,7 +11770,7 @@ let reimbursementsChannel = null;
 
 async function fetchReimbursements(showLoading = false) {
   const session = loadSupabaseSession();
-  const userEmail = (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com';
+  const userEmail = (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com';
   if (!session || !currentUser || !currentUser.id) {
     isReimbursementsLoading = false;
     renderReimbursementsView();
@@ -13406,7 +13413,7 @@ const mapProposalFromDB = (row) => ({
 
 const mapExpenseToDB = (exp, userId) => {
   const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
-  const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com').toString().trim().toLowerCase();
+  const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com').toString().trim().toLowerCase();
   return {
     id: exp.id,
     user_id: userId,
@@ -13447,7 +13454,7 @@ const mapExpenseFromDB = (row) => ({
 
 const mapReimbursementToDB = (item, email = null) => {
   const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
-  const userEmail = (email || (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'novaraenexus@gmail.com').toString().trim().toLowerCase();
+  const userEmail = (email || (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com').toString().trim().toLowerCase();
   const isSettled = item.reimbursementStatus === 'REIMBURSED' || item.reimbursementStatus === 'PAID' || !!item.reimbursedAt;
   const isUuid = item.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id);
   const payload = {
@@ -18066,7 +18073,7 @@ function renderAgreementLivePreview() {
     <div class="agr-doc-header">
       <div class="agr-doc-brand">
         <h2>${escapeHtml(agrData.providerName || state.settings?.companyName || 'Novarae Nexus')}</h2>
-        <p>${escapeHtml(state.settings?.companyEmail || 'novaraenexus@gmail.com')} | ${escapeHtml(state.settings?.companyPhone || '')}</p>
+        <p>${escapeHtml(state.settings?.companyEmail || 'belscaledigital@gmail.com')} | ${escapeHtml(state.settings?.companyPhone || '')}</p>
         <p style="font-size: 11px; color: #9ca3af; white-space: pre-line; margin-top: 4px;">${escapeHtml(state.settings?.companyAddress || '')}</p>
       </div>
 
@@ -19365,7 +19372,7 @@ function populateClientSigningView(agr) {
       <div class="agr-doc-header">
         <div class="agr-doc-brand">
           <h2>${escapeHtml(agr.providerName || state.settings?.companyName || 'Novarae Nexus')}</h2>
-          <p>${escapeHtml(state.settings?.companyEmail || 'novaraenexus@gmail.com')}</p>
+          <p>${escapeHtml(state.settings?.companyEmail || 'belscaledigital@gmail.com')}</p>
         </div>
         <div class="agr-doc-meta">
           <div class="doc-num">${escapeHtml(agr.number || '')}</div>
@@ -19673,7 +19680,7 @@ function generateAgreementHTML(agreement) {
       <div class="agr-doc-header flex flex-col sm:flex-row justify-between items-start" style="padding-bottom: 20px; border-bottom: 2px solid #e2e8f0; margin-bottom: 24px; gap: 16px;">
         <div class="agr-doc-brand" style="flex: 1 1 auto;">
           <h2 style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 0 0 4px 0;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}</h2>
-          <p style="font-size: 12px; color: #64748b; margin: 0;">${escapeHtml(state.settings?.companyEmail || 'novaraenexus@gmail.com')}${state.settings?.companyPhone ? ` | ${escapeHtml(state.settings.companyPhone)}` : ''}</p>
+          <p style="font-size: 12px; color: #64748b; margin: 0;">${escapeHtml(state.settings?.companyEmail || 'belscaledigital@gmail.com')}${state.settings?.companyPhone ? ` | ${escapeHtml(state.settings.companyPhone)}` : ''}</p>
           ${state.settings?.companyAddress ? `<p style="font-size: 11px; color: #94a3b8; margin: 4px 0 0 0; white-space: pre-line;">${escapeHtml(state.settings.companyAddress)}</p>` : ''}
         </div>
         <div class="agr-doc-meta" style="flex: 0 0 auto;">

@@ -16,7 +16,7 @@ async function run() {
     await client.connect();
     
     // 1. Get the admin profile
-    const res = await client.query("SELECT id, email FROM public.profiles WHERE email = 'novaraenexus@gmail.com'");
+    const res = await client.query("SELECT id, email FROM public.profiles WHERE email = 'belscaledigital@gmail.com'");
     console.log("Admin Profiles:", res.rows);
     
     // 2. Allow anonymous inserts into website_enquiries
