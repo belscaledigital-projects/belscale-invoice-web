@@ -2788,9 +2788,9 @@
 
         <!-- SETTINGS VIEW -->
         <section class="view-pane" id="view-settings">
-          <div class="settings-container">
+          <div class="settings-container flex flex-col md:flex-row gap-6 items-start w-full">
             <!-- Settings Tabs Sidebar -->
-            <div class="settings-tabs-sidebar">
+            <div class="settings-tabs-sidebar w-full md:w-64 shrink-0 flex flex-col gap-2">
               <button class="settings-tab-btn active" data-tab="company">
                 <i class="fa-solid fa-building"></i> <span>Company Profile</span>
               </button>
@@ -2809,7 +2809,7 @@
             </div>
 
             <!-- Settings Content Area -->
-            <div class="settings-content-area">
+            <div class="settings-content-area flex-1 w-full">
               <!-- Company Settings -->
               <div class="settings-pane active" id="settings-pane-company">
                 <div class="glass-card">
@@ -2980,16 +2980,16 @@
                     <h4 class="glass-card-title" style="margin: 0; font-size: 14px; font-weight: 600; color: var(--text-primary);"><i class="fa-solid fa-circle-info" style="color: var(--accent); margin-right: 8px;"></i> Profile Avatar & Gmail Branding Guide</h4>
                   </div>
                   <div style="font-size: 13px; line-height: 1.6; color: var(--text-secondary); padding: 20px;">
-                    <p style="margin-top: 0; margin-bottom: 12px;">The Gmail account profile image has been updated to the latest branding asset (<code>Novarae Nexus with tagline wt bck.png</code>). To ensure this profile image reflects correctly and consistently across all outgoing emails and inboxes, follow these verification and cache-clearing guidelines:</p>
+                    <p style="margin-top: 0; margin-bottom: 12px;">The Gmail account profile image has been updated to the latest branding asset (<code>BelScale Digital Logo</code>). To ensure this profile image reflects correctly and consistently across all outgoing emails and inboxes, follow these verification and cache-clearing guidelines:</p>
                     <ul style="padding-left: 20px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;">
-                      <li><strong>Verify Gmail & Workspace:</strong> Log into <a href="https://myaccount.google.com/" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 500;">Google Account Settings</a> using your sending Gmail account. Under "Personal info", confirm that the profile picture displays the new <strong>Novarae Nexus</strong> logo.</li>
-                      <li><strong>General Email Clients (Outlook, Apple Mail, etc.):</strong> Register or update your sending email address on <a href="https://en.gravatar.com/" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 500;">Gravatar</a>. Upload the same logo file (<code>Novarae Nexus with tagline wt bck.png</code>) to ensure consistent branding on non-Google platforms.</li>
+                      <li><strong>Verify Gmail & Workspace:</strong> Log into <a href="https://myaccount.google.com/" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 500;">Google Account Settings</a> using your sending Gmail account. Under "Personal info", confirm that the profile picture displays the new <strong>BelScale Digital</strong> logo.</li>
+                      <li><strong>General Email Clients (Outlook, Apple Mail, etc.):</strong> Register or update your sending email address on <a href="https://en.gravatar.com/" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 500;">Gravatar</a>. Upload the same logo file (<code>BelScale Digital Logo</code>) to ensure consistent branding on non-Google platforms.</li>
                       <li><strong>Clear Gmail Image Cache:</strong> Gmail caches sender profile pictures on Google's servers. If you still see the old image, it may be cached in your browser or by Google. You can force a refresh by signing out and back into Gmail, clearing your browser cache (images and files), or checking from a different device/incognito window.</li>
                       <li><strong>Clear Gravatar Cache:</strong> If non-Gmail clients display the old avatar, log in to Gravatar and click "Force refresh" or wait up to 24 hours for their CDN cache to expire.</li>
                     </ul>
                     <div style="background: rgba(124, 77, 255, 0.05); border: 1px dashed var(--border-light); padding: 12px; border-radius: 8px; font-size: 12px; display: flex; align-items: center; gap: 8px; margin-top: 12px;">
                       <i class="fa-solid fa-circle-check" style="color: var(--success); font-size: 14px;"></i>
-                      <span>All outgoing SMTP emails automatically embed the official logo and specify the sender identity as <strong>Novarae Nexus</strong>.</span>
+                      <span>All outgoing SMTP emails automatically embed the official logo and specify the sender identity as <strong>BelScale Digital</strong>.</span>
                     </div>
                   </div>
                 </div>

@@ -1566,10 +1566,18 @@ input[type="file"].form-input::file-selector-button:hover {
 
 /* --- SETTINGS VIEWS --- */
 .settings-container {
-  display: grid;
-  grid-template-columns: 260px 1fr;
-  gap: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
   align-items: flex-start;
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .settings-container {
+    flex-direction: row;
+    gap: 24px;
+  }
 }
 
 .settings-tabs-sidebar {
@@ -1581,6 +1589,15 @@ input[type="file"].form-input::file-selector-button:hover {
   border: 1px solid var(--border-light);
   padding: 12px;
   border-radius: 16px;
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .settings-tabs-sidebar {
+    width: 256px;
+    min-width: 256px;
+    flex-shrink: 0;
+  }
 }
 
 .settings-tab-btn {
@@ -1625,7 +1642,9 @@ input[type="file"].form-input::file-selector-button:hover {
 }
 
 .settings-content-area {
-  flex-grow: 1;
+  flex: 1 1 0%;
+  width: 100%;
+  min-width: 0;
 }
 
 .settings-pane {
@@ -1894,21 +1913,16 @@ input[type="file"].form-input::file-selector-button:hover {
 
   /* Settings panel mobile styles */
   .settings-container {
-    grid-template-columns: 1fr;
+    flex-direction: column;
     gap: 20px;
   }
   .settings-tabs-sidebar {
-    flex-direction: row;
-    overflow-x: auto;
-    white-space: nowrap;
-    padding: 8px;
-    -webkit-overflow-scrolling: touch;
+    width: 100%;
   }
   .settings-tab-btn {
     padding: 10px 14px;
     font-size: 13px;
-    flex-shrink: 0;
-    width: auto;
+    width: 100%;
   }
   
   .expenses-grid {
@@ -4539,11 +4553,13 @@ pre, code {
    ========================================================================== */
 .flex { display: flex !important; }
 .flex-col { flex-direction: column !important; }
+.items-start { align-items: flex-start !important; }
 .items-stretch { align-items: stretch !important; }
 .items-center { align-items: center !important; }
 .justify-between { justify-content: space-between !important; }
 .gap-2 { gap: 8px !important; }
 .gap-3 { gap: 12px !important; }
+.gap-6 { gap: 24px !important; }
 .w-full { width: 100% !important; }
 .flex-1 { flex: 1 1 0% !important; }
 .shrink-0 { flex-shrink: 0 !important; }
@@ -4557,6 +4573,7 @@ pre, code {
 }
 
 @media (min-width: 768px) {
+  .md\:flex-row { flex-direction: row !important; }
   .md\:w-64 { width: 16rem !important; min-width: 16rem !important; }
   .md\:shrink-0 { flex-shrink: 0 !important; }
 }
