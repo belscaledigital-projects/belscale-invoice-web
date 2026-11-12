@@ -13001,6 +13001,10 @@ function initAuth() {
             const { error: sbErr } = await supabase.auth.resetPasswordForEmail(targetEmail);
             if (sbErr) {
               console.warn('[Supabase resetPasswordForEmail Error]:', sbErr.message);
+              // Fallback for OTP-registered user without prior password: also send signInWithOtp
+              if (typeof supabase.auth.signInWithOtp === 'function') {
+                await supabase.auth.signInWithOtp({ email: targetEmail }).catch(() => {});
+              }
             } else {
               console.log('[Supabase resetPasswordForEmail]: Verification email dispatched for', targetEmail);
             }
@@ -13134,37 +13138,66 @@ function initAuth() {
         let isRecoveredViaSupabase = false;
 
         // ========================================================
-        // 1. PRIMARY: Verify recovery OTP with Supabase Native Auth
+        // 1. PRIMARY: Verify OTP with Supabase Native Auth
         // ========================================================
         if (supabase && supabase.auth && typeof supabase.auth.verifyOtp === 'function') {
           try {
-            const { data: verifyData, error: verifyError } = await supabase.auth.verifyOtp({
+            // 1. Verify 6-digit recovery OTP to establish active Supabase session
+            let { data: verifyData, error: verifyError } = await supabase.auth.verifyOtp({
               email: targetEmail,
               token: otpCode.trim(),
               type: 'recovery'
             });
 
+            if (verifyError) {
+              console.warn('[Supabase Recovery] type:recovery failed, attempting type:email fallback:', verifyError.message);
+              // Fallback: if code was sent via email OTP login, verify as 'email' type
+              const { data: emailOtpData, error: emailOtpErr } = await supabase.auth.verifyOtp({
+                email: targetEmail,
+                token: otpCode.trim(),
+                type: 'email'
+              });
+
+              if (!emailOtpErr && (emailOtpData?.session || emailOtpData?.user)) {
+                verifyData = emailOtpData;
+                verifyError = null;
+              } else {
+                console.warn('[Supabase Recovery] type:email fallback failed:', emailOtpErr?.message);
+              }
+            }
+
             if (!verifyError && (verifyData?.session || verifyData?.user)) {
-              console.log('[Supabase Recovery] Native recovery OTP verified successfully!');
-              
-              // 2. Now that the recovery session is active, update the password directly in Supabase Auth
+              console.log('[Supabase Recovery] OTP verified successfully! Active session established.');
+
+              // 2. Now that authenticated session is active, set/overwrite password in Supabase Auth
               const { data: updateData, error: updateError } = await supabase.auth.updateUser({
                 password: newPassword
               });
 
               if (updateError) {
                 console.error('[Supabase Recovery] updateUser error:', updateError.message);
-                throw new Error(updateError.message || 'Failed to update password in Supabase Auth.');
+                throw updateError;
               }
 
+              console.log('[Supabase Recovery] Password updated successfully in Supabase Auth!');
               isRecoveredViaSupabase = true;
               activeSession = verifyData.session || (await supabase.auth.getSession())?.data?.session;
-            } else if (verifyError) {
-              console.warn('[Supabase Recovery] Native verifyOtp failed:', verifyError.message);
+
+              const authenticatedUser = updateData?.user || verifyData.user || activeSession?.user;
+
+              // 3. Establish active session and redirect immediately into dashboard
+              await onAuthenticated(authenticatedUser, activeSession);
+
+              showToast('Password updated successfully! Welcome to Belscale Billing.', 'success');
+              hideOtpVerificationView();
+              formResetPassword.reset();
+              pendingResetData = null;
+              return;
             }
           } catch (sbErr) {
             console.warn('[Supabase Recovery] Warning:', sbErr.message);
-            if (sbErr.message && sbErr.message.includes('update password')) {
+            // If the error was explicitly from updateUser, rethrow it
+            if (sbErr.message && (sbErr.message.toLowerCase().includes('password') || sbErr.message.toLowerCase().includes('user'))) {
               throw sbErr;
             }
           }
@@ -13220,50 +13253,34 @@ function initAuth() {
               console.warn('[Custom SMTP Fallback] signInWithPassword notice:', signInErr?.message);
             }
           }
-        }
 
-        // 3. Establish active session and redirect straight to dashboard
-        if (!activeSession && supabase && supabase.auth && typeof supabase.auth.getSession === 'function') {
-          try {
-            const { data } = await supabase.auth.getSession();
-            if (data?.session) {
-              activeSession = data.session;
-            }
-          } catch (sessErr) {}
-        }
-
-        if (!activeSession || !activeSession.access_token) {
-          activeSession = {
-            access_token: SUPABASE_ANON_KEY,
-            user: {
-              id: null,
-              email: targetEmail,
-              user_metadata: { is_email_verified: true, full_name: 'BelScale Digital' }
-            }
-          };
-        }
-
-        localStorage.setItem('nexus_supabase_session', JSON.stringify(activeSession));
-        loadSupabaseSession();
-
-        setElStyle('auth-container', 'display', 'none');
-        setElStyle('app-workspace-layout', 'display', 'flex');
-
-        // Non-blocking sync so database errors never abort entry
-        pullStateFromSupabase().then(() => {
-          refreshCurrentPane();
-          if (typeof setupGlobalRealtimeSubscription === 'function') {
-            setupGlobalRealtimeSubscription();
+          if (!activeSession && supabase && supabase.auth && typeof supabase.auth.getSession === 'function') {
+            try {
+              const { data } = await supabase.auth.getSession();
+              if (data?.session) {
+                activeSession = data.session;
+              }
+            } catch (sessErr) {}
           }
-        }).catch(err => {
-          console.warn('[Reset Password Pull Warning]:', err.message);
-          refreshCurrentPane();
-        });
 
-        showToast('Password updated successfully! Welcome to Belscale Billing.', 'success');
-        hideOtpVerificationView();
-        formResetPassword.reset();
-        pendingResetData = null;
+          if (!activeSession || !activeSession.access_token) {
+            activeSession = {
+              access_token: SUPABASE_ANON_KEY,
+              user: {
+                id: null,
+                email: targetEmail,
+                user_metadata: { is_email_verified: true, full_name: 'BelScale Digital' }
+              }
+            };
+          }
+
+          await onAuthenticated(activeSession.user, activeSession);
+
+          showToast('Password updated successfully! Welcome to Belscale Billing.', 'success');
+          hideOtpVerificationView();
+          formResetPassword.reset();
+          pendingResetData = null;
+        }
 
       } catch (err) {
         console.error('[Reset Password Submit Error]:', err);
@@ -13665,14 +13682,26 @@ function initAuth() {
         if (currentOtpFlow === 'otp-login') {
           if (supabase && supabase.auth && typeof supabase.auth.verifyOtp === 'function') {
             try {
-              const { data, error } = await supabase.auth.verifyOtp({
+              let { data, error } = await supabase.auth.verifyOtp({
                 email: pendingAuthData.email,
                 token: otpCode,
                 type: 'email'
               });
-              if (!error && data?.session) {
+              if (error) {
+                // Also check type: recovery in case the OTP was dispatched as recovery
+                const recRes = await supabase.auth.verifyOtp({
+                  email: pendingAuthData.email,
+                  token: otpCode,
+                  type: 'recovery'
+                });
+                if (!recRes.error && (recRes.data?.session || recRes.data?.user)) {
+                  data = recRes.data;
+                  error = null;
+                }
+              }
+              if (!error && (data?.session || data?.user)) {
                 verified = true;
-                activeSession = data.session;
+                activeSession = data.session || (await supabase.auth.getSession())?.data?.session;
               }
             } catch (sbErr) {
               console.warn('[Supabase verifyOtp Warning]:', sbErr);
