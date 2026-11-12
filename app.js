@@ -2049,6 +2049,10 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.removeItem(key);
       }
     });
+    const storedEmail = localStorage.getItem('belscale_user_email');
+    if (storedEmail && storedEmail.toLowerCase().includes('novarae')) {
+      localStorage.removeItem('belscale_user_email');
+    }
     if (typeof sessionStorage !== 'undefined') {
       Object.keys(sessionStorage).forEach((key) => {
         if (key.toLowerCase().includes('novarae')) {
@@ -12707,7 +12711,7 @@ function initAuth() {
   const authState = {
     mode: 'signin', // 'signin' | 'signup'
     fullName: '',
-    email: (document.getElementById('auth-input-email')?.value || '').trim() || localStorage.getItem('belscale_user_email') || '',
+    email: '',
     password: '',
     showPassword: false,
     loading: false,
@@ -13215,7 +13219,7 @@ function initAuth() {
               console.warn('[Supabase resetPasswordForEmail Error]:', sbErr.message);
               // Fallback for OTP-registered user without prior password: also send signInWithOtp
               if (typeof supabase.auth.signInWithOtp === 'function') {
-                await supabase.auth.signInWithOtp({ email: targetEmail }).catch(() => {});
+                await supabase.auth.signInWithOtp({ email: targetEmail, options: { shouldCreateUser: true } }).catch(() => {});
               }
             } else {
               console.log('[Supabase resetPasswordForEmail]: Verification email dispatched for', targetEmail);
@@ -13374,7 +13378,16 @@ function initAuth() {
                 verifyData = emailOtpData;
                 verifyError = null;
               } else {
-                console.warn('[Supabase Recovery] type:email fallback failed:', emailOtpErr?.message);
+                console.warn('[Supabase Recovery] type:email fallback failed, trying magiclink:', emailOtpErr?.message);
+                const { data: mlData, error: mlErr } = await supabase.auth.verifyOtp({
+                  email: targetEmail,
+                  token: otpCode.trim(),
+                  type: 'magiclink'
+                });
+                if (!mlErr && (mlData?.session || mlData?.user)) {
+                  verifyData = mlData;
+                  verifyError = null;
+                }
               }
             }
 
@@ -13541,31 +13554,38 @@ function initAuth() {
           ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
           : null);
 
-        // 1. Call supabase.auth.signInWithOtp
-        if (supabase && supabase.auth && typeof supabase.auth.signInWithOtp === 'function') {
-          try {
-            await supabase.auth.signInWithOtp({ email: targetEmail });
-          } catch (sbOtpErr) {
-            console.warn('[Supabase signInWithOtp Warning]:', sbOtpErr);
-          }
+        if (!supabase || !supabase.auth) {
+          throw new Error('Supabase client is not available.');
         }
 
-        // 2. Dispatch 6-digit OTP code via serverless endpoint
-        const res = await fetch('/api/auth-otp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'send-otp',
-            type: 'login',
-            email: targetEmail,
-            name: 'BelScale User',
-            smtp: state?.settings?.smtp
-          })
+        // Step 1: Send OTP via Supabase Auth with shouldCreateUser: true
+        const { data: sbData, error: sbError } = await supabase.auth.signInWithOtp({
+          email: targetEmail,
+          options: {
+            shouldCreateUser: true
+          }
         });
 
-        const d = await res.json().catch(() => ({}));
-        if (!res.ok && !d.devFallbackAvailable) {
-          throw new Error(d.message || 'Failed to dispatch login code.');
+        if (sbError) {
+          console.error('[Supabase signInWithOtp Error]:', sbError);
+          throw sbError;
+        }
+
+        // Also dispatch backup 6-digit OTP code via serverless endpoint if needed
+        try {
+          await fetch('/api/auth-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'send-otp',
+              type: 'login',
+              email: targetEmail,
+              name: 'BelScale User',
+              smtp: state?.settings?.smtp
+            })
+          });
+        } catch (backupErr) {
+          console.warn('[Backup OTP Send Note]:', backupErr);
         }
 
         showOtpVerificationView(targetEmail, 'BelScale User', null, null, '', 'otp-login');
@@ -13930,38 +13950,100 @@ function initAuth() {
         let verified = false;
         let activeSession = pendingAuthData.session;
 
-        // If Flow B (Login with OTP), try verifying via Supabase verifyOtp first
+        // FLOW B: OTP LOGIN VERIFICATION
         if (currentOtpFlow === 'otp-login') {
-          if (supabase && supabase.auth && typeof supabase.auth.verifyOtp === 'function') {
-            try {
-              let { data, error } = await supabase.auth.verifyOtp({
-                email: pendingAuthData.email,
-                token: otpCode,
-                type: 'email'
+          if (!supabase || !supabase.auth) {
+            throw new Error('Supabase client is not available.');
+          }
+
+          const cleanEmail = (pendingAuthData?.email || '').trim().toLowerCase();
+          const cleanToken = otpCode.trim();
+
+          // 1. Try standard email OTP verification first
+          let { data: verifyData, error: verifyError } = await supabase.auth.verifyOtp({
+            email: cleanEmail,
+            token: cleanToken,
+            type: 'email'
+          });
+
+          // 2. Fallback to 'magiclink' token type depending on Supabase project template config
+          if (verifyError) {
+            console.warn('[Supabase verifyOtp] type:email failed, trying type:magiclink:', verifyError.message);
+            const fallback = await supabase.auth.verifyOtp({
+              email: cleanEmail,
+              token: cleanToken,
+              type: 'magiclink'
+            });
+            if (!fallback.error && (fallback.data?.session || fallback.data?.user)) {
+              verifyData = fallback.data;
+              verifyError = null;
+            } else {
+              // 3. Fallback to 'recovery' token type if code was sent as recovery
+              const recFallback = await supabase.auth.verifyOtp({
+                email: cleanEmail,
+                token: cleanToken,
+                type: 'recovery'
               });
-              if (error) {
-                // Also check type: recovery in case the OTP was dispatched as recovery
-                const recRes = await supabase.auth.verifyOtp({
-                  email: pendingAuthData.email,
-                  token: otpCode,
-                  type: 'recovery'
-                });
-                if (!recRes.error && (recRes.data?.session || recRes.data?.user)) {
-                  data = recRes.data;
-                  error = null;
-                }
+              if (!recFallback.error && (recFallback.data?.session || recFallback.data?.user)) {
+                verifyData = recFallback.data;
+                verifyError = null;
               }
-              if (!error && (data?.session || data?.user)) {
-                verified = true;
-                activeSession = data.session || (await supabase.auth.getSession())?.data?.session;
-              }
-            } catch (sbErr) {
-              console.warn('[Supabase verifyOtp Warning]:', sbErr);
             }
           }
+
+          // 4. Fallback: check custom /api/auth-otp endpoint if token was delivered via custom SMTP
+          if (verifyError || (!verifyData?.session && !verifyData?.user)) {
+            try {
+              const verifyRes = await fetch('/api/auth-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'verify-otp',
+                  email: cleanEmail,
+                  otp: cleanToken,
+                  name: pendingAuthData?.name || 'BelScale User',
+                  userId: pendingAuthData?.userId
+                })
+              });
+              const vData = await verifyRes.json().catch(() => ({}));
+              if (verifyRes.ok && vData.success) {
+                verifyError = null;
+                const anonSession = {
+                  access_token: SUPABASE_ANON_KEY,
+                  user: {
+                    id: vData.userId || null,
+                    email: cleanEmail,
+                    user_metadata: {
+                      full_name: pendingAuthData?.name || 'BelScale User',
+                      is_email_verified: true
+                    }
+                  }
+                };
+                verifyData = {
+                  session: anonSession,
+                  user: anonSession.user
+                };
+              }
+            } catch (apiErr) {
+              console.warn('[Fallback /api/auth-otp Warning]:', apiErr);
+            }
+          }
+
+          if (verifyError || (!verifyData?.session && !verifyData?.user)) {
+            digits.forEach(d => d.classList.add('error'));
+            throw new Error(verifyError?.message || 'Invalid or expired 6-digit OTP code.');
+          }
+
+          // Directly enter dashboard with the verified session (NO signInWithPassword call!)
+          const activeUser = verifyData.user || verifyData.session?.user;
+          const activeSess = verifyData.session || (await supabase.auth.getSession())?.data?.session;
+
+          hideOtpVerificationView();
+          await onAuthenticated(activeUser, activeSess);
+          return;
         }
 
-        // Verify via /api/auth-otp
+        // Verify via /api/auth-otp (for signup flow)
         if (!verified) {
           const verifyRes = await fetch('/api/auth-otp', {
             method: 'POST',
@@ -13987,7 +14069,7 @@ function initAuth() {
         // OTP VERIFIED SUCCESSFULLY: GRANT WORKSPACE ACCESS
         // ========================================================
         if (!activeSession || !activeSession.access_token) {
-          if (pendingAuthData.password) {
+          if (pendingAuthData.password && currentOtpFlow === 'signup') {
             try {
               const loginRes = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
                 method: 'POST',
@@ -14120,6 +14202,20 @@ function initAuth() {
       resendBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Resending...';
 
       try {
+        if (currentOtpFlow === 'otp-login') {
+          const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+            : null);
+          if (supabase && supabase.auth && typeof supabase.auth.signInWithOtp === 'function') {
+            await supabase.auth.signInWithOtp({
+              email: pendingAuthData.email,
+              options: {
+                shouldCreateUser: true
+              }
+            }).catch(err => console.warn('[Supabase Resend signInWithOtp Warning]:', err));
+          }
+        }
+
         const type = currentOtpFlow === 'otp-login' ? 'login' : 'registration';
         const res = await fetch('/api/auth-otp', {
           method: 'POST',
