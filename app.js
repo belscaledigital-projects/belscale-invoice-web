@@ -186,7 +186,7 @@ function loadSupabaseSession() {
       console.error('Error loading Supabase session:', e);
     }
   }
-  currentUser = null;
+  // Preserve currentUser in memory if already hydrated
   return null;
 }
 
@@ -2051,31 +2051,20 @@ document.addEventListener('DOMContentLoaded', () => {
       loadSupabaseSession();
       setElStyle('auth-container', 'display', 'none');
       setElStyle('app-workspace-layout', 'display', 'flex');
-      refreshCurrentPane();
+      try { refreshCurrentPane(); } catch (e) {}
 
       // Safe non-blocking background sync - NEVER block transition and NEVER sign out on sync failure
       try {
         pullStateFromSupabase().then(() => {
-          refreshCurrentPane();
+          try { refreshCurrentPane(); } catch (e) {}
           if (typeof setupGlobalRealtimeSubscription === 'function') {
             setupGlobalRealtimeSubscription();
           }
         }).catch(err => {
-          console.error('Post-login sync warning:', err);
+          console.warn('Post-login sync warning:', err);
         });
       } catch (syncErr) {
-        console.error('Post-login sync warning:', syncErr);
-      }
-    } else {
-      // Only reset to login screen if no user is currently authenticated
-      if (!currentUser) {
-        localStorage.removeItem('nexus_supabase_session');
-        localStorage.removeItem('nexus_current_user');
-        setElStyle('auth-container', 'display', 'flex');
-        setElStyle('app-workspace-layout', 'display', 'none');
-        if (typeof authState !== 'undefined' && authState.setMode) {
-          authState.setMode('signin');
-        }
+        console.warn('Post-login sync warning:', syncErr);
       }
     }
   }
@@ -2087,17 +2076,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (supabase && supabase.auth) {
     try {
-      // 1. Listen for auth changes: on SIGNED_IN set user and render Dashboard; on SIGNED_OUT set user to null and render AuthScreen
+      // 1. Listen for auth changes: on SIGNED_IN set user and render Dashboard; NO automatic signOut/redirect-to-login
       if (typeof supabase.auth.onAuthStateChange === 'function') {
         supabase.auth.onAuthStateChange((event, session) => {
           console.log('[Root Auth Gate onAuthStateChange]:', event, session?.user?.email);
-          if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
-            if (session?.user) {
-              handleRootAuthGate(session);
-            }
-          } else if (event === 'SIGNED_OUT') {
-            currentUser = null;
-            handleRootAuthGate(null);
+          if ((event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') && session?.user) {
+            handleRootAuthGate(session);
           }
         });
       }
@@ -2107,12 +2091,9 @@ document.addEventListener('DOMContentLoaded', () => {
         supabase.auth.getSession().then(({ data }) => {
           if (data?.session?.user) {
             handleRootAuthGate(data.session);
-          } else {
-            handleRootAuthGate(null);
           }
         }).catch(err => {
           console.warn('[Root Auth Gate getSession error]:', err);
-          handleRootAuthGate(null);
         });
       }
     } catch (authListenerErr) {
@@ -13674,16 +13655,9 @@ function initAuth() {
       isEmailVerified: isVerified
     };
 
-    // Reset dirty flags and load user session into state
-    localStorage.removeItem('nexus_needs_sync');
-    localStorage.removeItem('nexus_change_count');
-    localStorage.removeItem('nexus_billing_state');
-    localStorage.removeItem('nexus_billing_activities');
-    localStorage.removeItem('nexus_dirty_tables');
-    localStorage.removeItem('nexus_deleted_records');
-
-    state = getDefaultState();
-    loadSupabaseSession();
+    if (!state) {
+      state = getDefaultState();
+    }
 
     // Re-assert workspace visible
     setElStyle('auth-container', 'display', 'none');
@@ -13692,25 +13666,24 @@ function initAuth() {
     const welcomeName = currentUser?.name || user?.user_metadata?.full_name || (userEmail ? userEmail.split('@')[0] : 'Administrator');
     showToast(`Welcome back, ${welcomeName}!`, 'success');
 
+    try {
+      if (typeof renderDashboard === 'function') renderDashboard();
+      if (typeof refreshCurrentPane === 'function') refreshCurrentPane();
+    } catch (e) {}
+
     // Run safe non-blocking background sync inside try/catch: table error NEVER logs out or reloads
     try {
       pullStateFromSupabase().then(() => {
-        refreshCurrentPane();
+        try { refreshCurrentPane(); } catch (e) {}
         if (typeof setupGlobalRealtimeSubscription === 'function') {
           setupGlobalRealtimeSubscription();
         }
         console.log('[Auth] Database synchronized successfully.');
       }).catch(err => {
-        console.error('Post-login sync warning:', err);
-        refreshCurrentPane();
+        console.warn('Post-login sync warning:', err);
       });
     } catch (err) {
-      console.error('Post-login sync warning:', err);
-      refreshCurrentPane();
-    }
-
-    if (authForm) {
-      authForm.reset();
+      console.warn('Post-login sync warning:', err);
     }
   }
 
@@ -13806,13 +13779,6 @@ function initAuth() {
           });
         } catch (credSyncErr) {
           console.warn('[Credentials Auto-Sync Note]:', credSyncErr);
-        }
-
-        // Sign out any partial auto-session if routing explicitly to the Sign-In screen
-        if (supabase && supabase.auth && typeof supabase.auth.signOut === 'function') {
-          try {
-            await supabase.auth.signOut();
-          } catch (signOutErr) {}
         }
 
         // Switch to Sign-In mode, preserve the newly registered email, clear password, and show confirmation
@@ -14291,6 +14257,10 @@ function initAuth() {
         currentUser = null;
         localStorage.removeItem('nexus_supabase_session');
         localStorage.removeItem('nexus_current_user');
+        
+        if (supabase && supabase.auth && typeof supabase.auth.signOut === 'function') {
+          try { supabase.auth.signOut(); } catch (e) {}
+        }
         
         // Full tenant isolation wipe
         localStorage.removeItem('nexus_billing_state');
