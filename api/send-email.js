@@ -46,39 +46,40 @@ module.exports = async (req, res) => {
       }));
     };
 
-    let { smtp, to, subject, body, attachments } = req.body;
+    let { smtp, to, subject, body, attachments, isTest, testOnly } = req.body;
 
-    // 1.5 Environment Variable Fallback
+    // 1.5 Environment Variable Fallback & Sanitization
     smtp = smtp || {};
     const finalSmtp = {
-      host: smtp.host || process.env.SMTP_HOST,
-      port: smtp.port || process.env.SMTP_PORT,
-      user: smtp.user || process.env.SMTP_USER,
-      pass: smtp.pass || process.env.SMTP_PASS,
-      secure: smtp.secure !== undefined ? smtp.secure : (process.env.SMTP_SECURE === 'true'),
-      from: smtp.from || process.env.SMTP_FROM || smtp.user || process.env.SMTP_USER
+      host: (smtp.host || process.env.SMTP_HOST || '').trim(),
+      port: (smtp.port || process.env.SMTP_PORT || '587').toString().trim(),
+      user: (smtp.user || smtp.username || process.env.SMTP_USER || '').trim(),
+      pass: (smtp.pass || smtp.password || process.env.SMTP_PASS || '').trim(),
+      secure: smtp.secure !== undefined ? (smtp.secure === true || smtp.secure === 'true') : (process.env.SMTP_SECURE === 'true'),
+      senderName: (smtp.senderName || smtp.sender_name || 'BelScale Digital').trim(),
+      from: (smtp.from || smtp.fromEmail || smtp.from_email || process.env.SMTP_FROM || smtp.user || smtp.username || process.env.SMTP_USER || '').trim()
     };
+
+    // If host is Gmail and a 16-character App Password has internal spaces, remove them
+    if (finalSmtp.host.toLowerCase().includes('gmail.com') && finalSmtp.pass.includes(' ') && finalSmtp.pass.replace(/\s+/g, '').length === 16) {
+      finalSmtp.pass = finalSmtp.pass.replace(/\s+/g, '');
+    }
 
     if (!finalSmtp.host || !finalSmtp.port || !finalSmtp.user || !finalSmtp.pass) {
       logStep('CONFIG_ERROR', { error: 'Missing configuration', config: { host: !!finalSmtp.host, port: !!finalSmtp.port, user: !!finalSmtp.user, pass: !!finalSmtp.pass } });
-      return res.status(400).json({ error: 'Missing SMTP configuration settings.' });
-    }
-
-    if (!to || !subject || !body) {
-      logStep('VALIDATION_ERROR', { error: 'Missing required email fields' });
-      return res.status(400).json({ error: 'Missing required email fields (to, subject, body).' });
+      return res.status(400).json({ error: 'Missing SMTP configuration settings (host, port, user, or password).' });
     }
 
     logStep('CONFIG_LOADED', { host: finalSmtp.host, port: finalSmtp.port });
 
     // 2. Configure SMTP Transporter
-    const portNum = parseInt(finalSmtp.port, 10);
+    const portNum = parseInt(finalSmtp.port, 10) || 587;
     // Secure should be true for 465 (Implicit SSL), false for 587/25 (STARTTLS)
-    let secure = finalSmtp.secure === true || finalSmtp.secure === 'true';
+    let secure = finalSmtp.secure === true;
     if (portNum === 465) secure = true;
     if (portNum === 587 || portNum === 25) secure = false;
 
-    const transporter = nodemailer.createTransport({
+    const transportOptions = {
       host: finalSmtp.host,
       port: portNum,
       secure: secure,
@@ -92,7 +93,14 @@ module.exports = async (req, res) => {
       },
       logger: true, // Enable built-in nodemailer logger for debugging
       debug: true // Include SMTP traffic in the logs
-    });
+    };
+
+    // Use STARTTLS for Port 587
+    if (portNum === 587) {
+      transportOptions.requireTLS = true;
+    }
+
+    const transporter = nodemailer.createTransport(transportOptions);
 
     logStep('TRANSPORT_CREATED', { secure, port: portNum });
 
@@ -135,6 +143,17 @@ module.exports = async (req, res) => {
         details: verifyError.response || verifyError.code,
         rawError: { code: verifyError.code, command: verifyError.command, response: verifyError.response }
       });
+    }
+
+    // 2.8 If pure verification test requested without message payload, return early success
+    if ((isTest || testOnly) && (!to || !subject || !body)) {
+      logStep('TEST_VERIFIED_ONLY');
+      return res.status(200).json({ status: 'success', message: 'SMTP connection verified successfully!' });
+    }
+
+    if (!to || !subject || !body) {
+      logStep('VALIDATION_ERROR', { error: 'Missing required email fields' });
+      return res.status(400).json({ error: 'Missing required email fields (to, subject, body).' });
     }
 
     // 3. Map Attachments if present

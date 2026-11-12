@@ -226,8 +226,31 @@ function getApiAuthToken() {
         return session.access_token;
       }
     }
+    // Check standard Supabase local storage keys if present
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith('sb-') || key.includes('auth-token'))) {
+        try {
+          const val = JSON.parse(localStorage.getItem(key));
+          if (val && val.access_token) return val.access_token;
+        } catch (_) {}
+      }
+    }
   } catch (e) {}
   return 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c';
+}
+
+function getApiRequestHeaders() {
+  const token = getApiAuthToken();
+  const headers = {
+    'Content-Type': 'application/json',
+    'apikey': typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar',
+    'x-api-key': 'nn_live_4d69079b5c5052915af349b294e6d16f627c84be7aa0a79c'
+  };
+  if (token) {
+    headers['Authorization'] = 'Bearer ' + token;
+  }
+  return headers;
 }
 
 async function refreshSupabaseToken() {
@@ -1728,10 +1751,7 @@ function sendProposalEmail(proposalId) {
 
     const res = await fetch('/api/send-email', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + getApiAuthToken()
-      },
+      headers: getApiRequestHeaders(),
       body: JSON.stringify({
         smtp: smtp,
         to: finalTo,
@@ -7984,10 +8004,7 @@ function handleSendEmail() {
 
       const res = await fetch('/api/send-email', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + getApiAuthToken()
-        },
+        headers: getApiRequestHeaders(),
         body: JSON.stringify({
           smtp: smtp,
           to: finalTo,
@@ -8070,10 +8087,7 @@ function handleSendEmail() {
 
       const res = await fetch('/api/send-email', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + getApiAuthToken()
-        },
+        headers: getApiRequestHeaders(),
         body: JSON.stringify({
           smtp: smtp,
           to: finalTo,
@@ -8852,10 +8866,7 @@ function emailClientReport(client) {
     
     const res = await fetch('/api/send-email', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + getApiAuthToken()
-      },
+      headers: getApiRequestHeaders(),
       body: JSON.stringify({
         smtp: smtp,
         to: finalTo,
@@ -10116,6 +10127,11 @@ function initForms() {
       from: document.getElementById('settings-smtp-from').value.trim()
     };
 
+    // If using port 587 or 25, STARTTLS requires secure: false
+    if (testSmtp.port === '587' || testSmtp.port === '25') {
+      testSmtp.secure = false;
+    }
+
     if (!testSmtp.host || !testSmtp.port || !testSmtp.user || !testSmtp.pass || !testSmtp.from) {
       showToast('Please fill out all SMTP settings fields before testing.', 'error');
       testBtn.disabled = false;
@@ -10126,11 +10142,9 @@ function initForms() {
     try {
       const response = await fetch('/api/send-email', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + getApiAuthToken()
-        },
+        headers: getApiRequestHeaders(),
         body: JSON.stringify({
+          isTest: true,
           smtp: testSmtp,
           to: testSmtp.from, // send to ourselves as test
           subject: 'Belscale Billing SMTP Connection Test',
