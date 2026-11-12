@@ -2032,29 +2032,10 @@ function copyToClipboard(text) {
 
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Purge any legacy 'novarae' storage keys and cached sessions
+  // Immediately load existing Supabase session into runtime
   try {
-    Object.keys(localStorage).forEach((key) => {
-      if (key.toLowerCase().includes('novarae')) {
-        console.log('[Clean Slate] Purged legacy localStorage key:', key);
-        localStorage.removeItem(key);
-      }
-    });
-    const storedEmail = localStorage.getItem('belscale_user_email');
-    if (storedEmail && storedEmail.toLowerCase().includes('novarae')) {
-      localStorage.removeItem('belscale_user_email');
-    }
-    if (typeof sessionStorage !== 'undefined') {
-      Object.keys(sessionStorage).forEach((key) => {
-        if (key.toLowerCase().includes('novarae')) {
-          console.log('[Clean Slate] Purged legacy sessionStorage key:', key);
-          sessionStorage.removeItem(key);
-        }
-      });
-    }
-  } catch (purgeErr) {
-    console.warn('[Clean Slate Warning]:', purgeErr);
-  }
+    loadSupabaseSession();
+  } catch (e) {}
 
   // Root Auth Gate Helper: Transition between Dashboard and AuthScreen
   function handleRootAuthGate(session) {
@@ -13912,10 +13893,37 @@ function initAuth() {
     return false;
   }
 
-  // Bind single native submit handler on authForm
-  if (authForm) {
-    authForm.addEventListener('submit', handleAuthSubmit);
+  // Bind click handler directly on submitActionBtn (type="button") and form onsubmit
+  const submitActionBtn = document.getElementById('auth-btn-action');
+  if (submitActionBtn) {
+    submitActionBtn.addEventListener('click', (e) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      handleAuthSubmit(e);
+    });
   }
+
+  if (authForm) {
+    authForm.addEventListener('submit', (e) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      handleAuthSubmit(e);
+      return false;
+    });
+  }
+
+  // Keyboard Enter navigation for inputs
+  const emailInputEl = document.getElementById('auth-input-email');
+  const passwordInputEl = document.getElementById('auth-input-password');
+  const nameInputEl = document.getElementById('auth-input-name');
+  [emailInputEl, passwordInputEl, nameInputEl].forEach(inp => {
+    if (inp) {
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleAuthSubmit(e);
+        }
+      });
+    }
+  });
 
   // Handle OTP Verification Form Submit
   if (otpForm) {

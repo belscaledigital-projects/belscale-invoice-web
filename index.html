@@ -51,7 +51,7 @@
   <base href="/">
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="/style.css?v=2.6.0">
+  <link rel="stylesheet" href="/style.css?v=2.7.0">
   
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -85,7 +85,7 @@
         <span id="auth-success-text">Your account is now ready to login</span>
       </div>
 
-      <form id="auth-form-submit" class="auth-form" autocomplete="off" onsubmit="event.preventDefault();">
+      <form id="auth-form-submit" class="auth-form" autocomplete="off" action="javascript:void(0);" onsubmit="return false;">
         <!-- Display Name (only visible during sign up) -->
         <div class="form-group" id="auth-group-name" style="display: none;">
           <label class="form-label" for="auth-input-name">Full Name</label>
@@ -117,7 +117,7 @@
           </div>
         </div>
 
-        <button type="submit" class="btn btn-primary auth-btn" id="auth-btn-action">Sign In</button>
+        <button type="button" class="btn btn-primary auth-btn" id="auth-btn-action">Sign In</button>
       </form>
 
       <!-- MODE SELECTOR VIEW (Forgot Password vs OTP Login) -->
@@ -5127,6 +5127,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="/uae_timezone_utils.js"></script>
   <script src="/service_templates.js"></script>
-  <script src="/app.js?v=2.6.0"></script>
+  <script src="/app.js?v=2.7.0"></script>
 </body>
 </html>
