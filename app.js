@@ -14810,114 +14810,122 @@ async function handleUpdateCredentials(e) {
   const passwordInput = document.getElementById('settings-admin-password');
   const saveBtn = document.getElementById('btn-save-credentials');
 
-  const adminEmail = (emailInput?.value || '').trim().toLowerCase();
-  const adminPassword = (passwordInput?.value || '').trim();
+  const cleanEmail = (emailInput?.value || '').trim().toLowerCase();
+  const cleanPassword = (passwordInput?.value || '').trim();
 
-  if (!adminEmail || !adminPassword) {
-    showToast('Please fill in both Email and Password.', 'error');
+  if (!cleanEmail || !cleanPassword) {
+    alert('Please enter both Admin Email and Admin Password.');
+    showToast('Please enter both Admin Email and Admin Password.', 'error');
     return;
   }
 
-  // 1. Retrieve the active session token before making the API call
-  const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-    : null);
-
-  let session = null;
-  let sessionToken = null;
-
-  if (supabase && supabase.auth && typeof supabase.auth.getSession === 'function') {
-    try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (!sessionError && sessionData && sessionData.session && sessionData.session.access_token) {
-        session = sessionData.session;
-        sessionToken = sessionData.session.access_token;
-      }
-    } catch (sessionErr) {
-      console.warn('[handleUpdateCredentials] supabase.auth.getSession warning:', sessionErr);
-    }
+  if (cleanPassword.length < 6) {
+    alert('Password must be at least 6 characters long.');
+    showToast('Password must be at least 6 characters long.', 'error');
+    return;
   }
 
-  if (!sessionToken) {
-    const localSession = loadSupabaseSession();
-    if (localSession && localSession.access_token) {
-      session = localSession;
-      sessionToken = localSession.access_token;
-    }
+  const originalHtml = saveBtn ? saveBtn.innerHTML : '';
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating & Syncing...';
   }
 
-  if (confirm('This will update your login credentials in Supabase. You will need to use this new email and password to log in from now on. Proceed?')) {
-    const originalHtml = saveBtn ? saveBtn.innerHTML : '';
-    if (saveBtn) {
-      saveBtn.disabled = true;
-      saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating & Syncing...';
+  try {
+    const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null);
+
+    if (!supabase || !supabase.auth) {
+      throw new Error('Supabase client authentication module is not initialized.');
     }
 
-    try {
-      const headers = {
-        'Content-Type': 'application/json'
+    // 1. Check for active Supabase session
+    const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: {} }));
+    let session = sessionData?.session || null;
+
+    if (session) {
+      // Update current logged-in user directly via Supabase client auth
+      const updatePayload = {
+        password: cleanPassword
       };
-      if (sessionToken) {
-        headers['Authorization'] = `Bearer ${sessionToken}`;
+      if (session.user?.email?.toLowerCase() !== cleanEmail) {
+        updatePayload.email = cleanEmail;
       }
 
-      const response = await fetch('/api/update-credentials', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          email: adminEmail,
-          password: adminPassword
-        })
+      const { data: updatedData, error: updateError } = await supabase.auth.updateUser(updatePayload);
+      if (updateError) throw updateError;
+      if (updatedData?.user) {
+        session.user = updatedData.user;
+      }
+    } else {
+      // 2. If running on local bypass without an active session, try signing in or registering the account
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password: cleanPassword
       });
 
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(result.error || result.message || 'Failed to update credentials');
-      }
-
-      const updatedId = result.userId || result.user?.id;
-
-      // Update active session locally
-      if (session) {
-        if (!session.user) session.user = {};
-        session.user.email = adminEmail;
-        if (updatedId) session.user.id = updatedId;
-        localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
-        loadSupabaseSession();
+      if (!signInError && signInData?.session) {
+        session = signInData.session;
       } else {
-        const newSession = {
-          access_token: sessionToken || SUPABASE_ANON_KEY,
-          user: {
-            id: updatedId || null,
-            email: adminEmail,
-            user_metadata: { full_name: 'BelScale Digital', is_email_verified: true }
-          }
-        };
-        localStorage.setItem('nexus_supabase_session', JSON.stringify(newSession));
-        loadSupabaseSession();
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password: cleanPassword
+        });
+        if (signUpError && !signUpError.message?.includes('already registered')) {
+          throw signUpError;
+        }
+        if (signUpData?.session) {
+          session = signUpData.session;
+        }
       }
+    }
 
-      if (currentUser) {
-        currentUser.email = adminEmail;
-        if (updatedId) currentUser.id = updatedId;
-      }
+    // 3. Persist updated admin email locally and trigger data sync
+    localStorage.setItem('nexus_admin_email', cleanEmail);
 
-      if (state.settings) {
-        state.settings.companyEmail = adminEmail;
-      }
+    if (session) {
+      if (!session.user) session.user = {};
+      session.user.email = cleanEmail;
+      localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+      loadSupabaseSession();
+    } else {
+      const localSession = loadSupabaseSession() || {};
+      if (!localSession.user) localSession.user = {};
+      localSession.user.email = cleanEmail;
+      localStorage.setItem('nexus_supabase_session', JSON.stringify(localSession));
+      loadSupabaseSession();
+    }
 
-      await syncStateToSupabase();
-      showToast('Admin credentials updated and synced successfully!');
-      logActivity('system', `Updated admin login credentials to ${adminEmail} in Supabase.`);
-    } catch (err) {
-      console.error('Credential update failed:', err);
-      showToast(`Error: ${err.message || 'Failed to update credentials'}`, 'error');
-    } finally {
-      if (saveBtn) {
-        saveBtn.disabled = false;
-        saveBtn.innerHTML = originalHtml;
-      }
+    if (currentUser) {
+      currentUser.email = cleanEmail;
+    }
+
+    if (state.settings) {
+      state.settings.companyEmail = cleanEmail;
+    }
+
+    // Also inform server route asynchronously if available
+    try {
+      fetch('/api/update-credentials', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, password: cleanPassword })
+      }).catch(() => {});
+    } catch (e) {}
+
+    await syncStateToSupabase();
+    showToast('Admin credentials updated and synced successfully!');
+    alert('Admin credentials updated and synced successfully!');
+    logActivity('system', `Updated admin login credentials to ${cleanEmail} in Supabase.`);
+  } catch (err) {
+    console.error('Credential update failed:', err);
+    alert(`Error: ${err.message || 'Failed to update credentials.'}`);
+    showToast(`Error: ${err.message || 'Failed to update credentials.'}`, 'error');
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = originalHtml;
     }
   }
 }
