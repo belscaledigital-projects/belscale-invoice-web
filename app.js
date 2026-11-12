@@ -167,11 +167,6 @@ function loadSupabaseSession() {
           sessionModified = true;
         }
 
-        if (session.user.email === 'novaraenexus@gmail.com') {
-          session.user.email = 'belscaledigital@gmail.com';
-          sessionModified = true;
-        }
-
         if (sessionModified) {
           try {
             localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
@@ -181,7 +176,7 @@ function loadSupabaseSession() {
         currentUser = {
           id: session.user.id,
           name: session.user.user_metadata?.full_name || (session.user.email ? session.user.email.split('@')[0] : 'Administrator'),
-          email: session.user.email || 'belscaledigital@gmail.com',
+          email: session.user.email || '',
           isEmailVerified: true
         };
         return session;
@@ -2277,8 +2272,8 @@ function switchView(viewName) {
 function refreshCurrentPane() {
   // Always update user details in sidebar footer
   if (currentUser) {
-    setElText('sidebar-user-name', currentUser.name || 'Belscale Digital');
-    setElText('sidebar-user-email', currentUser.email || 'belscaledigital@gmail.com');
+    setElText('sidebar-user-name', currentUser.name || 'BelScale Digital');
+    setElText('sidebar-user-email', currentUser.email || '');
     let initials = '';
     if (currentUser.name && currentUser.name !== currentUser.email && currentUser.name.includes(' ')) {
       initials = currentUser.name.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
@@ -13740,7 +13735,7 @@ function initAuth() {
             access_token: SUPABASE_ANON_KEY,
             user: {
               id: validUid,
-              email: pendingAuthData.email || 'belscaledigital@gmail.com',
+              email: pendingAuthData.email || currentUser?.email || '',
               user_metadata: {
                 full_name: pendingAuthData.name || 'BelScale Digital',
                 is_email_verified: true
