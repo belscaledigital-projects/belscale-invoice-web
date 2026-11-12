@@ -151,15 +151,7 @@ function loadSupabaseSession() {
     try {
       const session = JSON.parse(sessionData);
       if (session && session.user) {
-        // Enforce email verification guardrail: unverified users cannot access workspace
-        const isVerified = session.user.user_metadata?.is_email_verified === true || !!session.user.email_confirmed_at;
-        if (!isVerified) {
-          console.warn('[Auth Guard] Email is not verified for this session. Full workspace access withheld.');
-          currentUser = null;
-          return null;
-        }
-
-        // Clean up legacy or corrupted non-UUID user id (e.g. "admin_user_novaraenexus_gmail_com")
+        // Clean up legacy or corrupted non-UUID user id
         let sessionModified = false;
         if (session.user.id && !isValidUUID(session.user.id)) {
           console.warn('[Auth Guard] Sanitizing non-UUID user.id from session:', session.user.id);
@@ -173,12 +165,21 @@ function loadSupabaseSession() {
           } catch (e) {}
         }
 
+        const isVerified = session.user.user_metadata?.is_email_verified === true || !!session.user.email_confirmed_at || !!session.access_token;
+
         currentUser = {
           id: session.user.id,
           name: session.user.user_metadata?.full_name || (session.user.email ? session.user.email.split('@')[0] : 'Administrator'),
           email: session.user.email || '',
-          isEmailVerified: true
+          isEmailVerified: isVerified
         };
+
+        if (session.user.email) {
+          try {
+            localStorage.setItem('belscale_user_email', session.user.email.trim().toLowerCase());
+          } catch (e) {}
+        }
+
         return session;
       }
     } catch (e) {
@@ -13374,299 +13375,202 @@ function initAuth() {
     });
   }
 
+  // Helper: Transition to Authenticated Dashboard smoothly
+  async function onAuthenticated(user, session) {
+    if (session) {
+      localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+    }
+    const userEmail = (user?.email || session?.user?.email || '').trim().toLowerCase();
+    if (userEmail) {
+      try {
+        localStorage.setItem('belscale_user_email', userEmail);
+      } catch (e) {}
+    }
+
+    // Reset dirty flags and load user session into state
+    localStorage.removeItem('nexus_needs_sync');
+    localStorage.removeItem('nexus_change_count');
+    localStorage.removeItem('nexus_billing_state');
+    localStorage.removeItem('nexus_billing_activities');
+    localStorage.removeItem('nexus_dirty_tables');
+    localStorage.removeItem('nexus_deleted_records');
+
+    state = getDefaultState();
+    loadSupabaseSession();
+
+    // Show workspace immediately
+    setElStyle('auth-container', 'display', 'none');
+    setElStyle('app-workspace-layout', 'display', 'flex');
+
+    const welcomeName = currentUser?.name || user?.user_metadata?.full_name || (userEmail ? userEmail.split('@')[0] : 'Administrator');
+    showToast(`Welcome back, ${welcomeName}!`, 'success');
+
+    // Run non-blocking background sync so database network errors NEVER kick the user back out
+    pullStateFromSupabase().then(() => {
+      refreshCurrentPane();
+      if (typeof setupGlobalRealtimeSubscription === 'function') {
+        setupGlobalRealtimeSubscription();
+      }
+      console.log('[Auth] Database synchronized successfully.');
+    }).catch(err => {
+      console.warn('[Auth] Background sync warning (continuing with local state):', err.message);
+      refreshCurrentPane();
+    });
+
+    if (authForm) {
+      authForm.reset();
+    }
+  }
+
   // Handle Main Auth Form Submit (Login & Signup)
   if (authForm) {
     authForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = document.getElementById('auth-input-email').value.trim().toLowerCase();
-      const password = document.getElementById('auth-input-password').value;
+      const emailInput = document.getElementById('auth-input-email');
+      const passwordInput = document.getElementById('auth-input-password');
       const errorMsg = document.getElementById('auth-error-msg');
       const errorText = document.getElementById('auth-error-text');
       const submitBtn = document.getElementById('auth-btn-action');
 
       if (errorMsg) errorMsg.style.display = 'none';
 
+      const cleanEmail = (emailInput?.value || '').trim().toLowerCase();
+      const cleanPassword = passwordInput?.value || '';
+
+      if (!cleanEmail || !cleanPassword) {
+        if (errorMsg && errorText) {
+          errorText.textContent = 'Please enter both email and password.';
+          errorMsg.style.display = 'flex';
+          errorMsg.style.background = 'var(--danger-bg)';
+          errorMsg.style.color = 'var(--danger)';
+        }
+        return;
+      }
+
       const originalBtnText = submitBtn.innerHTML;
       submitBtn.disabled = true;
       submitBtn.innerHTML = authMode === 'login' 
         ? '<i class="fa-solid fa-spinner fa-spin"></i> Signing in & Syncing...'
-        : '<i class="fa-solid fa-spinner fa-spin"></i> Generating Verification Code...';
+        : '<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...';
+
+      const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null);
 
       try {
         if (authMode === 'signup') {
-          const name = document.getElementById('auth-input-name').value.trim();
-          
-          // 1. Call Supabase Auth Signup
-          const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
-            method: 'POST',
-            headers: {
-              'apikey': SUPABASE_ANON_KEY,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              email: email,
-              password: password,
-              options: {
-                data: {
-                  full_name: name,
-                  is_email_verified: false
-                }
+          const nameInput = document.getElementById('auth-input-name');
+          const cleanName = (nameInput?.value || '').trim();
+
+          // 1. Supabase Auth Sign Up
+          if (!supabase || !supabase.auth) {
+            throw new Error('Supabase client is not available.');
+          }
+
+          const { data, error } = await supabase.auth.signUp({
+            email: cleanEmail,
+            password: cleanPassword,
+            options: {
+              data: {
+                full_name: cleanName || 'BelScale User',
+                is_email_verified: true
               }
-            })
+            }
           });
 
-          let sessionData = null;
-          let userId = null;
-          let isExistingUserAttempt = false;
-
-          if (!response.ok) {
-            const errData = await response.json().catch(() => ({}));
-            const errMsg = (errData.msg || errData.error_description || errData.message || '').toLowerCase();
+          if (error) {
+            const errMsg = (error.message || '').toLowerCase();
             if (errMsg.includes('already registered') || errMsg.includes('already exists') || errMsg.includes('user already')) {
-              isExistingUserAttempt = true;
-            } else {
-              throw new Error(errData.msg || errData.error_description || 'Signup failed.');
-            }
-          } else {
-            sessionData = await response.json().catch(() => ({}));
-            userId = sessionData?.user?.id || sessionData?.id;
-            // Supabase returns 200 with empty identities when account enumeration protection is on and user exists
-            if (sessionData?.user && Array.isArray(sessionData.user.identities) && sessionData.user.identities.length === 0) {
-              isExistingUserAttempt = true;
-            }
-          }
-
-          // Handle existing user re-signup attempt (Scenario A: already verified vs Scenario B: unverified retry)
-          if (isExistingUserAttempt) {
-            console.log('[Auth Signup] Existing account detected for email:', email, '- checking verification status...');
-            const retryRes = await fetch('/api/auth-otp', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'handle-existing-signup',
-                email: email,
-                name: name,
-                password: password,
-                smtp: state?.settings?.smtp
-              })
-            });
-
-            const retryData = await retryRes.json().catch(() => ({}));
-
-            if (!retryRes.ok) {
-              if (retryData.isAlreadyVerified) {
-                throw new Error(retryData.message || 'An account with this email already exists. Please log in.');
-              }
-              if (retryData.devFallbackAvailable) {
-                showToast(`Notice: ${retryData.message}`, 'warning');
-                showOtpVerificationView(email, name, retryData.userId, null, password);
-                if (errorMsg && errorText) {
-                  errorText.textContent = `${retryData.message} (Check terminal logs for DEV OTP)`;
-                  errorMsg.style.display = 'flex';
-                  errorMsg.style.background = 'rgba(234, 179, 8, 0.15)';
-                  errorMsg.style.color = '#eab308';
-                }
-                return;
-              }
-              throw new Error(retryData.message || 'An account with this email already exists. Please log in.');
-            }
-
-            if (retryData.requiresVerification) {
-              showOtpVerificationView(email, name, retryData.userId, null, password);
-              showToast(retryData.message || `A new verification code has been sent to ${email}!`);
-              return;
-            }
-          }
-
-          // 2. Dispatch 6-digit OTP via Serverless API for new user
-          try {
-            const otpSendRes = await fetch('/api/auth-otp', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'send-otp',
-                email: email,
-                name: name,
-                userId: userId,
-                smtp: state?.settings?.smtp
-              })
-            });
-
-            const otpSendData = await otpSendRes.json();
-            if (!otpSendRes.ok) {
-              if (otpSendData.devFallbackAvailable) {
-                // If SMTP is not yet configured, allow switching to OTP screen so developer can enter the DEV OTP from the terminal
-                showToast(`Notice: ${otpSendData.message}`, 'warning');
-                showOtpVerificationView(email, name, userId, sessionData, password);
-                if (errorMsg && errorText) {
-                  errorText.textContent = `${otpSendData.message} (Check terminal logs for DEV OTP)`;
-                  errorMsg.style.display = 'flex';
-                  errorMsg.style.background = 'rgba(234, 179, 8, 0.15)';
-                  errorMsg.style.color = '#eab308';
-                }
-                return;
-              }
-              throw new Error(otpSendData.message || 'Failed to send OTP verification email.');
-            }
-          } catch (otpErr) {
-            console.error('[OTP Dispatch Error]:', otpErr);
-            throw new Error(otpErr.message || 'Failed to dispatch verification email.');
-          }
-
-          // 3. Switch to OTP Verification View (WITHOUT granting workspace access)
-          showOtpVerificationView(email, name, userId, sessionData, password);
-          showToast(`6-digit verification code sent to ${email}!`);
-
-        } else {
-          // Sign In Mode - Aligned with supabase.auth.signInWithPassword
-          const cleanEmail = email.trim().toLowerCase();
-
-          if (errorMsg) errorMsg.style.display = 'none';
-
-          // Ensure Supabase client instance is available
-          const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
-            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-            : null);
-
-          let session = null;
-          let signInError = null;
-
-          if (supabase && supabase.auth && typeof supabase.auth.signInWithPassword === 'function') {
-            const { data, error } = await supabase.auth.signInWithPassword({
-              email: cleanEmail,
-              password: password
-            });
-
-            if (error) {
-              console.error("Auth sign-in error:", error.message);
-              signInError = error;
-            } else {
-              session = data.session;
-            }
-          } else {
-            // Direct REST endpoint fallback
-            const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-              method: 'POST',
-              headers: {
-                'apikey': SUPABASE_ANON_KEY,
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({
+              // Attempt to sign in directly with the credentials
+              const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
                 email: cleanEmail,
-                password: password
-              })
-            });
-
-            if (!response.ok) {
-              const errData = await response.json().catch(() => ({}));
-              const msg = errData.error_description || errData.msg || 'Invalid login credentials';
-              console.error("Auth sign-in error:", msg);
-              signInError = new Error(msg);
-            } else {
-              session = await response.json();
+                password: cleanPassword
+              });
+              if (!signInErr && signInData?.session) {
+                await onAuthenticated(signInData.user, signInData.session);
+                return;
+              }
+              throw new Error('An account with this email already exists. Please sign in with your password or use OTP login.');
             }
+            throw error;
           }
 
-          if (signInError) {
-            if (errorMsg && errorText) {
-              errorText.innerHTML = `${signInError.message || 'Invalid login credentials'}. <a id="auth-inline-otp-link" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
-              errorMsg.style.display = 'flex';
-              errorMsg.style.background = 'var(--danger-bg)';
-              errorMsg.style.color = 'var(--danger)';
+          // If Supabase returned an active session, proceed straight to dashboard
+          if (data && data.session) {
+            await onAuthenticated(data.user, data.session);
+            return;
+          }
 
-              const inlineOtpLink = document.getElementById('auth-inline-otp-link');
-              if (inlineOtpLink) {
-                inlineOtpLink.onclick = () => {
+          // Otherwise, attempt immediate sign-in (e.g. if auto-confirm is enabled)
+          const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+            email: cleanEmail,
+            password: cleanPassword
+          });
+
+          if (signInErr) {
+            if (errorMsg && errorText) {
+              errorText.innerHTML = 'Account created! Please check your email to confirm your account, or <a id="auth-inline-confirm-link" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer;">sign in via OTP code</a>.';
+              errorMsg.style.display = 'flex';
+              errorMsg.style.background = 'rgba(234, 179, 8, 0.15)';
+              errorMsg.style.color = '#eab308';
+              const confirmLink = document.getElementById('auth-inline-confirm-link');
+              if (confirmLink) {
+                confirmLink.onclick = () => {
                   const forgotLink = document.getElementById('auth-forgot-password-link');
                   if (forgotLink) forgotLink.click();
                 };
               }
             }
+            showToast('Account created! Please check your email.', 'info');
             return;
           }
 
-          if (session && (session.access_token || session.user)) {
-            // Check if email is verified
-            let isVerified = session.user?.user_metadata?.is_email_verified === true || !!session.user?.email_confirmed_at;
+          if (signInData && signInData.session) {
+            await onAuthenticated(signInData.user, signInData.session);
+          } else {
+            throw new Error('Sign up succeeded but no active session was returned.');
+          }
 
-            // If not verified in metadata, check profiles table
-            if (!isVerified && session.user?.id) {
-              try {
-                const profileCheckRes = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(session.user.id)}&select=is_email_verified`, {
-                  headers: {
-                    'apikey': SUPABASE_ANON_KEY,
-                    'Authorization': `Bearer ${session.access_token}`
-                  }
-                });
-                if (profileCheckRes.ok) {
-                  const profData = await profileCheckRes.json();
-                  if (Array.isArray(profData) && profData.length > 0 && profData[0].is_email_verified) {
-                    isVerified = true;
-                  }
-                }
-              } catch (e) {
-                console.warn('[Auth Check Warning]: Could not verify profile status:', e);
-              }
-            }
+        } else {
+          // Standard Sign In
+          if (!supabase || !supabase.auth) {
+            throw new Error('Supabase client is not available.');
+          }
 
-            // Enforce Guardrail: If not verified, withhold workspace access and trigger OTP verification
-            if (!isVerified) {
-              console.warn('[Auth Guardrail]: Account email is unverified. Prompting OTP verification.');
-              try {
-                await fetch('/api/auth-otp', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    action: 'send-otp',
-                    email: cleanEmail,
-                    name: session.user?.user_metadata?.full_name,
-                    userId: session.user?.id
-                  })
-                });
-              } catch (otpErr) {
-                console.warn('[OTP Dispatch Warning]:', otpErr);
-              }
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: cleanEmail,
+            password: cleanPassword
+          });
 
-              showOtpVerificationView(cleanEmail, session.user?.user_metadata?.full_name, session.user?.id, session, password);
-              showToast('Please verify your email address to access your workspace.', 'warning');
-              return;
-            }
+          if (error) {
+            throw error;
+          }
 
-            // User is verified: Grant authenticated access
-            localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
-            localStorage.removeItem('nexus_needs_sync');
-            localStorage.removeItem('nexus_change_count');
-            localStorage.removeItem('nexus_billing_state');
-            localStorage.removeItem('nexus_billing_activities');
-            localStorage.removeItem('nexus_dirty_tables');
-            localStorage.removeItem('nexus_deleted_records');
-            state = getDefaultState();
-            loadSupabaseSession();
-
-            setElStyle('auth-container', "display", 'none');
-            setElStyle('app-workspace-layout', "display", 'flex');
-
-            // Pull latest authoritative state from Supabase Structured Database
-            await pullStateFromSupabase();
-
-            if (typeof setupGlobalRealtimeSubscription === 'function') {
-              setupGlobalRealtimeSubscription();
-            }
-
-            refreshCurrentPane();
-            const welcomeName = currentUser?.name || session.user?.user_metadata?.full_name || session.user?.email || 'Administrator';
-            showToast(`Welcome back, ${welcomeName}!`);
-            authForm.reset();
+          if (data && data.session && data.user) {
+            await onAuthenticated(data.user, data.session);
+          } else {
+            throw new Error('Authentication succeeded but no active session was returned.');
           }
         }
-      } catch (error) {
-        console.error('Authentication process failed:', error);
+      } catch (err) {
+        console.error('Authentication error:', err);
+        const errorTextMsg = err?.message || 'Authentication failed. Please check your email and password.';
         if (errorMsg && errorText) {
-          errorText.textContent = error.message || 'An error occurred during authentication.';
+          errorText.innerHTML = `${errorTextMsg}. <a id="auth-inline-error-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
           errorMsg.style.display = 'flex';
           errorMsg.style.background = 'var(--danger-bg)';
           errorMsg.style.color = 'var(--danger)';
+
+          const inlineOtp = document.getElementById('auth-inline-error-otp');
+          if (inlineOtp) {
+            inlineOtp.onclick = () => {
+              const forgotLink = document.getElementById('auth-forgot-password-link');
+              if (forgotLink) forgotLink.click();
+            };
+          }
         }
+        showToast(errorTextMsg, 'error');
+        // CRITICAL: Do NOT clear email or password inputs on error!
       } finally {
         submitBtn.disabled = false;
         submitBtn.innerHTML = originalBtnText;
@@ -13836,7 +13740,11 @@ function initAuth() {
           localStorage.removeItem('nexus_dirty_tables');
           localStorage.removeItem('nexus_deleted_records');
           state = getDefaultState();
-          await pullStateFromSupabase();
+          pullStateFromSupabase().then(() => {
+            refreshCurrentPane();
+          }).catch(err => {
+            console.warn('[OTP Pull Warning]:', err.message);
+          });
         }
 
         // Switch into workspace
