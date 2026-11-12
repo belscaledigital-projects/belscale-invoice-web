@@ -2223,6 +2223,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Throttle focus refetch to at most once every 3 seconds to avoid duplicate rapid triggers
     if (now - lastFocusRefetchTime < 3000) return;
     if (isRefetchingOnFocus || !currentUser) return;
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+      return; // Do NOT overwrite DOM while user is typing
+    }
     if (typeof isUserInteracting === 'function' && isUserInteracting()) return;
     
     isRefetchingOnFocus = true;
@@ -2373,6 +2377,11 @@ function switchView(viewName) {
 }
 
 function refreshCurrentPane() {
+  const activeTag = document.activeElement?.tagName;
+  if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+    return; // Do NOT overwrite DOM while user is typing
+  }
+
   // Always update user details in sidebar footer
   if (currentUser) {
     setElText('sidebar-user-name', currentUser.name || 'BelScale Digital');
@@ -7376,11 +7385,44 @@ function renderReports() {
 // SETTINGS RENDERING
 // ==========================================
 
+function populateSmtpFormFields(force = false) {
+  if (!force) {
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT')) {
+      if (activeEl.closest('#settings-smtp-form')) {
+        return; // User is currently editing SMTP settings
+      }
+    }
+  }
+  const s = state.settings || {};
+  const smtp = s.smtp || { host: '', port: '', secure: 'false', senderName: '', user: '', pass: '', from: '' };
+  setElVal('settings-smtp-host', smtp.host || '');
+  setElVal('settings-smtp-port', smtp.port || '');
+  
+  // Default to STARTTLS (false) if port is 587 or 25
+  let defaultSecure = String(smtp.secure || 'false');
+  if (String(smtp.port).trim() === '587' || String(smtp.port).trim() === '25') {
+    defaultSecure = 'false';
+  } else if (String(smtp.port).trim() === '465') {
+    defaultSecure = 'true';
+  }
+  setElVal('settings-smtp-secure', defaultSecure);
+  setElVal('settings-smtp-sender-name', smtp.senderName || '');
+  setElVal('settings-smtp-user', smtp.user || '');
+  setElVal('settings-smtp-password', smtp.pass || '');
+  setElVal('settings-smtp-from', smtp.from || '');
+}
+
 function renderSettings() {
+  const activeTag = document.activeElement?.tagName;
+  if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+    return; // Do NOT overwrite DOM while user is typing
+  }
+
   if (typeof switchSettingsTab === 'function') {
     switchSettingsTab(activeSettingsTab);
   }
-  const s = state.settings;
+  const s = state.settings || {};
   
   // Company Form
   setElVal('settings-company-name', s.companyName);
@@ -7406,31 +7448,19 @@ function renderSettings() {
   setElVal('settings-email-template-proposal', s.emailTemplateProposal);
   setElVal('settings-email-template-reminder', s.emailTemplateReminder);
 
-  // SMTP Form
-  const smtp = s.smtp || { host: '', port: '', secure: 'false', senderName: '', user: '', pass: '', from: '' };
-  setElVal('settings-smtp-host', smtp.host || '');
-  setElVal('settings-smtp-port', smtp.port || '');
-  
-  // Default to STARTTLS (false) if port is 587 or 25
-  let defaultSecure = String(smtp.secure || 'false');
-  if (String(smtp.port).trim() === '587' || String(smtp.port).trim() === '25') {
-    defaultSecure = 'false';
-  } else if (String(smtp.port).trim() === '465') {
-    defaultSecure = 'true';
+  // SMTP Form: do NOT overwrite inputs from background polling; only populate if empty and not focused
+  const hostVal = getElVal('settings-smtp-host');
+  if (!hostVal && !document.activeElement?.closest('#settings-smtp-form')) {
+    populateSmtpFormFields();
   }
-  setElVal('settings-smtp-secure', defaultSecure);
-  setElVal('settings-smtp-sender-name', smtp.senderName || '');
-  setElVal('settings-smtp-user', smtp.user || '');
-  setElVal('settings-smtp-password', smtp.pass || '');
-  setElVal('settings-smtp-from', smtp.from || '');
 
   // Admin Credentials and Sync Form
   const adminEmailInput = document.getElementById('settings-admin-email');
-  if (adminEmailInput) {
+  if (adminEmailInput && !adminEmailInput.value) {
     adminEmailInput.value = currentUser ? currentUser.email : '';
   }
   const adminPasswordInput = document.getElementById('settings-admin-password');
-  if (adminPasswordInput) {
+  if (adminPasswordInput && !adminPasswordInput.value) {
     adminPasswordInput.value = '********';
   }
   const lastSyncText = document.getElementById('sync-last-timestamp');
@@ -7477,6 +7507,14 @@ function switchSettingsTab(tabName) {
   try {
     localStorage.setItem('nexus_active_settings_tab', tabName);
   } catch (e) {}
+
+  // Populate SMTP form fields only when explicitly switching to SMTP Settings tab
+  if (tabName === 'smtp') {
+    const activeEl = document.activeElement;
+    if (!activeEl || !activeEl.closest('#settings-smtp-form')) {
+      populateSmtpFormFields();
+    }
+  }
 
   const matchKeys = SETTINGS_TAB_ALIASES[tabName] || [tabName];
 
@@ -15653,11 +15691,16 @@ async function pullStateFromSupabase() {
     console.log('Supabase full pull sync completed successfully.');
 
     // Recalculate and update dashboard summary counters immediately
-    if (typeof renderDashboard === 'function') {
-      renderDashboard();
-    }
-    if (typeof refreshCurrentPane === 'function' && typeof currentView !== 'undefined' && currentView !== 'dashboard') {
-      refreshCurrentPane();
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+      console.log('[pullStateFromSupabase] Skipping UI re-render because user is typing.');
+    } else {
+      if (typeof renderDashboard === 'function') {
+        renderDashboard();
+      }
+      if (typeof refreshCurrentPane === 'function' && typeof currentView !== 'undefined' && currentView !== 'dashboard') {
+        refreshCurrentPane();
+      }
     }
   } catch (error) {
     isReimbursementsLoading = false;
@@ -15698,8 +15741,9 @@ async function pushCloudSyncSilent() {
 
 function isUserInteracting() {
   const activeEl = document.activeElement;
-  if (activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName)) {
-    return true;
+  const activeTag = activeEl?.tagName;
+  if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+    return true; // Do NOT overwrite DOM while user is typing
   }
   if (document.querySelector('.modal-overlay.active')) {
     return true;
@@ -15707,6 +15751,11 @@ function isUserInteracting() {
   const editorPanel = document.getElementById('agreements-editor-panel');
   if (currentView === 'agreements' && (activeAgreementSubTab === 'editor' || (editorPanel && editorPanel.style.display !== 'none'))) {
     return true;
+  }
+  if (currentView === 'settings') {
+    if (activeEl && (activeEl.closest('#settings-smtp-form') || activeEl.closest('.settings-pane'))) {
+      return true;
+    }
   }
   return false;
 }
