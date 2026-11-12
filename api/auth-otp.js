@@ -315,7 +315,7 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const { action, email, otp, name, userId, smtp, type } = req.body || {};
+    const { action, email, otp, name, userId, smtp, type, newPassword } = req.body || {};
 
     if (!email || typeof email !== 'string') {
       return res.status(400).json({ success: false, message: 'Valid email address is required.' });
@@ -733,22 +733,48 @@ module.exports = async (req, res) => {
         console.warn('[OTP Profile Update Error]:', profErr.message);
       }
 
-      // Update Supabase Auth user metadata / confirmation if Service Role Key is available
-      if (SUPABASE_SERVICE_ROLE_KEY && effectiveUserId) {
+      // Update Supabase Auth user metadata / confirmation / password if Service Role Key is available
+      if (SUPABASE_SERVICE_ROLE_KEY) {
         try {
-          const adminUrl = `${SUPABASE_URL}/auth/v1/admin/users/${effectiveUserId}`;
-          await fetch(adminUrl, {
-            method: 'PUT',
-            headers: {
-              'apikey': SUPABASE_SERVICE_ROLE_KEY,
-              'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              email_confirm: true,
-              user_metadata: { is_email_verified: true }
-            })
-          });
+          const updatePayload = {
+            email_confirm: true,
+            user_metadata: { is_email_verified: true, full_name: name || 'BelScale Digital' }
+          };
+          if (newPassword && String(newPassword).trim().length >= 6) {
+            updatePayload.password = String(newPassword).trim();
+          }
+
+          if (effectiveUserId) {
+            const adminUrl = `${SUPABASE_URL}/auth/v1/admin/users/${effectiveUserId}`;
+            await fetch(adminUrl, {
+              method: 'PUT',
+              headers: {
+                'apikey': SUPABASE_SERVICE_ROLE_KEY,
+                'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(updatePayload)
+            });
+            console.log(`[OTP Admin Sync] Updated user ${effectiveUserId} with password and verification.`);
+          } else if (newPassword && String(newPassword).trim().length >= 6) {
+            const createRes = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+              method: 'POST',
+              headers: {
+                'apikey': SUPABASE_SERVICE_ROLE_KEY,
+                'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                email: normalizedEmail,
+                password: String(newPassword).trim(),
+                email_confirm: true,
+                user_metadata: { is_email_verified: true, full_name: name || 'BelScale Digital' }
+              })
+            });
+            const cData = await createRes.json().catch(() => ({}));
+            effectiveUserId = cData.id || cData.user?.id;
+            console.log(`[OTP Admin Sync] Created user ${effectiveUserId} with password and verification.`);
+          }
         } catch (adminErr) {
           console.warn('[OTP Admin User Confirmation Warning]:', adminErr.message);
         }
@@ -756,7 +782,7 @@ module.exports = async (req, res) => {
 
       return res.status(200).json({
         success: true,
-        message: 'Email verified successfully! You may now access your workspace.',
+        message: newPassword ? 'Password updated and verified successfully!' : 'Email verified successfully! You may now access your workspace.',
         isEmailVerified: true
       });
     }

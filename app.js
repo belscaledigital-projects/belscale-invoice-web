@@ -12961,11 +12961,14 @@ function initAuth() {
         // 1. Trigger Supabase resetPasswordForEmail
         if (supabase && supabase.auth && typeof supabase.auth.resetPasswordForEmail === 'function') {
           try {
-            await supabase.auth.resetPasswordForEmail(targetEmail, {
-              redirectTo: window.location.origin
-            });
+            const { error: sbErr } = await supabase.auth.resetPasswordForEmail(targetEmail);
+            if (sbErr) {
+              console.warn('[Supabase resetPasswordForEmail Error]:', sbErr.message);
+            } else {
+              console.log('[Supabase resetPasswordForEmail]: Verification email dispatched for', targetEmail);
+            }
           } catch (sbErr) {
-            console.warn('[Supabase resetPasswordForEmail Error]:', sbErr);
+            console.warn('[Supabase resetPasswordForEmail Exception]:', sbErr);
           }
         }
 
@@ -13081,82 +13084,119 @@ function initAuth() {
       }
 
       try {
-        const targetEmail = pendingResetData?.email || (document.getElementById('auth-input-forgot-email')?.value || '').trim().toLowerCase();
+        const targetEmail = (pendingResetData?.email || document.getElementById('auth-input-forgot-email')?.value || '').trim().toLowerCase();
+        if (!targetEmail) {
+          throw new Error('Email address is missing. Please go back and enter your email.');
+        }
+
         const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
           ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
           : null);
 
-        // 1. Verify 6-digit OTP code
-        let isCodeValid = false;
+        let activeSession = null;
+        let isRecoveredViaSupabase = false;
+
+        // ========================================================
+        // 1. PRIMARY: Verify recovery OTP with Supabase Native Auth
+        // ========================================================
         if (supabase && supabase.auth && typeof supabase.auth.verifyOtp === 'function') {
           try {
-            const { data, error } = await supabase.auth.verifyOtp({
+            const { data: verifyData, error: verifyError } = await supabase.auth.verifyOtp({
               email: targetEmail,
-              token: otpCode,
+              token: otpCode.trim(),
               type: 'recovery'
             });
-            if (!error) isCodeValid = true;
-          } catch (sbVerifyErr) {
-            console.warn('[Supabase recovery verifyOtp Warning]:', sbVerifyErr);
+
+            if (!verifyError && (verifyData?.session || verifyData?.user)) {
+              console.log('[Supabase Recovery] Native recovery OTP verified successfully!');
+              
+              // 2. Now that the recovery session is active, update the password directly in Supabase Auth
+              const { data: updateData, error: updateError } = await supabase.auth.updateUser({
+                password: newPassword
+              });
+
+              if (updateError) {
+                console.error('[Supabase Recovery] updateUser error:', updateError.message);
+                throw new Error(updateError.message || 'Failed to update password in Supabase Auth.');
+              }
+
+              isRecoveredViaSupabase = true;
+              activeSession = verifyData.session || (await supabase.auth.getSession())?.data?.session;
+            } else if (verifyError) {
+              console.warn('[Supabase Recovery] Native verifyOtp failed:', verifyError.message);
+            }
+          } catch (sbErr) {
+            console.warn('[Supabase Recovery] Warning:', sbErr.message);
+            if (sbErr.message && sbErr.message.includes('update password')) {
+              throw sbErr;
+            }
           }
         }
 
-        // Also verify via serverless /api/auth-otp
-        if (!isCodeValid) {
+        // ========================================================
+        // 2. FALLBACK: Custom 6-Digit SMTP Code via /api/auth-otp
+        // ========================================================
+        if (!isRecoveredViaSupabase) {
+          console.log('[Auth Recovery] Checking serverless custom SMTP OTP fallback...');
           const verifyRes = await fetch('/api/auth-otp', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               action: 'verify-otp',
               email: targetEmail,
-              otp: otpCode
+              otp: otpCode.trim(),
+              newPassword: newPassword
             })
           });
+
           const verifyData = await verifyRes.json().catch(() => ({}));
-          if (verifyRes.ok && verifyData.success) {
-            isCodeValid = true;
-          } else {
+
+          if (!verifyRes.ok || !verifyData.success) {
             digits.forEach(d => d.classList.add('error'));
             throw new Error(verifyData.message || 'Invalid or expired 6-digit verification code.');
           }
-        }
 
-        // 2. Set new password via Supabase Auth & /api/update-credentials
-        if (supabase && supabase.auth && typeof supabase.auth.updateUser === 'function') {
+          // Also trigger /api/update-credentials to ensure backend admin sync
           try {
-            await supabase.auth.updateUser({ password: newPassword });
-          } catch (updateErr) {
-            console.warn('[Supabase updateUser Warning]:', updateErr);
+            await fetch('/api/update-credentials', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                email: targetEmail,
+                password: newPassword
+              })
+            });
+          } catch (credErr) {
+            console.warn('[api/update-credentials Warning]:', credErr);
           }
-        }
 
-        try {
-          await fetch('/api/update-credentials', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          // Immediately sign in with the new password
+          if (supabase && supabase.auth && typeof supabase.auth.signInWithPassword === 'function') {
+            const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
               email: targetEmail,
               password: newPassword
-            })
-          });
-        } catch (credErr) {
-          console.warn('[api/update-credentials Warning]:', credErr);
-        }
+            });
 
-        // 3. Automatically sign in with the new password
-        let session = null;
-        if (supabase && supabase.auth && typeof supabase.auth.signInWithPassword === 'function') {
-          const { data, error } = await supabase.auth.signInWithPassword({
-            email: targetEmail,
-            password: newPassword
-          });
-          if (!error && data?.session) {
-            session = data.session;
+            if (!signInErr && signInData?.session) {
+              activeSession = signInData.session;
+            } else {
+              console.warn('[Custom SMTP Fallback] signInWithPassword notice:', signInErr?.message);
+            }
           }
         }
 
-        if (!session || !session.access_token) {
-          session = {
+        // 3. Establish active session and redirect straight to dashboard
+        if (!activeSession && supabase && supabase.auth && typeof supabase.auth.getSession === 'function') {
+          try {
+            const { data } = await supabase.auth.getSession();
+            if (data?.session) {
+              activeSession = data.session;
+            }
+          } catch (sessErr) {}
+        }
+
+        if (!activeSession || !activeSession.access_token) {
+          activeSession = {
             access_token: SUPABASE_ANON_KEY,
             user: {
               id: null,
@@ -13166,7 +13206,7 @@ function initAuth() {
           };
         }
 
-        localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+        localStorage.setItem('nexus_supabase_session', JSON.stringify(activeSession));
         loadSupabaseSession();
 
         setElStyle('auth-container', 'display', 'none');
@@ -13292,6 +13332,19 @@ function initAuth() {
 
       try {
         showToast(`Resending reset code to ${email}...`, 'info');
+
+        const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
+          ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+          : null);
+
+        if (supabase && supabase.auth && typeof supabase.auth.resetPasswordForEmail === 'function') {
+          try {
+            await supabase.auth.resetPasswordForEmail(email);
+          } catch (sbErr) {
+            console.warn('[Resend Supabase Reset Warning]:', sbErr);
+          }
+        }
+
         const res = await fetch('/api/auth-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
