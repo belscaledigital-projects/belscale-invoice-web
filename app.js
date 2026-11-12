@@ -9974,7 +9974,7 @@ function initForms() {
         body: JSON.stringify({
           smtp: testSmtp,
           to: testSmtp.from, // send to ourselves as test
-          subject: 'Nexus Billing SMTP Connection Test',
+          subject: 'Belscale Billing SMTP Connection Test',
           body: 'Congratulations! Your SMTP settings are correctly configured and working. Outgoing emails will now be delivered automatically with attachments.'
         })
       });
@@ -12689,7 +12689,7 @@ function initAuth() {
       setElText('auth-card-title', 'Create Account');
       setElText('auth-card-subtitle', 'Sign up for a new billing workspace');
     } else {
-      setElText('auth-card-title', 'Welcome to Nexus Billing');
+      setElText('auth-card-title', 'Welcome to Belscale Billing');
       setElText('auth-card-subtitle', 'Please sign in to access your dashboard');
     }
   }
@@ -12773,7 +12773,7 @@ function initAuth() {
         switchLink.textContent = 'Sign In';
       } else {
         authMode = 'login';
-        setElText('auth-card-title', 'Welcome to Nexus Billing');
+        setElText('auth-card-title', 'Welcome to Belscale Billing');
         setElText('auth-card-subtitle', 'Please sign in to access your dashboard');
         setElStyle('auth-group-name', "display", 'none');
         if (forgotPwLink) forgotPwLink.style.display = 'inline';
@@ -12791,9 +12791,11 @@ function initAuth() {
     forgotPwLink.addEventListener('click', async (e) => {
       e.preventDefault();
       const emailInput = document.getElementById('auth-input-email');
-      const targetEmail = (emailInput?.value || '').trim().toLowerCase() || 'belscaledigital@gmail.com';
-      if (emailInput && !emailInput.value) {
-        emailInput.value = targetEmail;
+      const targetEmail = (emailInput?.value || '').trim().toLowerCase();
+      if (!targetEmail) {
+        showToast('Please enter your email address first.', 'warning');
+        if (emailInput) emailInput.focus();
+        return;
       }
       
       showToast(`Sending verification code to ${targetEmail}...`, 'info');
@@ -13265,7 +13267,7 @@ function initAuth() {
         if (typeof setupGlobalRealtimeSubscription === 'function') {
           setupGlobalRealtimeSubscription();
         }
-        showToast(`Email verified! Welcome to Nexus Billing, ${currentUser?.name || pendingAuthData.name}!`);
+        showToast(`Email verified! Welcome to Belscale Billing, ${currentUser?.name || pendingAuthData.name}!`);
 
         // Reset forms
         hideOtpVerificationView();
