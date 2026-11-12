@@ -151,6 +151,15 @@ function loadSupabaseSession() {
     try {
       const session = JSON.parse(sessionData);
       if (session && session.user) {
+        // Purge legacy novarae sessions
+        const userEmail = (session.user.email || '').toLowerCase();
+        if (userEmail.includes('novarae')) {
+          console.log('[Clean Slate] Purged legacy novarae session:', userEmail);
+          localStorage.removeItem('nexus_supabase_session');
+          currentUser = null;
+          return null;
+        }
+
         // Clean up legacy or corrupted non-UUID user id
         let sessionModified = false;
         if (session.user.id && !isValidUUID(session.user.id)) {
@@ -318,7 +327,7 @@ let state = {
   clientSocialAccounts: [],
   transactions: [],
   settings: {
-    companyName: 'Novarae Nexus',
+    companyName: 'Belscale Billing',
     companyEmail: 'belscaledigital@gmail.com',
     companyPhone: '+1 (555) 123-4567',
     companyAddress: '456 Innovation Way, Suite 300\nSan Francisco, CA 94107\nUnited States',
@@ -338,7 +347,7 @@ let state = {
       host: '',
       port: '',
       secure: 'false',
-      senderName: 'Novarae Nexus',
+      senderName: 'Belscale Billing',
       user: '',
       pass: '',
       from: ''
@@ -606,7 +615,7 @@ function getDefaultState() {
     transactions: [],
     clientPortals: [],
     settings: {
-      companyName: 'Novarae Nexus',
+      companyName: 'Belscale Billing',
       companyEmail: 'belscaledigital@gmail.com',
       companyPhone: '+1 (555) 123-4567',
       companyAddress: '456 Innovation Way, Suite 300\nSan Francisco, CA 94107\nUnited States',
@@ -626,7 +635,7 @@ function getDefaultState() {
         host: '',
         port: '',
         secure: 'false',
-        senderName: 'Novarae Nexus',
+        senderName: 'Belscale Billing',
         user: '',
         pass: '',
         from: ''
@@ -2032,6 +2041,26 @@ function copyToClipboard(text) {
 
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Purge any legacy 'novarae' storage keys and cached sessions
+  try {
+    Object.keys(localStorage).forEach((key) => {
+      if (key.toLowerCase().includes('novarae')) {
+        console.log('[Clean Slate] Purged legacy localStorage key:', key);
+        localStorage.removeItem(key);
+      }
+    });
+    if (typeof sessionStorage !== 'undefined') {
+      Object.keys(sessionStorage).forEach((key) => {
+        if (key.toLowerCase().includes('novarae')) {
+          console.log('[Clean Slate] Purged legacy sessionStorage key:', key);
+          sessionStorage.removeItem(key);
+        }
+      });
+    }
+  } catch (purgeErr) {
+    console.warn('[Clean Slate Warning]:', purgeErr);
+  }
+
   // Check if session exists
   loadSupabaseSession();
 
