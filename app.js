@@ -14846,12 +14846,6 @@ async function handleUpdateCredentials(e) {
     }
   }
 
-  if (!sessionToken) {
-    alert('Session expired. Please sign in again before updating credentials.');
-    showToast('Session expired. Please sign in again before updating credentials.', 'error');
-    return;
-  }
-
   if (confirm('This will update your login credentials in Supabase. You will need to use this new email and password to log in from now on. Proceed?')) {
     const originalHtml = saveBtn ? saveBtn.innerHTML : '';
     if (saveBtn) {
@@ -14860,12 +14854,16 @@ async function handleUpdateCredentials(e) {
     }
 
     try {
+      const headers = {
+        'Content-Type': 'application/json'
+      };
+      if (sessionToken) {
+        headers['Authorization'] = `Bearer ${sessionToken}`;
+      }
+
       const response = await fetch('/api/update-credentials', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${sessionToken}`
-        },
+        headers,
         body: JSON.stringify({
           email: adminEmail,
           password: adminPassword
@@ -14878,17 +14876,31 @@ async function handleUpdateCredentials(e) {
         throw new Error(result.error || result.message || 'Failed to update credentials');
       }
 
+      const updatedId = result.userId || result.user?.id;
+
       // Update active session locally
       if (session) {
         if (!session.user) session.user = {};
         session.user.email = adminEmail;
-        if (result.user?.id) session.user.id = result.user.id;
+        if (updatedId) session.user.id = updatedId;
         localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+        loadSupabaseSession();
+      } else {
+        const newSession = {
+          access_token: sessionToken || SUPABASE_ANON_KEY,
+          user: {
+            id: updatedId || null,
+            email: adminEmail,
+            user_metadata: { full_name: 'BelScale Digital', is_email_verified: true }
+          }
+        };
+        localStorage.setItem('nexus_supabase_session', JSON.stringify(newSession));
         loadSupabaseSession();
       }
 
       if (currentUser) {
         currentUser.email = adminEmail;
+        if (updatedId) currentUser.id = updatedId;
       }
 
       if (state.settings) {
