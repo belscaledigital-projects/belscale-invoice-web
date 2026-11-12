@@ -12687,6 +12687,8 @@ function initAuth() {
   function showAuthView(viewId) {
     const errorMsg = document.getElementById('auth-error-msg');
     if (errorMsg) errorMsg.style.display = 'none';
+    const successMsg = document.getElementById('auth-success-msg');
+    if (successMsg) successMsg.style.display = 'none';
 
     const allViews = [
       'auth-form-submit',
@@ -12903,36 +12905,47 @@ function initAuth() {
   setupOtpDigitInputs('.auth-main-otp-digit');
   setupOtpDigitInputs('.auth-reset-otp-digit');
 
+  // Helper: Switch between Sign In and Sign Up form modes
+  function setAuthFormMode(mode) {
+    authMode = mode;
+    const switchLinkEl = document.getElementById('auth-switch-link');
+    const forgotPwLinkEl = document.getElementById('auth-forgot-password-link');
+    const nameGroupEl = document.getElementById('auth-group-name');
+    const nameInputEl = document.getElementById('auth-input-name');
+    const actionBtnEl = document.getElementById('auth-btn-action');
+    const switchTextEl = document.getElementById('auth-switch-text');
+
+    if (mode === 'signup') {
+      setElText('auth-card-title', 'Create Account');
+      setElText('auth-card-subtitle', 'Sign up for a new billing workspace');
+      if (nameGroupEl) nameGroupEl.style.display = 'flex';
+      if (forgotPwLinkEl) forgotPwLinkEl.style.display = 'none';
+      if (nameInputEl) nameInputEl.required = true;
+      if (actionBtnEl) actionBtnEl.textContent = 'Sign Up';
+      if (switchTextEl) switchTextEl.textContent = 'Already have an account?';
+      if (switchLinkEl) switchLinkEl.textContent = 'Sign In';
+    } else {
+      setElText('auth-card-title', 'Welcome to Belscale Billing');
+      setElText('auth-card-subtitle', 'Please sign in to access your dashboard');
+      if (nameGroupEl) nameGroupEl.style.display = 'none';
+      if (forgotPwLinkEl) forgotPwLinkEl.style.display = 'inline';
+      if (nameInputEl) nameInputEl.required = false;
+      if (actionBtnEl) actionBtnEl.textContent = 'Sign In';
+      if (switchTextEl) switchTextEl.textContent = "Don't have an account?";
+      if (switchLinkEl) switchLinkEl.textContent = 'Sign Up';
+    }
+  }
+
   // Switch between Sign In and Sign Up modes
   if (switchLink) {
     switchLink.addEventListener('click', (e) => {
       e.preventDefault();
       const errorMsg = document.getElementById('auth-error-msg');
       if (errorMsg) errorMsg.style.display = 'none';
+      const successMsg = document.getElementById('auth-success-msg');
+      if (successMsg) successMsg.style.display = 'none';
 
-      const forgotPwLink = document.getElementById('auth-forgot-password-link');
-
-      if (authMode === 'login') {
-        authMode = 'signup';
-        setElText('auth-card-title', 'Create Account');
-        setElText('auth-card-subtitle', 'Sign up for a new billing workspace');
-        setElStyle('auth-group-name', "display", 'flex');
-        if (forgotPwLink) forgotPwLink.style.display = 'none';
-        document.getElementById('auth-input-name').required = true;
-        setElText('auth-btn-action', 'Sign Up');
-        setElText('auth-switch-text', 'Already have an account?');
-        switchLink.textContent = 'Sign In';
-      } else {
-        authMode = 'login';
-        setElText('auth-card-title', 'Welcome to Belscale Billing');
-        setElText('auth-card-subtitle', 'Please sign in to access your dashboard');
-        setElStyle('auth-group-name', "display", 'none');
-        if (forgotPwLink) forgotPwLink.style.display = 'inline';
-        document.getElementById('auth-input-name').required = false;
-        setElText('auth-btn-action', 'Sign In');
-        setElText('auth-switch-text', "Don't have an account?");
-        switchLink.textContent = 'Sign Up';
-      }
+      setAuthFormMode(authMode === 'login' ? 'signup' : 'login');
     });
   }
 
@@ -13520,9 +13533,12 @@ function initAuth() {
     const passwordInput = document.getElementById('auth-input-password');
     const errorMsg = document.getElementById('auth-error-msg');
     const errorText = document.getElementById('auth-error-text');
+    const successMsg = document.getElementById('auth-success-msg');
+    const successText = document.getElementById('auth-success-text');
     const submitBtn = document.getElementById('auth-btn-action');
 
     if (errorMsg) errorMsg.style.display = 'none';
+    if (successMsg) successMsg.style.display = 'none';
 
     const cleanEmail = (emailInput?.value || '').trim().toLowerCase();
     const cleanPassword = passwordInput?.value || '';
@@ -13571,95 +13587,75 @@ function initAuth() {
         });
 
         if (signUpError) {
-          const errMsg = (signUpError.message || '').toLowerCase();
-          if (errMsg.includes('already registered') || errMsg.includes('already exists') || errMsg.includes('user already')) {
-            // Attempt to sign in directly with the credentials
-            const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
-              email: cleanEmail,
-              password: cleanPassword
-            });
-            if (!signInErr && signInData?.session) {
-              await onAuthenticated(signInData.user, signInData.session);
-              return false;
-            }
-            const existsMsg = 'An account with this email already exists. Please sign in with your password or use OTP login.';
-            if (errorMsg && errorText) {
-              errorText.innerHTML = `${existsMsg} <a id="auth-inline-exists-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
-              errorMsg.style.display = 'flex';
-              errorMsg.style.background = 'var(--danger-bg)';
-              errorMsg.style.color = 'var(--danger)';
-              const inlineOtp = document.getElementById('auth-inline-exists-otp');
-              if (inlineOtp) {
-                inlineOtp.onclick = () => {
-                  const forgotLink = document.getElementById('auth-forgot-password-link');
-                  if (forgotLink) forgotLink.click();
-                };
-              }
-            }
-            showToast(existsMsg, 'error');
-            if (submitBtn) {
-              submitBtn.disabled = false;
-              submitBtn.innerHTML = originalBtnText;
-            }
-            return false;
-          }
+          throw signUpError;
+        }
 
+        // Supabase returns an empty identities array if the email already exists
+        if (data?.user && data.user.identities && data.user.identities.length === 0) {
+          const existsMsg = 'An account with this email already exists. Please sign in or reset your password.';
           if (errorMsg && errorText) {
-            errorText.innerHTML = `${signUpError.message || 'Failed to create account.'}`;
+            errorText.innerHTML = `${existsMsg} <a id="auth-inline-exists-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
             errorMsg.style.display = 'flex';
             errorMsg.style.background = 'var(--danger-bg)';
             errorMsg.style.color = 'var(--danger)';
-          }
-          showToast(signUpError.message || 'Failed to create account.', 'error');
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalBtnText;
-          }
-          return false;
-        }
-
-        // If Supabase returned an active session, proceed straight to dashboard
-        if (data && data.session) {
-          await onAuthenticated(data.user, data.session);
-          return false;
-        }
-
-        // If user was created but no session was returned (e.g. Supabase "Confirm Email" is active)
-        if (data && data.user && !data.session) {
-          // Attempt auto-login in case project has auto-confirm enabled
-          try {
-            const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
-              email: cleanEmail,
-              password: cleanPassword
-            });
-            if (!signInErr && signInData?.session) {
-              await onAuthenticated(signInData.user, signInData.session);
-              return false;
-            }
-          } catch (autoLoginErr) {
-            console.warn('[Auto-Login Check Skipped]:', autoLoginErr);
-          }
-
-          if (errorMsg && errorText) {
-            errorText.innerHTML = `Account created! Please check <b>${cleanEmail}</b> to confirm your email, or turn OFF "Confirm Email" in Supabase Dashboard &rarr; Authentication &rarr; Providers &rarr; Email. <a id="auth-inline-confirm-link" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
-            errorMsg.style.display = 'flex';
-            errorMsg.style.background = 'rgba(234, 179, 8, 0.15)';
-            errorMsg.style.color = '#eab308';
-            const confirmLink = document.getElementById('auth-inline-confirm-link');
-            if (confirmLink) {
-              confirmLink.onclick = () => {
+            const inlineOtp = document.getElementById('auth-inline-exists-otp');
+            if (inlineOtp) {
+              inlineOtp.onclick = () => {
                 const forgotLink = document.getElementById('auth-forgot-password-link');
                 if (forgotLink) forgotLink.click();
               };
             }
           }
-          showToast('Account created! Please check your email to confirm.', 'info');
+          showToast(existsMsg, 'error');
           if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.innerHTML = originalBtnText;
           }
           return false;
         }
+
+        // Ensure backend admin sync and verification if service role key is present
+        try {
+          await fetch('/api/update-credentials', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: cleanEmail,
+              password: cleanPassword
+            })
+          });
+        } catch (credSyncErr) {
+          console.warn('[Credentials Auto-Sync Note]:', credSyncErr);
+        }
+
+        // Sign out any partial auto-session if routing explicitly to the Sign-In screen
+        if (supabase && supabase.auth && typeof supabase.auth.signOut === 'function') {
+          try {
+            await supabase.auth.signOut();
+          } catch (signOutErr) {}
+        }
+
+        // Switch to Sign-In mode, preserve the newly registered email, clear password, and show confirmation
+        setAuthFormMode('login');
+        if (emailInput) emailInput.value = cleanEmail;
+        if (passwordInput) {
+          passwordInput.value = '';
+          setTimeout(() => passwordInput.focus(), 150);
+        }
+
+        const successMsgEl = document.getElementById('auth-success-msg');
+        const successTextEl = document.getElementById('auth-success-text');
+        if (successMsgEl && successTextEl) {
+          successTextEl.textContent = 'Your account is now ready to login';
+          successMsgEl.style.display = 'flex';
+        }
+        showToast('Your account is now ready to login', 'success');
+
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = 'Sign In';
+        }
+        return false;
 
       } else {
         // Standard Sign In
