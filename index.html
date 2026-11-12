@@ -76,7 +76,7 @@
         <span id="auth-error-text">Incorrect email or password.</span>
       </div>
 
-      <form id="auth-form-submit" class="auth-form">
+      <form id="auth-form-submit" class="auth-form" onsubmit="event.preventDefault(); event.stopPropagation(); return false;">
         <!-- Display Name (only visible during sign up) -->
         <div class="form-group" id="auth-group-name" style="display: none;">
           <label class="form-label" for="auth-input-name">Full Name</label>
@@ -108,7 +108,7 @@
           </div>
         </div>
 
-        <button type="submit" class="btn btn-primary auth-btn" id="auth-btn-action">Sign In</button>
+        <button type="button" class="btn btn-primary auth-btn" id="auth-btn-action">Sign In</button>
       </form>
 
       <!-- MODE SELECTOR VIEW (Forgot Password vs OTP Login) -->
@@ -147,7 +147,7 @@
       </div>
 
       <!-- FLOW A STEP 1: Enter Email for Password Reset -->
-      <form id="auth-form-forgot-email" class="auth-form" style="display: none;">
+      <form id="auth-form-forgot-email" class="auth-form" onsubmit="event.preventDefault(); event.stopPropagation(); return false;" style="display: none;">
         <div class="form-group">
           <label class="form-label" for="auth-input-forgot-email">Email Address</label>
           <div class="auth-input-wrapper">
@@ -169,7 +169,7 @@
       </form>
 
       <!-- FLOW A STEP 2: Verify Reset OTP & Set New Password -->
-      <form id="auth-form-reset-password" class="auth-form" style="display: none;">
+      <form id="auth-form-reset-password" class="auth-form" onsubmit="event.preventDefault(); event.stopPropagation(); return false;" style="display: none;">
         <div class="auth-otp-notice">
           <i class="fa-solid fa-key"></i>
           <span>We've sent a 6-digit reset code to <b id="auth-reset-target-email">your email</b>. Please enter the code and your new password below.</span>
@@ -228,7 +228,7 @@
       </form>
 
       <!-- FLOW B STEP 1: Enter Email for Passwordless OTP Login -->
-      <form id="auth-form-otp-login-email" class="auth-form" style="display: none;">
+      <form id="auth-form-otp-login-email" class="auth-form" onsubmit="event.preventDefault(); event.stopPropagation(); return false;" style="display: none;">
         <div class="form-group">
           <label class="form-label" for="auth-input-otp-login-email">Email Address</label>
           <div class="auth-input-wrapper">
@@ -250,7 +250,7 @@
       </form>
 
       <!-- 6-DIGIT OTP VERIFICATION VIEW (Used for Signup Verification & Flow B Step 2 OTP Login) -->
-      <form id="auth-form-otp" class="auth-form" style="display: none;">
+      <form id="auth-form-otp" class="auth-form" onsubmit="event.preventDefault(); event.stopPropagation(); return false;" style="display: none;">
         <div class="auth-otp-notice">
           <i class="fa-solid fa-envelope-circle-check"></i>
           <span id="auth-otp-notice-msg">We've sent a 6-digit confirmation code to <b id="auth-otp-target-email">your email</b>. Please enter it below to activate your account.</span>

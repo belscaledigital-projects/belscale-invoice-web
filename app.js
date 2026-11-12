@@ -13481,163 +13481,252 @@ function initAuth() {
   }
 
   // Handle Main Auth Form Submit (Login & Signup)
-  if (authForm) {
-    authForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const emailInput = document.getElementById('auth-input-email');
-      const passwordInput = document.getElementById('auth-input-password');
-      const errorMsg = document.getElementById('auth-error-msg');
-      const errorText = document.getElementById('auth-error-text');
-      const submitBtn = document.getElementById('auth-btn-action');
+  async function handleAuthSubmit(e) {
+    if (e) {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+    }
 
-      if (errorMsg) errorMsg.style.display = 'none';
+    const emailInput = document.getElementById('auth-input-email');
+    const passwordInput = document.getElementById('auth-input-password');
+    const errorMsg = document.getElementById('auth-error-msg');
+    const errorText = document.getElementById('auth-error-text');
+    const submitBtn = document.getElementById('auth-btn-action');
 
-      const cleanEmail = (emailInput?.value || '').trim().toLowerCase();
-      const cleanPassword = passwordInput?.value || '';
+    if (errorMsg) errorMsg.style.display = 'none';
 
-      if (!cleanEmail || !cleanPassword) {
-        if (errorMsg && errorText) {
-          errorText.textContent = 'Please enter both email and password.';
-          errorMsg.style.display = 'flex';
-          errorMsg.style.background = 'var(--danger-bg)';
-          errorMsg.style.color = 'var(--danger)';
-        }
-        return;
+    const cleanEmail = (emailInput?.value || '').trim().toLowerCase();
+    const cleanPassword = passwordInput?.value || '';
+
+    if (!cleanEmail || !cleanPassword) {
+      if (errorMsg && errorText) {
+        errorText.textContent = 'Please enter both email and password.';
+        errorMsg.style.display = 'flex';
+        errorMsg.style.background = 'var(--danger-bg)';
+        errorMsg.style.color = 'var(--danger)';
       }
+      return false;
+    }
 
-      const originalBtnText = submitBtn.innerHTML;
+    const originalBtnText = submitBtn ? submitBtn.innerHTML : (authMode === 'login' ? 'Sign In' : 'Sign Up');
+    if (submitBtn) {
       submitBtn.disabled = true;
       submitBtn.innerHTML = authMode === 'login' 
         ? '<i class="fa-solid fa-spinner fa-spin"></i> Signing in & Syncing...'
         : '<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...';
+    }
 
-      const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
-        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-        : null);
+    const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null);
 
-      try {
-        if (authMode === 'signup') {
-          const nameInput = document.getElementById('auth-input-name');
-          const cleanName = (nameInput?.value || '').trim();
+    try {
+      if (authMode === 'signup') {
+        const nameInput = document.getElementById('auth-input-name');
+        const cleanName = (nameInput?.value || '').trim();
 
-          // 1. Supabase Auth Sign Up
-          if (!supabase || !supabase.auth) {
-            throw new Error('Supabase client is not available.');
-          }
+        // 1. Supabase Auth Sign Up
+        if (!supabase || !supabase.auth) {
+          throw new Error('Supabase client is not available.');
+        }
 
-          const { data, error } = await supabase.auth.signUp({
-            email: cleanEmail,
-            password: cleanPassword,
-            options: {
-              data: {
-                full_name: cleanName || 'BelScale User',
-                is_email_verified: true
-              }
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password: cleanPassword,
+          options: {
+            data: {
+              full_name: cleanName || 'BelScale User',
+              is_email_verified: true
             }
-          });
-
-          if (error) {
-            const errMsg = (error.message || '').toLowerCase();
-            if (errMsg.includes('already registered') || errMsg.includes('already exists') || errMsg.includes('user already')) {
-              // Attempt to sign in directly with the credentials
-              const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
-                email: cleanEmail,
-                password: cleanPassword
-              });
-              if (!signInErr && signInData?.session) {
-                await onAuthenticated(signInData.user, signInData.session);
-                return;
-              }
-              throw new Error('An account with this email already exists. Please sign in with your password or use OTP login.');
-            }
-            throw error;
           }
+        });
 
-          // If Supabase returned an active session, proceed straight to dashboard
-          if (data && data.session) {
-            await onAuthenticated(data.user, data.session);
-            return;
-          }
-
-          // If user was created but no session was returned (e.g. Supabase "Confirm Email" is active)
-          if (data && data.user && !data.session) {
-            // Attempt auto-login in case project has auto-confirm enabled
-            try {
-              const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
-                email: cleanEmail,
-                password: cleanPassword
-              });
-              if (!signInErr && signInData?.session) {
-                await onAuthenticated(signInData.user, signInData.session);
-                return;
-              }
-            } catch (autoLoginErr) {
-              console.warn('[Auto-Login Check Skipped]:', autoLoginErr);
+        if (signUpError) {
+          const errMsg = (signUpError.message || '').toLowerCase();
+          if (errMsg.includes('already registered') || errMsg.includes('already exists') || errMsg.includes('user already')) {
+            // Attempt to sign in directly with the credentials
+            const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password: cleanPassword
+            });
+            if (!signInErr && signInData?.session) {
+              await onAuthenticated(signInData.user, signInData.session);
+              return false;
             }
-
+            const existsMsg = 'An account with this email already exists. Please sign in with your password or use OTP login.';
             if (errorMsg && errorText) {
-              errorText.innerHTML = `Account created! Please check <b>${cleanEmail}</b> to confirm your email, or turn OFF "Confirm Email" in Supabase Dashboard &rarr; Authentication &rarr; Providers &rarr; Email. <a id="auth-inline-confirm-link" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
+              errorText.innerHTML = `${existsMsg} <a id="auth-inline-exists-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
               errorMsg.style.display = 'flex';
-              errorMsg.style.background = 'rgba(234, 179, 8, 0.15)';
-              errorMsg.style.color = '#eab308';
-              const confirmLink = document.getElementById('auth-inline-confirm-link');
-              if (confirmLink) {
-                confirmLink.onclick = () => {
+              errorMsg.style.background = 'var(--danger-bg)';
+              errorMsg.style.color = 'var(--danger)';
+              const inlineOtp = document.getElementById('auth-inline-exists-otp');
+              if (inlineOtp) {
+                inlineOtp.onclick = () => {
                   const forgotLink = document.getElementById('auth-forgot-password-link');
                   if (forgotLink) forgotLink.click();
                 };
               }
             }
-            showToast('Account created! Please check your email to confirm.', 'info');
-            return;
+            showToast(existsMsg, 'error');
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.innerHTML = originalBtnText;
+            }
+            return false;
           }
 
+          if (errorMsg && errorText) {
+            errorText.innerHTML = `${signUpError.message || 'Failed to create account.'}`;
+            errorMsg.style.display = 'flex';
+            errorMsg.style.background = 'var(--danger-bg)';
+            errorMsg.style.color = 'var(--danger)';
+          }
+          showToast(signUpError.message || 'Failed to create account.', 'error');
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnText;
+          }
+          return false;
+        }
+
+        // If Supabase returned an active session, proceed straight to dashboard
+        if (data && data.session) {
+          await onAuthenticated(data.user, data.session);
+          return false;
+        }
+
+        // If user was created but no session was returned (e.g. Supabase "Confirm Email" is active)
+        if (data && data.user && !data.session) {
+          // Attempt auto-login in case project has auto-confirm enabled
+          try {
+            const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password: cleanPassword
+            });
+            if (!signInErr && signInData?.session) {
+              await onAuthenticated(signInData.user, signInData.session);
+              return false;
+            }
+          } catch (autoLoginErr) {
+            console.warn('[Auto-Login Check Skipped]:', autoLoginErr);
+          }
+
+          if (errorMsg && errorText) {
+            errorText.innerHTML = `Account created! Please check <b>${cleanEmail}</b> to confirm your email, or turn OFF "Confirm Email" in Supabase Dashboard &rarr; Authentication &rarr; Providers &rarr; Email. <a id="auth-inline-confirm-link" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
+            errorMsg.style.display = 'flex';
+            errorMsg.style.background = 'rgba(234, 179, 8, 0.15)';
+            errorMsg.style.color = '#eab308';
+            const confirmLink = document.getElementById('auth-inline-confirm-link');
+            if (confirmLink) {
+              confirmLink.onclick = () => {
+                const forgotLink = document.getElementById('auth-forgot-password-link');
+                if (forgotLink) forgotLink.click();
+              };
+            }
+          }
+          showToast('Account created! Please check your email to confirm.', 'info');
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnText;
+          }
+          return false;
+        }
+
+      } else {
+        // Standard Sign In
+        if (!supabase || !supabase.auth) {
+          throw new Error('Supabase client is not available.');
+        }
+
+        const { data, error: authError } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password: cleanPassword
+        });
+
+        if (authError) {
+          console.warn('[Supabase signInWithPassword Error]:', authError.message);
+          const errorTextMsg = authError.message || 'Invalid login credentials.';
+          if (errorMsg && errorText) {
+            errorText.innerHTML = `${errorTextMsg}. <a id="auth-inline-error-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code or Reset Password</a>`;
+            errorMsg.style.display = 'flex';
+            errorMsg.style.background = 'var(--danger-bg)';
+            errorMsg.style.color = 'var(--danger)';
+
+            const inlineOtp = document.getElementById('auth-inline-error-otp');
+            if (inlineOtp) {
+              inlineOtp.onclick = () => {
+                const forgotLink = document.getElementById('auth-forgot-password-link');
+                if (forgotLink) forgotLink.click();
+              };
+            }
+          }
+          showToast(errorTextMsg, 'error');
+          // PRESERVE INPUT VALUES - DO NOT CLEAR EMAIL OR PASSWORD
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnText;
+          }
+          return false;
+        }
+
+        if (data && data.session && data.user) {
+          await onAuthenticated(data.user, data.session);
+          return false;
         } else {
-          // Standard Sign In
-          if (!supabase || !supabase.auth) {
-            throw new Error('Supabase client is not available.');
-          }
-
-          const { data, error } = await supabase.auth.signInWithPassword({
-            email: cleanEmail,
-            password: cleanPassword
-          });
-
-          if (error) {
-            throw error;
-          }
-
-          if (data && data.session && data.user) {
-            await onAuthenticated(data.user, data.session);
-          } else {
-            throw new Error('Authentication succeeded but no active session was returned.');
-          }
+          throw new Error('Authentication succeeded but no active session was returned.');
         }
-      } catch (err) {
-        console.error('Authentication error:', err);
-        const errorTextMsg = err?.message || 'Authentication failed. Please check your email and password.';
-        if (errorMsg && errorText) {
-          errorText.innerHTML = `${errorTextMsg}. <a id="auth-inline-error-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
-          errorMsg.style.display = 'flex';
-          errorMsg.style.background = 'var(--danger-bg)';
-          errorMsg.style.color = 'var(--danger)';
+      }
+    } catch (err) {
+      console.error('Authentication error:', err);
+      const errorTextMsg = err?.message || 'Authentication failed. Please check your email and password.';
+      if (errorMsg && errorText) {
+        errorText.innerHTML = `${errorTextMsg}. <a id="auth-inline-error-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code or Reset Password</a>`;
+        errorMsg.style.display = 'flex';
+        errorMsg.style.background = 'var(--danger-bg)';
+        errorMsg.style.color = 'var(--danger)';
 
-          const inlineOtp = document.getElementById('auth-inline-error-otp');
-          if (inlineOtp) {
-            inlineOtp.onclick = () => {
-              const forgotLink = document.getElementById('auth-forgot-password-link');
-              if (forgotLink) forgotLink.click();
-            };
-          }
+        const inlineOtp = document.getElementById('auth-inline-error-otp');
+        if (inlineOtp) {
+          inlineOtp.onclick = () => {
+            const forgotLink = document.getElementById('auth-forgot-password-link');
+            if (forgotLink) forgotLink.click();
+          };
         }
-        showToast(errorTextMsg, 'error');
-        // CRITICAL: Do NOT clear email or password inputs on error!
-      } finally {
+      }
+      showToast(errorTextMsg, 'error');
+      // CRITICAL: Do NOT clear email or password inputs on error!
+    } finally {
+      if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.innerHTML = originalBtnText;
       }
-    });
+    }
+    return false;
   }
+
+  if (authForm) {
+    authForm.addEventListener('submit', handleAuthSubmit);
+  }
+  const submitActionBtn = document.getElementById('auth-btn-action');
+  if (submitActionBtn) {
+    submitActionBtn.addEventListener('click', handleAuthSubmit);
+  }
+
+  // Keyboard Enter navigation for inputs
+  const emailInputEl = document.getElementById('auth-input-email');
+  const passwordInputEl = document.getElementById('auth-input-password');
+  const nameInputEl = document.getElementById('auth-input-name');
+  [emailInputEl, passwordInputEl, nameInputEl].forEach(inp => {
+    if (inp) {
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          handleAuthSubmit(e);
+        }
+      });
+    }
+  });
 
   // Handle OTP Verification Form Submit
   if (otpForm) {
