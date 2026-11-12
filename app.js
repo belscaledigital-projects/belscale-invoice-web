@@ -7410,7 +7410,15 @@ function renderSettings() {
   const smtp = s.smtp || { host: '', port: '', secure: 'false', senderName: '', user: '', pass: '', from: '' };
   setElVal('settings-smtp-host', smtp.host || '');
   setElVal('settings-smtp-port', smtp.port || '');
-  setElVal('settings-smtp-secure', String(smtp.secure || 'false'));
+  
+  // Default to STARTTLS (false) if port is 587 or 25
+  let defaultSecure = String(smtp.secure || 'false');
+  if (String(smtp.port).trim() === '587' || String(smtp.port).trim() === '25') {
+    defaultSecure = 'false';
+  } else if (String(smtp.port).trim() === '465') {
+    defaultSecure = 'true';
+  }
+  setElVal('settings-smtp-secure', defaultSecure);
   setElVal('settings-smtp-sender-name', smtp.senderName || '');
   setElVal('settings-smtp-user', smtp.user || '');
   setElVal('settings-smtp-password', smtp.pass || '');
@@ -10022,6 +10030,21 @@ function initForms() {
   });
   
   // SMTP settings submission
+  const smtpPortInput = document.getElementById('settings-smtp-port');
+  const smtpSecureSelect = document.getElementById('settings-smtp-secure');
+  if (smtpPortInput && smtpSecureSelect) {
+    const handleSmtpPortChange = () => {
+      const p = smtpPortInput.value.trim();
+      if (p === '587' || p === '25') {
+        smtpSecureSelect.value = 'false';
+      } else if (p === '465') {
+        smtpSecureSelect.value = 'true';
+      }
+    };
+    smtpPortInput.addEventListener('input', handleSmtpPortChange);
+    smtpPortInput.addEventListener('change', handleSmtpPortChange);
+  }
+
   document.getElementById('settings-smtp-form').addEventListener('submit', (e) => {
     e.preventDefault();
     state.settings.smtp = {

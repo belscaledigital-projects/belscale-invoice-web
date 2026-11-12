@@ -51,7 +51,7 @@
   <base href="/">
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="/style.css?v=3.1.0">
+  <link rel="stylesheet" href="/style.css?v=3.2.0">
   
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -3083,39 +3083,39 @@
                   <div class="glass-card-header">
                     <h3 class="glass-card-title"><i class="fa-solid fa-envelope"></i> Outgoing SMTP Configuration</h3>
                   </div>
-                  <form id="settings-smtp-form">
+                  <form id="settings-smtp-form" autocomplete="off">
                     <div class="form-row">
                       <div class="form-group">
                         <label class="form-label" for="settings-smtp-host">SMTP Host</label>
-                        <input type="text" class="form-input" id="settings-smtp-host" placeholder="smtp.gmail.com" required>
+                        <input type="text" name="belscale_smtp_host" class="form-input" id="settings-smtp-host" placeholder="smtp.gmail.com" autocomplete="off" autocapitalize="off" spellcheck="false" required>
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="settings-smtp-port">SMTP Port</label>
-                        <input type="number" class="form-input" id="settings-smtp-port" placeholder="587" required>
+                        <input type="number" name="belscale_smtp_port" class="form-input" id="settings-smtp-port" placeholder="587" autocomplete="off" required>
                       </div>
                     </div>
                     <div class="form-row">
                       <div class="form-group">
                         <label class="form-label" for="settings-smtp-secure">Encryption / Secure Connection</label>
-                        <select class="form-select" id="settings-smtp-secure">
+                        <select name="belscale_smtp_secure" class="form-select" id="settings-smtp-secure">
                           <option value="false">None / STARTTLS (Port 587 / 25)</option>
                           <option value="true">SSL / TLS (Port 465)</option>
                         </select>
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="settings-smtp-sender-name">Sender Name</label>
-                        <input type="text" class="form-input" id="settings-smtp-sender-name" placeholder="Billing Team" required>
+                        <input type="text" name="belscale_smtp_sender" class="form-input" id="settings-smtp-sender-name" placeholder="Billing Team" autocomplete="off" required>
                       </div>
                     </div>
                     <div class="form-row">
                       <div class="form-group">
                         <label class="form-label" for="settings-smtp-user">SMTP Username / Email</label>
-                        <input type="text" class="form-input" id="settings-smtp-user" placeholder="belscaledigital@gmail.com" required>
+                        <input type="text" name="belscale_smtp_user" class="form-input" id="settings-smtp-user" placeholder="belscaledigital@gmail.com" autocomplete="off" autocapitalize="off" spellcheck="false" required>
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="settings-smtp-password">SMTP Password / App Password</label>
                         <div class="settings-password-wrapper">
-                          <input type="password" class="form-input" id="settings-smtp-password" placeholder="••••••••••••••••" required>
+                          <input type="password" name="belscale_smtp_pass" class="form-input" id="settings-smtp-password" placeholder="••••••••••••••••" autocomplete="new-password" required>
                           <button type="button" class="settings-password-toggle" data-target="settings-smtp-password" aria-label="Show password" title="Show password">
                             <i class="fa-solid fa-eye"></i>
                           </button>
@@ -3124,7 +3124,7 @@
                     </div>
                     <div class="form-group">
                       <label class="form-label" for="settings-smtp-from">From Email Address</label>
-                      <input type="email" class="form-input" id="settings-smtp-from" placeholder="belscaledigital@gmail.com" required>
+                      <input type="email" name="belscale_smtp_from" class="form-input" id="settings-smtp-from" placeholder="belscaledigital@gmail.com" autocomplete="off" autocapitalize="off" spellcheck="false" required>
                     </div>
                     <div style="display: flex; gap: 12px; margin-top: 16px;">
                       <button type="submit" class="btn btn-primary">Save SMTP Settings</button>
@@ -3150,15 +3150,15 @@
                     <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 16px;">
                       Configure custom login credentials. When you log in with this email and password on other devices, your invoices, clients, expenses, and settings will automatically synchronize.
                     </p>
-                    <form id="settings-credentials-form">
+                    <form id="settings-credentials-form" autocomplete="off">
                       <div class="form-group">
                         <label class="form-label" for="settings-admin-email">Admin Email</label>
-                        <input type="email" class="form-input" id="settings-admin-email" required placeholder="belscaledigital@gmail.com">
+                        <input type="email" name="belscale_admin_email" class="form-input" id="settings-admin-email" required placeholder="belscaledigital@gmail.com" autocomplete="off" autocapitalize="off" spellcheck="false">
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="settings-admin-password">Admin Password</label>
                         <div class="settings-password-wrapper">
-                          <input type="password" class="form-input" id="settings-admin-password" required placeholder="••••••••">
+                          <input type="password" name="belscale_admin_password" class="form-input" id="settings-admin-password" required placeholder="••••••••" autocomplete="new-password">
                           <button type="button" class="settings-password-toggle" data-target="settings-admin-password" aria-label="Show password" title="Show password">
                             <i class="fa-solid fa-eye"></i>
                           </button>
@@ -5127,6 +5127,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="/uae_timezone_utils.js"></script>
   <script src="/service_templates.js"></script>
-  <script src="/app.js?v=3.1.0"></script>
+  <script src="/app.js?v=3.2.0"></script>
 </body>
 </html>
