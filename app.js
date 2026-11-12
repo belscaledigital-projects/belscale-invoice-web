@@ -12683,22 +12683,154 @@ function initAuth() {
   const otpBackBtn = document.getElementById('auth-btn-otp-back');
   const logoutBtn = document.getElementById('btn-logout');
 
-  // Persistent email tracker to prevent browser autofill from clearing the input
-  let lastKnownEmail = (document.getElementById('auth-input-email')?.value || '').trim() || localStorage.getItem('belscale_user_email') || '';
-
   const emailInput = document.getElementById('auth-input-email');
   const passwordInput = document.getElementById('auth-input-password');
 
+  // Dedicated Auth State Machine
+  const authState = {
+    mode: 'signin', // 'signin' | 'signup'
+    fullName: '',
+    email: (document.getElementById('auth-input-email')?.value || '').trim() || localStorage.getItem('belscale_user_email') || '',
+    password: '',
+    showPassword: false,
+    loading: false,
+    error: null,
+    successMsg: null,
+
+    setMode(newMode) {
+      this.mode = (newMode === 'signup') ? 'signup' : 'signin';
+      authMode = (this.mode === 'signup') ? 'signup' : 'login';
+      this.error = null;
+      this.successMsg = null;
+      this.render();
+    },
+
+    setLoading(isLoading) {
+      this.loading = !!isLoading;
+      this.renderSubmitButton();
+    },
+
+    setError(msg) {
+      this.error = msg;
+      this.successMsg = null;
+      this.renderMessages();
+    },
+
+    setSuccess(msg) {
+      this.successMsg = msg;
+      this.error = null;
+      this.renderMessages();
+    },
+
+    setShowPassword(show) {
+      this.showPassword = !!show;
+      this.renderPasswordVisibility();
+    },
+
+    setEmail(newEmail) {
+      if (newEmail && newEmail.trim()) {
+        this.email = newEmail.trim().toLowerCase();
+        try { localStorage.setItem('belscale_user_email', this.email); } catch (e) {}
+      }
+    },
+
+    render() {
+      const isSignUp = (this.mode === 'signup');
+
+      // 1. Title & Subtitle
+      setElText('auth-card-title', isSignUp ? 'Create Account' : 'Welcome to Belscale Billing');
+      setElText('auth-card-subtitle', isSignUp ? 'Sign up for a new billing workspace' : 'Please sign in to access your dashboard');
+
+      // 2. Full Name Input Group
+      const nameGroup = document.getElementById('auth-group-name');
+      const nameInput = document.getElementById('auth-input-name');
+      if (nameGroup) nameGroup.style.display = isSignUp ? 'flex' : 'none';
+      if (nameInput) nameInput.required = isSignUp;
+
+      // 3. Forgot Password / OTP Login Link
+      const forgotLink = document.getElementById('auth-forgot-password-link');
+      if (forgotLink) forgotLink.style.display = isSignUp ? 'none' : 'inline';
+
+      // 4. Switch Link & Text
+      setElText('auth-switch-text', isSignUp ? 'Already have an account?' : "Don't have an account?");
+      const switchLinkEl = document.getElementById('auth-switch-link');
+      if (switchLinkEl) switchLinkEl.textContent = isSignUp ? 'Sign In' : 'Sign Up';
+
+      // 5. Submit Button
+      this.renderSubmitButton();
+
+      // 6. Messages
+      this.renderMessages();
+
+      // 7. Password Visibility
+      this.renderPasswordVisibility();
+
+      // 8. Synchronize and protect email input against autofill wipes
+      if (emailInput && this.email && !emailInput.value.trim()) {
+        emailInput.value = this.email;
+      }
+    },
+
+    renderSubmitButton() {
+      const submitBtn = document.getElementById('auth-btn-action');
+      if (!submitBtn) return;
+      const isSignUp = (this.mode === 'signup');
+      submitBtn.disabled = this.loading;
+      if (this.loading) {
+        submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${isSignUp ? 'Creating Account...' : 'Signing In...'}`;
+      } else {
+        submitBtn.textContent = isSignUp ? 'Sign Up' : 'Sign In';
+      }
+    },
+
+    renderMessages() {
+      const errorEl = document.getElementById('auth-error-msg');
+      const errorTextEl = document.getElementById('auth-error-text');
+      const successEl = document.getElementById('auth-success-msg');
+      const successTextEl = document.getElementById('auth-success-text');
+
+      if (errorEl && errorTextEl) {
+        if (this.error) {
+          errorTextEl.innerHTML = this.error;
+          errorEl.style.display = 'flex';
+          errorEl.style.background = 'var(--danger-bg)';
+          errorEl.style.color = 'var(--danger)';
+        } else {
+          errorEl.style.display = 'none';
+        }
+      }
+
+      if (successEl && successTextEl) {
+        if (this.successMsg) {
+          successTextEl.textContent = this.successMsg;
+          successEl.style.display = 'flex';
+        } else {
+          successEl.style.display = 'none';
+        }
+      }
+    },
+
+    renderPasswordVisibility() {
+      const pwdInput = document.getElementById('auth-input-password');
+      const toggleBtn = document.querySelector('.auth-password-toggle[data-target="auth-input-password"]');
+      if (pwdInput) {
+        pwdInput.type = this.showPassword ? 'text' : 'password';
+      }
+      if (toggleBtn) {
+        toggleBtn.innerHTML = `<i class="fa-solid ${this.showPassword ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
+      }
+    }
+  };
+
   if (emailInput) {
-    if (!emailInput.value.trim() && lastKnownEmail) {
-      emailInput.value = lastKnownEmail;
+    if (!emailInput.value.trim() && authState.email) {
+      emailInput.value = authState.email;
     }
 
     const syncEmail = () => {
       const val = emailInput.value.trim();
       if (val) {
-        lastKnownEmail = val.toLowerCase();
-        try { localStorage.setItem('belscale_user_email', lastKnownEmail); } catch (e) {}
+        authState.setEmail(val);
       }
     };
 
@@ -12706,16 +12838,16 @@ function initAuth() {
     emailInput.addEventListener('change', syncEmail);
     emailInput.addEventListener('blur', () => {
       syncEmail();
-      if (!emailInput.value.trim() && lastKnownEmail) {
-        emailInput.value = lastKnownEmail;
+      if (!emailInput.value.trim() && authState.email) {
+        emailInput.value = authState.email;
       }
     });
   }
 
   if (passwordInput && emailInput) {
     const preserveEmailOnPasswordInteraction = () => {
-      if (!emailInput.value.trim() && lastKnownEmail) {
-        emailInput.value = lastKnownEmail;
+      if (!emailInput.value.trim() && authState.email) {
+        emailInput.value = authState.email;
       }
     };
     passwordInput.addEventListener('focus', preserveEmailOnPasswordInteraction);
@@ -12746,11 +12878,9 @@ function initAuth() {
     if (viewId === 'auth-form-submit') {
       setElStyle('auth-form-submit', 'display', 'flex');
       setElStyle('auth-switch-container', 'display', 'block');
-      if (typeof setAuthFormMode === 'function') {
-        setAuthFormMode(authMode);
-      }
-      if (emailInput && !emailInput.value.trim() && lastKnownEmail) {
-        emailInput.value = lastKnownEmail;
+      authState.render();
+      if (emailInput && !emailInput.value.trim() && authState.email) {
+        emailInput.value = authState.email;
       }
     } else if (viewId === 'auth-mode-selector') {
       setElStyle('auth-mode-selector', 'display', 'block');
@@ -12946,45 +13076,12 @@ function initAuth() {
 
   // Helper: Dynamically update submit button state & text to match active authMode
   function updateAuthSubmitButton(loading) {
-    const submitBtn = document.getElementById('auth-btn-action');
-    if (!submitBtn) return;
-    const isSignUp = (authMode === 'signup');
-    submitBtn.disabled = !!loading;
-    if (loading) {
-      submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${isSignUp ? 'Creating Account...' : 'Signing in & Syncing...'}`;
-    } else {
-      submitBtn.textContent = isSignUp ? 'Sign Up' : 'Sign In';
-    }
+    authState.setLoading(loading);
   }
 
   // Helper: Switch between Sign In and Sign Up form modes
   function setAuthFormMode(mode) {
-    authMode = mode;
-    const switchLinkEl = document.getElementById('auth-switch-link');
-    const forgotPwLinkEl = document.getElementById('auth-forgot-password-link');
-    const nameGroupEl = document.getElementById('auth-group-name');
-    const nameInputEl = document.getElementById('auth-input-name');
-    const switchTextEl = document.getElementById('auth-switch-text');
-
-    const isSignUp = (mode === 'signup');
-    if (isSignUp) {
-      setElText('auth-card-title', 'Create Account');
-      setElText('auth-card-subtitle', 'Sign up for a new billing workspace');
-      if (nameGroupEl) nameGroupEl.style.display = 'flex';
-      if (forgotPwLinkEl) forgotPwLinkEl.style.display = 'none';
-      if (nameInputEl) nameInputEl.required = true;
-      if (switchTextEl) switchTextEl.textContent = 'Already have an account?';
-      if (switchLinkEl) switchLinkEl.textContent = 'Sign In';
-    } else {
-      setElText('auth-card-title', 'Welcome to Belscale Billing');
-      setElText('auth-card-subtitle', 'Please sign in to access your dashboard');
-      if (nameGroupEl) nameGroupEl.style.display = 'none';
-      if (forgotPwLinkEl) forgotPwLinkEl.style.display = 'inline';
-      if (nameInputEl) nameInputEl.required = false;
-      if (switchTextEl) switchTextEl.textContent = "Don't have an account?";
-      if (switchLinkEl) switchLinkEl.textContent = 'Sign Up';
-    }
-    updateAuthSubmitButton(false);
+    authState.setMode(mode === 'signup' ? 'signup' : 'signin');
   }
 
   // Switch between Sign In and Sign Up modes
@@ -12993,20 +13090,14 @@ function initAuth() {
       e.preventDefault();
       const currentEmailVal = (emailInput?.value || '').trim();
       if (currentEmailVal) {
-        lastKnownEmail = currentEmailVal.toLowerCase();
-        try { localStorage.setItem('belscale_user_email', lastKnownEmail); } catch (err) {}
+        authState.setEmail(currentEmailVal);
       }
 
-      const errorMsg = document.getElementById('auth-error-msg');
-      if (errorMsg) errorMsg.style.display = 'none';
-      const successMsg = document.getElementById('auth-success-msg');
-      if (successMsg) successMsg.style.display = 'none';
-
-      setAuthFormMode(authMode === 'login' ? 'signup' : 'login');
+      authState.setMode(authState.mode === 'signin' ? 'signup' : 'signin');
 
       // Preserve entered email across mode switches
-      if (emailInput && !emailInput.value.trim() && lastKnownEmail) {
-        emailInput.value = lastKnownEmail;
+      if (emailInput && !emailInput.value.trim() && authState.email) {
+        emailInput.value = authState.email;
       }
     });
   }
@@ -13596,36 +13687,36 @@ function initAuth() {
 
     const emailInput = document.getElementById('auth-input-email');
     const passwordInput = document.getElementById('auth-input-password');
-    const errorMsg = document.getElementById('auth-error-msg');
-    const errorText = document.getElementById('auth-error-text');
-    const successMsg = document.getElementById('auth-success-msg');
-    const successText = document.getElementById('auth-success-text');
 
-    if (errorMsg) errorMsg.style.display = 'none';
-    if (successMsg) successMsg.style.display = 'none';
+    // Reset messages
+    authState.setError(null);
+    authState.setSuccess(null);
 
-    const cleanEmail = (emailInput?.value || '').trim().toLowerCase();
+    // Retrieve inputs, falling back to authState.email if autofill wiped it
+    let cleanEmail = (emailInput?.value || '').trim().toLowerCase();
+    if (!cleanEmail && authState.email) {
+      cleanEmail = authState.email;
+      if (emailInput) emailInput.value = cleanEmail;
+    }
     const cleanPassword = passwordInput?.value || '';
 
     if (!cleanEmail || !cleanPassword) {
-      if (errorMsg && errorText) {
-        errorText.textContent = 'Please enter both email and password.';
-        errorMsg.style.display = 'flex';
-        errorMsg.style.background = 'var(--danger-bg)';
-        errorMsg.style.color = 'var(--danger)';
-      }
+      authState.setError('Please enter both email and password.');
       return false;
     }
 
+    // Persist email in state & storage
+    authState.setEmail(cleanEmail);
+
     isAuthSubmitting = true;
-    updateAuthSubmitButton(true);
+    authState.setLoading(true);
 
     const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null);
 
     try {
-      if (authMode === 'signup') {
+      if (authState.mode === 'signup') {
         const nameInput = document.getElementById('auth-input-name');
         const cleanName = (nameInput?.value || '').trim();
 
@@ -13652,18 +13743,13 @@ function initAuth() {
         // Supabase returns an empty identities array if the email already exists
         if (data?.user && data.user.identities && data.user.identities.length === 0) {
           const existsMsg = 'An account with this email already exists. Please sign in or reset your password.';
-          if (errorMsg && errorText) {
-            errorText.innerHTML = `${existsMsg} <a id="auth-inline-exists-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
-            errorMsg.style.display = 'flex';
-            errorMsg.style.background = 'var(--danger-bg)';
-            errorMsg.style.color = 'var(--danger)';
-            const inlineOtp = document.getElementById('auth-inline-exists-otp');
-            if (inlineOtp) {
-              inlineOtp.onclick = () => {
-                const forgotLink = document.getElementById('auth-forgot-password-link');
-                if (forgotLink) forgotLink.click();
-              };
-            }
+          authState.setError(`${existsMsg} <a id="auth-inline-exists-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`);
+          const inlineOtp = document.getElementById('auth-inline-exists-otp');
+          if (inlineOtp) {
+            inlineOtp.onclick = () => {
+              const forgotLink = document.getElementById('auth-forgot-password-link');
+              if (forgotLink) forgotLink.click();
+            };
           }
           showToast(existsMsg, 'error');
           return false;
@@ -13690,12 +13776,8 @@ function initAuth() {
           } catch (signOutErr) {}
         }
 
-        // Remember newly registered email to prevent browser autofill from wiping it
-        lastKnownEmail = cleanEmail;
-        try { localStorage.setItem('belscale_user_email', cleanEmail); } catch (e) {}
-
         // Switch to Sign-In mode, preserve the newly registered email, clear password, and show confirmation
-        setAuthFormMode('login');
+        authState.setMode('signin');
         if (emailInput) emailInput.value = cleanEmail;
         if (passwordInput) {
           passwordInput.value = '';
@@ -13709,12 +13791,7 @@ function initAuth() {
           }
         }, 300);
 
-        const successMsgEl = document.getElementById('auth-success-msg');
-        const successTextEl = document.getElementById('auth-success-text');
-        if (successMsgEl && successTextEl) {
-          successTextEl.textContent = 'Your account is now ready to login';
-          successMsgEl.style.display = 'flex';
-        }
+        authState.setSuccess('Your account is now ready to login');
         showToast('Your account is now ready to login', 'success');
 
         return false;
@@ -13733,19 +13810,13 @@ function initAuth() {
         if (authError) {
           console.warn('[Supabase signInWithPassword Error]:', authError.message);
           const errorTextMsg = authError.message || 'Invalid login credentials.';
-          if (errorMsg && errorText) {
-            errorText.innerHTML = `${errorTextMsg}. <a id="auth-inline-error-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code or Reset Password</a>`;
-            errorMsg.style.display = 'flex';
-            errorMsg.style.background = 'var(--danger-bg)';
-            errorMsg.style.color = 'var(--danger)';
-
-            const inlineOtp = document.getElementById('auth-inline-error-otp');
-            if (inlineOtp) {
-              inlineOtp.onclick = () => {
-                const forgotLink = document.getElementById('auth-forgot-password-link');
-                if (forgotLink) forgotLink.click();
-              };
-            }
+          authState.setError(`${errorTextMsg}. <a id="auth-inline-error-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code or Reset Password</a>`);
+          const inlineOtp = document.getElementById('auth-inline-error-otp');
+          if (inlineOtp) {
+            inlineOtp.onclick = () => {
+              const forgotLink = document.getElementById('auth-forgot-password-link');
+              if (forgotLink) forgotLink.click();
+            };
           }
           showToast(errorTextMsg, 'error');
           // PRESERVE INPUT VALUES - DO NOT CLEAR EMAIL OR PASSWORD
@@ -13762,25 +13833,19 @@ function initAuth() {
     } catch (err) {
       console.error('Authentication error:', err);
       const errorTextMsg = err?.message || 'Authentication failed. Please check your email and password.';
-      if (errorMsg && errorText) {
-        errorText.innerHTML = `${errorTextMsg}. <a id="auth-inline-error-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code or Reset Password</a>`;
-        errorMsg.style.display = 'flex';
-        errorMsg.style.background = 'var(--danger-bg)';
-        errorMsg.style.color = 'var(--danger)';
-
-        const inlineOtp = document.getElementById('auth-inline-error-otp');
-        if (inlineOtp) {
-          inlineOtp.onclick = () => {
-            const forgotLink = document.getElementById('auth-forgot-password-link');
-            if (forgotLink) forgotLink.click();
-          };
-        }
+      authState.setError(`${errorTextMsg}. <a id="auth-inline-error-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code or Reset Password</a>`);
+      const inlineOtp = document.getElementById('auth-inline-error-otp');
+      if (inlineOtp) {
+        inlineOtp.onclick = () => {
+          const forgotLink = document.getElementById('auth-forgot-password-link');
+          if (forgotLink) forgotLink.click();
+        };
       }
       showToast(errorTextMsg, 'error');
       // CRITICAL: Do NOT clear email or password inputs on error!
     } finally {
       isAuthSubmitting = false;
-      updateAuthSubmitButton(false);
+      authState.setLoading(false);
     }
     return false;
   }
