@@ -108,27 +108,159 @@
         <button type="submit" class="btn btn-primary auth-btn" id="auth-btn-action">Sign In</button>
       </form>
 
-      <!-- OTP VERIFICATION VIEW (Mandatory 6-digit verification on signup) -->
+      <!-- MODE SELECTOR VIEW (Forgot Password vs OTP Login) -->
+      <div id="auth-mode-selector" class="auth-form" style="display: none;">
+        <div class="auth-mode-cards">
+          <!-- Option A: Reset Password -->
+          <div class="auth-mode-card" id="auth-option-reset-password">
+            <div class="auth-mode-icon" style="background: rgba(168, 85, 247, 0.15); color: #c084fc;">
+              <i class="fa-solid fa-key"></i>
+            </div>
+            <div class="auth-mode-info">
+              <div class="auth-mode-title">Reset Password</div>
+              <div class="auth-mode-desc">Email verification & set a new password</div>
+            </div>
+            <i class="fa-solid fa-chevron-right auth-mode-arrow"></i>
+          </div>
+
+          <!-- Option B: Login with OTP -->
+          <div class="auth-mode-card" id="auth-option-login-otp">
+            <div class="auth-mode-icon" style="background: rgba(59, 130, 246, 0.15); color: #60a5fa;">
+              <i class="fa-solid fa-mobile-screen-button"></i>
+            </div>
+            <div class="auth-mode-info">
+              <div class="auth-mode-title">Login with OTP</div>
+              <div class="auth-mode-desc">Passwordless sign-in with a 6-digit one-time code</div>
+            </div>
+            <i class="fa-solid fa-chevron-right auth-mode-arrow"></i>
+          </div>
+        </div>
+
+        <div class="auth-otp-back-row">
+          <a id="auth-btn-mode-back" style="cursor: pointer; font-size: 13px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-arrow-left"></i> <span>Back to Password Sign In</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- FLOW A STEP 1: Enter Email for Password Reset -->
+      <form id="auth-form-forgot-email" class="auth-form" style="display: none;">
+        <div class="form-group">
+          <label class="form-label" for="auth-input-forgot-email">Email Address</label>
+          <div class="auth-input-wrapper">
+            <input type="email" class="auth-input" id="auth-input-forgot-email" required placeholder="example@gmail.com">
+            <i class="fa-solid fa-envelope"></i>
+          </div>
+          <span style="font-size: 12px; color: var(--text-muted); margin-top: 4px; display: block;">Enter your registered email address to receive a 6-digit reset code.</span>
+        </div>
+
+        <button type="submit" class="btn btn-primary auth-btn" id="auth-btn-send-reset">
+          <i class="fa-solid fa-paper-plane"></i> Send Reset Verification Code
+        </button>
+
+        <div class="auth-otp-back-row">
+          <a id="auth-btn-forgot-back" style="cursor: pointer; font-size: 13px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-arrow-left"></i> <span>Back to Password Sign In</span>
+          </a>
+        </div>
+      </form>
+
+      <!-- FLOW A STEP 2: Verify Reset OTP & Set New Password -->
+      <form id="auth-form-reset-password" class="auth-form" style="display: none;">
+        <div class="auth-otp-notice">
+          <i class="fa-solid fa-key"></i>
+          <span>We've sent a 6-digit reset code to <b id="auth-reset-target-email">your email</b>. Please enter the code and your new password below.</span>
+        </div>
+
+        <div class="form-group" style="text-align: center;">
+          <label class="form-label" style="text-align: center; margin-bottom: 8px;">Enter 6-Digit Reset Code</label>
+          <div class="auth-otp-boxes" id="auth-reset-otp-boxes">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-reset-otp-digit" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" data-index="0">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-reset-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="1">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-reset-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="2">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-reset-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="3">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-reset-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="4">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-reset-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="5">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="auth-input-new-password">New Password</label>
+          <div class="auth-input-wrapper">
+            <input type="password" class="auth-input" id="auth-input-new-password" required minlength="6" placeholder="At least 6 characters">
+            <i class="fa-solid fa-lock"></i>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="auth-input-confirm-password">Confirm New Password</label>
+          <div class="auth-input-wrapper">
+            <input type="password" class="auth-input" id="auth-input-confirm-password" required minlength="6" placeholder="Repeat new password">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary auth-btn" id="auth-btn-submit-reset">
+          <i class="fa-solid fa-check"></i> Set New Password & Sign In
+        </button>
+
+        <div class="auth-otp-resend-row">
+          <span id="auth-reset-timer-text">Resend code in <b id="auth-reset-countdown">60s</b></span>
+          <button type="button" class="btn-resend-link" id="auth-btn-resend-reset" style="display: none;">
+            <i class="fa-solid fa-rotate-right"></i> Resend Verification Code
+          </button>
+        </div>
+
+        <div class="auth-otp-back-row">
+          <a id="auth-btn-reset-back" style="cursor: pointer; font-size: 13px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-arrow-left"></i> <span>Back to Password Sign In</span>
+          </a>
+        </div>
+      </form>
+
+      <!-- FLOW B STEP 1: Enter Email for Passwordless OTP Login -->
+      <form id="auth-form-otp-login-email" class="auth-form" style="display: none;">
+        <div class="form-group">
+          <label class="form-label" for="auth-input-otp-login-email">Email Address</label>
+          <div class="auth-input-wrapper">
+            <input type="email" class="auth-input" id="auth-input-otp-login-email" required placeholder="example@gmail.com">
+            <i class="fa-solid fa-envelope"></i>
+          </div>
+          <span style="font-size: 12px; color: var(--text-muted); margin-top: 4px; display: block;">We will send a 6-digit one-time code to sign in directly without a password.</span>
+        </div>
+
+        <button type="submit" class="btn btn-primary auth-btn" id="auth-btn-send-login-otp">
+          <i class="fa-solid fa-paper-plane"></i> Send Login OTP
+        </button>
+
+        <div class="auth-otp-back-row">
+          <a id="auth-btn-otp-login-back" style="cursor: pointer; font-size: 13px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-arrow-left"></i> <span>Back to Password Sign In</span>
+          </a>
+        </div>
+      </form>
+
+      <!-- 6-DIGIT OTP VERIFICATION VIEW (Used for Signup Verification & Flow B Step 2 OTP Login) -->
       <form id="auth-form-otp" class="auth-form" style="display: none;">
         <div class="auth-otp-notice">
           <i class="fa-solid fa-envelope-circle-check"></i>
-          <span>We've sent a 6-digit confirmation code to <b id="auth-otp-target-email">your email</b>. Please enter it below to activate your account.</span>
+          <span id="auth-otp-notice-msg">We've sent a 6-digit confirmation code to <b id="auth-otp-target-email">your email</b>. Please enter it below to activate your account.</span>
         </div>
 
         <div class="form-group" style="text-align: center;">
           <label class="form-label" style="text-align: center; margin-bottom: 8px;">Enter 6-Digit Code</label>
           <div class="auth-otp-boxes" id="auth-otp-boxes">
-            <input type="text" maxlength="1" class="auth-otp-digit" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" data-index="0" autofocus>
-            <input type="text" maxlength="1" class="auth-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="1">
-            <input type="text" maxlength="1" class="auth-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="2">
-            <input type="text" maxlength="1" class="auth-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="3">
-            <input type="text" maxlength="1" class="auth-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="4">
-            <input type="text" maxlength="1" class="auth-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="5">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-main-otp-digit" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" data-index="0" autofocus>
+            <input type="text" maxlength="1" class="auth-otp-digit auth-main-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="1">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-main-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="2">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-main-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="3">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-main-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="4">
+            <input type="text" maxlength="1" class="auth-otp-digit auth-main-otp-digit" inputmode="numeric" pattern="[0-9]*" data-index="5">
           </div>
         </div>
 
         <button type="submit" class="btn btn-primary auth-btn" id="auth-btn-verify-otp">
-          <i class="fa-solid fa-shield-check"></i> Verify & Complete Registration
+          <i class="fa-solid fa-shield-check"></i> <span id="auth-btn-verify-otp-text">Verify & Complete Registration</span>
         </button>
 
         <div class="auth-otp-resend-row">
@@ -140,7 +272,7 @@
 
         <div class="auth-otp-back-row">
           <a id="auth-btn-otp-back" style="cursor: pointer; font-size: 13px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;">
-            <i class="fa-solid fa-arrow-left"></i> <span>Back to Sign In / Sign Up</span>
+            <i class="fa-solid fa-arrow-left"></i> <span id="auth-btn-otp-back-text">Back to Password Sign In</span>
           </a>
         </div>
       </form>

@@ -69,7 +69,21 @@ function resolveSmtpConfig(customSmtp = {}) {
 /**
  * Generate Branded HTML Email Content
  */
-function buildOtpEmailHtml(displayName, otp) {
+function buildOtpEmailHtml(displayName, otp, type = 'registration') {
+  let subTitle = 'Billing & Invoicing Workspace';
+  let bodyText = `Thank you for creating an account with BelScale Digital. To complete your registration and activate your workspace, please enter the 6-digit verification code below:`;
+  let noticeText = `If you did not sign up for a BelScale Digital workspace, please disregard this email. Never share this code with anyone.`;
+
+  if (type === 'recovery' || type === 'reset') {
+    subTitle = 'Password Reset Request';
+    bodyText = `We received a request to reset your password for BelScale Digital. To set a new password, please enter the 6-digit verification code below:`;
+    noticeText = `If you did not request a password reset, please secure your account immediately or ignore this email. Never share this code with anyone.`;
+  } else if (type === 'login' || type === 'otp-login') {
+    subTitle = 'One-Time Login Code';
+    bodyText = `Here is your 6-digit one-time code to sign into your BelScale Digital workspace. Enter this code below to access your dashboard:`;
+    noticeText = `If you did not attempt to sign in to BelScale Digital, please ignore this email. Never share this code with anyone.`;
+  }
+
   return `
 <!DOCTYPE html>
 <html lang="en">
@@ -165,12 +179,12 @@ function buildOtpEmailHtml(displayName, otp) {
   <div class="wrapper">
     <div class="header">
       <h1 class="brand-title">BelScale Digital</h1>
-      <p class="brand-sub">Billing & Invoicing Workspace</p>
+      <p class="brand-sub">${subTitle}</p>
     </div>
     <div class="content">
       <div class="greeting">Hello, <b>${displayName}</b></div>
       <p class="text">
-        Thank you for creating an account with BelScale Digital. To complete your registration and activate your workspace, please enter the 6-digit verification code below:
+        ${bodyText}
       </p>
 
       <div class="otp-card">
@@ -179,7 +193,7 @@ function buildOtpEmailHtml(displayName, otp) {
       </div>
 
       <p class="text" style="font-size: 13px; color: #64748b; margin-bottom: 0;">
-        If you did not sign up for a BelScale Digital workspace, please disregard this email. Never share this code with anyone.
+        ${noticeText}
       </p>
     </div>
     <div class="footer">
@@ -194,10 +208,19 @@ function buildOtpEmailHtml(displayName, otp) {
 /**
  * Dispatch Email via Resend REST API or Nodemailer SMTP
  */
-async function dispatchEmail(email, name, otp, customSmtp = {}) {
-  const displayName = name ? name.trim() : 'Nexus User';
-  const htmlContent = buildOtpEmailHtml(displayName, otp);
-  const textContent = `Your BelScale Digital 6-digit verification code is: ${otp}. It will expire in 10 minutes.`;
+async function dispatchEmail(email, name, otp, customSmtp = {}, type = 'registration') {
+  const displayName = name ? name.trim() : 'BelScale User';
+  const htmlContent = buildOtpEmailHtml(displayName, otp, type);
+  let emailSubject = `Your BelScale Digital Verification Code: ${otp}`;
+  let textContent = `Your BelScale Digital 6-digit verification code is: ${otp}. It will expire in 10 minutes.`;
+
+  if (type === 'recovery' || type === 'reset') {
+    emailSubject = `Your BelScale Digital Password Reset Code: ${otp}`;
+    textContent = `Your BelScale Digital 6-digit password reset code is: ${otp}. It will expire in 10 minutes.`;
+  } else if (type === 'login' || type === 'otp-login') {
+    emailSubject = `Your BelScale Digital Login Code: ${otp}`;
+    textContent = `Your BelScale Digital 6-digit login code is: ${otp}. It will expire in 10 minutes.`;
+  }
 
   // 1. Try Resend API if RESEND_API_KEY is configured
   const resendApiKey = process.env.RESEND_API_KEY;
@@ -213,7 +236,7 @@ async function dispatchEmail(email, name, otp, customSmtp = {}) {
       body: JSON.stringify({
         from: fromResend,
         to: [email],
-        subject: `Your BelScale Digital Verification Code: ${otp}`,
+        subject: emailSubject,
         html: htmlContent,
         text: textContent
       })
@@ -256,7 +279,7 @@ async function dispatchEmail(email, name, otp, customSmtp = {}) {
   const sendResult = await transporter.sendMail({
     from: `"${smtpConfig.senderName}" <${smtpConfig.from}>`,
     to: email,
-    subject: `Your BelScale Digital Verification Code: ${otp}`,
+    subject: emailSubject,
     html: htmlContent,
     text: textContent
   });
@@ -292,7 +315,7 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const { action, email, otp, name, userId, smtp } = req.body || {};
+    const { action, email, otp, name, userId, smtp, type } = req.body || {};
 
     if (!email || typeof email !== 'string') {
       return res.status(400).json({ success: false, message: 'Valid email address is required.' });
@@ -359,7 +382,7 @@ module.exports = async (req, res) => {
       // Dispatch Email via SMTP or Resend
       let emailSendResult = null;
       try {
-        emailSendResult = await dispatchEmail(normalizedEmail, name, otpCode, smtp);
+        emailSendResult = await dispatchEmail(normalizedEmail, name, otpCode, smtp, type);
       } catch (error) {
         console.error("Email send failed with error:", error);
 

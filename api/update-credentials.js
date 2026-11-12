@@ -48,7 +48,7 @@ module.exports = async (req, res) => {
       'Content-Type': 'application/json'
     };
 
-    // 2. Find existing user by email (check cleanEmail, belscaledigital@gmail.com, or novaraenexus@gmail.com)
+    // 2. Find existing user by email (check cleanEmail or belscaledigital@gmail.com)
     let existingUser = null;
     try {
       const listRes = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
@@ -62,7 +62,7 @@ module.exports = async (req, res) => {
         const users = listData.users || (Array.isArray(listData) ? listData : []);
         existingUser = users.find(u => {
           const uEmail = (u.email || '').toLowerCase();
-          return uEmail === cleanEmail || uEmail === 'belscaledigital@gmail.com' || uEmail === 'novaraenexus@gmail.com';
+          return uEmail === cleanEmail || uEmail === 'belscaledigital@gmail.com';
         });
       }
     } catch (listErr) {
