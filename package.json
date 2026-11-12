@@ -4,7 +4,7 @@
   "description": "Invoice & Proposal web application with SMTP email sending",
   "main": "app.js",
   "scripts": {
-    "build": "node -c app.js"
+    "build": "node -c app.js && node -c server.js"
   },
   "dependencies": {
     "dotenv": "^17.4.2",
