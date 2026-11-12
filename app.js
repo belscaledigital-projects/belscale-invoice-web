@@ -151,15 +151,6 @@ function loadSupabaseSession() {
     try {
       const session = JSON.parse(sessionData);
       if (session && session.user) {
-        // Purge legacy novarae sessions
-        const userEmail = (session.user.email || '').toLowerCase();
-        if (userEmail.includes('novarae')) {
-          console.log('[Clean Slate] Purged legacy novarae session:', userEmail);
-          localStorage.removeItem('nexus_supabase_session');
-          currentUser = null;
-          return null;
-        }
-
         // Clean up legacy or corrupted non-UUID user id
         let sessionModified = false;
         if (session.user.id && !isValidUUID(session.user.id)) {
@@ -2068,32 +2059,42 @@ document.addEventListener('DOMContentLoaded', () => {
   // Root Auth Gate Helper: Transition between Dashboard and AuthScreen
   function handleRootAuthGate(session) {
     if (session?.user) {
-      localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+      try {
+        localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+      } catch (e) {}
       if (session.user.email) {
-        localStorage.setItem('belscale_user_email', session.user.email.trim().toLowerCase());
+        try {
+          localStorage.setItem('belscale_user_email', session.user.email.trim().toLowerCase());
+        } catch (e) {}
       }
       loadSupabaseSession();
       setElStyle('auth-container', 'display', 'none');
       setElStyle('app-workspace-layout', 'display', 'flex');
       refreshCurrentPane();
 
-      // Non-blocking background sync - NEVER block transition and NEVER sign out on sync failure
-      pullStateFromSupabase().then(() => {
-        refreshCurrentPane();
-        if (typeof setupGlobalRealtimeSubscription === 'function') {
-          setupGlobalRealtimeSubscription();
-        }
-      }).catch(err => {
-        console.warn('[Root Auth Gate] Non-blocking pull notice:', err.message);
-      });
+      // Safe non-blocking background sync - NEVER block transition and NEVER sign out on sync failure
+      try {
+        pullStateFromSupabase().then(() => {
+          refreshCurrentPane();
+          if (typeof setupGlobalRealtimeSubscription === 'function') {
+            setupGlobalRealtimeSubscription();
+          }
+        }).catch(err => {
+          console.error('Post-login sync warning:', err);
+        });
+      } catch (syncErr) {
+        console.error('Post-login sync warning:', syncErr);
+      }
     } else {
-      currentUser = null;
-      localStorage.removeItem('nexus_supabase_session');
-      localStorage.removeItem('nexus_current_user');
-      setElStyle('auth-container', 'display', 'flex');
-      setElStyle('app-workspace-layout', 'display', 'none');
-      if (typeof authState !== 'undefined' && authState.setMode) {
-        authState.setMode('signin');
+      // Only reset to login screen if no user is currently authenticated
+      if (!currentUser) {
+        localStorage.removeItem('nexus_supabase_session');
+        localStorage.removeItem('nexus_current_user');
+        setElStyle('auth-container', 'display', 'flex');
+        setElStyle('app-workspace-layout', 'display', 'none');
+        if (typeof authState !== 'undefined' && authState.setMode) {
+          authState.setMode('signin');
+        }
       }
     }
   }
@@ -2109,11 +2110,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (typeof supabase.auth.onAuthStateChange === 'function') {
         supabase.auth.onAuthStateChange((event, session) => {
           console.log('[Root Auth Gate onAuthStateChange]:', event, session?.user?.email);
-          if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
+          if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
             if (session?.user) {
               handleRootAuthGate(session);
             }
           } else if (event === 'SIGNED_OUT') {
+            currentUser = null;
             handleRootAuthGate(null);
           }
         });
@@ -13667,8 +13669,14 @@ function initAuth() {
 
   // Helper: Transition to Authenticated Dashboard smoothly
   async function onAuthenticated(user, session) {
+    // 1. Immediately hide the auth container and show workspace
+    setElStyle('auth-container', 'display', 'none');
+    setElStyle('app-workspace-layout', 'display', 'flex');
+
     if (session) {
-      localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+      try {
+        localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+      } catch (e) {}
     }
     const userEmail = (user?.email || session?.user?.email || '').trim().toLowerCase();
     if (userEmail) {
@@ -13676,6 +13684,14 @@ function initAuth() {
         localStorage.setItem('belscale_user_email', userEmail);
       } catch (e) {}
     }
+
+    const isVerified = session?.user?.user_metadata?.is_email_verified === true || !!session?.user?.email_confirmed_at || !!session?.access_token;
+    currentUser = {
+      id: user?.id || session?.user?.id || null,
+      name: user?.user_metadata?.full_name || session?.user?.user_metadata?.full_name || (userEmail ? userEmail.split('@')[0] : 'Administrator'),
+      email: userEmail,
+      isEmailVerified: isVerified
+    };
 
     // Reset dirty flags and load user session into state
     localStorage.removeItem('nexus_needs_sync');
@@ -13688,24 +13704,29 @@ function initAuth() {
     state = getDefaultState();
     loadSupabaseSession();
 
-    // Show workspace immediately
+    // Re-assert workspace visible
     setElStyle('auth-container', 'display', 'none');
     setElStyle('app-workspace-layout', 'display', 'flex');
 
     const welcomeName = currentUser?.name || user?.user_metadata?.full_name || (userEmail ? userEmail.split('@')[0] : 'Administrator');
     showToast(`Welcome back, ${welcomeName}!`, 'success');
 
-    // Run non-blocking background sync so database network errors NEVER kick the user back out
-    pullStateFromSupabase().then(() => {
+    // Run safe non-blocking background sync inside try/catch: table error NEVER logs out or reloads
+    try {
+      pullStateFromSupabase().then(() => {
+        refreshCurrentPane();
+        if (typeof setupGlobalRealtimeSubscription === 'function') {
+          setupGlobalRealtimeSubscription();
+        }
+        console.log('[Auth] Database synchronized successfully.');
+      }).catch(err => {
+        console.error('Post-login sync warning:', err);
+        refreshCurrentPane();
+      });
+    } catch (err) {
+      console.error('Post-login sync warning:', err);
       refreshCurrentPane();
-      if (typeof setupGlobalRealtimeSubscription === 'function') {
-        setupGlobalRealtimeSubscription();
-      }
-      console.log('[Auth] Database synchronized successfully.');
-    }).catch(err => {
-      console.warn('[Auth] Background sync warning (continuing with local state):', err.message);
-      refreshCurrentPane();
-    });
+    }
 
     if (authForm) {
       authForm.reset();
@@ -13861,6 +13882,10 @@ function initAuth() {
         }
 
         if (data && data.session && data.user) {
+          // Immediately hide auth container and show workspace
+          setElStyle('auth-container', 'display', 'none');
+          setElStyle('app-workspace-layout', 'display', 'flex');
+
           await onAuthenticated(data.user, data.session);
           return false;
         } else {
@@ -13887,29 +13912,10 @@ function initAuth() {
     return false;
   }
 
+  // Bind single native submit handler on authForm
   if (authForm) {
     authForm.addEventListener('submit', handleAuthSubmit);
   }
-  const submitActionBtn = document.getElementById('auth-btn-action');
-  if (submitActionBtn) {
-    submitActionBtn.addEventListener('click', handleAuthSubmit);
-  }
-
-  // Keyboard Enter navigation for inputs
-  const emailInputEl = document.getElementById('auth-input-email');
-  const passwordInputEl = document.getElementById('auth-input-password');
-  const nameInputEl = document.getElementById('auth-input-name');
-  [emailInputEl, passwordInputEl, nameInputEl].forEach(inp => {
-    if (inp) {
-      inp.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          e.stopPropagation();
-          handleAuthSubmit(e);
-        }
-      });
-    }
-  });
 
   // Handle OTP Verification Form Submit
   if (otpForm) {
