@@ -12683,6 +12683,46 @@ function initAuth() {
   const otpBackBtn = document.getElementById('auth-btn-otp-back');
   const logoutBtn = document.getElementById('btn-logout');
 
+  // Persistent email tracker to prevent browser autofill from clearing the input
+  let lastKnownEmail = (document.getElementById('auth-input-email')?.value || '').trim() || localStorage.getItem('belscale_user_email') || '';
+
+  const emailInput = document.getElementById('auth-input-email');
+  const passwordInput = document.getElementById('auth-input-password');
+
+  if (emailInput) {
+    if (!emailInput.value.trim() && lastKnownEmail) {
+      emailInput.value = lastKnownEmail;
+    }
+
+    const syncEmail = () => {
+      const val = emailInput.value.trim();
+      if (val) {
+        lastKnownEmail = val.toLowerCase();
+        try { localStorage.setItem('belscale_user_email', lastKnownEmail); } catch (e) {}
+      }
+    };
+
+    emailInput.addEventListener('input', syncEmail);
+    emailInput.addEventListener('change', syncEmail);
+    emailInput.addEventListener('blur', () => {
+      syncEmail();
+      if (!emailInput.value.trim() && lastKnownEmail) {
+        emailInput.value = lastKnownEmail;
+      }
+    });
+  }
+
+  if (passwordInput && emailInput) {
+    const preserveEmailOnPasswordInteraction = () => {
+      if (!emailInput.value.trim() && lastKnownEmail) {
+        emailInput.value = lastKnownEmail;
+      }
+    };
+    passwordInput.addEventListener('focus', preserveEmailOnPasswordInteraction);
+    passwordInput.addEventListener('change', preserveEmailOnPasswordInteraction);
+    passwordInput.addEventListener('input', preserveEmailOnPasswordInteraction);
+  }
+
   // Helper: Switch between auth subviews cleanly
   function showAuthView(viewId) {
     const errorMsg = document.getElementById('auth-error-msg');
@@ -12706,12 +12746,11 @@ function initAuth() {
     if (viewId === 'auth-form-submit') {
       setElStyle('auth-form-submit', 'display', 'flex');
       setElStyle('auth-switch-container', 'display', 'block');
-      if (authMode === 'signup') {
-        setElText('auth-card-title', 'Create Account');
-        setElText('auth-card-subtitle', 'Sign up for a new billing workspace');
-      } else {
-        setElText('auth-card-title', 'Welcome to Belscale Billing');
-        setElText('auth-card-subtitle', 'Please sign in to access your dashboard');
+      if (typeof setAuthFormMode === 'function') {
+        setAuthFormMode(authMode);
+      }
+      if (emailInput && !emailInput.value.trim() && lastKnownEmail) {
+        emailInput.value = lastKnownEmail;
       }
     } else if (viewId === 'auth-mode-selector') {
       setElStyle('auth-mode-selector', 'display', 'block');
@@ -12905,6 +12944,19 @@ function initAuth() {
   setupOtpDigitInputs('.auth-main-otp-digit');
   setupOtpDigitInputs('.auth-reset-otp-digit');
 
+  // Helper: Dynamically update submit button state & text to match active authMode
+  function updateAuthSubmitButton(loading) {
+    const submitBtn = document.getElementById('auth-btn-action');
+    if (!submitBtn) return;
+    const isSignUp = (authMode === 'signup');
+    submitBtn.disabled = !!loading;
+    if (loading) {
+      submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${isSignUp ? 'Creating Account...' : 'Signing in & Syncing...'}`;
+    } else {
+      submitBtn.textContent = isSignUp ? 'Sign Up' : 'Sign In';
+    }
+  }
+
   // Helper: Switch between Sign In and Sign Up form modes
   function setAuthFormMode(mode) {
     authMode = mode;
@@ -12912,16 +12964,15 @@ function initAuth() {
     const forgotPwLinkEl = document.getElementById('auth-forgot-password-link');
     const nameGroupEl = document.getElementById('auth-group-name');
     const nameInputEl = document.getElementById('auth-input-name');
-    const actionBtnEl = document.getElementById('auth-btn-action');
     const switchTextEl = document.getElementById('auth-switch-text');
 
-    if (mode === 'signup') {
+    const isSignUp = (mode === 'signup');
+    if (isSignUp) {
       setElText('auth-card-title', 'Create Account');
       setElText('auth-card-subtitle', 'Sign up for a new billing workspace');
       if (nameGroupEl) nameGroupEl.style.display = 'flex';
       if (forgotPwLinkEl) forgotPwLinkEl.style.display = 'none';
       if (nameInputEl) nameInputEl.required = true;
-      if (actionBtnEl) actionBtnEl.textContent = 'Sign Up';
       if (switchTextEl) switchTextEl.textContent = 'Already have an account?';
       if (switchLinkEl) switchLinkEl.textContent = 'Sign In';
     } else {
@@ -12930,22 +12981,33 @@ function initAuth() {
       if (nameGroupEl) nameGroupEl.style.display = 'none';
       if (forgotPwLinkEl) forgotPwLinkEl.style.display = 'inline';
       if (nameInputEl) nameInputEl.required = false;
-      if (actionBtnEl) actionBtnEl.textContent = 'Sign In';
       if (switchTextEl) switchTextEl.textContent = "Don't have an account?";
       if (switchLinkEl) switchLinkEl.textContent = 'Sign Up';
     }
+    updateAuthSubmitButton(false);
   }
 
   // Switch between Sign In and Sign Up modes
   if (switchLink) {
     switchLink.addEventListener('click', (e) => {
       e.preventDefault();
+      const currentEmailVal = (emailInput?.value || '').trim();
+      if (currentEmailVal) {
+        lastKnownEmail = currentEmailVal.toLowerCase();
+        try { localStorage.setItem('belscale_user_email', lastKnownEmail); } catch (err) {}
+      }
+
       const errorMsg = document.getElementById('auth-error-msg');
       if (errorMsg) errorMsg.style.display = 'none';
       const successMsg = document.getElementById('auth-success-msg');
       if (successMsg) successMsg.style.display = 'none';
 
       setAuthFormMode(authMode === 'login' ? 'signup' : 'login');
+
+      // Preserve entered email across mode switches
+      if (emailInput && !emailInput.value.trim() && lastKnownEmail) {
+        emailInput.value = lastKnownEmail;
+      }
     });
   }
 
@@ -13522,12 +13584,15 @@ function initAuth() {
     }
   }
 
+  let isAuthSubmitting = false;
+
   // Handle Main Auth Form Submit (Login & Signup)
   async function handleAuthSubmit(e) {
     if (e) {
       if (typeof e.preventDefault === 'function') e.preventDefault();
       if (typeof e.stopPropagation === 'function') e.stopPropagation();
     }
+    if (isAuthSubmitting) return false;
 
     const emailInput = document.getElementById('auth-input-email');
     const passwordInput = document.getElementById('auth-input-password');
@@ -13535,7 +13600,6 @@ function initAuth() {
     const errorText = document.getElementById('auth-error-text');
     const successMsg = document.getElementById('auth-success-msg');
     const successText = document.getElementById('auth-success-text');
-    const submitBtn = document.getElementById('auth-btn-action');
 
     if (errorMsg) errorMsg.style.display = 'none';
     if (successMsg) successMsg.style.display = 'none';
@@ -13553,13 +13617,8 @@ function initAuth() {
       return false;
     }
 
-    const originalBtnText = submitBtn ? submitBtn.innerHTML : (authMode === 'login' ? 'Sign In' : 'Sign Up');
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = authMode === 'login' 
-        ? '<i class="fa-solid fa-spinner fa-spin"></i> Signing in & Syncing...'
-        : '<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...';
-    }
+    isAuthSubmitting = true;
+    updateAuthSubmitButton(true);
 
     const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -13607,10 +13666,6 @@ function initAuth() {
             }
           }
           showToast(existsMsg, 'error');
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalBtnText;
-          }
           return false;
         }
 
@@ -13635,6 +13690,10 @@ function initAuth() {
           } catch (signOutErr) {}
         }
 
+        // Remember newly registered email to prevent browser autofill from wiping it
+        lastKnownEmail = cleanEmail;
+        try { localStorage.setItem('belscale_user_email', cleanEmail); } catch (e) {}
+
         // Switch to Sign-In mode, preserve the newly registered email, clear password, and show confirmation
         setAuthFormMode('login');
         if (emailInput) emailInput.value = cleanEmail;
@@ -13642,6 +13701,13 @@ function initAuth() {
           passwordInput.value = '';
           setTimeout(() => passwordInput.focus(), 150);
         }
+
+        // Guard against browser autofill clearing email immediately after password focus
+        setTimeout(() => {
+          if (emailInput && !emailInput.value.trim() && cleanEmail) {
+            emailInput.value = cleanEmail;
+          }
+        }, 300);
 
         const successMsgEl = document.getElementById('auth-success-msg');
         const successTextEl = document.getElementById('auth-success-text');
@@ -13651,10 +13717,6 @@ function initAuth() {
         }
         showToast('Your account is now ready to login', 'success');
 
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = 'Sign In';
-        }
         return false;
 
       } else {
@@ -13687,10 +13749,6 @@ function initAuth() {
           }
           showToast(errorTextMsg, 'error');
           // PRESERVE INPUT VALUES - DO NOT CLEAR EMAIL OR PASSWORD
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalBtnText;
-          }
           return false;
         }
 
@@ -13721,10 +13779,8 @@ function initAuth() {
       showToast(errorTextMsg, 'error');
       // CRITICAL: Do NOT clear email or password inputs on error!
     } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalBtnText;
-      }
+      isAuthSubmitting = false;
+      updateAuthSubmitButton(false);
     }
     return false;
   }
@@ -14059,6 +14115,8 @@ function initAuth() {
         // Hide workspace, show login card
         setElStyle('app-workspace-layout', "display", 'none');
         setElStyle('auth-container', "display", 'flex');
+        setAuthFormMode('login');
+        showAuthView('auth-form-submit');
         
         // Reset dashboard views & navigation
         switchView('dashboard');
@@ -14071,6 +14129,9 @@ function initAuth() {
       }
     });
   }
+
+  // Initialize default form mode to Sign In explicitly
+  setAuthFormMode('login');
 }
 
 let isSyncing = false;
