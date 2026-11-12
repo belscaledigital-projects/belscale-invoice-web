@@ -194,13 +194,14 @@ function isTokenExpired(token) {
   if (!token) return true;
   try {
     const parts = token.split('.');
-    if (parts.length !== 3) return true;
+    if (parts.length !== 3) return false;
     const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
     const exp = payload.exp;
+    if (!exp) return false;
     const now = Math.floor(Date.now() / 1000);
     return now >= (exp - 60); // Refresh if within 60s of expiration
   } catch (e) {
-    return true;
+    return false;
   }
 }
 function getApiAuthToken() {
@@ -222,7 +223,7 @@ async function refreshSupabaseToken() {
   
   try {
     const session = JSON.parse(sessionData);
-    if (!session || !session.refresh_token) return null;
+    if (!session || !session.refresh_token) return session;
 
     const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
       method: 'POST',
@@ -241,18 +242,11 @@ async function refreshSupabaseToken() {
       console.log('Supabase session token refreshed successfully.');
       return newSession;
     } else {
-      console.warn('Failed to refresh Supabase session token, logging out.');
-      currentUser = null;
-      localStorage.removeItem('nexus_supabase_session');
-      const authContainer = document.getElementById('auth-container');
-      if (authContainer) {
-        authContainer.style.display = 'flex';
-        setElStyle('app-workspace-layout', "display", 'none');
-      }
-      return null;
+      console.warn('[refreshSupabaseToken] Notice: could not refresh token, continuing with existing session.');
+      return session;
     }
   } catch (error) {
-    console.error('Error refreshing token:', error);
+    console.warn('Error refreshing token (continuing):', error);
     return null;
   }
 }
@@ -2040,6 +2034,48 @@ function copyToClipboard(text) {
 document.addEventListener('DOMContentLoaded', () => {
   // Check if session exists
   loadSupabaseSession();
+
+  // Reactive Supabase Auth State Synchronization
+  const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null);
+
+  if (supabase && supabase.auth && typeof supabase.auth.onAuthStateChange === 'function') {
+    try {
+      supabase.auth.onAuthStateChange((event, session) => {
+        console.log('[Supabase onAuthStateChange]:', event, session?.user?.email);
+        if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
+          if (session && session.user) {
+            localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+            localStorage.setItem('belscale_user_email', (session.user.email || '').trim().toLowerCase());
+            loadSupabaseSession();
+            if (currentUser) {
+              setElStyle('auth-container', 'display', 'none');
+              setElStyle('app-workspace-layout', 'display', 'flex');
+            }
+          }
+        } else if (event === 'SIGNED_OUT') {
+          console.log('[Supabase onAuthStateChange]: User signed out event received.');
+        }
+      });
+
+      if (typeof supabase.auth.getSession === 'function') {
+        supabase.auth.getSession().then(({ data }) => {
+          if (data?.session?.user) {
+            localStorage.setItem('nexus_supabase_session', JSON.stringify(data.session));
+            localStorage.setItem('belscale_user_email', (data.session.user.email || '').trim().toLowerCase());
+            loadSupabaseSession();
+            if (currentUser) {
+              setElStyle('auth-container', 'display', 'none');
+              setElStyle('app-workspace-layout', 'display', 'flex');
+            }
+          }
+        }).catch(err => console.warn('[Supabase getSession startup]:', err));
+      }
+    } catch (authListenerErr) {
+      console.warn('[Supabase Auth Listener Init Error]:', authListenerErr);
+    }
+  }
 
   initNavigation();
   initForms();
@@ -13213,11 +13249,16 @@ function initAuth() {
         setElStyle('auth-container', 'display', 'none');
         setElStyle('app-workspace-layout', 'display', 'flex');
 
-        await pullStateFromSupabase();
-        if (typeof setupGlobalRealtimeSubscription === 'function') {
-          setupGlobalRealtimeSubscription();
-        }
-        refreshCurrentPane();
+        // Non-blocking sync so database errors never abort entry
+        pullStateFromSupabase().then(() => {
+          refreshCurrentPane();
+          if (typeof setupGlobalRealtimeSubscription === 'function') {
+            setupGlobalRealtimeSubscription();
+          }
+        }).catch(err => {
+          console.warn('[Reset Password Pull Warning]:', err.message);
+          refreshCurrentPane();
+        });
 
         showToast('Password updated successfully! Welcome to Belscale Billing.', 'success');
         hideOtpVerificationView();
@@ -13501,15 +13542,24 @@ function initAuth() {
             return;
           }
 
-          // Otherwise, attempt immediate sign-in (e.g. if auto-confirm is enabled)
-          const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
-            email: cleanEmail,
-            password: cleanPassword
-          });
+          // If user was created but no session was returned (e.g. Supabase "Confirm Email" is active)
+          if (data && data.user && !data.session) {
+            // Attempt auto-login in case project has auto-confirm enabled
+            try {
+              const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+                email: cleanEmail,
+                password: cleanPassword
+              });
+              if (!signInErr && signInData?.session) {
+                await onAuthenticated(signInData.user, signInData.session);
+                return;
+              }
+            } catch (autoLoginErr) {
+              console.warn('[Auto-Login Check Skipped]:', autoLoginErr);
+            }
 
-          if (signInErr) {
             if (errorMsg && errorText) {
-              errorText.innerHTML = 'Account created! Please check your email to confirm your account, or <a id="auth-inline-confirm-link" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer;">sign in via OTP code</a>.';
+              errorText.innerHTML = `Account created! Please check <b>${cleanEmail}</b> to confirm your email, or turn OFF "Confirm Email" in Supabase Dashboard &rarr; Authentication &rarr; Providers &rarr; Email. <a id="auth-inline-confirm-link" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`;
               errorMsg.style.display = 'flex';
               errorMsg.style.background = 'rgba(234, 179, 8, 0.15)';
               errorMsg.style.color = '#eab308';
@@ -13521,14 +13571,8 @@ function initAuth() {
                 };
               }
             }
-            showToast('Account created! Please check your email.', 'info');
+            showToast('Account created! Please check your email to confirm.', 'info');
             return;
-          }
-
-          if (signInData && signInData.session) {
-            await onAuthenticated(signInData.user, signInData.session);
-          } else {
-            throw new Error('Sign up succeeded but no active session was returned.');
           }
 
         } else {
@@ -13731,8 +13775,10 @@ function initAuth() {
           localStorage.setItem('nexus_billing_state', JSON.stringify(state));
           localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
 
-          // Sync initial workspace structure to cloud
-          await syncStateToSupabase();
+          // Sync initial workspace structure to cloud (non-blocking)
+          syncStateToSupabase().catch(err => {
+            console.warn('[OTP Initial Sync Warning]:', err.message);
+          });
         } else {
           // If login mode verification, clear old local state and pull fresh authoritative data
           localStorage.removeItem('nexus_billing_state');
