@@ -85,12 +85,12 @@
         <span id="auth-success-text">Your account is now ready to login</span>
       </div>
 
-      <form id="auth-form-submit" class="auth-form" onsubmit="event.preventDefault(); event.stopPropagation(); return false;">
+      <form id="auth-form-submit" class="auth-form" autocomplete="off" onsubmit="event.preventDefault(); return false;">
         <!-- Display Name (only visible during sign up) -->
         <div class="form-group" id="auth-group-name" style="display: none;">
           <label class="form-label" for="auth-input-name">Full Name</label>
           <div class="auth-input-wrapper">
-            <input type="text" name="name" class="auth-input" id="auth-input-name" placeholder="e.g. John Doe" autocomplete="name">
+            <input type="text" name="belscale_name_field" class="auth-input" id="auth-input-name" placeholder="e.g. John Doe" autocomplete="off">
             <i class="fa-solid fa-user"></i>
           </div>
         </div>
@@ -98,7 +98,7 @@
         <div class="form-group">
           <label class="form-label" for="auth-input-email">Email Address</label>
           <div class="auth-input-wrapper">
-            <input type="email" name="email" class="auth-input" id="auth-input-email" required placeholder="example@gmail.com" autocomplete="username email">
+            <input type="email" name="belscale_email_field" class="auth-input" id="auth-input-email" required placeholder="example@gmail.com" autocomplete="off">
             <i class="fa-solid fa-envelope"></i>
           </div>
         </div>
@@ -109,7 +109,7 @@
             <a id="auth-forgot-password-link" style="font-size: 12px; color: #a855f7; cursor: pointer; text-decoration: underline; font-weight: 500;">Forgot / OTP Login</a>
           </div>
           <div class="auth-input-wrapper">
-            <input type="password" name="password" class="auth-input auth-input-has-toggle" id="auth-input-password" required placeholder="••••••••" autocomplete="current-password">
+            <input type="password" name="belscale_password_field" class="auth-input auth-input-has-toggle" id="auth-input-password" required placeholder="••••••••" autocomplete="off">
             <i class="fa-solid fa-lock"></i>
             <button type="button" class="auth-password-toggle" data-target="auth-input-password" aria-label="Show password" title="Show password">
               <i class="fa-solid fa-eye"></i>

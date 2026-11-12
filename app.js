@@ -2061,48 +2061,75 @@ document.addEventListener('DOMContentLoaded', () => {
     console.warn('[Clean Slate Warning]:', purgeErr);
   }
 
-  // Check if session exists
-  loadSupabaseSession();
+  // Root Auth Gate Helper: Transition between Dashboard and AuthScreen
+  function handleRootAuthGate(session) {
+    if (session?.user) {
+      localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+      if (session.user.email) {
+        localStorage.setItem('belscale_user_email', session.user.email.trim().toLowerCase());
+      }
+      loadSupabaseSession();
+      setElStyle('auth-container', 'display', 'none');
+      setElStyle('app-workspace-layout', 'display', 'flex');
+      refreshCurrentPane();
+
+      // Non-blocking background sync - NEVER block transition and NEVER sign out on sync failure
+      pullStateFromSupabase().then(() => {
+        refreshCurrentPane();
+        if (typeof setupGlobalRealtimeSubscription === 'function') {
+          setupGlobalRealtimeSubscription();
+        }
+      }).catch(err => {
+        console.warn('[Root Auth Gate] Non-blocking pull notice:', err.message);
+      });
+    } else {
+      currentUser = null;
+      localStorage.removeItem('nexus_supabase_session');
+      localStorage.removeItem('nexus_current_user');
+      setElStyle('auth-container', 'display', 'flex');
+      setElStyle('app-workspace-layout', 'display', 'none');
+      if (typeof authState !== 'undefined' && authState.setMode) {
+        authState.setMode('signin');
+      }
+    }
+  }
 
   // Reactive Supabase Auth State Synchronization
   const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     : null);
 
-  if (supabase && supabase.auth && typeof supabase.auth.onAuthStateChange === 'function') {
+  if (supabase && supabase.auth) {
     try {
-      supabase.auth.onAuthStateChange((event, session) => {
-        console.log('[Supabase onAuthStateChange]:', event, session?.user?.email);
-        if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
-          if (session && session.user) {
-            localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
-            localStorage.setItem('belscale_user_email', (session.user.email || '').trim().toLowerCase());
-            loadSupabaseSession();
-            if (currentUser) {
-              setElStyle('auth-container', 'display', 'none');
-              setElStyle('app-workspace-layout', 'display', 'flex');
+      // 1. Listen for auth changes: on SIGNED_IN set user and render Dashboard; on SIGNED_OUT set user to null and render AuthScreen
+      if (typeof supabase.auth.onAuthStateChange === 'function') {
+        supabase.auth.onAuthStateChange((event, session) => {
+          console.log('[Root Auth Gate onAuthStateChange]:', event, session?.user?.email);
+          if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
+            if (session?.user) {
+              handleRootAuthGate(session);
             }
+          } else if (event === 'SIGNED_OUT') {
+            handleRootAuthGate(null);
           }
-        } else if (event === 'SIGNED_OUT') {
-          console.log('[Supabase onAuthStateChange]: User signed out event received.');
-        }
-      });
+        });
+      }
 
+      // 2. Check initial session once on mount
       if (typeof supabase.auth.getSession === 'function') {
         supabase.auth.getSession().then(({ data }) => {
           if (data?.session?.user) {
-            localStorage.setItem('nexus_supabase_session', JSON.stringify(data.session));
-            localStorage.setItem('belscale_user_email', (data.session.user.email || '').trim().toLowerCase());
-            loadSupabaseSession();
-            if (currentUser) {
-              setElStyle('auth-container', 'display', 'none');
-              setElStyle('app-workspace-layout', 'display', 'flex');
-            }
+            handleRootAuthGate(data.session);
+          } else {
+            handleRootAuthGate(null);
           }
-        }).catch(err => console.warn('[Supabase getSession startup]:', err));
+        }).catch(err => {
+          console.warn('[Root Auth Gate getSession error]:', err);
+          handleRootAuthGate(null);
+        });
       }
     } catch (authListenerErr) {
-      console.warn('[Supabase Auth Listener Init Error]:', authListenerErr);
+      console.warn('[Root Auth Gate Init Warning]:', authListenerErr);
     }
   }
 
@@ -2129,16 +2156,6 @@ document.addEventListener('DOMContentLoaded', () => {
       setElStyle('auth-container', "display", 'none');
       setElStyle('app-workspace-layout', "display", 'flex');
       refreshCurrentPane();
-      // On startup, immediately pull and merge latest remote database records
-      pullStateFromSupabase().then(() => {
-        refreshCurrentPane();
-        if (typeof setupGlobalRealtimeSubscription === 'function') {
-          setupGlobalRealtimeSubscription();
-        }
-        console.log('[Startup] Remote database synced and UI refreshed successfully.');
-      }).catch(err => {
-        console.warn('[Startup] Initial cloud pull failed, continuing with local state:', err);
-      });
     } else {
       setElStyle('auth-container', "display", 'flex');
       setElStyle('app-workspace-layout', "display", 'none');
