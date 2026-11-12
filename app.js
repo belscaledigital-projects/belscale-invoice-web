@@ -14801,76 +14801,130 @@ async function forcePullCloudToLocal() {
 }
 window.forcePullCloudToLocal = forcePullCloudToLocal;
 
+async function handleUpdateCredentials(e) {
+  if (e && typeof e.preventDefault === 'function') {
+    e.preventDefault();
+  }
+
+  const emailInput = document.getElementById('settings-admin-email');
+  const passwordInput = document.getElementById('settings-admin-password');
+  const saveBtn = document.getElementById('btn-save-credentials');
+
+  const adminEmail = (emailInput?.value || '').trim().toLowerCase();
+  const adminPassword = (passwordInput?.value || '').trim();
+
+  if (!adminEmail || !adminPassword) {
+    showToast('Please fill in both Email and Password.', 'error');
+    return;
+  }
+
+  // 1. Retrieve the active session token before making the API call
+  const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null);
+
+  let session = null;
+  let sessionToken = null;
+
+  if (supabase && supabase.auth && typeof supabase.auth.getSession === 'function') {
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (!sessionError && sessionData && sessionData.session && sessionData.session.access_token) {
+        session = sessionData.session;
+        sessionToken = sessionData.session.access_token;
+      }
+    } catch (sessionErr) {
+      console.warn('[handleUpdateCredentials] supabase.auth.getSession warning:', sessionErr);
+    }
+  }
+
+  if (!sessionToken) {
+    const localSession = loadSupabaseSession();
+    if (localSession && localSession.access_token) {
+      session = localSession;
+      sessionToken = localSession.access_token;
+    }
+  }
+
+  if (!sessionToken) {
+    alert('Session expired. Please sign in again before updating credentials.');
+    showToast('Session expired. Please sign in again before updating credentials.', 'error');
+    return;
+  }
+
+  if (confirm('This will update your login credentials in Supabase. You will need to use this new email and password to log in from now on. Proceed?')) {
+    const originalHtml = saveBtn ? saveBtn.innerHTML : '';
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating & Syncing...';
+    }
+
+    try {
+      const response = await fetch('/api/update-credentials', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${sessionToken}`
+        },
+        body: JSON.stringify({
+          email: adminEmail,
+          password: adminPassword
+        })
+      });
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result.error || result.message || 'Failed to update credentials');
+      }
+
+      // Update active session locally
+      if (session) {
+        if (!session.user) session.user = {};
+        session.user.email = adminEmail;
+        if (result.user?.id) session.user.id = result.user.id;
+        localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+        loadSupabaseSession();
+      }
+
+      if (currentUser) {
+        currentUser.email = adminEmail;
+      }
+
+      if (state.settings) {
+        state.settings.companyEmail = adminEmail;
+      }
+
+      await syncStateToSupabase();
+      showToast('Admin credentials updated and synced successfully!');
+      logActivity('system', `Updated admin login credentials to ${adminEmail} in Supabase.`);
+    } catch (err) {
+      console.error('Credential update failed:', err);
+      showToast(`Error: ${err.message || 'Failed to update credentials'}`, 'error');
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = originalHtml;
+      }
+    }
+  }
+}
+
+window.handleUpdateCredentials = handleUpdateCredentials;
+
 function initCredentialsSettings() {
   const credForm = document.getElementById('settings-credentials-form');
+  const saveBtn = document.getElementById('btn-save-credentials');
+
   if (credForm) {
-    credForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      
-      const newEmail = document.getElementById('settings-admin-email').value.trim().toLowerCase();
-      const newPassword = document.getElementById('settings-admin-password').value;
-      const saveBtn = document.getElementById('btn-save-credentials');
-      
-      if (!newEmail || !newPassword) {
-        showToast('Please fill in both Email and Password.', 'error');
-        return;
+    credForm.onsubmit = handleUpdateCredentials;
+  }
+  if (saveBtn) {
+    saveBtn.onclick = (e) => {
+      if (!credForm) {
+        handleUpdateCredentials(e);
       }
-      
-      const session = loadSupabaseSession();
-      if (!session || !currentUser) {
-        showToast('No active session. Please sign in.', 'error');
-        return;
-      }
-
-      if (confirm('This will update your login credentials in Supabase. You will need to use this new email and password to log in from now on. Proceed?')) {
-        const originalHtml = saveBtn.innerHTML;
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating & Syncing...';
-        
-        try {
-          const updateBody = {};
-          if (newPassword && newPassword !== '********') {
-            updateBody.password = newPassword;
-          }
-          if (newEmail && newEmail !== currentUser.email) {
-            updateBody.email = newEmail;
-          }
-
-          if (Object.keys(updateBody).length > 0) {
-            const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-              method: 'PUT',
-              headers: {
-                'apikey': SUPABASE_ANON_KEY,
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${session.access_token}`
-              },
-              body: JSON.stringify(updateBody)
-            });
-            
-            if (!response.ok) {
-              const errData = await response.json();
-              throw new Error(errData.msg || errData.error_description || 'Failed to update credentials in Supabase Auth.');
-            }
-            
-            const updatedUser = await response.json();
-            session.user = updatedUser;
-            localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
-            loadSupabaseSession();
-          }
-
-          await syncStateToSupabase();
-          showToast('Credentials updated successfully!');
-          logActivity('system', 'Updated admin login credentials in Supabase.');
-          
-        } catch (error) {
-          console.error('Error updating credentials:', error);
-          showToast(`Error: ${error.message || 'Failed to update credentials'}`, 'error');
-        } finally {
-          saveBtn.disabled = false;
-          saveBtn.innerHTML = originalHtml;
-        }
-      }
-    });
+    };
   }
 }
 
