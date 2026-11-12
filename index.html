@@ -100,8 +100,11 @@
             <a id="auth-forgot-password-link" style="font-size: 12px; color: #a855f7; cursor: pointer; text-decoration: underline; font-weight: 500;">Forgot / OTP Login</a>
           </div>
           <div class="auth-input-wrapper">
-            <input type="password" class="auth-input" id="auth-input-password" required placeholder="••••••••">
+            <input type="password" class="auth-input auth-input-has-toggle" id="auth-input-password" required placeholder="••••••••">
             <i class="fa-solid fa-lock"></i>
+            <button type="button" class="auth-password-toggle" data-target="auth-input-password" aria-label="Show password" title="Show password">
+              <i class="fa-solid fa-eye"></i>
+            </button>
           </div>
         </div>
 
@@ -187,16 +190,22 @@
         <div class="form-group">
           <label class="form-label" for="auth-input-new-password">New Password</label>
           <div class="auth-input-wrapper">
-            <input type="password" class="auth-input" id="auth-input-new-password" required minlength="6" placeholder="At least 6 characters">
+            <input type="password" class="auth-input auth-input-has-toggle" id="auth-input-new-password" required minlength="6" placeholder="At least 6 characters">
             <i class="fa-solid fa-lock"></i>
+            <button type="button" class="auth-password-toggle" data-target="auth-input-new-password" aria-label="Show password" title="Show password">
+              <i class="fa-solid fa-eye"></i>
+            </button>
           </div>
         </div>
 
         <div class="form-group">
           <label class="form-label" for="auth-input-confirm-password">Confirm New Password</label>
           <div class="auth-input-wrapper">
-            <input type="password" class="auth-input" id="auth-input-confirm-password" required minlength="6" placeholder="Repeat new password">
+            <input type="password" class="auth-input auth-input-has-toggle" id="auth-input-confirm-password" required minlength="6" placeholder="Repeat new password">
             <i class="fa-solid fa-shield-halved"></i>
+            <button type="button" class="auth-password-toggle" data-target="auth-input-confirm-password" aria-label="Show password" title="Show password">
+              <i class="fa-solid fa-eye"></i>
+            </button>
           </div>
         </div>
 
@@ -3096,7 +3105,12 @@
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="settings-smtp-password">SMTP Password / App Password</label>
-                        <input type="password" class="form-input" id="settings-smtp-password" placeholder="••••••••••••••••" required>
+                        <div class="settings-password-wrapper">
+                          <input type="password" class="form-input" id="settings-smtp-password" placeholder="••••••••••••••••" required>
+                          <button type="button" class="settings-password-toggle" data-target="settings-smtp-password" aria-label="Show password" title="Show password">
+                            <i class="fa-solid fa-eye"></i>
+                          </button>
+                        </div>
                       </div>
                     </div>
                     <div class="form-group">
@@ -3134,7 +3148,12 @@
                       </div>
                       <div class="form-group">
                         <label class="form-label" for="settings-admin-password">Admin Password</label>
-                        <input type="password" class="form-input" id="settings-admin-password" required placeholder="••••••••">
+                        <div class="settings-password-wrapper">
+                          <input type="password" class="form-input" id="settings-admin-password" required placeholder="••••••••">
+                          <button type="button" class="settings-password-toggle" data-target="settings-admin-password" aria-label="Show password" title="Show password">
+                            <i class="fa-solid fa-eye"></i>
+                          </button>
+                        </div>
                       </div>
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap;">
                         <div style="display: flex; gap: 8px; flex-wrap: wrap;">

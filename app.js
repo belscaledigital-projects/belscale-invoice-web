@@ -2046,6 +2046,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initSettingsTabs();
   initAuth();
   initCredentialsSettings();
+  initPasswordToggles();
   initStatementFilters();
   initApiIntegrationsEvents();
   initAgreementsEvents();
@@ -15482,6 +15483,40 @@ function initCredentialsSettings() {
       }
     };
   }
+}
+
+function initPasswordToggles() {
+  document.addEventListener('click', (e) => {
+    const toggleBtn = e.target.closest('.auth-password-toggle, .settings-password-toggle, [data-toggle-password]');
+    if (!toggleBtn) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const targetId = toggleBtn.getAttribute('data-target');
+    let input = null;
+    if (targetId) {
+      input = document.getElementById(targetId);
+    }
+    if (!input && toggleBtn.parentElement) {
+      input = toggleBtn.parentElement.querySelector('input');
+    }
+    if (!input) return;
+
+    const isPassword = input.type === 'password';
+    input.type = isPassword ? 'text' : 'password';
+
+    const icon = toggleBtn.querySelector('i');
+    if (icon) {
+      if (isPassword) {
+        icon.className = 'fa-solid fa-eye-slash';
+      } else {
+        icon.className = 'fa-solid fa-eye';
+      }
+    }
+    const newTitle = isPassword ? 'Hide password' : 'Show password';
+    toggleBtn.setAttribute('aria-label', newTitle);
+    toggleBtn.setAttribute('title', newTitle);
+  });
 }
 
 // ==========================================
