@@ -10,7 +10,20 @@ let currentUser = null;
 function setElText(idOrEl, text) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; if (el) el.textContent = text; }
 function setElHTML(idOrEl, html) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; if (el) el.innerHTML = html; }
 function setElVal(idOrEl, val) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; if (el) el.value = val; }
-function setElStyle(idOrEl, prop, val) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; if (el && el.style) el.style[prop] = val; }
+function setElStyle(idOrEl, prop, val) {
+  const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
+  if (el && el.style) {
+    el.style.setProperty(prop, val, 'important');
+    if (prop === 'display') {
+      if (val === 'none') {
+        el.classList.add('hidden');
+        el.classList.remove('active', 'open');
+      } else {
+        el.classList.remove('hidden');
+      }
+    }
+  }
+}
 function getElVal(idOrEl) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; return el ? el.value : ''; }
 function getElText(idOrEl) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; return el ? el.textContent : ''; }
 
@@ -2049,8 +2062,25 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {}
       }
       loadSupabaseSession();
+
+      // Force Hide the Login Modal & Reveal Dashboard
+      const authContainer = document.getElementById('auth-container');
+      if (authContainer) {
+        authContainer.style.setProperty('display', 'none', 'important');
+        authContainer.classList.add('hidden');
+        authContainer.classList.remove('active', 'open');
+        authContainer.setAttribute('style', 'display: none !important;');
+      }
+      const appWorkspace = document.getElementById('app-workspace-layout');
+      if (appWorkspace) {
+        appWorkspace.style.setProperty('display', 'flex', 'important');
+        appWorkspace.classList.remove('hidden');
+        appWorkspace.classList.add('active');
+        appWorkspace.setAttribute('style', 'display: flex !important;');
+      }
       setElStyle('auth-container', 'display', 'none');
       setElStyle('app-workspace-layout', 'display', 'flex');
+
       try { refreshCurrentPane(); } catch (e) {}
 
       // Safe non-blocking background sync - NEVER block transition and NEVER sign out on sync failure
@@ -2065,6 +2095,24 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       } catch (syncErr) {
         console.warn('Post-login sync warning:', syncErr);
+      }
+    } else if (session === null) {
+      // Never re-open login screen unless explicitly signed out with no active currentUser
+      if (!currentUser) {
+        const authContainer = document.getElementById('auth-container');
+        if (authContainer) {
+          authContainer.style.setProperty('display', 'flex', 'important');
+          authContainer.classList.remove('hidden');
+          authContainer.setAttribute('style', 'display: flex !important;');
+        }
+        const appWorkspace = document.getElementById('app-workspace-layout');
+        if (appWorkspace) {
+          appWorkspace.style.setProperty('display', 'none', 'important');
+          appWorkspace.classList.add('hidden');
+          appWorkspace.setAttribute('style', 'display: none !important;');
+        }
+        setElStyle('auth-container', 'display', 'flex');
+        setElStyle('app-workspace-layout', 'display', 'none');
       }
     }
   }
@@ -2082,6 +2130,9 @@ document.addEventListener('DOMContentLoaded', () => {
           console.log('[Root Auth Gate onAuthStateChange]:', event, session?.user?.email);
           if ((event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') && session?.user) {
             handleRootAuthGate(session);
+          } else if (event === 'SIGNED_OUT' && session === null) {
+            currentUser = null;
+            handleRootAuthGate(null);
           }
         });
       }
@@ -15184,7 +15235,6 @@ async function syncStateToSupabase() {
       ['invoices', 'invoices', mapInvoiceToDB],
       ['proposals', 'proposals', mapProposalToDB],
       ['agreementTemplates', 'agreement_templates', mapAgreementTemplateToDB],
-      ['staffSignatures', 'staff_signatures', mapStaffSignatureToDB],
       ['agreements', 'agreements', mapAgreementToDB],
       ['expenses', 'expenses', mapExpenseToDB],
       ['pendingExpenses', 'pending_expenses', mapPendingExpenseToDB],
@@ -15445,7 +15495,6 @@ async function pullStateFromSupabase() {
       ['invoices', 'invoices', mapInvoiceFromDB],
       ['proposals', 'proposals', mapProposalFromDB],
       ['agreementTemplates', 'agreement_templates', mapAgreementTemplateFromDB],
-      ['staffSignatures', 'staff_signatures', mapStaffSignatureFromDB],
       ['agreements', 'agreements', mapAgreementFromDB],
       ['expenses', 'expenses', mapExpenseFromDB],
       ['pendingExpenses', 'pending_expenses', mapPendingExpenseFromDB],
@@ -15517,6 +15566,11 @@ async function pullStateFromSupabase() {
           state[stateKey] = [];
         }
       }
+    }
+
+    // Ensure staffSignatures is populated locally without querying Supabase schema cache
+    if (!state.staffSignatures || state.staffSignatures.length === 0) {
+      state.staffSignatures = typeof SEED_STAFF_SIGNATURES !== 'undefined' ? [...SEED_STAFF_SIGNATURES] : [];
     }
 
     // Pull personal_reimbursements directly from Supabase

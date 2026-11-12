@@ -2503,7 +2503,7 @@ tr:hover .post-title-highlight {
 
 /* --- LOGIN/SIGNUP DASHBOARD STYLES --- */
 .auth-container {
-  display: flex !important;
+  display: flex;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: flex-start !important;
@@ -2525,6 +2525,16 @@ tr:hover .post-title-highlight {
   overflow-x: hidden !important;
   -webkit-overflow-scrolling: touch !important;
   box-sizing: border-box !important;
+}
+
+.auth-container.hidden,
+.auth-container[style*="display: none"],
+#auth-container[style*="display: none"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  z-index: -9999 !important;
 }
 
 .auth-card {
