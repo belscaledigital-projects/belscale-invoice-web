@@ -1969,6 +1969,20 @@
       return Math.max(1, elapsed);
     }
 
+    function formatCurrency(amount, currency = 'AED') {
+      const num = Number(amount || 0);
+      const curr = (currency || 'AED').toUpperCase();
+      if (curr === 'INR') {
+        return new Intl.NumberFormat('en-IN', {
+          style: 'currency',
+          currency: 'INR',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(num);
+      }
+      return `${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} د.إ`;
+    }
+
     function extractTargetTotalDays(currentText) {
       let targetTotal = '21 Business Days';
       if (currentText) {
@@ -2622,7 +2636,7 @@
             <input type="text" class="edit-input pay-item-desc" value="${escapeHtml(desc)}" placeholder="e.g. Milestone 1: 50% Kickoff Deposit">
           </div>
           <div class="edit-form-group">
-            <label class="edit-label">Amount (AED)</label>
+            <label class="edit-label">Amount</label>
             <input type="number" class="edit-input pay-item-amount" value="${amount !== undefined && amount !== null ? amount : ''}" placeholder="1375">
           </div>
         </div>
@@ -2835,7 +2849,7 @@
         el.innerHTML = `
           <div class="payment-desc">${pay.description}</div>
           <div class="payment-right">
-            <div class="payment-amount">AED ${Number(pay.amount || 0).toLocaleString()}</div>
+            <div class="payment-amount">${formatCurrency(pay.amount, p.currency || 'AED')}</div>
             <span class="pay-badge ${pay.is_paid ? 'paid' : 'due'}">${pay.is_paid ? 'PAID' : 'DUE'}</span>
           </div>
         `;

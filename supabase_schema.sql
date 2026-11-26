@@ -165,6 +165,7 @@ CREATE TABLE public.staff (
     email TEXT DEFAULT '',
     phone TEXT DEFAULT '',
     salary TEXT DEFAULT '',
+    currency TEXT DEFAULT 'AED',
     join_date TEXT DEFAULT '',
     status TEXT DEFAULT 'Active',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
@@ -176,6 +177,7 @@ CREATE TABLE public.expenses (
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
     name TEXT NOT NULL,
     amount NUMERIC DEFAULT 0.0 NOT NULL,
+    currency TEXT DEFAULT 'AED',
     frequency TEXT DEFAULT 'One-off',
     payment_method TEXT DEFAULT 'Bank Transfer',
     date_paid TEXT NOT NULL,
@@ -199,6 +201,7 @@ CREATE TABLE public.pending_expenses (
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
     name TEXT NOT NULL,
     amount NUMERIC DEFAULT 0.0 NOT NULL,
+    currency TEXT DEFAULT 'AED',
     frequency TEXT DEFAULT 'Monthly',
     due_date TEXT NOT NULL,
     category TEXT DEFAULT 'Other',
@@ -216,6 +219,7 @@ CREATE TABLE public.payments (
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
     invoice_id TEXT REFERENCES public.invoices(id) ON DELETE CASCADE,
     amount NUMERIC DEFAULT 0.0 NOT NULL,
+    currency TEXT DEFAULT 'AED',
     date TEXT NOT NULL,
     method TEXT DEFAULT 'Bank Transfer',
     reference TEXT DEFAULT '',
@@ -248,6 +252,7 @@ CREATE TABLE public.payroll (
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
     staff_id TEXT REFERENCES public.staff(id) ON DELETE CASCADE,
     amount NUMERIC DEFAULT 0.0 NOT NULL,
+    currency TEXT DEFAULT 'AED',
     date TEXT NOT NULL,
     method TEXT DEFAULT 'Bank Transfer',
     reference TEXT DEFAULT '',
@@ -255,6 +260,23 @@ CREATE TABLE public.payroll (
     work_log_id TEXT REFERENCES public.work_logs(id) ON DELETE SET NULL,
     proof_uploaded_at TEXT DEFAULT NULL,
     proof_filename TEXT DEFAULT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 12b. Personal Reimbursements
+CREATE TABLE IF NOT EXISTS public.personal_reimbursements (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_email TEXT NOT NULL,
+    description TEXT NOT NULL,
+    amount NUMERIC DEFAULT 0.0 NOT NULL,
+    currency TEXT DEFAULT 'AED',
+    category TEXT DEFAULT 'OTHER',
+    paid_by TEXT DEFAULT 'Raees',
+    payment_source TEXT DEFAULT 'PERSONAL CARD',
+    target_due_date TEXT,
+    settled_date TEXT,
+    status TEXT DEFAULT 'UNPAID',
+    receipt_url TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -367,6 +389,7 @@ CREATE TABLE IF NOT EXISTS public.transactions (
     description TEXT NOT NULL,
     type TEXT NOT NULL CHECK (type IN ('Income', 'Expense')),
     amount NUMERIC NOT NULL,
+    currency TEXT DEFAULT 'AED',
     category TEXT NOT NULL,
     payment_method TEXT,
     reference TEXT,

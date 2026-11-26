@@ -1658,6 +1658,7 @@
               <label class="edit-label">Currency Selector</label>
               <select class="edit-select" id="edit-currency-select" onchange="syncCurrencyInput(this.value)">
                 <option value="AED">AED (United Arab Emirates Dirham)</option>
+                <option value="INR">INR (Indian Rupee - ₹)</option>
                 <option value="USD">USD (US Dollar)</option>
                 <option value="EUR">EUR (Euro)</option>
                 <option value="GBP">GBP (British Pound)</option>
@@ -2635,7 +2636,9 @@
 
       // Investment & Pricing
       const curr = p.currency || 'AED';
-      document.getElementById('pricing-currency').textContent = curr;
+      const numberLocale = curr === 'INR' ? 'en-IN' : 'en-US';
+      const currSymbol = curr === 'INR' ? '₹' : curr;
+      document.getElementById('pricing-currency').textContent = currSymbol;
 
       // 1. Resolve actual line items directly from proposal's items / lineItems array
       let actualLineItems = [];
@@ -2710,7 +2713,7 @@
           li.className = `itemized-row ${isFree ? 'free-item' : ''}`;
           li.innerHTML = `
             <span>${escapeHtml(itemDesc)}</span>
-            <span>${isFree ? '<span class="free-pill">FREE</span>' : `${curr} ${itemCost.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}</span>
+            <span>${isFree ? '<span class="free-pill">FREE</span>' : `${currSymbol} ${itemCost.toLocaleString(numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}</span>
           `;
           itemizedList.appendChild(li);
         });
@@ -2725,7 +2728,7 @@
           li.className = `itemized-row ${isFree ? 'free-item' : ''}`;
           li.innerHTML = `
             <span>${escapeHtml(itemDesc)}</span>
-            <span>${isFree ? '<span class="free-pill">FREE</span>' : `${curr} ${itemCost.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}</span>
+            <span>${isFree ? '<span class="free-pill">FREE</span>' : `${currSymbol} ${itemCost.toLocaleString(numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}</span>
           `;
           itemizedList.appendChild(li);
         });
@@ -2733,7 +2736,7 @@
 
       // Display total amount
       const totalAmount = Number((p.totalFee !== undefined && p.totalFee !== null) ? p.totalFee : (itemsTotalCalculated > 0 ? itemsTotalCalculated : 2750));
-      document.getElementById('pricing-total-amount').textContent = totalAmount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      document.getElementById('pricing-total-amount').textContent = totalAmount.toLocaleString(numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
       // Dynamic 50% Staged Payment Calculation
       const depositAmount = totalAmount * 0.5;
@@ -2768,7 +2771,7 @@
         div.innerHTML = `
           <div class="payment-term-label">
             <span>${escapeHtml(term.label)}</span>
-            <span style="color: var(--gold-secondary); font-weight: 700;">${curr} ${term.amount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</span>
+            <span style="color: var(--gold-secondary); font-weight: 700;">${currSymbol} ${term.amount.toLocaleString(numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</span>
           </div>
           <div class="payment-term-timing">${escapeHtml(term.timing)}</div>
         `;
@@ -2955,7 +2958,7 @@
       
       const curr = p.currency || 'AED';
       const sel = document.getElementById('edit-currency-select');
-      const supported = ['AED', 'USD', 'EUR', 'GBP', 'SAR'];
+      const supported = ['AED', 'INR', 'USD', 'EUR', 'GBP', 'SAR'];
       if (supported.includes(curr)) {
         sel.value = curr;
       } else {

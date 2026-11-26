@@ -1102,10 +1102,11 @@
                   <div class="form-group">
                     <label class="form-label" for="builder-invoice-currency">Currency</label>
                     <select class="form-select" id="builder-invoice-currency">
+                      <option value="AED" selected>AED (د.إ)</option>
+                      <option value="INR">INR (₹)</option>
                       <option value="USD">USD ($)</option>
                       <option value="EUR">EUR (€)</option>
                       <option value="GBP">GBP (£)</option>
-                      <option value="AED" selected>AED (د.إ)</option>
                     </select>
                   </div>
                 </div>
@@ -1291,10 +1292,11 @@
                   <div class="form-group">
                     <label class="form-label" for="builder-proposal-currency">Currency</label>
                     <select class="form-select" id="builder-proposal-currency">
+                      <option value="AED" selected>AED (د.إ)</option>
+                      <option value="INR">INR (₹)</option>
                       <option value="USD">USD ($)</option>
                       <option value="EUR">EUR (€)</option>
                       <option value="GBP">GBP (£)</option>
-                      <option value="AED" selected>AED (د.إ)</option>
                     </select>
                   </div>
                 </div>
@@ -2542,7 +2544,7 @@
                     <th style="min-width: 140px;">Date & Category</th>
                     <th style="min-width: 180px;">Expense Description</th>
                     <th style="min-width: 150px;">Paid By & Source</th>
-                    <th style="min-width: 120px;">Amount (AED)</th>
+                    <th style="min-width: 120px;">Amount</th>
                     <th style="min-width: 180px;">Target Due Date & Status</th>
                     <th style="width: 80px; text-align: center;">Receipt</th>
                     <th style="min-width: 200px; text-align: right;">Actions</th>
@@ -3035,10 +3037,11 @@
                       <div class="form-group">
                         <label class="form-label" for="settings-default-currency">Default Currency</label>
                         <select class="form-select" id="settings-default-currency">
+                          <option value="AED">AED (د.إ)</option>
+                          <option value="INR">INR (₹)</option>
                           <option value="USD">USD ($)</option>
                           <option value="EUR">EUR (€)</option>
                           <option value="GBP">GBP (£)</option>
-                          <option value="AED">AED (د.إ)</option>
                         </select>
                       </div>
                     </div>
@@ -4185,11 +4188,18 @@
             </div>
           </div>
           <div class="form-row">
-            <div class="form-group">
+            <div class="form-group" style="flex: 2;">
               <label class="form-label" for="modal-staff-salary">Compensation Scheme / Base Salary</label>
               <input type="text" class="form-input" id="modal-staff-salary" readonly required placeholder="Select position to load scheme...">
             </div>
-            <div class="form-group">
+            <div class="form-group" style="flex: 1;">
+              <label class="form-label" for="modal-staff-currency">Currency</label>
+              <select class="form-select" id="modal-staff-currency">
+                <option value="AED" selected>AED (د.إ)</option>
+                <option value="INR">INR (₹)</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 1.5;">
               <label class="form-label" for="modal-staff-join-date">Date Joined</label>
               <input type="date" class="form-input" id="modal-staff-join-date" required>
             </div>
@@ -4227,12 +4237,19 @@
             </select>
           </div>
           <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="modal-salary-amount" id="modal-salary-amount-label">Salary Amount Paid (AED)</label>
+            <div class="form-group" style="flex: 1;">
+              <label class="form-label" for="modal-salary-currency">Currency</label>
+              <select class="form-select" id="modal-salary-currency">
+                <option value="AED" selected>AED (د.إ)</option>
+                <option value="INR">INR (₹)</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 2;">
+              <label class="form-label" for="modal-salary-amount" id="modal-salary-amount-label">Salary Amount Paid</label>
               <input type="number" class="form-input" id="modal-salary-amount" step="0.01" required placeholder="0.00">
               <span style="font-size: 11px; color: var(--text-muted);" id="modal-salary-amount-hint"></span>
             </div>
-            <div class="form-group">
+            <div class="form-group" style="flex: 1.5;">
               <label class="form-label" for="modal-salary-date">Disbursement Date</label>
               <input type="date" class="form-input" id="modal-salary-date" required>
             </div>
@@ -4292,11 +4309,18 @@
             </div>
           </div>
           <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="modal-staff-expense-amount">Amount Paid (AED)</label>
+            <div class="form-group" style="flex: 1;">
+              <label class="form-label" for="modal-staff-expense-currency">Currency</label>
+              <select class="form-select" id="modal-staff-expense-currency">
+                <option value="AED" selected>AED (د.إ)</option>
+                <option value="INR">INR (₹)</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 2;">
+              <label class="form-label" for="modal-staff-expense-amount">Amount Paid</label>
               <input type="number" class="form-input" id="modal-staff-expense-amount" step="0.01" required placeholder="0.00">
             </div>
-            <div class="form-group">
+            <div class="form-group" style="flex: 1.5;">
               <label class="form-label" for="modal-staff-expense-date">Payment Date</label>
               <input type="date" class="form-input" id="modal-staff-expense-date" required>
             </div>
@@ -4440,7 +4464,7 @@
           </div>
           
           <div class="form-row">
-            <div class="form-group">
+            <div class="form-group" style="flex: 2;">
               <label class="form-label" for="modal-expense-category">Category</label>
               <select class="form-select" id="modal-expense-category" required>
                 <option value="Software & Subscriptions" selected>Software & Subscriptions (SaaS, AI, Tools)</option>
@@ -4453,8 +4477,15 @@
                 <option value="Other">Other</option>
               </select>
             </div>
-            <div class="form-group">
-              <label class="form-label" for="modal-expense-amount">Amount (AED)</label>
+            <div class="form-group" style="flex: 1;">
+              <label class="form-label" for="modal-expense-currency">Currency</label>
+              <select class="form-select" id="modal-expense-currency">
+                <option value="AED" selected>AED (د.إ)</option>
+                <option value="INR">INR (₹)</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 1.5;">
+              <label class="form-label" for="modal-expense-amount" id="modal-expense-amount-label">Amount</label>
               <input type="number" class="form-input" id="modal-expense-amount" step="0.01" required placeholder="0.00">
             </div>
           </div>
@@ -4726,7 +4757,7 @@
               </select>
             </div>
             <div class="form-group" id="modal-work-paid-group" style="display: none;">
-              <label class="form-label" for="modal-work-paid">Amount Paid (AED)</label>
+              <label class="form-label" for="modal-work-paid">Amount Paid</label>
               <input type="number" class="form-input" id="modal-work-paid" min="0" step="0.01" value="0.00">
             </div>
             <div class="form-group" id="modal-work-payment-method-group" style="display: none;">
@@ -4759,7 +4790,7 @@
               </select>
             </div>
             <div class="form-group" id="modal-work-earned-group">
-              <label class="form-label" for="modal-work-earned">Commission Earned (AED)</label>
+              <label class="form-label" for="modal-work-earned">Commission Earned</label>
               <input type="number" class="form-input" id="modal-work-earned" min="0" step="0.01" placeholder="0.00">
             </div>
           </div>
@@ -4865,11 +4896,18 @@
           </div>
 
           <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="modal-pay-comm-amount">Payment Amount (AED)</label>
+            <div class="form-group" style="flex: 1;">
+              <label class="form-label" for="modal-pay-comm-currency">Currency</label>
+              <select class="form-select" id="modal-pay-comm-currency">
+                <option value="AED" selected>AED (د.إ)</option>
+                <option value="INR">INR (₹)</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 2;">
+              <label class="form-label" for="modal-pay-comm-amount">Payment Amount</label>
               <input type="number" class="form-input" id="modal-pay-comm-amount" min="0.01" step="0.01" required placeholder="0.00">
             </div>
-            <div class="form-group">
+            <div class="form-group" style="flex: 1.5;">
               <label class="form-label" for="modal-pay-comm-date">Payment Date</label>
               <input type="date" class="form-input" id="modal-pay-comm-date" required>
             </div>
@@ -4962,11 +5000,18 @@
           </div>
           
           <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="modal-transaction-amount">Amount (AED)</label>
+            <div class="form-group" style="flex: 1;">
+              <label class="form-label" for="modal-transaction-currency">Currency</label>
+              <select class="form-select" id="modal-transaction-currency">
+                <option value="AED" selected>AED (د.إ)</option>
+                <option value="INR">INR (₹)</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 1.5;">
+              <label class="form-label" for="modal-transaction-amount">Amount</label>
               <input type="number" class="form-input" id="modal-transaction-amount" step="0.01" min="0.01" required placeholder="0.00">
             </div>
-            <div class="form-group">
+            <div class="form-group" style="flex: 1.5;">
               <label class="form-label" for="modal-transaction-type">Transaction Type</label>
               <select class="form-select" id="modal-transaction-type" required>
                 <option value="Income">Income (+)</option>

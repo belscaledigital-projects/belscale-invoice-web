@@ -1911,8 +1911,16 @@
     // 2. Format Currency Display with Strict LTR
     function formatCurrency(amount, currency = 'AED') {
       const num = Number(amount || 0);
-      const formatted = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const curr = (currency || 'AED').toUpperCase();
+      if (curr === 'INR') {
+        return new Intl.NumberFormat('en-IN', {
+          style: 'currency',
+          currency: 'INR',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(num); // Renders e.g. ₹1,25,000.00
+      }
+      const formatted = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const sign = num < 0 ? '-' : '';
       return `${sign}${curr} ${formatted}`;
     }
@@ -1955,8 +1963,11 @@
       advance_deposit = 0,
       remaining_balance = 0
     }) {
-      const formatNumber = (num) => Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const curr = (currency || 'AED').toUpperCase() + ' ';
+      const currCode = (currency || 'AED').toUpperCase();
+      const formatNumber = (num) => currCode === 'INR'
+        ? Number(num || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const curr = currCode === 'INR' ? '₹' : currCode + ' ';
 
       return `
 <div class="space-y-2 border-t border-gray-200 pt-4 mt-4 w-full sm:w-72 ml-auto text-sm agr-financial-breakdown-card pdf-financial-summary" style="page-break-inside: avoid !important; break-inside: avoid !important; border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 16px; width: 100%; max-width: 320px; margin-left: auto; font-size: 13px; line-height: 1.5; color: #475569; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">

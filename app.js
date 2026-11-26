@@ -1401,26 +1401,57 @@ function getPackageBadgeStyle(pkg) {
     return 'font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); color: var(--text-muted); border: 1px solid rgba(255, 255, 255, 0.15);';
   }
 }
-// Format currency
-function formatCurr(amount, currency = null) {
-  if (amount === undefined || amount === null) return '';
-  const num = Number(amount);
+// Format currency helper
+function formatCurrency(amount, currency = 'AED') {
+  if (amount === undefined || amount === null || amount === '') return '';
+  const num = Number(amount || 0);
   if (isNaN(num)) {
     return amount;
   }
-  const curr = currency || state.settings.defaultCurrency || 'USD';
-  const symbols = {
-    USD: '$',
-    EUR: '€',
-    GBP: '£',
-    INR: '₹',
-    AED: 'د.إ'
-  };
-  const sym = symbols[curr] || '$';
-  const isNegative = num < 0;
-  const absVal = Math.abs(num);
-  const formattedNum = absVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return (isNegative ? '-' : '') + sym + formattedNum;
+  const curr = (currency || (typeof state !== 'undefined' && state.settings && state.settings.defaultCurrency) || 'AED').toUpperCase();
+  if (curr === 'INR') {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(num); // Renders e.g. ₹1,25,000.00
+  }
+  if (curr === 'USD') {
+    const isNegative = num < 0;
+    return `${isNegative ? '-' : ''}$${Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  if (curr === 'EUR') {
+    const isNegative = num < 0;
+    return `${isNegative ? '-' : ''}€${Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  if (curr === 'GBP') {
+    const isNegative = num < 0;
+    return `${isNegative ? '-' : ''}£${Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  if (curr === 'SAR') {
+    const isNegative = num < 0;
+    return `${isNegative ? '-' : ''}SAR ${Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  // Default AED formatting
+  return `${num.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} د.إ`;
+}
+
+function formatCurr(amount, currency = null) {
+  const curr = currency || (typeof state !== 'undefined' && state.settings && state.settings.defaultCurrency) || 'AED';
+  return formatCurrency(amount, curr);
+}
+
+if (typeof window !== 'undefined') {
+  window.formatCurrency = formatCurrency;
+  window.formatCurr = formatCurr;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports.formatCurrency = formatCurrency;
+  module.exports.formatCurr = formatCurr;
 }
 
 // Global active view state
@@ -3872,7 +3903,7 @@ function triggerLogPaymentForInv(invoiceId) {
       const bal = inv.totals.total - initialPaid - paidAmt;
       
       const isSelected = inv.id === invoiceId ? 'selected' : '';
-      select.innerHTML += `<option value="${inv.id}" ${isSelected} data-bal="${bal}" data-curr="${inv.currency || 'USD'}">${inv.number} - ${clientName} (Bal: ${formatCurr(bal, inv.currency)})</option>`;
+      select.innerHTML += `<option value="${inv.id}" ${isSelected} data-bal="${bal}" data-curr="${inv.currency || state.settings?.defaultCurrency || 'AED'}">${inv.number} - ${clientName} (Bal: ${formatCurr(bal, inv.currency)})</option>`;
     }
   });
   
@@ -5438,11 +5469,13 @@ async function handleRecordPayment({
   }
 
   const txDate = paymentDate || getUaeDateString();
+  const invCurrency = inv.currency || state.settings?.defaultCurrency || 'AED';
   const pData = {
     id: makeId('pay'),
     invoiceId: invoiceId,
     date: txDate,
     amount: numAmount,
+    currency: invCurrency,
     method: paymentMethod,
     reference: reference || '',
     proofImage: proofImage || ''
@@ -5472,6 +5505,7 @@ async function handleRecordPayment({
     description: txDesc,
     type: 'Income',
     amount: numAmount,
+    currency: invCurrency,
     category: 'Invoice Payment',
     paymentMethod: paymentMethod,
     reference: reference || null,
@@ -5498,6 +5532,7 @@ async function handleRecordPayment({
       category: 'Invoice Payment',
       type: 'Income',
       amount: numAmount,
+      currency: invCurrency,
       status: 'Completed',
       date: txDate,
       payment_method: paymentMethod,
@@ -5677,7 +5712,7 @@ function renderStaff() {
     } else if (s.position === 'SENIOR EDITOR' || s.position === 'JUNIOR EDITOR') {
       displayedSalary = 'Commision based';
     } else {
-      displayedSalary = formatCurr(s.salary);
+      displayedSalary = formatCurr(s.salary, s.currency);
     }
 
     const tr = document.createElement('tr');
@@ -5737,7 +5772,7 @@ function openStaffProfile(staffId) {
   } else if (s.position === 'SENIOR EDITOR' || s.position === 'JUNIOR EDITOR') {
     displayedSalary = 'Commision based';
   } else {
-    displayedSalary = formatCurr(s.salary);
+    displayedSalary = formatCurr(s.salary, s.currency);
   }
   setElText('profile-staff-base-salary', displayedSalary);
   
@@ -5781,7 +5816,7 @@ function openStaffProfile(staffId) {
       tr.innerHTML = `
         <td>${formatDisplayDate(p.date)}</td>
         <td>${typeBadge}</td>
-        <td style="color: var(--success); font-weight: 600;">+ ${formatCurr(p.amount)}</td>
+        <td style="color: var(--success); font-weight: 600;">+ ${formatCurr(p.amount, p.currency || s.currency)}</td>
         <td>${p.method}</td>
         <td><code>${p.reference || 'N/A'}</code></td>
         <td>${proofCell}</td>
@@ -5832,7 +5867,7 @@ function openStaffProfile(staffId) {
             <div>${cleanTitle}</div>
             <div style="margin-top: 2px;">${reimbBadge}</div>
           </td>
-          <td style="color: var(--danger); font-weight: 600;">- ${formatCurr(e.amount)}</td>
+          <td style="color: var(--danger); font-weight: 600;">- ${formatCurr(e.amount, e.currency || s.currency)}</td>
           <td>${e.paymentMethod}</td>
           <td>${proofCell}</td>
           <td>
@@ -5887,6 +5922,7 @@ function editStaff(staffId) {
   
   setElVal('modal-staff-join-date', s.joinDate);
   setElVal('modal-staff-status', s.status);
+  setElVal('modal-staff-currency', s.currency || state.settings?.defaultCurrency || 'AED');
   
   setElText('modal-staff-title', 'Edit Employee');
   setElText('modal-staff-submit-btn', 'Save Changes');
@@ -5958,14 +5994,17 @@ function triggerLogSalaryForStaff(staffId) {
   if (previewImg) previewImg.src = '';
   
   const labelEl = document.getElementById('modal-salary-amount-label');
-  if (labelEl) labelEl.textContent = 'Salary Amount Paid (AED)';
+  if (labelEl) labelEl.textContent = 'Salary Amount Paid';
   
+  const targetStaff = staffId ? (state.staff || []).find(s => s.id === staffId) : null;
+  setElVal('modal-salary-currency', targetStaff?.currency || state.settings?.defaultCurrency || 'AED');
+
   const select = document.getElementById('modal-salary-staff');
   select.innerHTML = `<option value="" disabled selected>Select Employee</option>`;
   
   state.staff.forEach(s => {
     const isSelected = s.id === staffId ? 'selected' : '';
-    select.innerHTML += `<option value="${s.id}" ${isSelected} data-sal="${s.salary}" data-pos="${s.position}">${s.name} (${s.position})</option>`;
+    select.innerHTML += `<option value="${s.id}" ${isSelected} data-sal="${s.salary}" data-curr="${s.currency || 'AED'}" data-pos="${s.position}">${s.name} (${s.position})</option>`;
   });
   
   updateSalaryModalHint();
@@ -5984,12 +6023,14 @@ function updateSalaryModalHint() {
     const opt = select.options[select.selectedIndex];
     const sal = opt.getAttribute('data-sal');
     const pos = opt.getAttribute('data-pos');
-    
-    let labelText = 'Salary Amount Paid (AED)';
+    const curr = opt.getAttribute('data-curr') || state.settings?.defaultCurrency || 'AED';
+    if (curr) setElVal('modal-salary-currency', curr);
+
+    let labelText = 'Salary Amount Paid';
     if (pos === 'CEO / FOUNDER' || pos === 'COO / CO-FOUNDER' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTTOR' || pos === 'MANAGING DIRECTOR / CREATIVE DIRECTOR') {
-      labelText = 'Share Amount Paid (AED)';
+      labelText = 'Share Amount Paid';
     } else if (pos === 'SENIOR EDITOR' || pos === 'JUNIOR EDITOR') {
-      labelText = 'Commission Amount Paid (AED)';
+      labelText = 'Commission Amount Paid';
     }
     
     if (labelEl) {
@@ -6004,7 +6045,7 @@ function updateSalaryModalHint() {
       hintEl.textContent = 'Compensation scheme: Commision based';
     } else if (sal) {
       amtInput.value = Number(sal).toFixed(2);
-      hintEl.textContent = `Recommended monthly salary: AED ${Number(sal).toFixed(2)}`;
+      hintEl.textContent = `Recommended monthly salary: ${formatCurr(Number(sal), curr)}`;
     } else {
       amtInput.value = '';
       hintEl.textContent = '';
@@ -6019,6 +6060,7 @@ function handleStaffSubmit() {
   const email = document.getElementById('modal-staff-email').value;
   const phone = document.getElementById('modal-staff-phone').value;
   const salaryVal = document.getElementById('modal-staff-salary').value;
+  const currency = document.getElementById('modal-staff-currency')?.value || state.settings?.defaultCurrency || 'AED';
   const salary = isNaN(Number(salaryVal)) ? salaryVal : (Number(salaryVal) || 0);
   const joinDate = document.getElementById('modal-staff-join-date').value;
   const status = document.getElementById('modal-staff-status').value;
@@ -6026,13 +6068,13 @@ function handleStaffSubmit() {
   if (id) {
     // Edit
     const idx = state.staff.findIndex(s => s.id === id);
-    state.staff[idx] = { id, name, position, email, phone, salary, joinDate, status };
+    state.staff[idx] = { ...state.staff[idx], id, name, position, email, phone, salary, currency, joinDate, status };
     logActivity('client', `Updated profile of employee: ${name}`);
     showToast(`Employee ${name} profile updated.`);
   } else {
     // Add
     const newId = makeId('staff');
-    state.staff.push({ id: newId, name, position, email, phone, salary, joinDate, status });
+    state.staff.push({ id: newId, name, position, email, phone, salary, currency, joinDate, status });
     logActivity('client', `Registered new employee: ${name} (${position})`);
     showToast(`Registered staff member ${name}!`);
   }
@@ -6045,6 +6087,7 @@ function handleStaffSubmit() {
 function handlePayrollSubmit() {
   const staffId = document.getElementById('modal-salary-staff').value;
   const amount = Number(document.getElementById('modal-salary-amount').value);
+  const currency = document.getElementById('modal-salary-currency')?.value || state.settings?.defaultCurrency || 'AED';
   const date = document.getElementById('modal-salary-date').value;
   const method = document.getElementById('modal-salary-method').value;
   const ref = document.getElementById('modal-salary-ref').value;
@@ -6070,6 +6113,7 @@ function handlePayrollSubmit() {
     id: payId,
     staffId: staffId,
     amount: amount,
+    currency: currency,
     date: date,
     method: method,
     reference: ref,
@@ -6084,6 +6128,7 @@ function handlePayrollSubmit() {
     description: `Salary Payment – ${emp.name}`,
     type: 'Expense',
     amount: amount,
+    currency: currency,
     category: 'Salary Payment',
     paymentMethod: method,
     reference: ref,
@@ -6094,7 +6139,7 @@ function handlePayrollSubmit() {
   saveState();
   closeModal('modal-salary');
   
-  logActivity('paid', `Disbursed salary payment of ${formatCurr(amount)} to ${emp.name}`);
+  logActivity('paid', `Disbursed salary payment of ${formatCurr(amount, currency)} to ${emp.name}`);
   showToast(`Recorded salary payment to ${emp.name}!`);
   
   if (currentView === 'staff' && selectedStaffId === staffId) {
@@ -6152,6 +6197,8 @@ function triggerLogExpenseForStaff(staffId) {
     }
   });
   
+  const emp = state.staff.find(s => s.id === staffId);
+  setElVal('modal-staff-expense-currency', emp?.currency || state.settings?.defaultCurrency || 'AED');
   setElVal('modal-staff-expense-title', '');
   setElVal('modal-staff-expense-amount', '');
   setElVal('modal-staff-expense-date', new Date().toISOString().substring(0, 10));
@@ -6163,6 +6210,7 @@ function handleStaffExpenseSubmit() {
   const staffId = document.getElementById('modal-staff-expense-staff').value;
   const title = document.getElementById('modal-staff-expense-title').value;
   const amount = Number(document.getElementById('modal-staff-expense-amount').value);
+  const currency = document.getElementById('modal-staff-expense-currency')?.value || state.settings?.defaultCurrency || 'AED';
   const date = document.getElementById('modal-staff-expense-date').value;
   const method = document.getElementById('modal-staff-expense-method').value;
   const ref = document.getElementById('modal-staff-expense-ref').value;
@@ -6192,6 +6240,7 @@ function handleStaffExpenseSubmit() {
     id: expId,
     name: `${emp.name} - ${title}`,
     amount: amount,
+    currency: currency,
     frequency: 'One-off',
     paymentMethod: method,
     datePaid: date,
@@ -6213,7 +6262,7 @@ function handleStaffExpenseSubmit() {
   saveState();
   closeModal('modal-staff-expense');
   
-  logActivity('expense', `Logged staff personal expense of ${formatCurr(amount)} for ${emp.name}`);
+  logActivity('expense', `Logged staff personal expense of ${formatCurr(amount, currency)} for ${emp.name}`);
   showToast(`Recorded personal expense for ${emp.name}!`);
   
   if (currentView === 'staff' && selectedStaffId === staffId) {
@@ -6631,7 +6680,9 @@ function syncWorkLogPayroll(wl) {
   
   if (targetAmount > 0) {
     const payId = makeId('payl');
-    const staffName = state.staff.find(s => s.id === wl.staffId)?.name || 'Employee';
+    const staff = state.staff.find(s => s.id === wl.staffId);
+    const staffName = staff?.name || 'Employee';
+    const staffCurrency = staff?.currency || state.settings?.defaultCurrency || 'AED';
     const pDate = wl.completionDate || new Date().toISOString().substring(0, 10);
     const pMethod = wl.paymentMethod || 'Bank Transfer';
     const pRef = `Comm. Pay: ${wl.taskDetails.substring(0, 30)}`;
@@ -6640,6 +6691,7 @@ function syncWorkLogPayroll(wl) {
       id: payId,
       staffId: wl.staffId,
       amount: targetAmount,
+      currency: staffCurrency,
       date: pDate,
       method: pMethod,
       reference: pRef,
@@ -6652,6 +6704,7 @@ function syncWorkLogPayroll(wl) {
       description: `Commission Payment – ${staffName}`,
       type: 'Expense',
       amount: targetAmount,
+      currency: staffCurrency,
       category: 'Commission Payment',
       paymentMethod: pMethod,
       reference: pRef,
@@ -6720,18 +6773,20 @@ function openPayCommissionModal(workLogId) {
 
   const staff = state.staff.find(s => s.id === wl.staffId);
   const staffName = staff ? staff.name : 'Unknown Staff';
+  const currency = staff?.currency || state.settings?.defaultCurrency || 'AED';
 
   setElVal('modal-pay-comm-work-log-id', wl.id);
   setElVal('modal-pay-comm-staff', staffName);
   setElVal('modal-pay-comm-task', wl.taskDetails || '');
+  setElVal('modal-pay-comm-currency', currency);
   
   const earned = wl.commissionEarned || 0;
   const paid = wl.amountPaid || 0;
   const balance = Math.max(0, earned - paid);
 
-  setElText('modal-pay-comm-earned-display', formatCurr(earned));
-  setElText('modal-pay-comm-paid-display', formatCurr(paid));
-  setElText('modal-pay-comm-balance-display', formatCurr(balance));
+  setElText('modal-pay-comm-earned-display', formatCurr(earned, currency));
+  setElText('modal-pay-comm-paid-display', formatCurr(paid, currency));
+  setElText('modal-pay-comm-balance-display', formatCurr(balance, currency));
 
   const amountInput = document.getElementById('modal-pay-comm-amount');
   amountInput.value = balance.toFixed(2);
@@ -6757,6 +6812,8 @@ function handlePayCommissionSubmit() {
   const wl = state.workLogs.find(x => x.id === workLogId);
   if (!wl) return;
 
+  const staff = state.staff.find(s => s.id === wl.staffId);
+  const currency = document.getElementById('modal-pay-comm-currency')?.value || staff?.currency || state.settings?.defaultCurrency || 'AED';
   const amount = parseFloat(document.getElementById('modal-pay-comm-amount').value) || 0;
   const date = document.getElementById('modal-pay-comm-date').value;
   const method = document.getElementById('modal-pay-comm-method').value;
@@ -6772,7 +6829,7 @@ function handlePayCommissionSubmit() {
   const balance = Math.max(0, earned - paid);
 
   if (amount > balance + 0.01) {
-    showToast(`Payment amount cannot exceed remaining balance of ${formatCurr(balance)}.`, 'error');
+    showToast(`Payment amount cannot exceed remaining balance of ${formatCurr(balance, currency)}.`, 'error');
     return;
   }
 
@@ -6787,6 +6844,7 @@ function handlePayCommissionSubmit() {
     id: payId,
     staffId: wl.staffId,
     amount: amount,
+    currency: currency,
     date: date,
     method: method,
     reference: ref || `Comm. Pay: ${wl.taskDetails.substring(0, 30)}`,
@@ -6797,12 +6855,13 @@ function handlePayCommissionSubmit() {
   state.payroll.push(payData);
   payCommProofBase64 = null;
 
-  const empNameForTx = state.staff.find(s => s.id === wl.staffId)?.name || 'Employee';
+  const empNameForTx = staff?.name || 'Employee';
   logTransaction({
     date: date,
     description: `Commission Payment – ${empNameForTx}`,
     type: 'Expense',
     amount: amount,
+    currency: currency,
     category: 'Commission Payment',
     paymentMethod: method,
     reference: ref || `Comm. Pay: ${wl.taskDetails.substring(0, 30)}`,
@@ -6822,8 +6881,8 @@ function handlePayCommissionSubmit() {
     wl.paymentStatus = 'Unpaid';
   }
 
-  const empName = state.staff.find(s => s.id === wl.staffId)?.name || 'Employee';
-  logActivity('paid', `Disbursed commission payment of ${formatCurr(amount)} to ${empName}`);
+  const empName = staff?.name || 'Employee';
+  logActivity('paid', `Disbursed commission payment of ${formatCurr(amount, currency)} to ${empName}`);
   showToast(`Recorded commission payment to ${empName}!`);
 
   saveState();
@@ -6896,10 +6955,12 @@ function disburseAllCommissionsForStaff(staffId) {
         const payId = makeId('payl');
         const payDate = new Date().toISOString().substring(0, 10);
         const refStr = `Bulk Disb. Task: ${wl.taskDetails.substring(0, 30)}`;
+        const staffCurrency = s?.currency || state.settings?.defaultCurrency || 'AED';
         state.payroll.push({
           id: payId,
           staffId: staffId,
           amount: outstanding,
+          currency: staffCurrency,
           date: payDate,
           method: 'Bank Transfer',
           reference: refStr,
@@ -6912,6 +6973,7 @@ function disburseAllCommissionsForStaff(staffId) {
           description: `Commission Payment – ${s.name}`,
           type: 'Expense',
           amount: outstanding,
+          currency: staffCurrency,
           category: 'Commission Payment',
           paymentMethod: 'Bank Transfer',
           reference: refStr,
@@ -7036,9 +7098,9 @@ function renderCommissions() {
         <td style="font-weight: 600; color: var(--accent); cursor: pointer;" onclick="switchView('staff'); openStaffProfile('${s.id}')">${s.name}</td>
         <td>${s.position || 'Staff'}</td>
         <td>${completedTasks}</td>
-        <td>${formatCurr(totalCommission)}</td>
-        <td style="color: ${unpaidCommission > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-weight: 500;">${formatCurr(unpaidCommission)}</td>
-        <td style="color: var(--success); font-weight: 500;">${formatCurr(paidCommission)}</td>
+        <td>${formatCurr(totalCommission, s.currency)}</td>
+        <td style="color: ${unpaidCommission > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-weight: 500;">${formatCurr(unpaidCommission, s.currency)}</td>
+        <td style="color: var(--success); font-weight: 500;">${formatCurr(paidCommission, s.currency)}</td>
         <td style="text-align: right;">
           <button class="btn btn-secondary btn-sm" onclick="disburseAllCommissionsForStaff('${s.id}')" ${unpaidCommission === 0 ? 'disabled' : ''}>
             <i class="fa-solid fa-hand-holding-dollar"></i> Disburse
@@ -7092,9 +7154,10 @@ function renderCommissions() {
         
         const isNonPaid = wl.assignmentType === 'Non-Paid';
         
-        let earnedDisplay = formatCurr(wl.commissionEarned || 0);
-        let paidDisplay = formatCurr(wl.amountPaid || 0);
-        let balanceDisplay = formatCurr(Math.max(0, (wl.commissionEarned || 0) - (wl.amountPaid || 0)));
+        const staffCurrency = staffMember?.currency || state.settings?.defaultCurrency || 'AED';
+        let earnedDisplay = formatCurr(wl.commissionEarned || 0, staffCurrency);
+        let paidDisplay = formatCurr(wl.amountPaid || 0, staffCurrency);
+        let balanceDisplay = formatCurr(Math.max(0, (wl.commissionEarned || 0) - (wl.amountPaid || 0)), staffCurrency);
         let statusBadge = '';
         
         if (isNonPaid) {
@@ -7457,7 +7520,7 @@ function renderSettings() {
   setElVal('settings-proposal-prefix', s.proposalPrefix || 'PROP-');
   setElVal('settings-proposal-number', s.nextProposalNumber || 501);
   setElVal('settings-default-tax', s.defaultTaxRate || 0);
-  setElVal('settings-default-currency', s.defaultCurrency || 'USD');
+  setElVal('settings-default-currency', s.defaultCurrency || 'AED');
   
   const requireProofDigitalEl = document.getElementById('settings-require-proof-digital');
   if (requireProofDigitalEl) {
@@ -10351,6 +10414,7 @@ function initForms() {
       setElText('modal-staff-title', 'Add Staff Member');
       setElText('modal-staff-submit-btn', 'Save Member');
       setElVal('modal-staff-join-date', new Date().toISOString().substring(0, 10));
+      setElVal('modal-staff-currency', state.settings?.defaultCurrency || 'AED');
       openModal('modal-staff');
     });
   }
@@ -10622,6 +10686,7 @@ function initForms() {
       const id = document.getElementById('modal-expense-id').value;
       const name = document.getElementById('modal-expense-name').value.trim();
       const amount = parseFloat(document.getElementById('modal-expense-amount').value);
+      const currency = document.getElementById('modal-expense-currency')?.value || state.settings?.defaultCurrency || 'AED';
       const category = document.getElementById('modal-expense-category')?.value || 'Software & Subscriptions';
       const source = document.getElementById('modal-expense-source')?.value || 'BUSINESS_ACCOUNT';
       const frequency = document.getElementById('modal-expense-frequency').value;
@@ -10655,6 +10720,7 @@ function initForms() {
               name,
               description: name,
               amount,
+              currency,
               category,
               paymentSource: source,
               frequency,
@@ -10690,6 +10756,7 @@ function initForms() {
                 description: name,
                 title: name,
                 amount,
+                currency,
                 category,
                 paymentSource: source,
                 frequency,
@@ -10724,6 +10791,7 @@ function initForms() {
                   user_email: userEmail,
                   description: name,
                   amount: amount,
+                  currency: currency,
                   category: category.toUpperCase(),
                   paid_by: paidBy || 'Company Funds',
                   payment_source: source,
@@ -10759,6 +10827,7 @@ function initForms() {
             description: name,
             title: name,
             amount: amount,
+            currency: currency,
             category: category,
             paymentSource: source,
             paymentMethod: method,
@@ -10783,6 +10852,7 @@ function initForms() {
               id: makeId('exp-p'),
               name: name,
               amount: amount,
+              currency: currency,
               category: category,
               paymentSource: source,
               frequency: frequency,
@@ -10816,6 +10886,7 @@ function initForms() {
           id: pendingId,
           name: name,
           amount: amount,
+          currency: currency,
           category: category,
           paymentSource: source,
           frequency: frequency,
@@ -10842,7 +10913,7 @@ function initForms() {
 
         saveState();
         closeModal('modal-expense');
-        logActivity('expense', `Added pending expense: ${name} (${formatCurr(amount)})`);
+        logActivity('expense', `Added pending expense: ${name} (${formatCurr(amount, currency)})`);
         showToast('Added pending expense');
         renderExpenses();
       } finally {
@@ -11087,6 +11158,7 @@ function initForms() {
       setElText('modal-transaction-title', 'Log Bank Transaction');
       setElVal('modal-transaction-desc', '');
       setElVal('modal-transaction-amount', '');
+      setElVal('modal-transaction-currency', state.settings?.defaultCurrency || 'AED');
       setElVal('modal-transaction-type', 'Income');
       
       // Trigger category populate
@@ -11109,6 +11181,7 @@ function initForms() {
       const id = document.getElementById('modal-transaction-id').value;
       const desc = document.getElementById('modal-transaction-desc').value.trim();
       const amount = Number(document.getElementById('modal-transaction-amount').value) || 0;
+      const currency = document.getElementById('modal-transaction-currency')?.value || state.settings?.defaultCurrency || 'AED';
       const type = document.getElementById('modal-transaction-type').value;
       const category = document.getElementById('modal-transaction-category').value;
       const date = document.getElementById('modal-transaction-date').value;
@@ -11122,6 +11195,7 @@ function initForms() {
         description: desc,
         type,
         amount,
+        currency,
         category,
         paymentMethod: method,
         reference: ref || null,
@@ -11425,7 +11499,7 @@ function renderExpenses() {
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td style="font-weight: 600; color: var(--text-primary);">${item.name}</td>
-          <td style="font-weight: 600;">${formatCurr(item.amount)}</td>
+          <td style="font-weight: 600;">${formatCurr(item.amount, item.currency)}</td>
           <td class="hide-mobile"><span class="badge-frequency ${(item.frequency || 'Monthly').toLowerCase().replace(' ', '-')}">${item.frequency || 'Monthly'}</span></td>
           <td style="color: var(--text-secondary);">${formatDisplayDate(item.dueDate)}</td>
           <td>
@@ -11492,7 +11566,7 @@ function renderExpenses() {
             <div>${item.name}</div>
             ${item.category ? `<span class="badge" style="font-size: 10px; background: rgba(255,255,255,0.05); color: var(--text-muted); margin-top: 3px;">${item.category}</span>` : ''}
           </td>
-          <td style="font-weight: 600;">${formatCurr(item.amount)}</td>
+          <td style="font-weight: 600;">${formatCurr(item.amount, item.currency)}</td>
           <td class="hide-mobile"><span class="badge-frequency ${(item.frequency || 'One-off').toLowerCase().replace(' ', '-')}">${item.frequency || 'One-off'}</span></td>
           <td>
             <div style="color: var(--text-secondary); font-size: 13px;">${item.paymentMethod || 'Bank Transfer'}</div>
@@ -11533,6 +11607,7 @@ async function handleSubmitClaim(formData) {
       user_email: userEmail,
       description: formData.description || formData.title || formData.name || 'Personal Claim',
       amount: parseFloat(formData.amount) || 0,
+      currency: formData.currency || (state && state.settings && state.settings.defaultCurrency) || 'AED',
       category: (formData.category || 'OTHER').toUpperCase(),
       paid_by: formData.paidBy || formData.paid_by || 'Raees',
       payment_source: (formData.paymentSource === 'CASH' || formData.payment_source === 'CASH') ? 'CASH' : 'PERSONAL CARD',
@@ -11670,6 +11745,7 @@ async function handleAddExpense(formData) {
 
     const expenseName = (formData.name || formData.description || formData.title || 'Expense').trim();
     const amountVal = parseFloat(formData.amount) || 0;
+    const currVal = formData.currency || (state && state.settings && state.settings.defaultCurrency) || 'AED';
     const catVal = formData.category || 'Other';
     const sourceVal = formData.paymentSource || formData.payment_source || 'BUSINESS_ACCOUNT';
     const methodVal = formData.paymentMethod || formData.payment_method || (sourceVal === 'CASH' ? 'Cash' : 'Bank Transfer');
@@ -11693,6 +11769,7 @@ async function handleAddExpense(formData) {
       description: expenseName,
       title: expenseName,
       amount: amountVal,
+      currency: currVal,
       category: catVal,
       paymentSource: sourceVal,
       paymentMethod: methodVal,
@@ -11717,6 +11794,7 @@ async function handleAddExpense(formData) {
       user_email: userEmail,
       description: expenseName,
       amount: amountVal,
+      currency: currVal,
       category: catVal.toUpperCase(),
       paid_by: paidByVal,
       payment_source: sourceVal,
@@ -11767,6 +11845,7 @@ async function handleAddExpense(formData) {
           user_email: userEmail,
           name: expenseName,
           amount: amountVal,
+          currency: currVal,
           frequency: frequencyVal,
           payment_method: methodVal,
           date_paid: datePaidVal,
@@ -12456,7 +12535,7 @@ function renderReimbursementsView() {
         <div style="margin-top: 2px;">${sourceBadge}</div>
       </td>
       <td style="font-weight: 700; color: ${isPending ? '#f59e0b' : 'var(--text-primary)'}; font-size: 14px; white-space: nowrap;">
-        ${formatCurr(item.amount)}
+        ${formatCurr(item.amount, item.currency)}
       </td>
       <td style="white-space: nowrap;">${statusHtml}</td>
       <td style="text-align: center;">${receiptBtn}</td>
@@ -12550,6 +12629,7 @@ function openAddExpenseModal() {
   setElText('modal-expense-submit-btn', 'Save Expense');
   setElVal('modal-expense-source', 'BUSINESS_ACCOUNT');
   setElVal('modal-expense-category', 'Software & Subscriptions');
+  setElVal('modal-expense-currency', state.settings?.defaultCurrency || 'AED');
   
   // Hide personal reimbursement fields & funding source selector for company expenses
   setElStyle('modal-expense-source-group', 'display', 'none');
@@ -12610,6 +12690,7 @@ function openEditExpenseModal(id) {
   setElVal('modal-expense-id', item.id);
   setElVal('modal-expense-name', item.name);
   setElVal('modal-expense-amount', item.amount);
+  setElVal('modal-expense-currency', item.currency || state.settings?.defaultCurrency || 'AED');
   setElVal('modal-expense-frequency', item.frequency || 'One-off');
   setElVal('modal-expense-category', item.category || 'Software & Subscriptions');
   setElVal('modal-expense-source', item.paymentSource || 'BUSINESS_ACCOUNT');
@@ -12672,7 +12753,7 @@ function openReimburseModal(id) {
 
   setElVal('modal-reimburse-expense-id', item.id);
   setElText('modal-reimburse-claimant', item.paidBy || 'Team Member / Owner');
-  setElText('modal-reimburse-amount', formatCurr(item.amount));
+  setElText('modal-reimburse-amount', formatCurr(item.amount, item.currency));
   setElText('modal-reimburse-item-name', item.name);
   setElText('modal-reimburse-original-date', `(Paid on ${formatDisplayDate(item.datePaid || item.date)}${item.category ? ' • ' + item.category : ''})`);
   
@@ -14641,6 +14722,7 @@ const mapExpenseToDB = (exp, userId) => {
     user_email: userEmail,
     name: exp.name || exp.description || exp.title || 'Expense',
     amount: Number(exp.amount) || 0,
+    currency: exp.currency || 'AED',
     frequency: exp.frequency || 'One-off',
     payment_method: exp.paymentMethod || 'Bank Transfer',
     date_paid: exp.datePaid || exp.date || (typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10)),
@@ -14656,6 +14738,7 @@ const mapExpenseFromDB = (row) => ({
   description: row.name,
   title: row.name,
   amount: Number(row.amount) || 0,
+  currency: row.currency || 'AED',
   frequency: row.frequency || 'One-off',
   paymentMethod: row.payment_method || 'Bank Transfer',
   datePaid: row.date_paid,
@@ -14682,6 +14765,7 @@ const mapReimbursementToDB = (item, email = null) => {
     user_email: userEmail,
     description: item.name || item.description || 'Personal Expense',
     amount: Number(item.amount) || 0,
+    currency: item.currency || 'AED',
     category: (item.category || 'OTHER').toUpperCase(),
     paid_by: item.paidBy || item.paid_by || 'Raees',
     payment_source: (item.paymentSource === 'CASH' || item.payment_source === 'CASH') ? 'CASH' : 'PERSONAL CARD',
@@ -14705,6 +14789,7 @@ const mapReimbursementFromDB = (row) => {
     description: row.description || row.name || 'Personal Expense',
     title: row.description || row.name || 'Personal Expense',
     amount: Number(row.amount) || 0,
+    currency: row.currency || 'AED',
     frequency: 'One-off',
     category: row.category ? (row.category.charAt(0).toUpperCase() + row.category.slice(1).toLowerCase()) : 'Other',
     paidBy: row.paid_by || (isBusiness ? 'Company Funds' : 'Raees'),
@@ -14728,6 +14813,7 @@ const mapPendingExpenseToDB = (pe, userId) => ({
   user_id: cleanUserIdForDB(userId),
   name: pe.name || '',
   amount: Number(pe.amount) || 0,
+  currency: pe.currency || 'AED',
   frequency: pe.frequency || 'Monthly',
   due_date: pe.dueDate,
   category: pe.category || 'Other',
@@ -14742,6 +14828,7 @@ const mapPendingExpenseFromDB = (row) => ({
   id: row.id,
   name: row.name,
   amount: Number(row.amount) || 0,
+  currency: row.currency || 'AED',
   frequency: row.frequency || 'Monthly',
   dueDate: row.due_date,
   category: row.category || 'Other',
@@ -14758,6 +14845,7 @@ const mapPaymentToDB = (p, userId) => ({
   invoice_id: p.invoiceId,
   date: p.date,
   amount: Number(p.amount) || 0,
+  currency: p.currency || 'AED',
   method: p.method || 'Bank Transfer',
   reference: p.reference || '',
   proof_image: p.proofImage || ''
@@ -14768,6 +14856,7 @@ const mapPaymentFromDB = (row) => ({
   invoiceId: row.invoice_id,
   date: row.date,
   amount: Number(row.amount) || 0,
+  currency: row.currency || 'AED',
   method: row.method || 'Bank Transfer',
   reference: row.reference || '',
   proofImage: row.proof_image || ''
@@ -14780,6 +14869,7 @@ const mapTransactionToDB = (t, userId) => ({
   description: t.description || '',
   type: t.type,
   amount: Number(t.amount) || 0,
+  currency: t.currency || 'AED',
   category: t.category || '',
   payment_method: t.paymentMethod || null,
   reference: t.reference || null,
@@ -14793,6 +14883,7 @@ const mapTransactionFromDB = (row) => ({
   description: row.description || '',
   type: row.type,
   amount: Number(row.amount) || 0,
+  currency: row.currency || 'AED',
   category: row.category || '',
   paymentMethod: row.payment_method || null,
   reference: row.reference || null,
@@ -14813,6 +14904,7 @@ const mapStaffToDB = (s, userId) => {
     email: s.email || '',
     phone: s.phone || '',
     salary: salaryNum,
+    currency: s.currency || 'AED',
     join_date: s.joinDate || '',
     status: s.status || 'Active'
   };
@@ -14825,6 +14917,7 @@ const mapStaffFromDB = (row) => ({
   email: row.email || '',
   phone: row.phone || '',
   salary: Number(row.salary) || 0,
+  currency: row.currency || 'AED',
   joinDate: row.join_date || '',
   status: row.status || 'Active'
 });
@@ -14834,6 +14927,7 @@ const mapPayrollToDB = (pr, userId) => ({
   user_id: cleanUserIdForDB(userId),
   staff_id: pr.staffId,
   amount: Number(pr.amount) || 0,
+  currency: pr.currency || 'AED',
   date: pr.date,
   method: pr.method || 'Bank Transfer',
   reference: pr.reference || '',
@@ -14847,6 +14941,7 @@ const mapPayrollFromDB = (row) => ({
   id: row.id,
   staffId: row.staff_id,
   amount: Number(row.amount) || 0,
+  currency: row.currency || 'AED',
   date: row.date,
   method: row.method || 'Bank Transfer',
   reference: row.reference || '',
@@ -16170,6 +16265,7 @@ function generateMissingTransactions() {
           if (client) clientName = client.name;
         }
         const desc = `Payment received for Invoice ${invNum} (${clientName}) via ${p.method || 'Bank Transfer'}${p.reference ? ` - Ref: ${p.reference}` : ''}`;
+        const txCurrency = p.currency || (inv ? inv.currency : null) || state.settings?.defaultCurrency || 'AED';
         
         let matchingTxs = state.transactions.filter(t => 
           t.relatedId === p.id ||
@@ -16183,6 +16279,7 @@ function generateMissingTransactions() {
             description: desc,
             type: 'Income',
             amount: Number(p.amount) || 0,
+            currency: txCurrency,
             category: 'Invoice Payment',
             paymentMethod: p.method || 'Bank Transfer',
             reference: p.reference || null,
@@ -16193,6 +16290,10 @@ function generateMissingTransactions() {
         } else {
           const tx = matchingTxs[0];
           tx.relatedId = p.id;
+          if (!tx.currency) {
+            tx.currency = txCurrency;
+            updated = true;
+          }
           if (tx.amount !== (Number(p.amount) || 0) ||
               tx.date !== p.date ||
               tx.description !== desc ||
@@ -16234,6 +16335,7 @@ function generateMissingTransactions() {
           
           if (unloggedAmt > 0.01) {
             const initKey = `inv-init-${inv.id}`;
+            const invCurrency = inv.currency || state.settings?.defaultCurrency || 'AED';
             let matchingTxs = state.transactions.filter(t => 
               t.relatedId === initKey ||
               t.related_id === initKey ||
@@ -16251,6 +16353,7 @@ function generateMissingTransactions() {
                 description: desc,
                 type: 'Income',
                 amount: unloggedAmt,
+                currency: invCurrency,
                 category: 'Invoice Payment',
                 paymentMethod: 'Bank Transfer',
                 reference: null,
@@ -16261,6 +16364,10 @@ function generateMissingTransactions() {
             } else {
               const tx = matchingTxs[0];
               tx.relatedId = initKey;
+              if (!tx.currency) {
+                tx.currency = invCurrency;
+                updated = true;
+              }
               if (tx.amount !== unloggedAmt || tx.date !== inv.date || tx.description !== desc) {
                 tx.amount = unloggedAmt;
                 tx.date = inv.date;
@@ -16326,6 +16433,7 @@ function generateMissingTransactions() {
           }
         }
 
+        const expCurrency = e.currency || state.settings?.defaultCurrency || 'AED';
         if (matchingTxs.length === 0) {
           state.transactions.push({
             id: makeId('tx'),
@@ -16333,6 +16441,7 @@ function generateMissingTransactions() {
             description: desc,
             type: 'Expense',
             amount: Number(e.amount) || 0,
+            currency: expCurrency,
             category: cat,
             paymentMethod: txMethod,
             reference: e.reference || null,
@@ -16345,6 +16454,10 @@ function generateMissingTransactions() {
         } else {
           const tx = matchingTxs[0];
           tx.relatedId = e.id;
+          if (!tx.currency) {
+            tx.currency = expCurrency;
+            updated = true;
+          }
           if (tx.amount !== (Number(e.amount) || 0) ||
               tx.date !== txDate ||
               tx.description !== desc ||
@@ -16442,6 +16555,8 @@ function generateMissingTransactions() {
           }
         }
 
+        const staffObj = state.staff ? state.staff.find(s => s.id === p.staffId) : null;
+        const payrollCurrency = p.currency || (staffObj ? staffObj.currency : null) || state.settings?.defaultCurrency || 'AED';
         if (matchingTxs.length === 0) {
           state.transactions.push({
             id: makeId('tx'),
@@ -16449,6 +16564,7 @@ function generateMissingTransactions() {
             description: desc,
             type: 'Expense',
             amount: Number(p.amount) || 0,
+            currency: payrollCurrency,
             category: cat,
             paymentMethod: p.method || 'Bank Transfer',
             reference: p.reference || null,
@@ -16459,6 +16575,10 @@ function generateMissingTransactions() {
         } else {
           const tx = matchingTxs[0];
           tx.relatedId = p.id;
+          if (!tx.currency) {
+            tx.currency = payrollCurrency;
+            updated = true;
+          }
           if (tx.amount !== (Number(p.amount) || 0) ||
               tx.date !== p.date ||
               tx.description !== desc ||
@@ -16539,7 +16659,7 @@ function updateFinancials() {
   refreshCurrentPane();
 }
 
-function logTransaction({ id, date, description, type, amount, category, paymentMethod, reference, relatedId, status = 'Completed' }) {
+function logTransaction({ id, date, description, type, amount, currency, category, paymentMethod, reference, relatedId, status = 'Completed' }) {
   if (!state.transactions) state.transactions = [];
   
   let tx = null;
@@ -16566,6 +16686,8 @@ function logTransaction({ id, date, description, type, amount, category, payment
     tx.description = description;
     tx.type = type;
     tx.amount = Number(amount) || 0;
+    if (currency) tx.currency = currency;
+    else if (!tx.currency) tx.currency = state.settings?.defaultCurrency || 'AED';
     tx.category = category;
     tx.paymentMethod = paymentMethod;
     tx.reference = reference || null;
@@ -16579,6 +16701,7 @@ function logTransaction({ id, date, description, type, amount, category, payment
       description,
       type,
       amount: Number(amount) || 0,
+      currency: currency || state.settings?.defaultCurrency || 'AED',
       category,
       paymentMethod,
       reference: reference || null,
@@ -17140,6 +17263,7 @@ function editTransaction(id) {
   setElText('modal-transaction-title', tx.relatedId ? 'Edit Linked Transaction' : 'Edit Transaction');
   setElVal('modal-transaction-desc', tx.description);
   setElVal('modal-transaction-amount', tx.amount);
+  setElVal('modal-transaction-currency', tx.currency || state.settings?.defaultCurrency || 'AED');
   setElVal('modal-transaction-type', tx.type);
   
   const typeSelect = document.getElementById('modal-transaction-type');
@@ -17417,11 +17541,12 @@ function renderStatement() {
           ? `<span class="badge badge-paid">Income</span>`
           : `<span class="badge badge-overdue">Expense</span>`;
         
+        const txCurrency = t.currency || state.settings?.defaultCurrency || 'AED';
         const amountVal = isIncome
-          ? `<span style="color: var(--success); font-weight: 600;">+${formatCurr(t.amount)}</span>`
-          : `<span style="color: var(--danger); font-weight: 600;">-${formatCurr(t.amount)}</span>`;
+          ? `<span style="color: var(--success); font-weight: 600;">+${formatCurr(t.amount, txCurrency)}</span>`
+          : `<span style="color: var(--danger); font-weight: 600;">-${formatCurr(t.amount, txCurrency)}</span>`;
 
-        const balanceVal = `<span style="font-weight: 600;">${formatCurr(t.runningBalance)}</span>`;
+        const balanceVal = `<span style="font-weight: 600;">${formatCurr(t.runningBalance, txCurrency)}</span>`;
 
         const normStatus = (t.status || '').toString().trim().toUpperCase();
         const statusClass = normStatus === 'COMPLETED' ? 'badge-paid' : (normStatus === 'REVERSED' ? 'badge-draft' : 'badge-overdue');
@@ -18034,14 +18159,26 @@ function renderAgreements() {
 // Helpers for agreement currency & number formatting with strict LTR isolation
 function formatAgreementCurrencyDisplay(amount, currency = 'AED') {
   const num = Number(amount || 0);
-  const formatted = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const currCode = (currency || state.settings?.defaultCurrency || 'AED').toUpperCase();
+  if (currCode === 'INR') {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(num);
+  }
+  const formatted = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const sign = num < 0 ? '-' : '';
   return `${sign}${currCode} ${formatted}`;
 }
 
-function formatAgreementAmountNumber(amount) {
+function formatAgreementAmountNumber(amount, currency = 'AED') {
   const num = Number(amount || 0);
+  const currCode = (currency || state.settings?.defaultCurrency || 'AED').toUpperCase();
+  if (currCode === 'INR') {
+    return Math.abs(num).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  }
   return Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
@@ -18056,8 +18193,11 @@ function renderAgreementFinancialBreakdownHtml({
   advance_deposit = 0,
   remaining_balance = 0
 }) {
-  const formatNumber = (num) => Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const curr = (currency || state.settings?.defaultCurrency || 'AED').toUpperCase() + ' ';
+  const currCode = (currency || state.settings?.defaultCurrency || 'AED').toUpperCase();
+  const formatNumber = (num) => currCode === 'INR'
+    ? Number(num || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const curr = currCode === 'INR' ? '₹' : currCode + ' ';
 
   return `
 <div class="space-y-2 border-t border-gray-200 pt-4 mt-4 w-full sm:w-72 ml-auto text-sm agr-financial-breakdown-card pdf-financial-summary" style="page-break-inside: avoid !important; break-inside: avoid !important; border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 16px; width: 100%; max-width: 320px; margin-left: auto; font-size: 13px; line-height: 1.5; color: #475569; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
@@ -21244,7 +21384,7 @@ async function downloadAgreementById(agreementOrId, returnBlob = false) {
         clientCompany: client ? (client.company || client.name) : 'Client Company',
         providerName: document.getElementById('agr-provider-name')?.value || state.settings?.companyName || 'Novarae Nexus',
         clientEmail: client ? client.email : '',
-        currency: document.getElementById('agr-currency')?.value || state.settings?.defaultCurrency || 'USD',
+        currency: document.getElementById('agr-currency')?.value || state.settings?.defaultCurrency || 'AED',
         totalAmount: parseFloat(document.getElementById('agr-total-amount')?.value || 0),
         advanceAmount: parseFloat(document.getElementById('agr-advance-amount')?.value || 0),
         balanceAmount: parseFloat(document.getElementById('agr-balance-amount')?.value || 0),
@@ -21836,7 +21976,7 @@ function previewAgreementSigning() {
     clientName: client ? client.name : (document.getElementById('agr-client-name')?.value || 'Client Representative'),
     companyName: client ? (client.company || client.name) : 'Client Company',
     clientEmail: client ? client.email : '',
-    currency: document.getElementById('agr-currency')?.value || state.settings?.defaultCurrency || 'USD',
+    currency: document.getElementById('agr-currency')?.value || state.settings?.defaultCurrency || 'AED',
     subtotalAmount: subtotalVal || totalVal,
     subtotal_amount: subtotalVal || totalVal,
     discountType: discountTypeVal,
@@ -22141,11 +22281,33 @@ window.formatDisplayDate = formatDisplayDate;
 window.formatInputDate = formatInputDate;
 
 // Register initialization hook
-document.addEventListener('DOMContentLoaded', () => {
-  setTimeout(() => {
-    initAgreementsEvents();
-    checkUrlForSigningToken();
-  }, 300);
-});
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+      initAgreementsEvents();
+      checkUrlForSigningToken();
+    }, 300);
+  });
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports.formatCurrency = formatCurrency;
+  module.exports.formatCurr = formatCurr;
+  module.exports.formatAgreementCurrencyDisplay = formatAgreementCurrencyDisplay;
+  module.exports.formatAgreementAmountNumber = formatAgreementAmountNumber;
+  module.exports.renderAgreementFinancialBreakdownHtml = renderAgreementFinancialBreakdownHtml;
+  module.exports.mapExpenseToDB = mapExpenseToDB;
+  module.exports.mapExpenseFromDB = mapExpenseFromDB;
+  module.exports.mapPaymentToDB = mapPaymentToDB;
+  module.exports.mapPaymentFromDB = mapPaymentFromDB;
+  module.exports.mapTransactionToDB = mapTransactionToDB;
+  module.exports.mapTransactionFromDB = mapTransactionFromDB;
+  module.exports.mapStaffToDB = mapStaffToDB;
+  module.exports.mapStaffFromDB = mapStaffFromDB;
+  module.exports.mapPayrollToDB = mapPayrollToDB;
+  module.exports.mapPayrollFromDB = mapPayrollFromDB;
+  module.exports.mapReimbursementToDB = mapReimbursementToDB;
+  module.exports.mapReimbursementFromDB = mapReimbursementFromDB;
+}
 
 
