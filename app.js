@@ -1445,13 +1445,47 @@ function formatCurr(amount, currency = null) {
   return formatCurrency(amount, curr);
 }
 
+function getInvoiceAmount(inv) {
+  if (!inv) return 0;
+  return Number(
+    inv.total_amount ??
+    inv.total ??
+    inv.amount ??
+    inv.grandTotal ??
+    inv.grand_total ??
+    inv.totals?.total ??
+    0
+  ) || 0;
+}
+
+function getInvoicePaidAmount(inv) {
+  if (!inv) return 0;
+  const directPaid = Number(
+    inv.amount_paid ??
+    inv.paid_amount ??
+    inv.paidAmount ??
+    inv.totals?.amountPaid ??
+    0
+  ) || 0;
+  const logged = (typeof state !== 'undefined' && Array.isArray(state.payments))
+    ? state.payments
+        .filter(p => p.invoiceId === inv.id)
+        .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+    : 0;
+  return Math.max(directPaid, logged);
+}
+
 if (typeof window !== 'undefined') {
   window.formatCurrency = formatCurrency;
   window.formatCurr = formatCurr;
+  window.getInvoiceAmount = getInvoiceAmount;
+  window.getInvoicePaidAmount = getInvoicePaidAmount;
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports.formatCurrency = formatCurrency;
   module.exports.formatCurr = formatCurr;
+  module.exports.getInvoiceAmount = getInvoiceAmount;
+  module.exports.getInvoicePaidAmount = getInvoicePaidAmount;
 }
 
 // Global active view state
@@ -2546,45 +2580,58 @@ function closeModal(modalId) {
 
 function renderDashboard() {
   // 1. Calculate financials totals
-  let totalRevenue = 0; // sum of logged payments + initial payments
   let totalOutstanding = 0; // sum of unpaid balances on active invoices
   let paidCount = 0;
   let overdueAmount = 0;
   let overdueCount = 0;
   let unpaidCount = 0;
   
-  // Payments sum
-  (state.payments || []).forEach(p => {
-    totalRevenue += Number(p.amount) || 0;
-  });
-  
-  // Initial payments sum (revenue) & outstanding balances
   const allInvoices = state.invoices || [];
-  allInvoices.forEach(inv => {
-    const status = (inv.status || '').toString().trim().toUpperCase();
-    if (status !== 'CANCELLED' && status !== 'DRAFT') {
-      const initialPaid = Number(inv.totals?.amountPaid) || 0;
-      totalRevenue += initialPaid;
-      
-      const paidOnInv = (state.payments || []).filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount || 0), 0);
-      const totalAmount = Number(inv.totals?.total) || 0;
-      const bal = Math.max(0, totalAmount - initialPaid - paidOnInv);
-      const balanceDue = typeof inv.balanceDue !== 'undefined' ? Number(inv.balanceDue) : bal;
+  const handledPaidInvIds = new Set();
 
-      // Case-insensitive, whitespace-safe, and balance-aware check
-      const isPaid = status === 'PAID' || inv.isPaid === true || (totalAmount > 0 && balanceDue <= 0.001);
-      
-      if (isPaid) {
-        paidCount++;
-      } else {
-        unpaidCount++;
-        totalOutstanding += bal;
-        const isOverdue = inv.dueDate && (new Date(inv.dueDate) < new Date());
-        if (isOverdue) {
-          overdueCount++;
-          overdueAmount += bal;
-        }
+  // Compute totalRevenue from all settled invoices (status === 'PAID') plus any PARTIALLY PAID amounts
+  let totalRevenue = allInvoices.reduce((sum, inv) => {
+    const status = (inv.status || '').toString().trim().toUpperCase();
+    if (status === 'CANCELLED' || status === 'DRAFT') return sum;
+
+    const totalAmt = getInvoiceAmount(inv);
+    const paidAmt = getInvoicePaidAmount(inv);
+    const isPaid = status === 'PAID' || inv.isPaid === true || (totalAmt > 0 && (totalAmt - paidAmt) <= 0.001);
+
+    if (isPaid) {
+      handledPaidInvIds.add(inv.id);
+      paidCount++;
+      return sum + (totalAmt > 0 ? totalAmt : paidAmt);
+    }
+
+    if (status === 'PARTIALLY PAID' || status === 'PARTIAL' || paidAmt > 0) {
+      handledPaidInvIds.add(inv.id);
+      unpaidCount++;
+      const bal = Math.max(0, totalAmt - paidAmt);
+      totalOutstanding += bal;
+      const isOverdue = inv.dueDate && (new Date(inv.dueDate) < new Date());
+      if (isOverdue) {
+        overdueCount++;
+        overdueAmount += bal;
       }
+      return sum + paidAmt;
+    }
+
+    // Completely unpaid
+    unpaidCount++;
+    totalOutstanding += totalAmt;
+    const isOverdue = inv.dueDate && (new Date(inv.dueDate) < new Date());
+    if (isOverdue) {
+      overdueCount++;
+      overdueAmount += totalAmt;
+    }
+    return sum;
+  }, 0);
+
+  // Add any payments in state.payments not linked to the above handled invoices
+  (state.payments || []).forEach(p => {
+    if (!p.invoiceId || !handledPaidInvIds.has(p.invoiceId)) {
+      totalRevenue += Number(p.amount) || 0;
     }
   });
   
@@ -2608,18 +2655,26 @@ function renderDashboard() {
   // Calculate Bank Balance using the centralized transaction engine
   const bankBalance = recalculateBankBalance();
 
+  // Determine active display currency (Settings default or from invoice)
+  const activeCurrency = 
+    (state.settings && state.settings.defaultCurrency && state.settings.defaultCurrency !== 'AED' ? state.settings.defaultCurrency : null) ||
+    (allInvoices.find(inv => inv.currency && inv.currency !== 'AED')?.currency) ||
+    allInvoices.find(inv => inv.currency)?.currency ||
+    state.settings?.defaultCurrency ||
+    'AED';
+
   // Render metrics DOM
   const setMetric = (id, val) => {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
   };
-  setMetric('dashboard-metric-bank-balance', formatCurr(bankBalance));
-  setMetric('dashboard-metric-revenue', formatCurr(totalRevenue));
-  setMetric('dashboard-metric-outstanding', formatCurr(totalOutstanding));
+  setMetric('dashboard-metric-bank-balance', formatCurrency(bankBalance, activeCurrency));
+  setMetric('dashboard-metric-revenue', formatCurrency(totalRevenue, activeCurrency));
+  setMetric('dashboard-metric-outstanding', formatCurrency(totalOutstanding, activeCurrency));
   setMetric('dashboard-metric-paid', paidCount);
   setMetric('dashboard-metric-paid-count', paidCount);
-  setMetric('dashboard-metric-overdue', formatCurr(overdueAmount));
-  setMetric('dashboard-metric-payroll', formatCurr(totalPayroll));
+  setMetric('dashboard-metric-overdue', formatCurrency(overdueAmount, activeCurrency));
+  setMetric('dashboard-metric-payroll', formatCurrency(totalPayroll, activeCurrency));
   
   setMetric('dashboard-metric-unpaid-count', `${unpaidCount} unpaid invoices`);
   setMetric('dashboard-metric-overdue-count', `${overdueCount} invoices overdue`);
@@ -2632,7 +2687,7 @@ function renderDashboard() {
   );
   const totalUnpaidReimbAmount = unpaidReimbItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
-  setMetric('dashboard-metric-reimbursements-owed', formatCurr(totalUnpaidReimbAmount));
+  setMetric('dashboard-metric-reimbursements-owed', formatCurrency(totalUnpaidReimbAmount, activeCurrency));
   setMetric('dashboard-metric-reimbursements-count', `${unpaidReimbItems.length} unpaid claim${unpaidReimbItems.length === 1 ? '' : 's'}`);
 
   // Update Main Dashboard Alert Banner
@@ -2640,7 +2695,7 @@ function renderDashboard() {
   if (alertBanner) {
     if (totalUnpaidReimbAmount > 0) {
       alertBanner.style.display = 'flex';
-      setElText('dashboard-alert-reimbursements-amount', formatCurr(totalUnpaidReimbAmount));
+      setElText('dashboard-alert-reimbursements-amount', formatCurrency(totalUnpaidReimbAmount, activeCurrency));
       setElText('dashboard-alert-reimbursements-subtitle', `You have ${unpaidReimbItems.length} personal out-of-pocket claim${unpaidReimbItems.length === 1 ? '' : 's'} awaiting business reimbursement.`);
     } else {
       alertBanner.style.display = 'none';
@@ -2820,22 +2875,33 @@ function renderDashboardCharts(revenue, outstanding) {
   // Destroy previous if exists
   if (charts.dashRevenue) charts.dashRevenue.destroy();
   
-  // Compile monthly earnings based on logged payments
+  // Compile monthly earnings based on logged payments & settled invoices
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const monthlyData = new Array(12).fill(0);
   
-  state.payments.forEach(p => {
-    const d = new Date(p.date);
-    if (!isNaN(d.getTime())) {
-      monthlyData[d.getMonth()] += Number(p.amount);
+  const handledChartInvIds = new Set();
+  (state.invoices || []).forEach(inv => {
+    const status = (inv.status || '').toString().trim().toUpperCase();
+    if (status !== 'CANCELLED' && status !== 'DRAFT') {
+      const isPaid = status === 'PAID' || inv.isPaid === true;
+      const totalAmt = getInvoiceAmount(inv);
+      const paidAmt = getInvoicePaidAmount(inv);
+      const revenueAmt = isPaid ? (totalAmt > 0 ? totalAmt : paidAmt) : paidAmt;
+      if (revenueAmt > 0) {
+        handledChartInvIds.add(inv.id);
+        const d = new Date(inv.date || inv.dueDate || Date.now());
+        if (!isNaN(d.getTime())) {
+          monthlyData[d.getMonth()] += revenueAmt;
+        }
+      }
     }
   });
-  
-  state.invoices.forEach(inv => {
-    if (inv.status !== 'Cancelled' && inv.status !== 'Draft' && inv.totals.amountPaid > 0) {
-      const d = new Date(inv.date);
+
+  (state.payments || []).forEach(p => {
+    if (!p.invoiceId || !handledChartInvIds.has(p.invoiceId)) {
+      const d = new Date(p.date || Date.now());
       if (!isNaN(d.getTime())) {
-        monthlyData[d.getMonth()] += Number(inv.totals.amountPaid);
+        monthlyData[d.getMonth()] += Number(p.amount) || 0;
       }
     }
   });
@@ -3815,6 +3881,11 @@ function handleInvoiceSubmit(isDraft = false) {
     state.settings.nextInvoiceNumber++;
     logActivity('created', `Created Invoice ${num} for ${state.clients.find(c => c.id === clientId).name}`);
     showToast(`Invoice ${num} generated successfully.`);
+  }
+
+  // If invoice is created or updated as Paid, sync payment and ledger transaction
+  if (status === 'Paid') {
+    syncInvoicePaymentAndTransaction(invoiceData);
   }
 
   // Link invoice back to agreement if selected
@@ -7308,9 +7379,29 @@ function renderReports() {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const monthlyData = new Array(12).fill(0);
   
-  state.payments.forEach(p => {
-    const d = new Date(p.date);
-    if (!isNaN(d.getTime())) monthlyData[d.getMonth()] += Number(p.amount);
+  const handledReportInvIds = new Set();
+  (state.invoices || []).forEach(inv => {
+    const status = (inv.status || '').toString().trim().toUpperCase();
+    if (status !== 'CANCELLED' && status !== 'DRAFT') {
+      const isPaid = status === 'PAID' || inv.isPaid === true;
+      const totalAmt = getInvoiceAmount(inv);
+      const paidAmt = getInvoicePaidAmount(inv);
+      const revenueAmt = isPaid ? (totalAmt > 0 ? totalAmt : paidAmt) : paidAmt;
+      if (revenueAmt > 0) {
+        handledReportInvIds.add(inv.id);
+        const d = new Date(inv.date || inv.dueDate || Date.now());
+        if (!isNaN(d.getTime())) {
+          monthlyData[d.getMonth()] += revenueAmt;
+        }
+      }
+    }
+  });
+
+  (state.payments || []).forEach(p => {
+    if (!p.invoiceId || !handledReportInvIds.has(p.invoiceId)) {
+      const d = new Date(p.date || Date.now());
+      if (!isNaN(d.getTime())) monthlyData[d.getMonth()] += Number(p.amount) || 0;
+    }
   });
   
   charts.reportsRevenue = new Chart(ctxRevenue, {
@@ -7352,10 +7443,27 @@ function renderReports() {
   const clientRevenueMap = {};
   state.clients.forEach(c => { clientRevenueMap[c.id] = { name: c.company, amt: 0 }; });
   
-  state.payments.forEach(p => {
-    const inv = state.invoices.find(i => i.id === p.invoiceId);
-    if (inv && clientRevenueMap[inv.clientId]) {
-      clientRevenueMap[inv.clientId].amt += Number(p.amount);
+  const handledClientReportInvs = new Set();
+  (state.invoices || []).forEach(inv => {
+    const status = (inv.status || '').toString().trim().toUpperCase();
+    if (status !== 'CANCELLED' && status !== 'DRAFT' && clientRevenueMap[inv.clientId]) {
+      const isPaid = status === 'PAID' || inv.isPaid === true;
+      const totalAmt = getInvoiceAmount(inv);
+      const paidAmt = getInvoicePaidAmount(inv);
+      const revenueAmt = isPaid ? (totalAmt > 0 ? totalAmt : paidAmt) : paidAmt;
+      if (revenueAmt > 0) {
+        handledClientReportInvs.add(inv.id);
+        clientRevenueMap[inv.clientId].amt += revenueAmt;
+      }
+    }
+  });
+
+  (state.payments || []).forEach(p => {
+    if (!p.invoiceId || !handledClientReportInvs.has(p.invoiceId)) {
+      const inv = state.invoices ? state.invoices.find(i => i.id === p.invoiceId) : null;
+      if (inv && clientRevenueMap[inv.clientId]) {
+        clientRevenueMap[inv.clientId].amt += Number(p.amount) || 0;
+      }
     }
   });
   
@@ -7674,13 +7782,15 @@ function previewInvoice(invoiceId, showModal = true) {
     `;
   });
   
-  const initialPaid = Number(inv.totals.amountPaid) || 0;
-  const subsequentPaid = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-  const totalPaid = initialPaid + subsequentPaid;
-  const remainingBal = Math.max(0, inv.totals.total - totalPaid);
-  const payPercentage = inv.totals.total > 0 ? ((totalPaid / inv.totals.total) * 100).toFixed(0) : '0';
-  
+  const totalInvoiceAmt = getInvoiceAmount(inv);
   const invStatus = (inv.status || '').toString().trim().toUpperCase();
+  const isPaidStatus = invStatus === 'PAID' || inv.isPaid === true;
+
+  const initialPaid = isPaidStatus ? totalInvoiceAmt : (Number(inv.totals?.amountPaid) || 0);
+  const subsequentPaid = (state.payments || []).filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
+  const totalPaid = isPaidStatus ? Math.max(totalInvoiceAmt, initialPaid, subsequentPaid) : (initialPaid + subsequentPaid);
+  const remainingBal = isPaidStatus ? 0 : Math.max(0, totalInvoiceAmt - totalPaid);
+  const payPercentage = totalInvoiceAmt > 0 ? ((totalPaid / totalInvoiceAmt) * 100).toFixed(0) : (isPaidStatus ? '100' : '0');
   let statusBannerHtml = '';
   if (invStatus === 'PAID' || remainingBal <= 0.001) {
     statusBannerHtml = `
@@ -14643,18 +14753,31 @@ const mapInvoiceToDB = (inv, userId) => ({
   totals: inv.totals || {}
 });
 
-const mapInvoiceFromDB = (row) => ({
-  id: row.id,
-  number: row.number,
-  clientId: row.client_id,
-  date: row.date,
-  dueDate: row.due_date,
-  currency: row.currency || 'AED',
-  status: row.status,
-  notes: row.notes || '',
-  items: row.items || [],
-  totals: row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total || 0) }
-});
+const mapInvoiceFromDB = (row) => {
+  const totals = row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total || 0) };
+  const totalAmt = Number(row.total_amount ?? row.total ?? totals.total ?? 0);
+  if (!totals.total && totalAmt > 0) totals.total = totalAmt;
+  const isPaid = (row.status || '').toString().trim().toUpperCase() === 'PAID';
+  if (isPaid && (!totals.amountPaid || Number(totals.amountPaid) <= 0) && totalAmt > 0) {
+    totals.amountPaid = totalAmt;
+  }
+  return {
+    id: row.id,
+    number: row.number,
+    clientId: row.client_id,
+    date: row.date,
+    dueDate: row.due_date,
+    currency: row.currency || 'AED',
+    status: row.status,
+    notes: row.notes || '',
+    items: row.items || [],
+    totals: totals,
+    total: totalAmt,
+    total_amount: totalAmt,
+    amount: totalAmt,
+    grandTotal: totalAmt
+  };
+};
 
 const mapProposalToDB = (prop, userId) => ({
   id: prop.id,
@@ -16137,6 +16260,116 @@ function initPasswordToggles() {
 
 let isGeneratingTransactions = false;
 
+/**
+ * Automatically creates and syncs payment and transaction records
+ * when an invoice is created as PAID or marked as PAID.
+ */
+function syncInvoicePaymentAndTransaction(inv) {
+  if (!inv) return;
+  const status = (inv.status || '').toString().trim().toUpperCase();
+  const totalAmt = getInvoiceAmount(inv);
+  const isPaid = status === 'PAID' || inv.isPaid === true;
+  if (!isPaid || totalAmt <= 0) return;
+
+  if (!state.payments) state.payments = [];
+  if (!state.transactions) state.transactions = [];
+
+  const existingPayments = state.payments.filter(p => p.invoiceId === inv.id);
+  const loggedAmt = existingPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const remainingToLog = Math.max(0, totalAmt - loggedAmt);
+
+  if (remainingToLog > 0.01) {
+    const payId = makeId('pay');
+    const invCurrency = inv.currency || state.settings?.defaultCurrency || 'AED';
+    const payDate = inv.date || getUaeDateString();
+
+    const newPayment = {
+      id: payId,
+      invoiceId: inv.id,
+      date: payDate,
+      amount: remainingToLog,
+      currency: invCurrency,
+      method: 'Bank Transfer',
+      reference: inv.number || null,
+      proofImage: ''
+    };
+    state.payments.push(newPayment);
+
+    // Sync payment to Supabase
+    if (typeof supabaseFetch === 'function') {
+      const rawUserId = (typeof session !== 'undefined' && session?.user?.id) || (typeof currentUser !== 'undefined' && currentUser?.id);
+      if (rawUserId && typeof cleanUserIdForDB === 'function') {
+        const payload = {
+          id: newPayment.id,
+          user_id: cleanUserIdForDB(rawUserId),
+          invoice_id: inv.id,
+          date: newPayment.date,
+          amount: newPayment.amount,
+          currency: newPayment.currency,
+          method: newPayment.method,
+          reference: newPayment.reference,
+          proof_image: null
+        };
+        supabaseFetch('/rest/v1/payments', {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates' },
+          body: JSON.stringify(payload)
+        }).catch(err => console.warn('[syncInvoicePaymentAndTransaction] Error saving payment to Supabase:', err));
+      }
+    }
+
+    // Now log the transaction in Bank Statement ledger
+    let clientName = 'Unknown Client';
+    const client = state.clients ? state.clients.find(c => c.id === inv.clientId) : null;
+    if (client) clientName = client.name;
+    const txDesc = `Payment received for Invoice ${inv.number} (${clientName}) via Bank Transfer`;
+
+    const txId = makeId('tx');
+    const txData = {
+      id: txId,
+      date: payDate,
+      description: txDesc,
+      type: 'Income',
+      amount: remainingToLog,
+      currency: invCurrency,
+      category: 'Invoice Payment',
+      paymentMethod: 'Bank Transfer',
+      reference: inv.number || null,
+      relatedId: newPayment.id,
+      reference_id: inv.id,
+      status: 'Completed'
+    };
+
+    state.transactions.push(txData);
+
+    if (typeof supabaseFetch === 'function') {
+      const rawUserId = (typeof session !== 'undefined' && session?.user?.id) || (typeof currentUser !== 'undefined' && currentUser?.id);
+      if (rawUserId && typeof cleanUserIdForDB === 'function') {
+        const txPayload = {
+          id: txData.id,
+          user_id: cleanUserIdForDB(rawUserId),
+          date: txData.date,
+          description: txData.description,
+          type: txData.type,
+          amount: txData.amount,
+          currency: txData.currency,
+          category: txData.category,
+          payment_method: txData.paymentMethod,
+          reference: txData.reference,
+          related_id: txData.relatedId,
+          reference_id: txData.reference_id,
+          status: txData.status
+        };
+        supabaseFetch('/rest/v1/transactions', {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates' },
+          body: JSON.stringify(txPayload)
+        }).catch(err => console.warn('[syncInvoicePaymentAndTransaction] Error saving transaction to Supabase:', err));
+      }
+    }
+  }
+}
+
 function generateMissingTransactions() {
   if (isGeneratingTransactions) return;
   isGeneratingTransactions = true;
@@ -16155,13 +16388,21 @@ function generateMissingTransactions() {
     
     if (state.invoices) {
       state.invoices.forEach(inv => {
-        if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
+        const status = (inv.status || '').toString().trim().toUpperCase();
+        if (status !== 'CANCELLED' && status !== 'DRAFT') {
+          const totalAmt = getInvoiceAmount(inv);
+          const explicitPaid = Number(inv.amount_paid ?? inv.paid_amount ?? inv.paidAmount ?? inv.totals?.amountPaid ?? 0);
+          const isPaid = status === 'PAID' || inv.isPaid === true;
+          const targetPaid = isPaid ? (totalAmt > 0 ? totalAmt : explicitPaid) : explicitPaid;
+
           const loggedPaymentsSum = (state.payments || [])
             .filter(p => p.invoiceId === inv.id)
             .reduce((sum, p) => sum + Number(p.amount || 0), 0);
-          const unloggedInit = Math.max(0, Number(inv.totals?.amountPaid || 0) - loggedPaymentsSum);
+          const unloggedInit = Math.max(0, targetPaid - loggedPaymentsSum);
           if (unloggedInit > 0.01) {
             activeInvoiceInitKeys.add(`inv-init-${inv.id}`);
+            activeInvoiceInitKeys.add(`inv-pay-${inv.id}`);
+            activeInvoiceInitKeys.add(inv.id);
           }
         }
       });
@@ -16203,8 +16444,8 @@ function generateMissingTransactions() {
           if (!keep && t.id) prunedTxIds.push(t.id);
           return keep;
         }
-        if (t.relatedId.startsWith('inv-init-')) {
-          const keep = activeInvoiceInitKeys.has(t.relatedId);
+        if (t.relatedId.startsWith('inv-init-') || t.relatedId.startsWith('inv-pay-')) {
+          const keep = activeInvoiceInitKeys.has(t.relatedId) || (state.invoices && state.invoices.some(i => i.id === t.relatedId || `inv-init-${i.id}` === t.relatedId || `inv-pay-${i.id}` === t.relatedId));
           if (!keep && t.id) prunedTxIds.push(t.id);
           return keep;
         }
@@ -16324,43 +16565,125 @@ function generateMissingTransactions() {
       });
     }
 
-    // 3. Backfill and sync initial payments (only if remaining unlogged amount > 0)
+    // 3. Backfill and sync initial & full payments for invoices (only if remaining unlogged amount > 0)
     if (state.invoices) {
       state.invoices.forEach(inv => {
-        if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
+        const status = (inv.status || '').toString().trim().toUpperCase();
+        if (status !== 'CANCELLED' && status !== 'DRAFT') {
+          const totalAmt = getInvoiceAmount(inv);
+          const explicitPaid = Number(inv.amount_paid ?? inv.paid_amount ?? inv.paidAmount ?? inv.totals?.amountPaid ?? 0);
+          const isPaid = status === 'PAID' || inv.isPaid === true;
+          const settledAmt = isPaid ? (totalAmt > 0 ? totalAmt : explicitPaid) : explicitPaid;
+
           const loggedPaymentsSum = (state.payments || [])
             .filter(p => p.invoiceId === inv.id)
             .reduce((sum, p) => sum + Number(p.amount || 0), 0);
-          const unloggedAmt = Math.max(0, Number(inv.totals?.amountPaid || 0) - loggedPaymentsSum);
+          const unloggedAmt = Math.max(0, settledAmt - loggedPaymentsSum);
           
           if (unloggedAmt > 0.01) {
-            const initKey = `inv-init-${inv.id}`;
             const invCurrency = inv.currency || state.settings?.defaultCurrency || 'AED';
+            const payDate = inv.date || getUaeDateString();
+
+            // A. If invoice is PAID and has no payment row in state.payments, record payment in state.payments
+            let payRow = (state.payments || []).find(p => p.invoiceId === inv.id);
+            if (!payRow && isPaid) {
+              payRow = {
+                id: makeId('pay'),
+                invoiceId: inv.id,
+                date: payDate,
+                amount: unloggedAmt,
+                currency: invCurrency,
+                method: 'Bank Transfer',
+                reference: inv.number || null,
+                proofImage: ''
+              };
+              if (!state.payments) state.payments = [];
+              state.payments.push(payRow);
+              updated = true;
+
+              if (typeof supabaseFetch === 'function') {
+                const rawUserId = (typeof session !== 'undefined' && session?.user?.id) || (typeof currentUser !== 'undefined' && currentUser?.id);
+                if (rawUserId && typeof cleanUserIdForDB === 'function') {
+                  supabaseFetch('/rest/v1/payments', {
+                    method: 'POST',
+                    headers: { 'Prefer': 'resolution=merge-duplicates' },
+                    body: JSON.stringify({
+                      id: payRow.id,
+                      user_id: cleanUserIdForDB(rawUserId),
+                      invoice_id: inv.id,
+                      date: payRow.date,
+                      amount: payRow.amount,
+                      currency: payRow.currency,
+                      method: payRow.method,
+                      reference: payRow.reference,
+                      proof_image: null
+                    })
+                  }).catch(() => {});
+                }
+              }
+            }
+
+            // B. Ensure matching transaction in state.transactions
+            const initKey = payRow ? payRow.id : `inv-init-${inv.id}`;
             let matchingTxs = state.transactions.filter(t => 
               t.relatedId === initKey ||
               t.related_id === initKey ||
-              ((t.type || '').toUpperCase() === 'INCOME' && t.date === inv.date && Math.abs(t.amount - unloggedAmt) < 0.01 && t.description && t.description.includes(inv.number))
+              t.relatedId === `inv-init-${inv.id}` ||
+              t.related_id === `inv-init-${inv.id}` ||
+              t.relatedId === `inv-pay-${inv.id}` ||
+              t.related_id === `inv-pay-${inv.id}` ||
+              t.reference_id === inv.id ||
+              ((t.type || '').toUpperCase() === 'INCOME' && (t.date === payDate || t.date === inv.date) && Math.abs(t.amount - unloggedAmt) < 0.01 && t.description && t.description.includes(inv.number))
             );
             let clientName = 'Unknown Client';
             const client = state.clients ? state.clients.find(c => c.id === inv.clientId) : null;
             if (client) clientName = client.name;
-            const desc = `Initial payment received for Invoice ${inv.number} (${clientName})`;
+            const desc = isPaid
+              ? `Payment received for Invoice ${inv.number} (${clientName})`
+              : `Initial payment received for Invoice ${inv.number} (${clientName})`;
 
             if (matchingTxs.length === 0) {
-              state.transactions.push({
+              const newTx = {
                 id: makeId('tx'),
-                date: inv.date,
+                date: payDate,
                 description: desc,
                 type: 'Income',
                 amount: unloggedAmt,
                 currency: invCurrency,
                 category: 'Invoice Payment',
                 paymentMethod: 'Bank Transfer',
-                reference: null,
+                reference: inv.number || null,
                 relatedId: initKey,
+                reference_id: inv.id,
                 status: 'Completed'
-              });
+              };
+              state.transactions.push(newTx);
               updated = true;
+
+              if (typeof supabaseFetch === 'function') {
+                const rawUserId = (typeof session !== 'undefined' && session?.user?.id) || (typeof currentUser !== 'undefined' && currentUser?.id);
+                if (rawUserId && typeof cleanUserIdForDB === 'function') {
+                  supabaseFetch('/rest/v1/transactions', {
+                    method: 'POST',
+                    headers: { 'Prefer': 'resolution=merge-duplicates' },
+                    body: JSON.stringify({
+                      id: newTx.id,
+                      user_id: cleanUserIdForDB(rawUserId),
+                      date: newTx.date,
+                      description: newTx.description,
+                      type: newTx.type,
+                      amount: newTx.amount,
+                      currency: newTx.currency,
+                      category: newTx.category,
+                      payment_method: newTx.paymentMethod,
+                      reference: newTx.reference,
+                      related_id: newTx.relatedId,
+                      reference_id: newTx.reference_id,
+                      status: newTx.status
+                    })
+                  }).catch(() => {});
+                }
+              }
             } else {
               const tx = matchingTxs[0];
               tx.relatedId = initKey;
@@ -16368,9 +16691,9 @@ function generateMissingTransactions() {
                 tx.currency = invCurrency;
                 updated = true;
               }
-              if (tx.amount !== unloggedAmt || tx.date !== inv.date || tx.description !== desc) {
+              if (tx.amount !== unloggedAmt || tx.date !== payDate || tx.description !== desc) {
                 tx.amount = unloggedAmt;
-                tx.date = inv.date;
+                tx.date = payDate;
                 tx.description = desc;
                 updated = true;
               }
@@ -16624,8 +16947,11 @@ function generateMissingTransactions() {
 
 function recalculateBankBalance() {
   setTransactions(state.transactions || []);
-  if (!state.transactions) return 0;
+  if (!state.transactions) state.transactions = [];
   let balance = 0;
+
+  const accountedInvoiceIds = new Set();
+
   state.transactions.forEach(t => {
     // Exclude out-of-pocket pending claims that haven't been reimbursed
     const normStatus = (t.status || '').toString().trim().toUpperCase();
@@ -16641,11 +16967,67 @@ function recalculateBankBalance() {
     if (isCompleted) {
       if (isIncome) {
         balance += Number(t.amount) || 0;
+        if (t.relatedId) {
+          if (t.relatedId.startsWith('inv-init-')) accountedInvoiceIds.add(t.relatedId.replace('inv-init-', ''));
+          else if (t.relatedId.startsWith('inv-pay-')) accountedInvoiceIds.add(t.relatedId.replace('inv-pay-', ''));
+          else accountedInvoiceIds.add(t.relatedId);
+        }
+        if (t.related_id) {
+          if (t.related_id.startsWith('inv-init-')) accountedInvoiceIds.add(t.related_id.replace('inv-init-', ''));
+          else if (t.related_id.startsWith('inv-pay-')) accountedInvoiceIds.add(t.related_id.replace('inv-pay-', ''));
+          else accountedInvoiceIds.add(t.related_id);
+        }
+        if (t.reference_id) {
+          accountedInvoiceIds.add(t.reference_id);
+        }
       } else if (isExpense) {
         balance -= Number(t.amount) || 0;
       }
     }
   });
+
+  // Also account for payments that were mapped into transactions
+  (state.payments || []).forEach(p => {
+    if (p.invoiceId && (accountedInvoiceIds.has(p.id) || accountedInvoiceIds.has(p.invoiceId))) {
+      accountedInvoiceIds.add(p.invoiceId);
+    }
+  });
+
+  // Ensure settled / PAID invoices without a duplicate transaction row are accounted for in bank balance
+  (state.invoices || []).forEach(inv => {
+    const status = (inv.status || '').toString().trim().toUpperCase();
+    if (status === 'CANCELLED' || status === 'DRAFT') return;
+
+    const totalAmt = getInvoiceAmount(inv);
+    const paidAmt = getInvoicePaidAmount(inv);
+    const isPaid = status === 'PAID' || inv.isPaid === true || (totalAmt > 0 && (totalAmt - paidAmt) <= 0.001);
+
+    let isAlreadyInTx = accountedInvoiceIds.has(inv.id);
+    if (!isAlreadyInTx && inv.number) {
+      isAlreadyInTx = state.transactions.some(t => {
+        const isTxIncome = (t.type || '').toString().trim().toUpperCase() === 'INCOME';
+        const isTxCompleted = (t.status || '').toString().trim().toUpperCase() === 'COMPLETED';
+        if (!isTxIncome || !isTxCompleted) return false;
+        return t.reference === inv.number || (t.description && t.description.includes(inv.number));
+      });
+    }
+
+    if (!isAlreadyInTx) {
+      if (isPaid) {
+        const creditAmt = totalAmt > 0 ? totalAmt : paidAmt;
+        if (creditAmt > 0) {
+          balance += creditAmt;
+          accountedInvoiceIds.add(inv.id);
+        }
+      } else if (status === 'PARTIALLY PAID' || status === 'PARTIAL' || paidAmt > 0) {
+        if (paidAmt > 0) {
+          balance += paidAmt;
+          accountedInvoiceIds.add(inv.id);
+        }
+      }
+    }
+  });
+
   return balance;
 }
 
@@ -16654,7 +17036,14 @@ function updateFinancials() {
   const bankBalance = recalculateBankBalance();
   const bankBalanceEl = document.getElementById('dashboard-metric-bank-balance');
   if (bankBalanceEl) {
-    bankBalanceEl.textContent = formatCurr(bankBalance);
+    const allInvoices = state.invoices || [];
+    const activeCurrency = 
+      (state.settings && state.settings.defaultCurrency && state.settings.defaultCurrency !== 'AED' ? state.settings.defaultCurrency : null) ||
+      (allInvoices.find(inv => inv.currency && inv.currency !== 'AED')?.currency) ||
+      allInvoices.find(inv => inv.currency)?.currency ||
+      state.settings?.defaultCurrency ||
+      'AED';
+    bankBalanceEl.textContent = formatCurrency(bankBalance, activeCurrency);
   }
   refreshCurrentPane();
 }
@@ -22279,6 +22668,11 @@ window.setPersonalReimbursements = setPersonalReimbursements;
 window.setTransactions = setTransactions;
 window.formatDisplayDate = formatDisplayDate;
 window.formatInputDate = formatInputDate;
+window.state = state;
+window.renderDashboard = renderDashboard;
+window.recalculateBankBalance = recalculateBankBalance;
+window.generateMissingTransactions = generateMissingTransactions;
+window.syncInvoicePaymentAndTransaction = syncInvoicePaymentAndTransaction;
 
 // Register initialization hook
 if (typeof document !== 'undefined') {
@@ -22296,6 +22690,13 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports.formatAgreementCurrencyDisplay = formatAgreementCurrencyDisplay;
   module.exports.formatAgreementAmountNumber = formatAgreementAmountNumber;
   module.exports.renderAgreementFinancialBreakdownHtml = renderAgreementFinancialBreakdownHtml;
+  module.exports.getInvoiceAmount = getInvoiceAmount;
+  module.exports.getInvoicePaidAmount = getInvoicePaidAmount;
+  module.exports.renderDashboard = renderDashboard;
+  module.exports.recalculateBankBalance = recalculateBankBalance;
+  module.exports.generateMissingTransactions = generateMissingTransactions;
+  module.exports.syncInvoicePaymentAndTransaction = syncInvoicePaymentAndTransaction;
+  module.exports.state = state;
   module.exports.mapExpenseToDB = mapExpenseToDB;
   module.exports.mapExpenseFromDB = mapExpenseFromDB;
   module.exports.mapPaymentToDB = mapPaymentToDB;
