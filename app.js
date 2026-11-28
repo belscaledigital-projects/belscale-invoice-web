@@ -5,6 +5,198 @@
 let currentUser = null;
 
 // ==========================================
+// COMPANY BRANDING & LOGO MANAGEMENT
+// ==========================================
+const DEFAULT_COMPANY_LOGO = 'Novarae%20Nexus%20with%20tagline%20wt%20bck.png';
+
+function getActiveCompanyLogo() {
+  if (typeof state !== 'undefined' && state && state.settings) {
+    const sLogo = state.settings.companyLogo || state.settings.logoUrl;
+    if (sLogo && typeof sLogo === 'string' && sLogo.trim()) {
+      return sLogo.trim();
+    }
+  }
+  try {
+    const localLogo = localStorage.getItem('novarae_company_logo');
+    if (localLogo && typeof localLogo === 'string' && localLogo.trim()) {
+      return localLogo.trim();
+    }
+  } catch (e) {}
+  return DEFAULT_COMPANY_LOGO;
+}
+
+function isCustomCompanyLogoActive() {
+  const logo = getActiveCompanyLogo();
+  return Boolean(logo && logo !== DEFAULT_COMPANY_LOGO && !logo.includes('Novarae%20Nexus%20with%20tagline%20wt%20bck.png'));
+}
+
+function triggerLogoUpload(inputId) {
+  const el = document.getElementById(inputId || 'settings-company-logo-input');
+  if (el) el.click();
+}
+
+function updateSettingsLogoUI() {
+  const logo = getActiveCompanyLogo();
+  const isCustom = isCustomCompanyLogoActive();
+
+  // Settings preview image
+  const previewImg = document.getElementById('settings-logo-preview-img');
+  if (previewImg) {
+    previewImg.src = logo;
+    previewImg.style.display = 'block';
+  }
+
+  // Settings status badge
+  const statusBadge = document.getElementById('settings-logo-status-badge');
+  if (statusBadge) {
+    if (isCustom) {
+      statusBadge.textContent = 'Custom Logo Active';
+      statusBadge.className = 'badge badge-status-paid';
+      statusBadge.style.background = '#dcfce7';
+      statusBadge.style.color = '#166534';
+      statusBadge.style.border = '1px solid #bbf7d0';
+    } else {
+      statusBadge.textContent = 'Default Novarae Logo';
+      statusBadge.className = 'badge';
+      statusBadge.style.background = 'rgba(212, 175, 55, 0.15)';
+      statusBadge.style.color = 'var(--accent, #d4af37)';
+      statusBadge.style.border = '1px solid rgba(212, 175, 55, 0.3)';
+    }
+  }
+
+  // Settings reset button
+  const resetBtn = document.getElementById('settings-logo-reset-btn');
+  if (resetBtn) {
+    resetBtn.style.opacity = isCustom ? '1' : '0.45';
+    resetBtn.style.pointerEvents = isCustom ? 'auto' : 'none';
+    resetBtn.style.cursor = isCustom ? 'pointer' : 'not-allowed';
+  }
+
+  // Quick document branding bars across builders
+  const quickImgs = document.querySelectorAll('.builder-quick-logo-img');
+  quickImgs.forEach(img => {
+    img.src = logo;
+  });
+
+  const quickLabels = document.querySelectorAll('.builder-quick-logo-label');
+  quickLabels.forEach(lbl => {
+    lbl.textContent = isCustom ? 'Custom Company Logo' : 'Default Novarae Logo';
+    lbl.style.color = isCustom ? '#10b981' : 'var(--text-muted)';
+  });
+}
+
+function handleCompanyLogoUpload(e) {
+  const file = e && e.target && e.target.files && e.target.files[0];
+  if (!file) return;
+
+  const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml', 'image/webp'];
+  if (!validTypes.includes(file.type)) {
+    if (typeof showToast === 'function') {
+      showToast('Unsupported file format. Please upload a PNG, JPG, SVG, or WebP image.', 'error');
+    } else {
+      alert('Unsupported file format. Please upload a PNG, JPG, SVG, or WebP image.');
+    }
+    if (e.target) e.target.value = '';
+    return;
+  }
+
+  const maxSize = 2 * 1024 * 1024; // 2MB
+  if (file.size > maxSize) {
+    if (typeof showToast === 'function') {
+      showToast('File size exceeds 2MB limit. Please upload a smaller image file.', 'error');
+    } else {
+      alert('File size exceeds 2MB limit. Please upload a smaller image file.');
+    }
+    if (e.target) e.target.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    const dataUrl = evt.target && evt.target.result;
+    if (!dataUrl) {
+      if (typeof showToast === 'function') showToast('Failed to read image data.', 'error');
+      return;
+    }
+
+    if (typeof state === 'undefined' || !state) state = {};
+    if (!state.settings) state.settings = {};
+    state.settings.companyLogo = dataUrl;
+    state.settings.logoUrl = dataUrl;
+
+    try {
+      localStorage.setItem('novarae_company_logo', dataUrl);
+    } catch (err) {
+      console.warn('localStorage storage failed for company logo:', err);
+    }
+
+    if (typeof saveState === 'function') saveState();
+    updateSettingsLogoUI();
+
+    if (typeof syncDirtyTablesToSupabase === 'function') {
+      try {
+        let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+        if (!dirtyTables.includes('settings')) {
+          dirtyTables.push('settings');
+          localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+        }
+        syncDirtyTablesToSupabase().catch(() => {});
+      } catch (err) {}
+    }
+
+    if (typeof showToast === 'function') {
+      showToast('Company logo updated and applied across all documents!', 'success');
+    }
+
+    if (typeof renderAgreementLivePreview === 'function') {
+      try { renderAgreementLivePreview(); } catch (err) {}
+    }
+
+    if (e.target) e.target.value = '';
+  };
+
+  reader.onerror = function() {
+    if (typeof showToast === 'function') showToast('Error reading uploaded image file.', 'error');
+    if (e.target) e.target.value = '';
+  };
+
+  reader.readAsDataURL(file);
+}
+
+function handleCompanyLogoReset() {
+  if (typeof state === 'undefined' || !state) state = {};
+  if (!state.settings) state.settings = {};
+  state.settings.companyLogo = '';
+  state.settings.logoUrl = '';
+
+  try {
+    localStorage.removeItem('novarae_company_logo');
+  } catch (err) {}
+
+  if (typeof saveState === 'function') saveState();
+  updateSettingsLogoUI();
+
+  if (typeof syncDirtyTablesToSupabase === 'function') {
+    try {
+      let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+      if (!dirtyTables.includes('settings')) {
+        dirtyTables.push('settings');
+        localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+      }
+      syncDirtyTablesToSupabase().catch(() => {});
+    } catch (err) {}
+  }
+
+  if (typeof showToast === 'function') {
+    showToast('Company logo reset to default Novarae branding.', 'info');
+  }
+
+  if (typeof renderAgreementLivePreview === 'function') {
+    try { renderAgreementLivePreview(); } catch (err) {}
+  }
+}
+
+// ==========================================
 // NULL-SAFE DOM HELPERS
 // ==========================================
 function setElText(idOrEl, text) { const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl; if (el) el.textContent = text; }
@@ -354,6 +546,8 @@ let state = {
   clientSocialAccounts: [],
   transactions: [],
   settings: {
+    companyLogo: '',
+    logoUrl: '',
     companyName: 'Belscale Billing',
     companyEmail: 'belscaledigital@gmail.com',
     companyPhone: '+1 (555) 123-4567',
@@ -642,6 +836,8 @@ function getDefaultState() {
     transactions: [],
     clientPortals: [],
     settings: {
+      companyLogo: '',
+      logoUrl: '',
       companyName: 'Belscale Billing',
       companyEmail: 'belscaledigital@gmail.com',
       companyPhone: '+1 (555) 123-4567',
@@ -1245,6 +1441,17 @@ function loadState() {
         }
       };
 
+      // Synchronize company logo between localStorage and settings state
+      try {
+        const localLogo = localStorage.getItem('novarae_company_logo');
+        if (localLogo && !state.settings.companyLogo) {
+          state.settings.companyLogo = localLogo;
+          state.settings.logoUrl = localLogo;
+        } else if (state.settings.companyLogo && !localLogo) {
+          localStorage.setItem('novarae_company_logo', state.settings.companyLogo);
+        }
+      } catch (logoErr) {}
+
       // Ensure all state tables are guaranteed arrays, never null or undefined
       for (const key of Object.keys(defaultState)) {
         if (Array.isArray(defaultState[key]) && !Array.isArray(state[key])) {
@@ -1289,6 +1496,9 @@ function loadState() {
   deduplicateAllState();
   if (typeof generateMissingTransactions === 'function') {
     generateMissingTransactions();
+  }
+  if (typeof updateSettingsLogoUI === 'function') {
+    updateSettingsLogoUI();
   }
 }
 
@@ -1480,12 +1690,12 @@ if (typeof window !== 'undefined') {
   window.formatCurr = formatCurr;
   window.getInvoiceAmount = getInvoiceAmount;
   window.getInvoicePaidAmount = getInvoicePaidAmount;
-}
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports.formatCurrency = formatCurrency;
-  module.exports.formatCurr = formatCurr;
-  module.exports.getInvoiceAmount = getInvoiceAmount;
-  module.exports.getInvoicePaidAmount = getInvoicePaidAmount;
+  window.getActiveCompanyLogo = getActiveCompanyLogo;
+  window.isCustomCompanyLogoActive = isCustomCompanyLogoActive;
+  window.triggerLogoUpload = triggerLogoUpload;
+  window.updateSettingsLogoUI = updateSettingsLogoUI;
+  window.handleCompanyLogoUpload = handleCompanyLogoUpload;
+  window.handleCompanyLogoReset = handleCompanyLogoReset;
 }
 
 // Global active view state
@@ -7615,6 +7825,11 @@ function renderSettings() {
   }
   const s = state.settings || {};
   
+  // Company Logo & Branding Preview
+  if (typeof updateSettingsLogoUI === 'function') {
+    updateSettingsLogoUI();
+  }
+
   // Company Form
   setElVal('settings-company-name', s.companyName);
   setElVal('settings-company-email', s.companyEmail);
@@ -7823,7 +8038,7 @@ function previewInvoice(invoiceId, showModal = true) {
     ${statusBannerHtml}
     <div class="doc-header" style="margin-bottom: 22px;">
       <div class="doc-logo-container">
-        <img src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Novarae Nexus Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <img src="${getActiveCompanyLogo()}" alt="${escapeHtml(s.companyName || 'Novarae Nexus')} Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <div class="doc-logo-placeholder" style="display: none;">${logoText}</div>
       </div>
       <div class="doc-info">
@@ -7966,7 +8181,7 @@ function previewProposal(proposalId, showModal = true) {
   container.innerHTML = `
     <div class="doc-header" style="margin-bottom: 22px;">
       <div class="doc-logo-container">
-        <img src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Novarae Nexus Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <img src="${getActiveCompanyLogo()}" alt="${escapeHtml(s.companyName || 'Novarae Nexus')} Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <div class="doc-logo-placeholder" style="display: none;">${logoText}</div>
       </div>
       <div class="doc-info">
@@ -15218,27 +15433,39 @@ function injectSmtpSettings(templateStr, smtpObj) {
   return cleanTemplate;
 }
 
-const mapSettingsToDB = (s, userId) => ({
-  user_id: cleanUserIdForDB(userId),
-  company_name: s.companyName || '',
-  company_email: s.companyEmail || '',
-  company_phone: s.companyPhone || '',
-  company_address: s.companyAddress || '',
-  company_tax_id: s.companyTaxId || '',
-  invoice_prefix: s.invoicePrefix || 'INV-',
-  next_invoice_number: Number(s.nextInvoiceNumber) || 1001,
-  proposal_prefix: s.proposalPrefix || 'PROP-',
-  next_proposal_number: Number(s.nextProposalNumber) || 501,
-  default_tax_rate: Number(s.defaultTaxRate) || 10.0,
-  default_currency: s.defaultCurrency || 'AED',
-  email_template_invoice: s.emailTemplateInvoice || '',
-  email_template_proposal: s.emailTemplateProposal || '',
-  email_template_reminder: injectSmtpSettings(s.emailTemplateReminder, s.smtp)
-});
+const mapSettingsToDB = (s, userId) => {
+  const payload = {
+    user_id: cleanUserIdForDB(userId),
+    company_name: s.companyName || '',
+    company_email: s.companyEmail || '',
+    company_phone: s.companyPhone || '',
+    company_address: s.companyAddress || '',
+    company_tax_id: s.companyTaxId || '',
+    invoice_prefix: s.invoicePrefix || 'INV-',
+    next_invoice_number: Number(s.nextInvoiceNumber) || 1001,
+    proposal_prefix: s.proposalPrefix || 'PROP-',
+    next_proposal_number: Number(s.nextProposalNumber) || 501,
+    default_tax_rate: Number(s.defaultTaxRate) || 10.0,
+    default_currency: s.defaultCurrency || 'AED',
+    email_template_invoice: s.emailTemplateInvoice || '',
+    email_template_proposal: s.emailTemplateProposal || '',
+    email_template_reminder: injectSmtpSettings(s.emailTemplateReminder, s.smtp)
+  };
+  if (s.companyLogo) {
+    payload.company_logo = s.companyLogo;
+  }
+  return payload;
+};
 
 const mapSettingsFromDB = (row) => {
   const parsed = parseSmtpSettings(row.email_template_reminder);
+  const logo = row.company_logo || row.logo_url || (typeof state !== 'undefined' && state.settings && (state.settings.companyLogo || state.settings.logoUrl)) || (typeof localStorage !== 'undefined' && localStorage.getItem('novarae_company_logo')) || '';
+  if (logo && typeof localStorage !== 'undefined') {
+    try { localStorage.setItem('novarae_company_logo', logo); } catch (e) {}
+  }
   return {
+    companyLogo: logo,
+    logoUrl: logo,
     companyName: row.company_name || '',
     companyEmail: row.company_email || '',
     companyPhone: row.company_phone || '',
@@ -15504,13 +15731,29 @@ async function syncStateToSupabase() {
       if (hasValidUuid) {
         try {
           const settingsPayload = mapSettingsToDB(state.settings, rawUserId);
-          await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
-            method: 'POST',
-            headers: {
-              'Prefer': 'resolution=merge-duplicates'
-            },
-            body: JSON.stringify(settingsPayload)
-          });
+          try {
+            await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
+              method: 'POST',
+              headers: {
+                'Prefer': 'resolution=merge-duplicates'
+              },
+              body: JSON.stringify(settingsPayload)
+            });
+          } catch (postErr) {
+            if (settingsPayload.company_logo && postErr.message && postErr.message.includes('company_logo')) {
+              console.warn('company_logo column not yet present on remote DB; syncing without it');
+              delete settingsPayload.company_logo;
+              await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
+                method: 'POST',
+                headers: {
+                  'Prefer': 'resolution=merge-duplicates'
+                },
+                body: JSON.stringify(settingsPayload)
+              });
+            } else {
+              throw postErr;
+            }
+          }
           dirtyTables = dirtyTables.filter(t => t !== 'settings');
           localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
         } catch (err) {
@@ -17732,6 +17975,9 @@ function sortTransactionsDeterministic(transactions, order = 'desc') {
 function getStatementTransactions() {
   if (typeof generateMissingTransactions === 'function') {
     generateMissingTransactions();
+  }
+  if (typeof updateSettingsLogoUI === 'function') {
+    updateSettingsLogoUI();
   }
   setTransactions(state.transactions || []);
   if (!state.transactions) state.transactions = [];
@@ -19980,6 +20226,9 @@ function renderAgreementLivePreview() {
     previewDoc.innerHTML = `
     <div class="agr-doc-header">
       <div class="agr-doc-brand">
+        <div style="margin-bottom: 8px;">
+          <img src="${getActiveCompanyLogo()}" alt="Company Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;" onerror="this.style.display='none';">
+        </div>
         <h2>${escapeHtml(agrData.providerName || state.settings?.companyName || 'Novarae Nexus')}</h2>
         <p>${escapeHtml(state.settings?.companyEmail || 'belscaledigital@gmail.com')} | ${escapeHtml(state.settings?.companyPhone || '')}</p>
         <p style="font-size: 11px; color: #9ca3af; white-space: pre-line; margin-top: 4px;">${escapeHtml(state.settings?.companyAddress || '')}</p>
@@ -21284,6 +21533,9 @@ function populateClientSigningView(agr) {
     docContainer.innerHTML = `
       <div class="agr-doc-header">
         <div class="agr-doc-brand">
+          <div style="margin-bottom: 8px;">
+            <img src="${getActiveCompanyLogo()}" alt="Company Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;" onerror="this.style.display='none';">
+          </div>
           <h2>${escapeHtml(agr.providerName || state.settings?.companyName || 'Novarae Nexus')}</h2>
           <p>${escapeHtml(state.settings?.companyEmail || 'belscaledigital@gmail.com')}</p>
         </div>
@@ -21592,6 +21844,9 @@ function generateAgreementHTML(agreement) {
     <div class="agr-preview-paper" style="background: #ffffff !important; color: #0f172a !important; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 1.6; box-sizing: border-box; width: 100%; max-width: 100%; overflow-x: hidden;">
       <div class="agr-doc-header flex flex-col sm:flex-row justify-between items-start" style="padding-bottom: 20px; border-bottom: 2px solid #e2e8f0; margin-bottom: 24px; gap: 16px;">
         <div class="agr-doc-brand" style="flex: 1 1 auto;">
+          <div style="margin-bottom: 8px;">
+            <img src="${getActiveCompanyLogo()}" alt="Company Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;" onerror="this.style.display='none';">
+          </div>
           <h2 style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 0 0 4px 0;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}</h2>
           <p style="font-size: 12px; color: #64748b; margin: 0;">${escapeHtml(state.settings?.companyEmail || 'belscaledigital@gmail.com')}${state.settings?.companyPhone ? ` | ${escapeHtml(state.settings.companyPhone)}` : ''}</p>
           ${state.settings?.companyAddress ? `<p style="font-size: 11px; color: #94a3b8; margin: 4px 0 0 0; white-space: pre-line;">${escapeHtml(state.settings.companyAddress)}</p>` : ''}
@@ -22684,7 +22939,23 @@ if (typeof document !== 'undefined') {
   });
 }
 
+if (typeof window !== 'undefined') {
+  window.getActiveCompanyLogo = getActiveCompanyLogo;
+  window.isCustomCompanyLogoActive = isCustomCompanyLogoActive;
+  window.triggerLogoUpload = triggerLogoUpload;
+  window.updateSettingsLogoUI = updateSettingsLogoUI;
+  window.handleCompanyLogoUpload = handleCompanyLogoUpload;
+  window.handleCompanyLogoReset = handleCompanyLogoReset;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
+  module.exports.getActiveCompanyLogo = getActiveCompanyLogo;
+  module.exports.isCustomCompanyLogoActive = isCustomCompanyLogoActive;
+  module.exports.handleCompanyLogoUpload = handleCompanyLogoUpload;
+  module.exports.handleCompanyLogoReset = handleCompanyLogoReset;
+  module.exports.updateSettingsLogoUI = updateSettingsLogoUI;
+  module.exports.mapSettingsToDB = mapSettingsToDB;
+  module.exports.mapSettingsFromDB = mapSettingsFromDB;
   module.exports.formatCurrency = formatCurrency;
   module.exports.formatCurr = formatCurr;
   module.exports.formatAgreementCurrencyDisplay = formatAgreementCurrencyDisplay;

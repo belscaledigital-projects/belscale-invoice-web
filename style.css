@@ -5342,4 +5342,49 @@ pre, code {
   }
 }
 
+/* ==============================================================================
+   CUSTOM COMPANY LOGO & DYNAMIC BRANDING STYLES
+   ============================================================================== */
+.builder-quick-brand-bar {
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.builder-quick-brand-bar:hover {
+  border-color: rgba(212, 175, 55, 0.4) !important;
+}
+
+.builder-quick-logo-img {
+  max-height: 30px;
+  max-width: 90px;
+  object-fit: contain;
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+#settings-logo-preview-box {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px dashed rgba(212, 175, 55, 0.35);
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+#settings-logo-preview-box:hover {
+  border-color: var(--accent, #d4af37);
+  box-shadow: 0 0 16px rgba(212, 175, 55, 0.15);
+}
+
+#settings-logo-preview-img {
+  max-height: 56px;
+  max-width: 200px;
+  object-fit: contain;
+  display: block;
+}
+
+.doc-logo-container img {
+  max-height: 52px;
+  max-width: 190px;
+  object-fit: contain;
+  display: block;
+}
+
 

@@ -2653,6 +2653,15 @@
 
       document.title = `Novarae Nexus — Portal: ${p.projectTitle || p.clientName}`;
 
+      // Dynamic Brand Logo
+      const customLogo = (p && (p.companyLogo || p.logoUrl)) || (typeof localStorage !== 'undefined' ? localStorage.getItem('novarae_company_logo') : '');
+      if (customLogo) {
+        const brandLogoLink = document.querySelector('.brand-logo');
+        if (brandLogoLink) {
+          brandLogoLink.innerHTML = `<img src="${customLogo}" alt="Company Logo" style="max-height: 36px; max-width: 160px; object-fit: contain;">`;
+        }
+      }
+
       // Title & Subtitle
       document.getElementById('portal-title').textContent = p.projectTitle || `${p.clientName} — Website Development`;
       document.getElementById('portal-subtitle').textContent = p.subtitle || 'Active project tracking · Novarae Nexus';
