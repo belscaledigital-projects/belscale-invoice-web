@@ -7,7 +7,6 @@ let currentUser = null;
 // ==========================================
 // COMPANY BRANDING & LOGO MANAGEMENT
 // ==========================================
-const DEFAULT_COMPANY_LOGO = 'Novarae%20Nexus%20with%20tagline%20wt%20bck.png';
 
 function getActiveCompanyLogo() {
   if (typeof state !== 'undefined' && state && state.settings) {
@@ -22,12 +21,11 @@ function getActiveCompanyLogo() {
       return localLogo.trim();
     }
   } catch (e) {}
-  return DEFAULT_COMPANY_LOGO;
+  return null;
 }
 
 function isCustomCompanyLogoActive() {
-  const logo = getActiveCompanyLogo();
-  return Boolean(logo && logo !== DEFAULT_COMPANY_LOGO && !logo.includes('Novarae%20Nexus%20with%20tagline%20wt%20bck.png'));
+  return Boolean(getActiveCompanyLogo());
 }
 
 function triggerLogoUpload(inputId) {
@@ -37,51 +35,70 @@ function triggerLogoUpload(inputId) {
 
 function updateSettingsLogoUI() {
   const logo = getActiveCompanyLogo();
-  const isCustom = isCustomCompanyLogoActive();
 
-  // Settings preview image
+  // Settings Preview Elements
   const previewImg = document.getElementById('settings-logo-preview-img');
-  if (previewImg) {
-    previewImg.src = logo;
-    previewImg.style.display = 'block';
-  }
-
-  // Settings status badge
+  const emptyState = document.getElementById('settings-logo-empty-state');
+  const uploadText = document.getElementById('settings-logo-upload-text');
+  const resetBtn = document.getElementById('settings-logo-reset-btn');
   const statusBadge = document.getElementById('settings-logo-status-badge');
-  if (statusBadge) {
-    if (isCustom) {
-      statusBadge.textContent = 'Custom Logo Active';
+
+  if (logo) {
+    if (previewImg) {
+      previewImg.src = logo;
+      previewImg.style.display = 'block';
+    }
+    if (emptyState) emptyState.style.display = 'none';
+    if (uploadText) uploadText.textContent = 'Change Logo';
+    if (resetBtn) resetBtn.style.display = 'inline-flex';
+    if (statusBadge) {
+      statusBadge.textContent = 'Active Custom Logo';
       statusBadge.className = 'badge badge-status-paid';
+      statusBadge.style.display = 'inline-flex';
       statusBadge.style.background = '#dcfce7';
       statusBadge.style.color = '#166534';
       statusBadge.style.border = '1px solid #bbf7d0';
-    } else {
-      statusBadge.textContent = 'Default Novarae Logo';
-      statusBadge.className = 'badge';
-      statusBadge.style.background = 'rgba(212, 175, 55, 0.15)';
-      statusBadge.style.color = 'var(--accent, #d4af37)';
-      statusBadge.style.border = '1px solid rgba(212, 175, 55, 0.3)';
     }
-  }
-
-  // Settings reset button
-  const resetBtn = document.getElementById('settings-logo-reset-btn');
-  if (resetBtn) {
-    resetBtn.style.opacity = isCustom ? '1' : '0.45';
-    resetBtn.style.pointerEvents = isCustom ? 'auto' : 'none';
-    resetBtn.style.cursor = isCustom ? 'pointer' : 'not-allowed';
+  } else {
+    if (previewImg) {
+      previewImg.src = '';
+      previewImg.style.display = 'none';
+    }
+    if (emptyState) emptyState.style.display = 'flex';
+    if (uploadText) uploadText.textContent = 'Upload Logo';
+    if (resetBtn) resetBtn.style.display = 'none';
+    if (statusBadge) {
+      statusBadge.textContent = '';
+      statusBadge.style.display = 'none';
+    }
   }
 
   // Quick document branding bars across builders
   const quickImgs = document.querySelectorAll('.builder-quick-logo-img');
   quickImgs.forEach(img => {
-    img.src = logo;
+    if (logo) {
+      img.src = logo;
+      img.style.display = 'block';
+    } else {
+      img.src = '';
+      img.style.display = 'none';
+    }
+  });
+
+  const quickEmpties = document.querySelectorAll('.builder-quick-logo-empty');
+  quickEmpties.forEach(empty => {
+    empty.style.display = logo ? 'none' : 'flex';
   });
 
   const quickLabels = document.querySelectorAll('.builder-quick-logo-label');
   quickLabels.forEach(lbl => {
-    lbl.textContent = isCustom ? 'Custom Company Logo' : 'Default Novarae Logo';
-    lbl.style.color = isCustom ? '#10b981' : 'var(--text-muted)';
+    lbl.textContent = logo ? 'Custom Logo Active' : 'No custom logo (text header)';
+    lbl.style.color = logo ? '#10b981' : 'var(--text-muted)';
+  });
+
+  const quickBtns = document.querySelectorAll('.builder-quick-logo-btn-text');
+  quickBtns.forEach(btnText => {
+    btnText.textContent = logo ? 'Change Logo' : 'Upload Logo';
   });
 }
 
@@ -188,7 +205,7 @@ function handleCompanyLogoReset() {
   }
 
   if (typeof showToast === 'function') {
-    showToast('Company logo reset to default Novarae branding.', 'info');
+    showToast('Company logo removed.', 'info');
   }
 
   if (typeof renderAgreementLivePreview === 'function') {
@@ -8033,15 +8050,17 @@ function previewInvoice(invoiceId, showModal = true) {
     `;
   }
   
+  const activeLogo = getActiveCompanyLogo();
+  const logoHeaderHtml = activeLogo
+    ? `<div class="doc-logo-container"><img src="${activeLogo}" alt="${escapeHtml(s.companyName || 'Company')} Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;"></div>`
+    : '';
+
   const container = document.getElementById('printable-document-content');
   container.innerHTML = `
     ${statusBannerHtml}
-    <div class="doc-header" style="margin-bottom: 22px;">
-      <div class="doc-logo-container">
-        <img src="${getActiveCompanyLogo()}" alt="${escapeHtml(s.companyName || 'Novarae Nexus')} Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-        <div class="doc-logo-placeholder" style="display: none;">${logoText}</div>
-      </div>
-      <div class="doc-info">
+    <div class="doc-header" style="margin-bottom: 22px; display: flex; justify-content: space-between; align-items: flex-start;">
+      ${logoHeaderHtml}
+      <div class="doc-info" style="${activeLogo ? '' : 'margin-left: auto;'}">
         <h2>INVOICE</h2>
         <div><strong>Invoice Number:</strong> ${inv.number}</div>
         <div><strong>Issue Date:</strong> ${formatUaeDate(inv.date)}</div>
@@ -8177,14 +8196,16 @@ function previewProposal(proposalId, showModal = true) {
     `;
   });
   
+  const activeLogo = getActiveCompanyLogo();
+  const logoHeaderHtml = activeLogo
+    ? `<div class="doc-logo-container"><img src="${activeLogo}" alt="${escapeHtml(s.companyName || 'Company')} Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;"></div>`
+    : '';
+
   const container = document.getElementById('printable-document-content');
   container.innerHTML = `
-    <div class="doc-header" style="margin-bottom: 22px;">
-      <div class="doc-logo-container">
-        <img src="${getActiveCompanyLogo()}" alt="${escapeHtml(s.companyName || 'Novarae Nexus')} Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-        <div class="doc-logo-placeholder" style="display: none;">${logoText}</div>
-      </div>
-      <div class="doc-info">
+    <div class="doc-header" style="margin-bottom: 22px; display: flex; justify-content: space-between; align-items: flex-start;">
+      ${logoHeaderHtml}
+      <div class="doc-info" style="${activeLogo ? '' : 'margin-left: auto;'}">
         <h2>PROPOSAL</h2>
         <div><strong>Proposal Number:</strong> ${prop.number}</div>
         <div><strong>Proposal Date:</strong> ${formatUaeDate(prop.date)}</div>
@@ -20223,12 +20244,15 @@ function renderAgreementLivePreview() {
       `;
     }
 
+    const activeLogo = getActiveCompanyLogo();
+    const logoImgHtml = activeLogo
+      ? `<div style="margin-bottom: 8px;"><img src="${activeLogo}" alt="Company Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;"></div>`
+      : '';
+
     previewDoc.innerHTML = `
     <div class="agr-doc-header">
       <div class="agr-doc-brand">
-        <div style="margin-bottom: 8px;">
-          <img src="${getActiveCompanyLogo()}" alt="Company Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;" onerror="this.style.display='none';">
-        </div>
+        ${logoImgHtml}
         <h2>${escapeHtml(agrData.providerName || state.settings?.companyName || 'Novarae Nexus')}</h2>
         <p>${escapeHtml(state.settings?.companyEmail || 'belscaledigital@gmail.com')} | ${escapeHtml(state.settings?.companyPhone || '')}</p>
         <p style="font-size: 11px; color: #9ca3af; white-space: pre-line; margin-top: 4px;">${escapeHtml(state.settings?.companyAddress || '')}</p>
@@ -21530,12 +21554,15 @@ function populateClientSigningView(agr) {
     const sigData = agr.client_signature || agr.signatureData || '';
     const sigDate = agr.client_signed_at || agr.clientSignedAt || agr.signedAt;
 
+    const activeLogo = getActiveCompanyLogo();
+    const logoImgHtml = activeLogo
+      ? `<div style="margin-bottom: 8px;"><img src="${activeLogo}" alt="Company Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;"></div>`
+      : '';
+
     docContainer.innerHTML = `
       <div class="agr-doc-header">
         <div class="agr-doc-brand">
-          <div style="margin-bottom: 8px;">
-            <img src="${getActiveCompanyLogo()}" alt="Company Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;" onerror="this.style.display='none';">
-          </div>
+          ${logoImgHtml}
           <h2>${escapeHtml(agr.providerName || state.settings?.companyName || 'Novarae Nexus')}</h2>
           <p>${escapeHtml(state.settings?.companyEmail || 'belscaledigital@gmail.com')}</p>
         </div>
@@ -21840,13 +21867,16 @@ function generateAgreementHTML(agreement) {
     `;
   }
 
+  const activeLogo = getActiveCompanyLogo();
+  const logoImgHtml = activeLogo
+    ? `<div style="margin-bottom: 8px;"><img src="${activeLogo}" alt="Company Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;"></div>`
+    : '';
+
   return `
     <div class="agr-preview-paper" style="background: #ffffff !important; color: #0f172a !important; font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 1.6; box-sizing: border-box; width: 100%; max-width: 100%; overflow-x: hidden;">
       <div class="agr-doc-header flex flex-col sm:flex-row justify-between items-start" style="padding-bottom: 20px; border-bottom: 2px solid #e2e8f0; margin-bottom: 24px; gap: 16px;">
         <div class="agr-doc-brand" style="flex: 1 1 auto;">
-          <div style="margin-bottom: 8px;">
-            <img src="${getActiveCompanyLogo()}" alt="Company Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;" onerror="this.style.display='none';">
-          </div>
+          ${logoImgHtml}
           <h2 style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 0 0 4px 0;">${escapeHtml(state.settings?.companyName || 'Novarae Nexus')}</h2>
           <p style="font-size: 12px; color: #64748b; margin: 0;">${escapeHtml(state.settings?.companyEmail || 'belscaledigital@gmail.com')}${state.settings?.companyPhone ? ` | ${escapeHtml(state.settings.companyPhone)}` : ''}</p>
           ${state.settings?.companyAddress ? `<p style="font-size: 11px; color: #94a3b8; margin: 4px 0 0 0; white-space: pre-line;">${escapeHtml(state.settings.companyAddress)}</p>` : ''}

@@ -5387,4 +5387,14 @@ pre, code {
   display: block;
 }
 
+#settings-logo-empty-state {
+  user-select: none;
+  pointer-events: none;
+}
+
+.builder-quick-logo-empty {
+  user-select: none;
+  pointer-events: none;
+}
+
 

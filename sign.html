@@ -2509,7 +2509,11 @@
 
       // Determine explicit parties
       const providerName = agr.providerName || agr.provider_name || 'Novarae Nexus';
-      const providerLogo = agr.providerLogo || agr.provider_logo || (typeof localStorage !== 'undefined' ? localStorage.getItem('novarae_company_logo') : '') || 'Novarae%20Nexus%20with%20tagline%20wt%20bck.png';
+      const rawLogo = agr.providerLogo || agr.provider_logo || (typeof localStorage !== 'undefined' ? localStorage.getItem('novarae_company_logo') : null);
+      const providerLogo = (rawLogo && typeof rawLogo === 'string' && rawLogo.trim()) ? rawLogo.trim() : null;
+      const providerLogoHtml = providerLogo
+        ? `<img src="${providerLogo}" alt="${escapeHtml(providerName)} Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;">`
+        : '';
       const clientName = agr.clientName || agr.client_name || agr.signerName || 'Valued Client';
       const clientCompany = agr.clientCompany || agr.client_company || agr.companyName || agr.company_name || 'Client Company';
 
@@ -2617,7 +2621,7 @@
         <!-- Paper Top Header -->
         <div class="paper-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;">
           <div style="display: flex; align-items: center; gap: 16px;">
-            <img src="${providerLogo}" alt="${escapeHtml(providerName)} Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;" onerror="this.style.display='none';">
+            ${providerLogoHtml}
             <div>
               <h1 class="paper-company-title">${escapeHtml(providerName)}</h1>
               <p class="paper-company-meta">

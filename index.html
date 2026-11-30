@@ -1084,18 +1084,22 @@
             <!-- Quick Document Branding Bar -->
             <div class="glass-card builder-quick-brand-bar" style="margin-bottom: 20px; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: rgba(15, 23, 42, 0.45); border: 1px solid var(--border-light); border-radius: 12px;">
               <div style="display: flex; align-items: center; gap: 14px;">
-                <div style="width: 100px; height: 38px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden;">
-                  <img class="builder-quick-logo-img" src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Active Logo" style="max-height: 30px; max-width: 90px; object-fit: contain;">
+                <div class="builder-quick-logo-thumb" style="width: 100px; height: 38px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden;">
+                  <div class="builder-quick-logo-empty" style="color: var(--text-muted); font-size: 11px; display: flex; align-items: center; gap: 6px;">
+                    <i class="fa-regular fa-image" style="font-size: 14px; opacity: 0.6;"></i>
+                    <span>No logo</span>
+                  </div>
+                  <img class="builder-quick-logo-img" src="" alt="Active Logo" style="max-height: 30px; max-width: 90px; object-fit: contain; display: none;">
                 </div>
                 <div>
-                  <div style="font-size: 12px; font-weight: 600; color: #fff;">Invoice Branding Logo</div>
-                  <div class="builder-quick-logo-label" style="font-size: 11px; color: var(--text-muted);">Default Novarae Logo</div>
+                  <div style="font-size: 12px; font-weight: 600; color: #fff;">Invoice Branding</div>
+                  <div class="builder-quick-logo-label" style="font-size: 11px; color: var(--text-muted);">No custom logo (text header)</div>
                 </div>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
                 <input type="file" id="invoice-builder-logo-input" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display: none;" onchange="handleCompanyLogoUpload(event)">
                 <button type="button" class="btn btn-secondary" onclick="triggerLogoUpload('invoice-builder-logo-input')" style="font-size: 11px; padding: 6px 12px;">
-                  <i class="fa-solid fa-pen" style="margin-right: 5px;"></i> Change Logo
+                  <i class="fa-solid fa-arrow-up-from-bracket" style="margin-right: 5px;"></i> <span class="builder-quick-logo-btn-text">Upload Logo</span>
                 </button>
               </div>
             </div>
@@ -1293,18 +1297,22 @@
             <!-- Quick Document Branding Bar -->
             <div class="glass-card builder-quick-brand-bar" style="margin-bottom: 20px; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: rgba(15, 23, 42, 0.45); border: 1px solid var(--border-light); border-radius: 12px;">
               <div style="display: flex; align-items: center; gap: 14px;">
-                <div style="width: 100px; height: 38px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden;">
-                  <img class="builder-quick-logo-img" src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Active Logo" style="max-height: 30px; max-width: 90px; object-fit: contain;">
+                <div class="builder-quick-logo-thumb" style="width: 100px; height: 38px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden;">
+                  <div class="builder-quick-logo-empty" style="color: var(--text-muted); font-size: 11px; display: flex; align-items: center; gap: 6px;">
+                    <i class="fa-regular fa-image" style="font-size: 14px; opacity: 0.6;"></i>
+                    <span>No logo</span>
+                  </div>
+                  <img class="builder-quick-logo-img" src="" alt="Active Logo" style="max-height: 30px; max-width: 90px; object-fit: contain; display: none;">
                 </div>
                 <div>
-                  <div style="font-size: 12px; font-weight: 600; color: #fff;">Proposal Branding Logo</div>
-                  <div class="builder-quick-logo-label" style="font-size: 11px; color: var(--text-muted);">Default Novarae Logo</div>
+                  <div style="font-size: 12px; font-weight: 600; color: #fff;">Proposal Branding</div>
+                  <div class="builder-quick-logo-label" style="font-size: 11px; color: var(--text-muted);">No custom logo (text header)</div>
                 </div>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
                 <input type="file" id="proposal-builder-logo-input" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display: none;" onchange="handleCompanyLogoUpload(event)">
                 <button type="button" class="btn btn-secondary" onclick="triggerLogoUpload('proposal-builder-logo-input')" style="font-size: 11px; padding: 6px 12px;">
-                  <i class="fa-solid fa-pen" style="margin-right: 5px;"></i> Change Logo
+                  <i class="fa-solid fa-arrow-up-from-bracket" style="margin-right: 5px;"></i> <span class="builder-quick-logo-btn-text">Upload Logo</span>
                 </button>
               </div>
             </div>
@@ -1544,18 +1552,22 @@
                 <!-- Quick Document Branding Bar -->
                 <div class="glass-card builder-quick-brand-bar" style="margin-bottom: 16px; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: rgba(15, 23, 42, 0.45); border: 1px solid var(--border-light); border-radius: 10px;">
                   <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 86px; height: 32px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 3px; overflow: hidden;">
-                      <img class="builder-quick-logo-img" src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Active Logo" style="max-height: 26px; max-width: 78px; object-fit: contain;">
+                    <div class="builder-quick-logo-thumb" style="width: 86px; height: 32px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 3px; overflow: hidden;">
+                      <div class="builder-quick-logo-empty" style="color: var(--text-muted); font-size: 10px; display: flex; align-items: center; gap: 5px;">
+                        <i class="fa-regular fa-image" style="font-size: 12px; opacity: 0.6;"></i>
+                        <span>No logo</span>
+                      </div>
+                      <img class="builder-quick-logo-img" src="" alt="Active Logo" style="max-height: 26px; max-width: 78px; object-fit: contain; display: none;">
                     </div>
                     <div>
                       <div style="font-size: 12px; font-weight: 600; color: #fff;">Agreement Branding</div>
-                      <div class="builder-quick-logo-label" style="font-size: 10px; color: var(--text-muted);">Default Novarae Logo</div>
+                      <div class="builder-quick-logo-label" style="font-size: 10px; color: var(--text-muted);">No custom logo (text header)</div>
                     </div>
                   </div>
                   <div style="display: flex; align-items: center; gap: 8px;">
                     <input type="file" id="agreement-builder-logo-input" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display: none;" onchange="handleCompanyLogoUpload(event)">
                     <button type="button" class="btn btn-secondary" onclick="triggerLogoUpload('agreement-builder-logo-input')" style="font-size: 11px; padding: 5px 10px;">
-                      <i class="fa-solid fa-pen" style="margin-right: 4px;"></i> Change
+                      <i class="fa-solid fa-arrow-up-from-bracket" style="margin-right: 4px;"></i> <span class="builder-quick-logo-btn-text">Upload</span>
                     </button>
                   </div>
                 </div>
@@ -3033,27 +3045,31 @@
                 <div class="glass-card" style="margin-bottom: 24px;">
                   <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center;">
                     <h3 class="glass-card-title"><i class="fa-solid fa-image"></i> Company Logo & Branding</h3>
-                    <span id="settings-logo-status-badge" class="badge" style="font-size: 11px; padding: 4px 10px; border-radius: 9999px;">Default Logo</span>
+                    <span id="settings-logo-status-badge" class="badge" style="display: none; font-size: 11px; padding: 4px 10px; border-radius: 9999px;"></span>
                   </div>
                   <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">
-                    Upload your custom business logo to automatically brand all generated Invoices, Proposals, Agreements, and exported PDFs.
+                    Upload your company logo. When uploaded, your logo automatically appears on all generated Invoices, Proposals, Agreements, and exported PDFs. If no logo is uploaded, clean text headers are used.
                   </p>
                   
                   <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center; background: rgba(15, 23, 42, 0.45); border: 1px solid var(--border-light); border-radius: 12px; padding: 18px;">
                     <!-- Logo Preview Box -->
-                    <div id="settings-logo-preview-box" style="width: 220px; height: 76px; background: rgba(255, 255, 255, 0.05); border: 1px dashed rgba(255, 255, 255, 0.2); border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: hidden; position: relative;">
-                      <img id="settings-logo-preview-img" src="Novarae%20Nexus%20with%20tagline%20wt%20bck.png" alt="Company Logo Preview" style="max-height: 56px; max-width: 200px; object-fit: contain;">
+                    <div id="settings-logo-preview-box" style="width: 220px; height: 76px; background: rgba(255, 255, 255, 0.04); border: 1px dashed rgba(255, 255, 255, 0.2); border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: hidden; position: relative;">
+                      <div id="settings-logo-empty-state" style="display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--text-muted); font-size: 13px;">
+                        <i class="fa-regular fa-image" style="font-size: 16px; opacity: 0.7;"></i>
+                        <span>No logo uploaded</span>
+                      </div>
+                      <img id="settings-logo-preview-img" src="" alt="Company Logo Preview" style="max-height: 56px; max-width: 200px; object-fit: contain; display: none;">
                     </div>
                     
                     <!-- Actions & Help -->
                     <div style="flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 10px;">
                       <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                         <input type="file" id="settings-company-logo-input" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display: none;" onchange="handleCompanyLogoUpload(event)">
-                        <button type="button" class="btn btn-primary" onclick="triggerLogoUpload('settings-company-logo-input')" style="font-size: 13px;">
-                          <i class="fa-solid fa-cloud-arrow-up" style="margin-right: 6px;"></i> Upload Custom Logo
+                        <button type="button" class="btn btn-primary" id="settings-logo-upload-btn" onclick="triggerLogoUpload('settings-company-logo-input')" style="font-size: 13px;">
+                          <i class="fa-solid fa-cloud-arrow-up" style="margin-right: 6px;"></i> <span id="settings-logo-upload-text">Upload Logo</span>
                         </button>
-                        <button type="button" class="btn btn-secondary" id="settings-logo-reset-btn" onclick="handleCompanyLogoReset()" style="font-size: 13px;">
-                          <i class="fa-solid fa-rotate-left" style="margin-right: 6px;"></i> Reset to Default
+                        <button type="button" class="btn btn-secondary" id="settings-logo-reset-btn" onclick="handleCompanyLogoReset()" style="font-size: 13px; display: none;">
+                          <i class="fa-solid fa-trash-can" style="margin-right: 6px;"></i> Remove Logo
                         </button>
                       </div>
                       <div style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">
