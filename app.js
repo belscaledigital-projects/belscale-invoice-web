@@ -390,6 +390,57 @@ function resolveAuthenticatedUserId(sessionObj = null) {
   return null;
 }
 
+const PENDING_OTP_STORAGE_KEY = 'nexus_pending_otp_registration';
+
+function getPendingOtpRegistration() {
+  try {
+    const raw = localStorage.getItem(PENDING_OTP_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.email) return null;
+    if (parsed.expiresAt && Date.now() > Number(parsed.expiresAt)) {
+      localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
+function savePendingOtpRegistration(data) {
+  try {
+    if (!data || !data.email) return;
+    localStorage.setItem(PENDING_OTP_STORAGE_KEY, JSON.stringify({
+      email: String(data.email).trim().toLowerCase(),
+      name: data.name || 'BelScale User',
+      userId: data.userId || null,
+      flow: data.flow || 'signup',
+      createdAt: data.createdAt || Date.now(),
+      expiresAt: data.expiresAt || (Date.now() + 24 * 60 * 60 * 1000)
+    }));
+  } catch (e) {}
+}
+
+function clearPendingOtpRegistration() {
+  try {
+    localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
+  } catch (e) {}
+}
+
+function isUserEmailVerified(user) {
+  if (!user) return false;
+  const meta = user.user_metadata || {};
+  if (meta.is_email_verified === false) return false;
+  if (meta.is_email_verified === true) return true;
+  const userEmail = String(user.email || '').trim().toLowerCase();
+  const pending = getPendingOtpRegistration();
+  if (pending && pending.email && userEmail && pending.email === userEmail) {
+    return false;
+  }
+  return !!(user.email_confirmed_at || user.confirmed_at);
+}
+
 function loadSupabaseSession() {
   const sessionData = localStorage.getItem('nexus_supabase_session');
   if (sessionData) {
@@ -423,19 +474,23 @@ function loadSupabaseSession() {
           } catch (e) {}
         }
 
-        const isVerified = session.user.user_metadata?.is_email_verified === true || !!session.user.email_confirmed_at || !!session.access_token;
+        const isVerified = isUserEmailVerified(session.user);
 
-        currentUser = {
-          id: session.user.id,
-          name: session.user.user_metadata?.full_name || (session.user.email ? session.user.email.split('@')[0] : 'Administrator'),
-          email: session.user.email || '',
-          isEmailVerified: isVerified
-        };
+        if (isVerified) {
+          currentUser = {
+            id: session.user.id,
+            name: session.user.user_metadata?.full_name || (session.user.email ? session.user.email.split('@')[0] : 'Administrator'),
+            email: session.user.email || '',
+            isEmailVerified: true
+          };
 
-        if (session.user.email) {
-          try {
-            localStorage.setItem('belscale_user_email', session.user.email.trim().toLowerCase());
-          } catch (e) {}
+          if (session.user.email) {
+            try {
+              localStorage.setItem('belscale_user_email', session.user.email.trim().toLowerCase());
+            } catch (e) {}
+          }
+        } else {
+          currentUser = null;
         }
 
         return session;
@@ -2513,8 +2568,52 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (e) {}
 
   // Root Auth Gate Helper: Transition between Dashboard and AuthScreen
+  function showAuthGateContainer() {
+    const authContainer = document.getElementById('auth-container');
+    if (authContainer) {
+      authContainer.style.setProperty('display', 'flex', 'important');
+      authContainer.classList.remove('hidden');
+      authContainer.setAttribute('style', 'display: flex !important;');
+    }
+    const appWorkspace = document.getElementById('app-workspace-layout');
+    if (appWorkspace) {
+      appWorkspace.style.setProperty('display', 'none', 'important');
+      appWorkspace.classList.add('hidden');
+      appWorkspace.setAttribute('style', 'display: none !important;');
+    }
+    setElStyle('auth-container', 'display', 'flex');
+    setElStyle('app-workspace-layout', 'display', 'none');
+  }
+
   function handleRootAuthGate(session) {
     if (session?.user) {
+      if (!isUserEmailVerified(session.user)) {
+        // Unverified session MUST NOT bypass Email OTP Verification
+        currentUser = null;
+        try {
+          localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
+        } catch (e) {}
+        savePendingOtpRegistration({
+          email: session.user.email,
+          name: session.user.user_metadata?.full_name || (session.user.email ? session.user.email.split('@')[0] : 'BelScale User'),
+          userId: session.user.id || null,
+          flow: 'signup'
+        });
+        showAuthGateContainer();
+        if (typeof window.openPendingOtpGate === 'function') {
+          window.openPendingOtpGate({
+            email: session.user.email,
+            name: session.user.user_metadata?.full_name || 'BelScale User',
+            userId: session.user.id || null,
+            session,
+            flow: 'signup',
+            skipCountdownResetIfVisible: true
+          });
+        }
+        return;
+      }
+
+      clearPendingOtpRegistration();
       try {
         localStorage.setItem('nexus_supabase_session', JSON.stringify(session));
       } catch (e) {}
@@ -2561,20 +2660,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (session === null) {
       // Never re-open login screen unless explicitly signed out with no active currentUser
       if (!currentUser) {
-        const authContainer = document.getElementById('auth-container');
-        if (authContainer) {
-          authContainer.style.setProperty('display', 'flex', 'important');
-          authContainer.classList.remove('hidden');
-          authContainer.setAttribute('style', 'display: flex !important;');
-        }
-        const appWorkspace = document.getElementById('app-workspace-layout');
-        if (appWorkspace) {
-          appWorkspace.style.setProperty('display', 'none', 'important');
-          appWorkspace.classList.add('hidden');
-          appWorkspace.setAttribute('style', 'display: none !important;');
-        }
-        setElStyle('auth-container', 'display', 'flex');
-        setElStyle('app-workspace-layout', 'display', 'none');
+        showAuthGateContainer();
       }
     }
   }
@@ -2633,13 +2719,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 3. If NOT a public client signing route, handle internal authenticated dashboard vs login screen
   if (!isPublicSigningRoute) {
-    if (currentUser) {
+    const initialSession = loadSupabaseSession();
+    if (currentUser && currentUser.isEmailVerified) {
       setElStyle('auth-container', "display", 'none');
       setElStyle('app-workspace-layout', "display", 'flex');
       refreshCurrentPane();
     } else {
-      setElStyle('auth-container', "display", 'flex');
-      setElStyle('app-workspace-layout', "display", 'none');
+      currentUser = null;
+      showAuthGateContainer();
+      const pendingOtp = getPendingOtpRegistration();
+      if (pendingOtp && pendingOtp.email && typeof window.openPendingOtpGate === 'function') {
+        window.openPendingOtpGate({
+          email: pendingOtp.email,
+          name: pendingOtp.name || 'BelScale User',
+          userId: pendingOtp.userId || null,
+          session: initialSession || null,
+          flow: pendingOtp.flow || 'signup',
+          skipCountdownResetIfVisible: true
+        });
+      }
     }
   }
 
@@ -13636,6 +13734,8 @@ function initAuth() {
 
     const errorMsg = document.getElementById('auth-error-msg');
     if (errorMsg) errorMsg.style.display = 'none';
+    const successMsg = document.getElementById('auth-success-msg');
+    if (successMsg) successMsg.style.display = 'none';
 
     showAuthView('auth-form-otp');
 
@@ -13652,13 +13752,13 @@ function initAuth() {
       setElText('auth-btn-otp-back-text', 'Back to Password Sign In');
     } else {
       setElText('auth-card-title', 'Verify Your Email');
-      setElText('auth-card-subtitle', 'Enter the 6-digit confirmation code');
+      setElText('auth-card-subtitle', 'Enter the 6-digit verification code');
       const noticeMsg = document.getElementById('auth-otp-notice-msg');
       if (noticeMsg) {
-        noticeMsg.innerHTML = `We've sent a 6-digit confirmation code to <b id="auth-otp-target-email">${email}</b>. Please enter it below to activate your account.`;
+        noticeMsg.innerHTML = `We sent a 6-digit verification code to <b id="auth-otp-target-email">${email}</b>. Enter it below to complete registration.`;
       }
       setElText('auth-btn-verify-otp-text', 'Verify & Complete Registration');
-      setElText('auth-btn-otp-back-text', 'Back to Sign In / Sign Up');
+      setElText('auth-btn-otp-back-text', 'Change Email / Back');
     }
 
     // Clear digit inputs
@@ -13676,8 +13776,33 @@ function initAuth() {
     }
   }
 
+  window.openPendingOtpGate = (info = {}) => {
+    const targetEmail = (info.email || '').trim().toLowerCase();
+    if (!targetEmail) return;
+    const otpFormEl = document.getElementById('auth-form-otp');
+    const currentEmailDisplayed = (document.getElementById('auth-otp-target-email')?.textContent || '').trim().toLowerCase();
+    const alreadyShowingSame = otpFormEl && otpFormEl.style.display === 'flex' && currentEmailDisplayed === targetEmail;
+    if (info.skipCountdownResetIfVisible && alreadyShowingSame) {
+      if (info.session && !pendingAuthData.session) {
+        pendingAuthData.session = info.session;
+      }
+      if (info.userId && !pendingAuthData.userId) {
+        pendingAuthData.userId = info.userId;
+      }
+      return;
+    }
+    showOtpVerificationView(
+      targetEmail,
+      info.name || 'BelScale User',
+      info.userId || null,
+      info.session || null,
+      info.password || '',
+      info.flow || 'signup'
+    );
+  };
+
   // Helper: Hide OTP Verification View and return to form
-  function hideOtpVerificationView() {
+  function hideOtpVerificationView(isCancelOrChangeEmail = false) {
     if (otpTimerInterval) {
       clearInterval(otpTimerInterval);
       otpTimerInterval = null;
@@ -13687,6 +13812,22 @@ function initAuth() {
       resetTimerInterval = null;
     }
     showAuthView('auth-form-submit');
+    if (isCancelOrChangeEmail && currentOtpFlow === 'signup') {
+      const prevEmail = pendingAuthData?.email || '';
+      clearPendingOtpRegistration();
+      currentUser = null;
+      try { localStorage.removeItem('nexus_supabase_session'); } catch (e) {}
+      if (supabase && supabase.auth && typeof supabase.auth.signOut === 'function') {
+        try { supabase.auth.signOut(); } catch (e) {}
+      }
+      authState.setMode('signup');
+      if (emailInput && prevEmail) {
+        emailInput.value = prevEmail;
+        setTimeout(() => emailInput.focus(), 100);
+      }
+    } else if (isCancelOrChangeEmail) {
+      authState.setMode('signin');
+    }
   }
 
   // Helper: Setup smooth 6-digit OTP box navigation & paste handling
@@ -13822,13 +13963,12 @@ function initAuth() {
     });
   }
 
-  // Wire all "Back to Password Sign In" buttons
+  // Wire all "Back to Password Sign In" buttons (auth-btn-otp-back is wired separately to preserve Change Email behavior)
   const backBtnIds = [
     'auth-btn-mode-back',
     'auth-btn-forgot-back',
     'auth-btn-reset-back',
-    'auth-btn-otp-login-back',
-    'auth-btn-otp-back'
+    'auth-btn-otp-login-back'
   ];
   backBtnIds.forEach(btnId => {
     const btn = document.getElementById(btnId);
@@ -14325,7 +14465,26 @@ function initAuth() {
 
   // Helper: Transition to Authenticated Dashboard smoothly
   async function onAuthenticated(user, session) {
-    // 1. Immediately hide the auth container and show workspace
+    const targetUser = user || session?.user;
+    if (!isUserEmailVerified(targetUser)) {
+      currentUser = null;
+      const unverifiedEmail = (targetUser?.email || '').trim().toLowerCase();
+      const unverifiedName = targetUser?.user_metadata?.full_name || (unverifiedEmail ? unverifiedEmail.split('@')[0] : 'BelScale User');
+      savePendingOtpRegistration({
+        email: unverifiedEmail,
+        name: unverifiedName,
+        userId: targetUser?.id || null,
+        flow: 'signup'
+      });
+      setElStyle('app-workspace-layout', 'display', 'none');
+      setElStyle('auth-container', 'display', 'flex');
+      showOtpVerificationView(unverifiedEmail, unverifiedName, targetUser?.id || null, session || null, '', 'signup');
+      return;
+    }
+
+    clearPendingOtpRegistration();
+
+    // 1. Hide the auth container and show workspace only after verification check passes
     setElStyle('auth-container', 'display', 'none');
     setElStyle('app-workspace-layout', 'display', 'flex');
 
@@ -14341,12 +14500,11 @@ function initAuth() {
       } catch (e) {}
     }
 
-    const isVerified = session?.user?.user_metadata?.is_email_verified === true || !!session?.user?.email_confirmed_at || !!session?.access_token;
     currentUser = {
       id: user?.id || session?.user?.id || null,
       name: user?.user_metadata?.full_name || session?.user?.user_metadata?.full_name || (userEmail ? userEmail.split('@')[0] : 'Administrator'),
       email: userEmail,
-      isEmailVerified: isVerified
+      isEmailVerified: true
     };
 
     if (!state) {
@@ -14424,9 +14582,9 @@ function initAuth() {
     try {
       if (authState.mode === 'signup') {
         const nameInput = document.getElementById('auth-input-name');
-        const cleanName = (nameInput?.value || '').trim();
+        const cleanName = (nameInput?.value || '').trim() || (cleanEmail.split('@')[0] || 'BelScale User');
 
-        // 1. Supabase Auth Sign Up
+        // 1. Supabase Auth Sign Up (strictly unverified until 6-digit OTP succeeds)
         if (!supabase || !supabase.auth) {
           throw new Error('Supabase client is not available.');
         }
@@ -14436,18 +14594,73 @@ function initAuth() {
           password: cleanPassword,
           options: {
             data: {
-              full_name: cleanName || 'BelScale User',
-              is_email_verified: true
+              full_name: cleanName,
+              is_email_verified: false
             }
           }
         });
 
-        if (signUpError) {
-          throw signUpError;
-        }
+        const signUpErrMsg = (signUpError?.message || '').toLowerCase();
+        const isExistingUser =
+          (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) ||
+          signUpErrMsg.includes('already registered') ||
+          signUpErrMsg.includes('already exists') ||
+          signUpErrMsg.includes('already been registered');
 
-        // Supabase returns an empty identities array if the email already exists
-        if (data?.user && data.user.identities && data.user.identities.length === 0) {
+        if (isExistingUser) {
+          // Check backend whether existing user is verified or still pending OTP verification
+          try {
+            const existingRes = await fetch('/api/auth-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'handle-existing-signup',
+                email: cleanEmail,
+                name: cleanName,
+                password: cleanPassword,
+                smtp: state?.settings?.smtp
+              })
+            });
+            const existingData = await existingRes.json().catch(() => ({}));
+
+            if (!existingRes.ok && existingData.code === 'USER_ALREADY_VERIFIED') {
+              const existsMsg = existingData.message || 'An account with this email already exists. Please log in.';
+              authState.setError(`${existsMsg} <a id="auth-inline-exists-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`);
+              const inlineOtp = document.getElementById('auth-inline-exists-otp');
+              if (inlineOtp) {
+                inlineOtp.onclick = () => {
+                  const forgotLink = document.getElementById('auth-forgot-password-link');
+                  if (forgotLink) forgotLink.click();
+                };
+              }
+              showToast(existsMsg, 'error');
+              return false;
+            }
+
+            if (existingRes.ok && existingData.success) {
+              if (typeof supabase.auth.resend === 'function') {
+                await supabase.auth.resend({ type: 'signup', email: cleanEmail }).catch(() => {});
+              }
+              savePendingOtpRegistration({
+                email: cleanEmail,
+                name: cleanName,
+                userId: existingData.userId || data?.user?.id || null,
+                flow: 'signup'
+              });
+              showOtpVerificationView(cleanEmail, cleanName, existingData.userId || data?.user?.id || null, null, cleanPassword, 'signup');
+              showToast(`We sent a 6-digit verification code to ${cleanEmail}`, 'success');
+              return false;
+            }
+
+            if (existingRes.status === 429) {
+              throw new Error(existingData.message || 'Please wait before requesting another verification code.');
+            }
+          } catch (existingErr) {
+            if (existingErr?.message && existingErr.message !== 'Failed to fetch') {
+              throw existingErr;
+            }
+          }
+
           const existsMsg = 'An account with this email already exists. Please sign in or reset your password.';
           authState.setError(`${existsMsg} <a id="auth-inline-exists-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code</a>`);
           const inlineOtp = document.getElementById('auth-inline-exists-otp');
@@ -14461,37 +14674,54 @@ function initAuth() {
           return false;
         }
 
-        // Ensure backend admin sync and verification if service role key is present
+        if (signUpError) {
+          throw signUpError;
+        }
+
+        const newUserId = data?.user?.id || null;
+
+        // 2. Dispatch 6-digit Email OTP immediately via /api/auth-otp
+        let otpDispatchWarning = '';
         try {
-          await fetch('/api/update-credentials', {
+          const otpRes = await fetch('/api/auth-otp', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+              action: 'send-otp',
+              type: 'registration',
               email: cleanEmail,
-              password: cleanPassword
+              name: cleanName,
+              userId: newUserId,
+              smtp: state?.settings?.smtp
             })
           });
-        } catch (credSyncErr) {
-          console.warn('[Credentials Auto-Sync Note]:', credSyncErr);
-        }
-
-        // Switch to Sign-In mode, preserve the newly registered email, clear password, and show confirmation
-        authState.setMode('signin');
-        if (emailInput) emailInput.value = cleanEmail;
-        if (passwordInput) {
-          passwordInput.value = '';
-          setTimeout(() => passwordInput.focus(), 150);
-        }
-
-        // Guard against browser autofill clearing email immediately after password focus
-        setTimeout(() => {
-          if (emailInput && !emailInput.value.trim() && cleanEmail) {
-            emailInput.value = cleanEmail;
+          const otpData = await otpRes.json().catch(() => ({}));
+          if (!otpRes.ok) {
+            if (otpRes.status === 429) {
+              otpDispatchWarning = otpData.message || 'Verification code recently sent. Please check your inbox or wait to resend.';
+            } else if (!otpData.devFallbackAvailable) {
+              otpDispatchWarning = otpData.message || 'Check your email inbox (including spam) for your 6-digit verification code.';
+            }
           }
-        }, 300);
+        } catch (otpErr) {
+          console.warn('[Signup OTP Dispatch Warning]:', otpErr);
+        }
 
-        authState.setSuccess('Your account is now ready to login');
-        showToast('Your account is now ready to login', 'success');
+        // 3. Enforce mandatory Step 2 (Email OTP Verification Gate) — NEVER enter Dashboard before OTP verification
+        currentUser = null;
+        savePendingOtpRegistration({
+          email: cleanEmail,
+          name: cleanName,
+          userId: newUserId,
+          flow: 'signup'
+        });
+
+        showOtpVerificationView(cleanEmail, cleanName, newUserId, data?.session || null, cleanPassword, 'signup');
+        if (otpDispatchWarning) {
+          showToast(otpDispatchWarning, 'warning');
+        } else {
+          showToast(`We sent a 6-digit verification code to ${cleanEmail}`, 'success');
+        }
 
         return false;
 
@@ -14508,6 +14738,37 @@ function initAuth() {
 
         if (authError) {
           console.warn('[Supabase signInWithPassword Error]:', authError.message);
+          const lowerMsg = (authError.message || '').toLowerCase();
+          if (lowerMsg.includes('not confirmed') || lowerMsg.includes('email_not_confirmed')) {
+            const fallbackName = cleanEmail.split('@')[0] || 'BelScale User';
+            try {
+              if (typeof supabase.auth.resend === 'function') {
+                await supabase.auth.resend({ type: 'signup', email: cleanEmail }).catch(() => {});
+              }
+              await fetch('/api/auth-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'send-otp',
+                  type: 'registration',
+                  email: cleanEmail,
+                  name: fallbackName,
+                  smtp: state?.settings?.smtp
+                })
+              }).catch(() => {});
+            } catch (e) {}
+
+            savePendingOtpRegistration({
+              email: cleanEmail,
+              name: fallbackName,
+              userId: null,
+              flow: 'signup'
+            });
+            showOtpVerificationView(cleanEmail, fallbackName, null, null, cleanPassword, 'signup');
+            showToast('Email verification required. Enter the 6-digit OTP sent to your email.', 'warning');
+            return false;
+          }
+
           const errorTextMsg = authError.message || 'Invalid login credentials.';
           authState.setError(`${errorTextMsg}. <a id="auth-inline-error-otp" style="color: #c084fc; text-decoration: underline; font-weight: 600; cursor: pointer; margin-left: 4px;">Sign in via OTP code or Reset Password</a>`);
           const inlineOtp = document.getElementById('auth-inline-error-otp');
@@ -14523,9 +14784,37 @@ function initAuth() {
         }
 
         if (data && data.session && data.user) {
-          // Immediately hide auth container and show workspace
-          setElStyle('auth-container', 'display', 'none');
-          setElStyle('app-workspace-layout', 'display', 'flex');
+          if (!isUserEmailVerified(data.user)) {
+            currentUser = null;
+            const unverifiedName = data.user.user_metadata?.full_name || (cleanEmail.split('@')[0] || 'BelScale User');
+            try {
+              if (typeof supabase.auth.resend === 'function') {
+                await supabase.auth.resend({ type: 'signup', email: cleanEmail }).catch(() => {});
+              }
+              await fetch('/api/auth-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'send-otp',
+                  type: 'registration',
+                  email: cleanEmail,
+                  name: unverifiedName,
+                  userId: data.user.id || null,
+                  smtp: state?.settings?.smtp
+                })
+              }).catch(() => {});
+            } catch (e) {}
+
+            savePendingOtpRegistration({
+              email: cleanEmail,
+              name: unverifiedName,
+              userId: data.user.id || null,
+              flow: 'signup'
+            });
+            showOtpVerificationView(cleanEmail, unverifiedName, data.user.id || null, data.session, cleanPassword, 'signup');
+            showToast('Please verify your email with the 6-digit OTP to complete registration.', 'warning');
+            return false;
+          }
 
           await onAuthenticated(data.user, data.session);
           return false;
@@ -14717,15 +15006,44 @@ function initAuth() {
           return;
         }
 
-        // Verify via /api/auth-otp (for signup flow)
+        // FLOW A: SIGNUP EMAIL OTP VERIFICATION (Supabase verifyOtp 'signup'/'email' -> fallback /api/auth-otp)
+        const cleanSignupEmail = (pendingAuthData.email || '').trim().toLowerCase();
+        const cleanSignupToken = otpCode.trim();
+        let supaSignupErrMsg = '';
+
+        if (!verified && supabase && supabase.auth && typeof supabase.auth.verifyOtp === 'function') {
+          for (const otpType of ['signup', 'email']) {
+            try {
+              const { data: vData, error: vErr } = await supabase.auth.verifyOtp({
+                email: cleanSignupEmail,
+                token: cleanSignupToken,
+                type: otpType
+              });
+              if (!vErr && (vData?.session || vData?.user)) {
+                verified = true;
+                if (vData.session) activeSession = vData.session;
+                if (vData.user?.id && !pendingAuthData.userId) {
+                  pendingAuthData.userId = vData.user.id;
+                }
+                break;
+              } else if (vErr) {
+                supaSignupErrMsg = vErr.message || '';
+              }
+            } catch (supaErr) {
+              supaSignupErrMsg = supaErr?.message || '';
+            }
+          }
+        }
+
+        // Verify via /api/auth-otp (custom SMTP / Resend 6-digit OTP)
         if (!verified) {
           const verifyRes = await fetch('/api/auth-otp', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               action: 'verify-otp',
-              email: pendingAuthData.email,
-              otp: otpCode,
+              email: cleanSignupEmail,
+              otp: cleanSignupToken,
               name: pendingAuthData.name,
               userId: pendingAuthData.userId
             })
@@ -14734,14 +15052,19 @@ function initAuth() {
           const verifyData = await verifyRes.json().catch(() => ({}));
           if (!verifyRes.ok || !verifyData.success) {
             digits.forEach(d => d.classList.add('error'));
-            throw new Error(verifyData.message || 'Verification failed. Please check the code.');
+            throw new Error(verifyData.message || supaSignupErrMsg || 'Invalid or expired verification code. Please check the code and try again.');
+          }
+          if (verifyData.userId && !pendingAuthData.userId) {
+            pendingAuthData.userId = verifyData.userId;
           }
           verified = true;
         }
 
         // ========================================================
-        // OTP VERIFIED SUCCESSFULLY: GRANT WORKSPACE ACCESS
+        // OTP VERIFIED SUCCESSFULLY: MARK VERIFIED & GRANT ACCESS
         // ========================================================
+        clearPendingOtpRegistration();
+
         if (!activeSession || !activeSession.access_token) {
           if (pendingAuthData.password && currentOtpFlow === 'signup') {
             try {
@@ -14762,6 +15085,28 @@ function initAuth() {
             } catch (loginErr) {
               console.warn('[Auto-Login After OTP Error]:', loginErr);
             }
+          }
+        }
+
+        if (supabase && supabase.auth && typeof supabase.auth.updateUser === 'function' && activeSession?.access_token && activeSession.access_token !== SUPABASE_ANON_KEY) {
+          try {
+            if (typeof supabase.auth.setSession === 'function' && activeSession.refresh_token) {
+              await supabase.auth.setSession({
+                access_token: activeSession.access_token,
+                refresh_token: activeSession.refresh_token
+              }).catch(() => {});
+            }
+            const { data: updatedUserData } = await supabase.auth.updateUser({
+              data: {
+                full_name: pendingAuthData.name || activeSession?.user?.user_metadata?.full_name || 'BelScale User',
+                is_email_verified: true
+              }
+            });
+            if (updatedUserData?.user && activeSession?.user) {
+              activeSession.user = updatedUserData.user;
+            }
+          } catch (metaErr) {
+            console.warn('[OTP Metadata Persist Warning]:', metaErr);
           }
         }
 
@@ -14871,15 +15216,20 @@ function initAuth() {
   if (resendBtn) {
     resendBtn.addEventListener('click', async (e) => {
       e.preventDefault();
+      const errorMsg = document.getElementById('auth-error-msg');
+      const errorText = document.getElementById('auth-error-text');
+      if (errorMsg) errorMsg.style.display = 'none';
+
       const originalHtml = resendBtn.innerHTML;
       resendBtn.disabled = true;
       resendBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Resending...';
 
       try {
+        const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
+          ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+          : null);
+
         if (currentOtpFlow === 'otp-login') {
-          const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
-            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-            : null);
           if (supabase && supabase.auth && typeof supabase.auth.signInWithOtp === 'function') {
             await supabase.auth.signInWithOtp({
               email: pendingAuthData.email,
@@ -14888,6 +15238,11 @@ function initAuth() {
               }
             }).catch(err => console.warn('[Supabase Resend signInWithOtp Warning]:', err));
           }
+        } else if (supabase && supabase.auth && typeof supabase.auth.resend === 'function' && pendingAuthData.email) {
+          await supabase.auth.resend({
+            type: 'signup',
+            email: pendingAuthData.email
+          }).catch(err => console.warn('[Supabase Resend signup Warning]:', err));
         }
 
         const type = currentOtpFlow === 'otp-login' ? 'login' : 'registration';
@@ -14904,7 +15259,7 @@ function initAuth() {
           })
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (data.devFallbackAvailable) {
             showToast(`Notice: ${data.message}`, 'warning');
@@ -14915,7 +15270,13 @@ function initAuth() {
         }
 
         startOtpCountdown(60);
-        showToast('New 6-digit verification code sent to your email!');
+        const successMsgEl = document.getElementById('auth-success-msg');
+        const successTextEl = document.getElementById('auth-success-text');
+        if (successMsgEl && successTextEl) {
+          successTextEl.textContent = 'New OTP sent! Please check your email inbox.';
+          successMsgEl.style.display = 'flex';
+        }
+        showToast('New OTP sent! Check your email inbox.', 'success');
 
         // Clear digits
         const digits = document.querySelectorAll('.auth-main-otp-digit');
@@ -14927,7 +15288,14 @@ function initAuth() {
         if (firstDigit) firstDigit.focus();
 
       } catch (err) {
-        showToast(err.message || 'Failed to resend code.', 'danger');
+        const msg = err.message || 'Failed to resend code.';
+        if (errorMsg && errorText) {
+          errorText.textContent = msg;
+          errorMsg.style.display = 'flex';
+          errorMsg.style.background = 'var(--danger-bg)';
+          errorMsg.style.color = 'var(--danger)';
+        }
+        showToast(msg, 'danger');
       } finally {
         resendBtn.disabled = false;
         resendBtn.innerHTML = originalHtml;
@@ -14939,7 +15307,7 @@ function initAuth() {
   if (otpBackBtn) {
     otpBackBtn.addEventListener('click', (e) => {
       e.preventDefault();
-      hideOtpVerificationView();
+      hideOtpVerificationView(true);
     });
   }
 
@@ -14949,6 +15317,7 @@ function initAuth() {
       if (confirm('Are you sure you want to sign out of your billing workspace?')) {
         createAutoBackup('pre_logout');
         currentUser = null;
+        clearPendingOtpRegistration();
         localStorage.removeItem('nexus_supabase_session');
         localStorage.removeItem('nexus_current_user');
         
