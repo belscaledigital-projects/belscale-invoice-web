@@ -362,8 +362,31 @@ function isValidUUID(str) {
 
 function cleanUserIdForDB(userId) {
   if (userId && isValidUUID(userId)) {
-    return userId;
+    return userId.trim();
   }
+  return null;
+}
+
+function resolveAuthenticatedUserId(sessionObj = null) {
+  const activeSession = sessionObj || (typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null);
+  let candidate = cleanUserIdForDB((typeof currentUser !== 'undefined' && currentUser && currentUser.id) || (activeSession && activeSession.user && activeSession.user.id));
+  if (candidate) return candidate;
+
+  // Fallback: extract `sub` UUID from JWT access_token if present
+  try {
+    const token = (activeSession && activeSession.access_token) || (typeof getApiAuthToken === 'function' ? getApiAuthToken() : '');
+    if (token && token.split('.').length === 3) {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (payload && isValidUUID(payload.sub)) {
+        candidate = payload.sub.trim();
+        if (typeof currentUser !== 'undefined' && currentUser && !currentUser.id) {
+          currentUser.id = candidate;
+        }
+        return candidate;
+      }
+    }
+  } catch (e) {}
+
   return null;
 }
 
@@ -373,8 +396,21 @@ function loadSupabaseSession() {
     try {
       const session = JSON.parse(sessionData);
       if (session && session.user) {
-        // Clean up legacy or corrupted non-UUID user id
+        // Recover valid UUID from JWT sub if missing or corrupted
         let sessionModified = false;
+        if (!isValidUUID(session.user.id) && session.access_token) {
+          try {
+            const parts = session.access_token.split('.');
+            if (parts.length === 3) {
+              const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+              if (payload && isValidUUID(payload.sub)) {
+                session.user.id = payload.sub.trim();
+                sessionModified = true;
+              }
+            }
+          } catch (jwtErr) {}
+        }
+
         if (session.user.id && !isValidUUID(session.user.id)) {
           console.warn('[Auth Guard] Sanitizing non-UUID user.id from session:', session.user.id);
           session.user.id = null;
@@ -1310,40 +1346,76 @@ function deduplicatePendingExpenses(items) {
 
 function deduplicateInvoices(items) {
   if (!Array.isArray(items)) return [];
-  const seenIds = new Set();
-  const seenNumbers = new Set();
-  return items.filter(item => {
-    if (!item) return false;
-    if (item.id) {
-      if (seenIds.has(item.id)) return false;
-      seenIds.add(item.id);
-    }
+  const result = [];
+  const idIndexMap = new Map();
+  const numIndexMap = new Map();
+
+  for (const item of items) {
+    if (!item) continue;
+    const id = item.id || '';
     const num = (item.number || '').trim().toLowerCase();
-    if (num) {
-      if (seenNumbers.has(num)) return false;
-      seenNumbers.add(num);
+
+    if (id && idIndexMap.has(id)) {
+      const existingIdx = idIndexMap.get(id);
+      if (item._pendingSync && !result[existingIdx]?._pendingSync) {
+        result[existingIdx] = item;
+      }
+      continue;
     }
-    return true;
-  });
+
+    if (num && numIndexMap.has(num)) {
+      const existingIdx = numIndexMap.get(num);
+      if (item._pendingSync && !result[existingIdx]?._pendingSync) {
+        result[existingIdx] = item;
+        if (id) idIndexMap.set(id, existingIdx);
+      }
+      continue;
+    }
+
+    const idx = result.length;
+    result.push(item);
+    if (id) idIndexMap.set(id, idx);
+    if (num) numIndexMap.set(num, idx);
+  }
+  return result;
 }
 
 function deduplicateClients(items) {
   if (!Array.isArray(items)) return [];
-  const seenIds = new Set();
-  const seenFingerprints = new Set();
-  return items.filter(item => {
-    if (!item) return false;
-    if (item.id) {
-      if (seenIds.has(item.id)) return false;
-      seenIds.add(item.id);
-    }
+  const result = [];
+  const idIndexMap = new Map();
+  const fpIndexMap = new Map();
+
+  for (const item of items) {
+    if (!item) continue;
+    const id = item.id || '';
     const name = (item.name || '').trim().toLowerCase();
     const email = (item.email || '').trim().toLowerCase();
     const fingerprint = `${name}:${email}`;
-    if (name && seenFingerprints.has(fingerprint)) return false;
-    if (name) seenFingerprints.add(fingerprint);
-    return true;
-  });
+
+    if (id && idIndexMap.has(id)) {
+      const existingIdx = idIndexMap.get(id);
+      if (item._pendingSync && !result[existingIdx]?._pendingSync) {
+        result[existingIdx] = item;
+      }
+      continue;
+    }
+
+    if (name && fpIndexMap.has(fingerprint)) {
+      const existingIdx = fpIndexMap.get(fingerprint);
+      if (item._pendingSync && !result[existingIdx]?._pendingSync) {
+        result[existingIdx] = item;
+        if (id) idIndexMap.set(id, existingIdx);
+      }
+      continue;
+    }
+
+    const idx = result.length;
+    result.push(item);
+    if (id) idIndexMap.set(id, idx);
+    if (name) fpIndexMap.set(fingerprint, idx);
+  }
+  return result;
 }
 
 function deduplicatePayroll(items) {
@@ -1519,24 +1591,102 @@ function loadState() {
   }
 }
 
+function stripSyncMeta(item) {
+  if (!item || typeof item !== 'object') return item;
+  const { _pendingSync, _localUpdatedAt, _syncError, ...rest } = item;
+  return rest;
+}
+
+function mergeRemoteAndLocalRecords(localList, remoteList, deletedIdsSet) {
+  const safeRemote = Array.isArray(remoteList) ? remoteList : [];
+  const safeLocal = Array.isArray(localList) ? localList : [];
+  const delSet = deletedIdsSet instanceof Set ? deletedIdsSet : new Set(deletedIdsSet || []);
+
+  const mergedMap = new Map();
+  for (const rItem of safeRemote) {
+    if (!rItem || !rItem.id || delSet.has(rItem.id)) continue;
+    mergedMap.set(rItem.id, rItem);
+  }
+
+  for (const lItem of safeLocal) {
+    if (!lItem || !lItem.id || delSet.has(lItem.id)) continue;
+    if (lItem._pendingSync === true) {
+      mergedMap.set(lItem.id, lItem);
+    }
+  }
+
+  // Place pending-sync records first so deduplication never drops an unsynced local edit/create
+  const pendingItems = [];
+  const syncedItems = [];
+  for (const item of mergedMap.values()) {
+    if (item && item._pendingSync === true) {
+      pendingItems.push(item);
+    } else {
+      syncedItems.push(item);
+    }
+  }
+  return [...pendingItems, ...syncedItems];
+}
+
+function hasAnyPendingSyncRecords() {
+  if (!state || typeof state !== 'object') return false;
+  if (localStorage.getItem('nexus_settings_pending_sync') === 'true') return true;
+  for (const key of Object.keys(state)) {
+    if (Array.isArray(state[key]) && state[key].some(item => item && item._pendingSync === true)) {
+      return true;
+    }
+  }
+  if (Array.isArray(activities) && activities.some(act => act && act._pendingSync === true)) {
+    return true;
+  }
+  return false;
+}
+
 function saveState() {
   deduplicateAllState();
 
   let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
   const oldStateStr = localStorage.getItem('nexus_billing_state');
+  let oldState = null;
   if (oldStateStr) {
     try {
-      const oldState = JSON.parse(oldStateStr);
-      for (const key of Object.keys(state)) {
-        if (JSON.stringify(state[key]) !== JSON.stringify(oldState[key])) {
-          if (!dirtyTables.includes(key)) dirtyTables.push(key);
+      oldState = JSON.parse(oldStateStr);
+    } catch (e) {
+      oldState = null;
+    }
+  }
+  if (!oldState) {
+    oldState = getDefaultState();
+  }
+
+  const nowTs = Date.now();
+  for (const key of Object.keys(state)) {
+    if (Array.isArray(state[key])) {
+      const oldList = Array.isArray(oldState[key]) ? oldState[key] : [];
+      const oldById = new Map();
+      oldList.forEach(item => {
+        if (item && item.id) oldById.set(item.id, item);
+      });
+
+      let tableChanged = state[key].length !== oldList.length;
+      for (const item of state[key]) {
+        if (!item) continue;
+        const oldItem = item.id ? oldById.get(item.id) : null;
+        if (!oldItem || JSON.stringify(stripSyncMeta(item)) !== JSON.stringify(stripSyncMeta(oldItem))) {
+          item._pendingSync = true;
+          item._localUpdatedAt = nowTs;
+          tableChanged = true;
         }
       }
-    } catch(e) {
-      Object.keys(state).forEach(key => { if(!dirtyTables.includes(key)) dirtyTables.push(key) });
+      if (tableChanged || state[key].some(i => i && i._pendingSync === true)) {
+        if (!dirtyTables.includes(key)) dirtyTables.push(key);
+      }
+    } else if (JSON.stringify(state[key]) !== JSON.stringify(oldState[key])) {
+      if (!dirtyTables.includes(key)) dirtyTables.push(key);
+      if (key === 'settings') {
+        try { localStorage.setItem('nexus_settings_pending_sync', 'true'); } catch (e) {}
+      }
     }
-  } else {
-    Object.keys(state).forEach(key => { if(!dirtyTables.includes(key)) dirtyTables.push(key) });
   }
 
   const oldActivitiesStr = localStorage.getItem('nexus_billing_activities');
@@ -2544,8 +2694,12 @@ document.addEventListener('DOMContentLoaded', () => {
     isRefetchingOnFocus = true;
     lastFocusRefetchTime = now;
     try {
-      console.log('[Auto-Refetch] Window focused / tab active. Fetching fresh financial data from Supabase...');
-      await pullStateFromSupabase();
+      console.log('[Auto-Refetch] Window focused / tab active. Running safe push-then-pull sync...');
+      if (typeof pullCloudSyncSilent === 'function') {
+        await pullCloudSyncSilent();
+      } else {
+        await pullStateFromSupabase();
+      }
       if (typeof fetchReimbursements === 'function') {
         await fetchReimbursements(false);
       }
@@ -4092,7 +4246,9 @@ function handleInvoiceSubmit(isDraft = false) {
       totalDiscountCalculated, 
       total, 
       amountPaid 
-    }
+    },
+    _pendingSync: true,
+    _localUpdatedAt: Date.now()
   };
   
   if (invId) {
@@ -5404,7 +5560,9 @@ function handleProposalSubmit(isDraft = false) {
       totalDiscountCalculated, 
       total,
       uploadedDocument: currentProposalDocument
-    }
+    },
+    _pendingSync: true,
+    _localUpdatedAt: Date.now()
   };
 
   const clientObj = state.clients.find(c => c.id === clientId);
@@ -5815,16 +5973,14 @@ async function handleRecordPayment({
   logTransaction(txData);
   saveState();
 
-  // 3. Direct insert to Supabase transactions table for instant cross-device sync
+  // 3. Direct insert to Supabase transactions, payment, and invoice tables via upsertToSupabaseSafe
   const session = loadSupabaseSession();
-  const currentUserObj = currentUser || (session ? session.user : null);
-  if (currentUserObj) {
-    const rawUserId = currentUserObj.id;
-    const userEmail = (session?.user?.email) || currentUserObj.email || 'belscaledigital@gmail.com';
-
+  const rawUserId = resolveAuthenticatedUserId(session);
+  if (rawUserId) {
+    const userEmail = (session?.user?.email) || currentUser?.email || 'belscaledigital@gmail.com';
     const txPayload = {
       id: txId,
-      user_id: cleanUserIdForDB(rawUserId),
+      user_id: rawUserId,
       user_email: userEmail,
       description: txDesc,
       category: 'Invoice Payment',
@@ -5840,50 +5996,25 @@ async function handleRecordPayment({
 
     (async () => {
       try {
-        if (window.supabaseClient) {
-          const { error: txError } = await window.supabaseClient
-            .from('transactions')
-            .insert(txPayload);
-          if (txError) {
-            console.warn('[handleRecordPayment] Supabase client transaction insert warning, retrying via REST:', txError);
-            await supabaseFetch('/rest/v1/transactions?on_conflict=id', {
-              method: 'POST',
-              headers: { 'Prefer': 'resolution=merge-duplicates' },
-              body: JSON.stringify(txPayload)
-            });
-          }
-        } else {
-          await supabaseFetch('/rest/v1/transactions?on_conflict=id', {
-            method: 'POST',
-            headers: { 'Prefer': 'resolution=merge-duplicates' },
-            body: JSON.stringify(txPayload)
-          });
-        }
-        console.log('[handleRecordPayment] Bank ledger transaction successfully inserted to Supabase:', txId);
-      } catch (err) {
-        console.error('Failed to log bank ledger transaction:', err);
-      }
-
-      // Also directly sync payment and invoice records to Supabase
-      try {
         const payPayload = mapPaymentToDB(pData, rawUserId);
         const invPayload = mapInvoiceToDB(inv, rawUserId);
-        await Promise.all([
-          supabaseFetch('/rest/v1/payments?on_conflict=id', {
-            method: 'POST',
-            headers: { 'Prefer': 'resolution=merge-duplicates' },
-            body: JSON.stringify(payPayload)
-          }),
-          supabaseFetch('/rest/v1/invoices?on_conflict=id', {
-            method: 'POST',
-            headers: { 'Prefer': 'resolution=merge-duplicates' },
-            body: JSON.stringify(invPayload)
-          })
+        const [txRes, payRes, invRes] = await Promise.all([
+          upsertToSupabaseSafe('transactions', txPayload),
+          upsertToSupabaseSafe('payments', payPayload),
+          upsertToSupabaseSafe('invoices', invPayload)
         ]);
-        console.log('[handleRecordPayment] Payment and Invoice synced to Supabase successfully.');
+        if (txRes.ok && txData) { delete txData._pendingSync; delete txData._syncError; }
+        if (payRes.ok && pData) { delete pData._pendingSync; delete pData._syncError; }
+        if (invRes.ok && inv) { delete inv._pendingSync; delete inv._syncError; }
+        if (txRes.ok && payRes.ok && invRes.ok) {
+          console.log('[handleRecordPayment] Payment, Invoice, and Transaction synced to Supabase successfully.');
+          try { localStorage.setItem('nexus_billing_state', JSON.stringify(state)); } catch (e) {}
+        } else {
+          const errMsg = (!invRes.ok && invRes.error) || (!payRes.ok && payRes.error) || txRes.error;
+          console.warn('[handleRecordPayment] Direct sync partial warning:', errMsg);
+        }
       } catch (syncErr) {
-        console.warn('[handleRecordPayment] Payment/Invoice direct sync note:', syncErr.message);
-        pushCloudSyncSilent();
+        console.warn('[handleRecordPayment] Direct sync note:', syncErr.message);
       }
     })();
   }
@@ -12532,19 +12663,21 @@ async function fetchReimbursements(showLoading = false) {
       } catch (e) {}
     }
 
-    // 3. Supabase is 100% authoritative single source of truth across mobile & desktop
+    // 3. Merge authoritative Supabase records while preserving any unsynced local claims (_pendingSync)
     const remoteReimbursements = rows.map(mapReimbursementFromDB);
     const deletedMap = typeof getDeletedRecords === 'function' ? getDeletedRecords() : {};
     const deletedForTable = new Set(deletedMap['personal_reimbursements'] || deletedMap['expenses'] || []);
     const filteredRemote = remoteReimbursements.filter(item => !deletedForTable.has(item.id));
 
-    // Keep business expenses and replace all reimbursables with authoritative Supabase records
-    const remoteIds = new Set(filteredRemote.map(r => r.id));
-    const businessExpenses = (state.expenses || []).filter(e => 
-      !remoteIds.has(e.id) && !(e.isReimbursable || e.paymentSource === 'PERSONAL_ACCOUNT' || e.paymentSource === 'CASH')
+    const existingBusinessExpenses = (state.expenses || []).filter(e => 
+      e && !(e.isReimbursable || e.paymentSource === 'PERSONAL_ACCOUNT' || e.paymentSource === 'CASH')
     );
-    state.expenses = deduplicateExpenses([...businessExpenses, ...filteredRemote]);
-    state.personalReimbursements = filteredRemote.filter(item => item.isReimbursable || item.paymentSource === 'PERSONAL_ACCOUNT' || item.paymentSource === 'CASH');
+    const existingLocalClaims = (state.expenses || []).filter(e =>
+      e && (e.isReimbursable || e.paymentSource === 'PERSONAL_ACCOUNT' || e.paymentSource === 'CASH')
+    );
+    const mergedReimbursements = mergeRemoteAndLocalRecords(existingLocalClaims, filteredRemote, deletedForTable);
+    state.expenses = deduplicateExpenses([...existingBusinessExpenses, ...mergedReimbursements]);
+    state.personalReimbursements = mergedReimbursements;
 
     setTransactions(state.transactions);
     localStorage.setItem('nexus_billing_state', JSON.stringify(state));
@@ -12560,6 +12693,7 @@ async function fetchReimbursements(showLoading = false) {
 }
 
 let globalRealtimeChannel = null;
+let realtimePullTimer = null;
 
 function setupGlobalRealtimeSubscription() {
   if (globalRealtimeChannel) return;
@@ -12574,13 +12708,20 @@ function setupGlobalRealtimeSubscription() {
       .channel(channelName)
       .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
         console.log(`[Supabase Realtime Global] Remote change in ${payload.table} (${payload.eventType}):`, payload);
+        if (isSyncing || localStorage.getItem('nexus_needs_sync') === 'true') {
+          console.log('[Supabase Realtime Global] Local sync in progress/pending. Skipping premature pull.');
+          return;
+        }
         if (typeof isUserInteracting === 'function' && isUserInteracting()) {
           console.log('[Supabase Realtime Global] User is actively interacting. Deferring background pull.');
           return;
         }
-        if (typeof pullCloudSyncSilent === 'function') {
-          pullCloudSyncSilent();
-        }
+        if (realtimePullTimer) clearTimeout(realtimePullTimer);
+        realtimePullTimer = setTimeout(() => {
+          if (!isSyncing && typeof pullCloudSyncSilent === 'function') {
+            pullCloudSyncSilent();
+          }
+        }, 800);
       })
       .subscribe((status) => {
         console.log('[Supabase Realtime Global] Channel status:', status);
@@ -14975,19 +15116,24 @@ const mapItemFromDB = (row) => ({
   unit: row.unit || 'Qty'
 });
 
-const mapInvoiceToDB = (inv, userId) => ({
-  id: inv.id,
-  user_id: cleanUserIdForDB(userId),
-  client_id: inv.clientId,
-  number: inv.number,
-  date: inv.date,
-  due_date: inv.dueDate,
-  currency: inv.currency || 'AED',
-  status: inv.status,
-  notes: inv.notes || '',
-  items: inv.items || [],
-  totals: inv.totals || {}
-});
+const mapInvoiceToDB = (inv, userId) => {
+  const curr = inv.currency || 'AED';
+  const safeTotals = { ...(inv.totals || {}), _currency: curr };
+  if (inv.agreementId) safeTotals._agreementId = inv.agreementId;
+  return {
+    id: inv.id,
+    user_id: cleanUserIdForDB(userId),
+    client_id: inv.clientId || null,
+    number: inv.number,
+    date: inv.date,
+    due_date: inv.dueDate,
+    currency: curr,
+    status: inv.status,
+    notes: inv.notes || '',
+    items: inv.items || [],
+    totals: safeTotals
+  };
+};
 
 const mapInvoiceFromDB = (row) => {
   const totals = row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total || 0) };
@@ -15000,10 +15146,11 @@ const mapInvoiceFromDB = (row) => {
   return {
     id: row.id,
     number: row.number,
-    clientId: row.client_id,
+    clientId: row.client_id || '',
+    agreementId: row.agreement_id || totals._agreementId || null,
     date: row.date,
     dueDate: row.due_date,
-    currency: row.currency || 'AED',
+    currency: row.currency || totals._currency || 'AED',
     status: row.status,
     notes: row.notes || '',
     items: row.items || [],
@@ -15015,62 +15162,69 @@ const mapInvoiceFromDB = (row) => {
   };
 };
 
-const mapProposalToDB = (prop, userId) => ({
-  id: prop.id,
-  user_id: cleanUserIdForDB(userId),
-  client_id: prop.clientId,
-  number: prop.number,
-  date: prop.date,
-  expiry_date: prop.expiryDate,
-  currency: prop.currency || 'AED',
-  status: prop.status,
-  terms: prop.terms || '',
-  notes: prop.notes || '',
-  items: prop.items || [],
-  totals: prop.totals || {},
-  proposal_website_url: prop.websiteUrl || null,
-  client_portal_url: prop.clientPortalUrl || null,
-  slug: prop.slug || null,
-  hero_headline: prop.heroHeadline || prop.hero_headline || null,
-  hero_subheading: prop.heroSubheading || prop.hero_subheading || null,
-  project_objective: prop.projectObjective || prop.project_objective || null,
-  scope_of_work: prop.scopeOfWork || prop.scope_of_work || null,
-  why_work_with_us: prop.whyWorkWithUs || prop.why_work_with_us || null,
-  timeline_phases: prop.timelinePhases || prop.timeline_phases || null,
-  investment_breakdown: prop.investmentBreakdown || prop.investment_breakdown || null,
-  total_fee: (prop.totalFee !== undefined && prop.totalFee !== null) ? Number(prop.totalFee) : (prop.totals ? Number(prop.totals.total || 0) : null),
-  payment_terms: prop.paymentTerms || prop.payment_terms || prop.terms || null,
-  deliverables: prop.deliverables || null,
-  next_steps: prop.nextSteps || prop.next_steps || null
-});
+const mapProposalToDB = (prop, userId) => {
+  const curr = prop.currency || 'AED';
+  const safeTotals = { ...(prop.totals || {}), _currency: curr };
+  return {
+    id: prop.id,
+    user_id: cleanUserIdForDB(userId),
+    client_id: prop.clientId || null,
+    number: prop.number,
+    date: prop.date,
+    expiry_date: prop.expiryDate,
+    currency: curr,
+    status: prop.status,
+    terms: prop.terms || '',
+    notes: prop.notes || '',
+    items: prop.items || [],
+    totals: safeTotals,
+    proposal_website_url: prop.websiteUrl || null,
+    client_portal_url: prop.clientPortalUrl || null,
+    slug: prop.slug || null,
+    hero_headline: prop.heroHeadline || prop.hero_headline || null,
+    hero_subheading: prop.heroSubheading || prop.hero_subheading || null,
+    project_objective: prop.projectObjective || prop.project_objective || null,
+    scope_of_work: prop.scopeOfWork || prop.scope_of_work || null,
+    why_work_with_us: prop.whyWorkWithUs || prop.why_work_with_us || null,
+    timeline_phases: prop.timelinePhases || prop.timeline_phases || null,
+    investment_breakdown: prop.investmentBreakdown || prop.investment_breakdown || null,
+    total_fee: (prop.totalFee !== undefined && prop.totalFee !== null) ? Number(prop.totalFee) : (prop.totals ? Number(prop.totals.total || 0) : null),
+    payment_terms: prop.paymentTerms || prop.payment_terms || prop.terms || null,
+    deliverables: prop.deliverables || null,
+    next_steps: prop.nextSteps || prop.next_steps || null
+  };
+};
 
-const mapProposalFromDB = (row) => ({
-  id: row.id,
-  number: row.number,
-  clientId: row.client_id,
-  date: row.date,
-  expiryDate: row.expiry_date,
-  currency: row.currency || 'AED',
-  status: row.status,
-  terms: row.terms || (typeof row.payment_terms === 'string' ? row.payment_terms : '') || '',
-  notes: row.notes || '',
-  items: row.items || [],
-  totals: row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total_fee || row.total || 0) },
-  websiteUrl: row.proposal_website_url || '',
-  clientPortalUrl: row.client_portal_url || '',
-  slug: row.slug || '',
-  heroHeadline: row.hero_headline || '',
-  heroSubheading: row.hero_subheading || '',
-  projectObjective: row.project_objective || '',
-  scopeOfWork: row.scope_of_work || null,
-  whyWorkWithUs: row.why_work_with_us || null,
-  timelinePhases: row.timeline_phases || null,
-  investmentBreakdown: row.investment_breakdown || null,
-  totalFee: Number(row.total_fee || (row.totals ? row.totals.total : 0)),
-  paymentTerms: row.payment_terms || row.terms || '',
-  deliverables: row.deliverables || null,
-  nextSteps: row.next_steps || null
-});
+const mapProposalFromDB = (row) => {
+  const totals = row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total_fee || row.total || 0) };
+  return {
+    id: row.id,
+    number: row.number,
+    clientId: row.client_id || '',
+    date: row.date,
+    expiryDate: row.expiry_date,
+    currency: row.currency || totals._currency || 'AED',
+    status: row.status,
+    terms: row.terms || (typeof row.payment_terms === 'string' ? row.payment_terms : '') || '',
+    notes: row.notes || '',
+    items: row.items || [],
+    totals: totals,
+    websiteUrl: row.proposal_website_url || '',
+    clientPortalUrl: row.client_portal_url || '',
+    slug: row.slug || '',
+    heroHeadline: row.hero_headline || '',
+    heroSubheading: row.hero_subheading || '',
+    projectObjective: row.project_objective || '',
+    scopeOfWork: row.scope_of_work || null,
+    whyWorkWithUs: row.why_work_with_us || null,
+    timelinePhases: row.timeline_phases || null,
+    investmentBreakdown: row.investment_breakdown || null,
+    totalFee: Number(row.total_fee || (row.totals ? row.totals.total : 0)),
+    paymentTerms: row.payment_terms || row.terms || '',
+    deliverables: row.deliverables || null,
+    nextSteps: row.next_steps || null
+  };
+};
 
 const mapExpenseToDB = (exp, userId) => {
   const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
@@ -15578,6 +15732,17 @@ const mapAgreementToDB = (agr, userId, validForeignKeys = {}) => {
     template_id: agr.templateId || agr.template_id || '',
     invoice_id: agr.invoiceId || agr.invoice_id || '',
     client_company: agr.clientCompany || agr.client_company || agr.companyName || '',
+    client_phone: agr.clientPhone || agr.client_phone || '',
+    client_address: agr.clientAddress || agr.client_address || '',
+    package_type: agr.packageType || agr.package_type || 'Standard',
+    package_name: agr.packageName || agr.package_name || '',
+    package_description: agr.packageDescription || agr.package_description || '',
+    contract_duration: agr.contractDuration || agr.contract_duration || '',
+    payment_terms: agr.paymentTerms || agr.payment_terms || '',
+    currency: agr.currency || 'AED',
+    deliverables: Array.isArray(agr.deliverables) ? agr.deliverables : [],
+    client_requirements: Array.isArray(agr.clientRequirements) ? agr.clientRequirements : [],
+    signer_email: agr.signerEmail || agr.signer_email || agr.clientEmail || '',
     provider_name: agr.providerName || agr.provider_name || state.settings?.companyName || 'Novarae Nexus',
     provider_signed_name: agr.providerSignedName || agr.provider_signed_name || '',
     provider_designation: agr.providerDesignation || agr.provider_designation || 'Authorized Signatory',
@@ -15680,15 +15845,15 @@ const mapAgreementFromDB = (row) => {
     companyName: row.company_name || '',
     clientCompany: clientCompany,
     clientEmail: row.client_email || '',
-    clientPhone: row.client_phone || '',
-    clientAddress: row.client_address || '',
+    clientPhone: row.client_phone || cv.client_phone || '',
+    clientAddress: row.client_address || cv.client_address || '',
     startDate: row.start_date || '',
     endDate: row.end_date || '',
-    packageType: row.package_type || 'Standard',
-    packageName: row.package_name || '',
-    packageDescription: row.package_description || '',
-    contractDuration: row.contract_duration || '',
-    currency: row.currency || 'AED',
+    packageType: row.package_type || cv.package_type || 'Standard',
+    packageName: row.package_name || cv.package_name || '',
+    packageDescription: row.package_description || cv.package_description || '',
+    contractDuration: row.contract_duration || cv.contract_duration || '',
+    currency: row.currency || cv.currency || 'AED',
     subtotalAmount: subtotal,
     subtotal_amount: subtotal,
     discountType: discType,
@@ -15703,8 +15868,10 @@ const mapAgreementFromDB = (row) => {
     advance_amount: Number(row.advance_amount || 0),
     balanceAmount: Number(row.balance_amount || 0),
     balance_amount: Number(row.balance_amount || 0),
-    paymentTerms: row.payment_terms || '',
+    paymentTerms: row.payment_terms || cv.payment_terms || '',
     services: row.services || [],
+    deliverables: row.deliverables || cv.deliverables || [],
+    clientRequirements: row.client_requirements || cv.client_requirements || [],
     customVariables: cv,
     custom_variables: cv,
     signingToken: row.signing_token || '',
@@ -15712,6 +15879,7 @@ const mapAgreementFromDB = (row) => {
     clientSignature: sigData,
     clientSignatureData: sigData,
     signerName: signerName,
+    signerEmail: row.signer_email || cv.signer_email || row.client_email || '',
     clientSignedName: signerName,
     signedAt: signedAt,
     clientSignedAt: signedAt,
@@ -15727,63 +15895,193 @@ const mapAgreementFromDB = (row) => {
     provider_signed_at: pSigAt,
     staffSignatureId: staffSigId,
     staff_signature_id: staffSigId,
-    signedPdfUrl: row.signed_pdf_url || '',
-    invoiceId: row.invoice_id || ''
+    signedPdfUrl: row.signed_pdf_url || ''
   };
 };
 
 
-async function syncStateToSupabase() {
+const NULLABLE_FK_COLS = ['client_id', 'proposal_id', 'template_id', 'invoice_id', 'staff_id', 'work_log_id'];
+const REQUIRED_FK_BY_TABLE = {
+  payments: ['invoice_id'],
+  payroll: ['staff_id'],
+  calendar_posts: ['client_id'],
+  client_social_accounts: ['client_id']
+};
+const OPTIONAL_COLS_FALLBACK = {
+  settings: ['company_logo'],
+  clients: ['client_name', 'service_type', 'package_tier'],
+  invoices: ['currency', 'agreement_id'],
+  proposals: ['currency', 'slug', 'hero_headline', 'hero_subheading', 'project_objective', 'scope_of_work', 'why_work_with_us', 'timeline_phases', 'investment_breakdown', 'total_fee', 'payment_terms', 'deliverables', 'next_steps'],
+  agreements: ['client_phone', 'client_address', 'package_type', 'package_name', 'package_description', 'contract_duration', 'currency', 'payment_terms', 'deliverables', 'client_requirements', 'signer_email', 'client_signature', 'client_signature_data', 'client_signed_name', 'client_signed_at', 'provider_name', 'provider_signed_name', 'provider_designation', 'provider_signature_data', 'provider_signed_at', 'subtotal_amount', 'discount_type', 'discount_value', 'discount_total'],
+  expenses: ['user_email', 'currency', 'category', 'payment_source', 'is_reimbursable', 'paid_by', 'reimbursement_status', 'reimbursement_due_date', 'reimbursed_at', 'reimbursement_notes'],
+  pending_expenses: ['currency', 'category', 'payment_source', 'is_reimbursable', 'paid_by', 'reimbursement_status', 'reimbursement_due_date'],
+  payments: ['currency'],
+  payroll: ['currency', 'proof_filename', 'proof_uploaded_at', 'work_log_id'],
+  work_logs: ['assignment_type', 'work_proof', 'payment_method'],
+  transactions: ['user_email', 'currency', 'reference_id']
+};
+
+let lastSyncErrorToastAt = 0;
+
+async function upsertToSupabaseSafe(tableName, payloadOrArray, options = {}) {
+  const conflictCol = options.conflictCol || 'id';
+  const rowsInput = Array.isArray(payloadOrArray) ? payloadOrArray : [payloadOrArray];
+  if (rowsInput.length === 0) return { ok: true, strippedColumns: [], clearedFk: [], data: [] };
+
+  let currentPayload = rowsInput.map(row => {
+    const clean = {};
+    for (const [k, v] of Object.entries(row || {})) {
+      if (v === undefined) continue;
+      if (NULLABLE_FK_COLS.includes(k) && v === '') {
+        clean[k] = null;
+      } else {
+        clean[k] = v;
+      }
+    }
+    return clean;
+  });
+
+  const strippedColumns = [];
+  const clearedFk = [];
+  const requiredFks = new Set(REQUIRED_FK_BY_TABLE[tableName] || []);
+  let attemptedBulkOptionalStrip = false;
+  const maxAttempts = 20;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const res = await supabaseFetch(`/rest/v1/${tableName}?on_conflict=${conflictCol}`, {
+        method: 'POST',
+        headers: {
+          'Prefer': 'resolution=merge-duplicates,return=representation'
+        },
+        body: JSON.stringify(currentPayload)
+      });
+      let data = [];
+      try {
+        const txt = await res.text();
+        if (txt) data = JSON.parse(txt);
+      } catch (parseErr) {}
+      return { ok: true, strippedColumns, clearedFk, data };
+    } catch (err) {
+      const errMsg = (err && err.message) ? err.message : String(err);
+      const isNetworkError = err instanceof TypeError || /Failed to fetch|NetworkError|ERR_INTERNET|Load failed/i.test(errMsg);
+      if (isNetworkError) {
+        return { ok: false, error: errMsg, isNetworkError: true };
+      }
+
+      // Handle missing column in remote schema cache (PGRST204 / 42703)
+      if (/PGRST204|42703|schema cache|does not exist/i.test(errMsg)) {
+        const colMatch = errMsg.match(/find the '([^']+)' column/i) || errMsg.match(/column\s+"?([a-zA-Z0-9_]+)"?\s+(?:of|does not exist)/i);
+        const missingCol = colMatch && colMatch[1];
+        if (missingCol && currentPayload.some(r => Object.prototype.hasOwnProperty.call(r, missingCol))) {
+          console.warn(`[upsertToSupabaseSafe] Stripping missing column '${missingCol}' for ${tableName}`);
+          currentPayload = currentPayload.map(r => {
+            const copy = { ...r };
+            if (missingCol === 'currency' && copy.currency && (tableName === 'invoices' || tableName === 'proposals')) {
+              copy.totals = { ...(copy.totals || {}), _currency: copy.currency };
+            }
+            delete copy[missingCol];
+            return copy;
+          });
+          strippedColumns.push(missingCol);
+          continue;
+        }
+        if (!attemptedBulkOptionalStrip && OPTIONAL_COLS_FALLBACK[tableName]) {
+          attemptedBulkOptionalStrip = true;
+          console.warn(`[upsertToSupabaseSafe] Stripping optional fallback columns for ${tableName} after schema error: ${errMsg}`);
+          currentPayload = currentPayload.map(r => {
+            const copy = { ...r };
+            for (const optCol of OPTIONAL_COLS_FALLBACK[tableName]) {
+              if (optCol === 'currency' && copy.currency && (tableName === 'invoices' || tableName === 'proposals')) {
+                copy.totals = { ...(copy.totals || {}), _currency: copy.currency };
+              }
+              if (Object.prototype.hasOwnProperty.call(copy, optCol)) {
+                delete copy[optCol];
+                if (!strippedColumns.includes(optCol)) strippedColumns.push(optCol);
+              }
+            }
+            return copy;
+          });
+          continue;
+        }
+      }
+
+      // Handle FK constraint violation (23503) by clearing nullable FKs and preserving refs
+      if (/23503|foreign key constraint/i.test(errMsg)) {
+        const fkMatch = errMsg.match(/Key \(([^)]+)\)=/i) || errMsg.match(/_(client_id|proposal_id|template_id|invoice_id|staff_id|work_log_id)_fkey/i);
+        const targetFk = fkMatch && fkMatch[1];
+        const fksToClear = (targetFk && NULLABLE_FK_COLS.includes(targetFk) && !requiredFks.has(targetFk))
+          ? [targetFk]
+          : NULLABLE_FK_COLS.filter(c => !requiredFks.has(c) && !clearedFk.includes(c));
+
+        let modified = false;
+        currentPayload = currentPayload.map(r => {
+          const copy = { ...r };
+          for (const fkCol of fksToClear) {
+            if (copy[fkCol] !== undefined && copy[fkCol] !== null) {
+              if (tableName === 'invoices' || tableName === 'proposals') {
+                copy.totals = { ...(copy.totals || {}), [`_${fkCol}`]: copy[fkCol] };
+              }
+              copy[fkCol] = null;
+              if (!clearedFk.includes(fkCol)) clearedFk.push(fkCol);
+              modified = true;
+            }
+          }
+          return copy;
+        });
+        if (modified) {
+          console.warn(`[upsertToSupabaseSafe] Cleared unresolved nullable FK (${fksToClear.join(', ')}) for ${tableName} and retrying.`);
+          continue;
+        }
+      }
+
+      return { ok: false, error: errMsg, isNetworkError: false };
+    }
+  }
+
+  return { ok: false, error: `Exceeded retry limit syncing ${tableName}`, isNetworkError: false };
+}
+
+async function syncStateToSupabase(options = {}) {
   const session = loadSupabaseSession();
   if (!session || !currentUser) {
     console.warn('Sync cancelled: No active Supabase session.');
-    return;
+    return { ok: false, error: 'No active Supabase session.' };
   }
 
-  const rawUserId = cleanUserIdForDB(currentUser.id);
+  const rawUserId = resolveAuthenticatedUserId(session);
   const hasValidUuid = Boolean(rawUserId && isValidUUID(rawUserId));
-  const userId = hasValidUuid ? encodeURIComponent(rawUserId) : '';
+  if (!hasValidUuid) {
+    const msg = 'Authenticated user ID is missing or invalid. Please sign in again to sync with the cloud.';
+    console.warn('[syncStateToSupabase]', msg);
+    if (options.showErrors && typeof showToast === 'function') {
+      showToast(msg, 'error');
+    }
+    return { ok: false, error: msg };
+  }
+
+  const userId = encodeURIComponent(rawUserId);
   const syncStartCount = localStorage.getItem('nexus_change_count') || '0';
+  const failedTables = [];
 
   try {
     // 1. Sync Settings
     let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
-    if (state.settings && (dirtyTables.length === 0 || dirtyTables.includes('settings'))) {
-      if (hasValidUuid) {
-        try {
-          const settingsPayload = mapSettingsToDB(state.settings, rawUserId);
-          try {
-            await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
-              method: 'POST',
-              headers: {
-                'Prefer': 'resolution=merge-duplicates'
-              },
-              body: JSON.stringify(settingsPayload)
-            });
-          } catch (postErr) {
-            if (settingsPayload.company_logo && postErr.message && postErr.message.includes('company_logo')) {
-              console.warn('company_logo column not yet present on remote DB; syncing without it');
-              delete settingsPayload.company_logo;
-              await supabaseFetch('/rest/v1/settings?on_conflict=user_id', {
-                method: 'POST',
-                headers: {
-                  'Prefer': 'resolution=merge-duplicates'
-                },
-                body: JSON.stringify(settingsPayload)
-              });
-            } else {
-              throw postErr;
-            }
-          }
-          dirtyTables = dirtyTables.filter(t => t !== 'settings');
-          localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
-        } catch (err) {
-          console.warn('Failed to sync settings:', err.message);
-        }
+    const settingsDirty = options.forceAll || dirtyTables.length === 0 || dirtyTables.includes('settings') || localStorage.getItem('nexus_settings_pending_sync') === 'true';
+    if (state.settings && settingsDirty) {
+      const settingsPayload = mapSettingsToDB(state.settings, rawUserId);
+      const sRes = await upsertToSupabaseSafe('settings', settingsPayload, { conflictCol: 'user_id' });
+      if (sRes.ok) {
+        dirtyTables = dirtyTables.filter(t => t !== 'settings');
+        localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+        try { localStorage.removeItem('nexus_settings_pending_sync'); } catch (e) {}
+      } else {
+        console.warn('Failed to sync settings:', sRes.error);
+        failedTables.push({ table: 'settings', error: sRes.error, isNetworkError: sRes.isNetworkError });
       }
     }
 
-    // List of array-based tables to sync
+    // List of array-based tables to sync (ordered with parent dependencies first)
     const tables = [
       ['clients', 'clients', mapClientToDB],
       ['staff', 'staff', mapStaffToDB],
@@ -15805,8 +16103,12 @@ async function syncStateToSupabase() {
     ];
 
     let tablesToSync = tables;
-    if (dirtyTables.length > 0) {
-      tablesToSync = tables.filter(t => dirtyTables.includes(t[0]));
+    if (!options.forceAll && dirtyTables.length > 0) {
+      tablesToSync = tables.filter(([arrayKey]) => {
+        if (dirtyTables.includes(arrayKey)) return true;
+        const arr = arrayKey === 'activities' ? activities : state[arrayKey];
+        return Array.isArray(arr) && arr.some(item => item && item._pendingSync === true);
+      });
     }
 
     for (const [arrayKey, tableName, mapper] of tablesToSync) {
@@ -15831,7 +16133,7 @@ async function syncStateToSupabase() {
       const queuedDeletions = Array.isArray(deletedMap[tableName]) ? deletedMap[tableName] : [];
       if (queuedDeletions.length > 0) {
         try {
-          const filterParam = hasValidUuid ? `&user_id=eq.${userId}` : '';
+          const filterParam = `&user_id=eq.${userId}`;
           const remoteRes = await supabaseFetch(`/rest/v1/${tableName}?select=id${filterParam}`);
           const remoteItems = await remoteRes.json();
           const remoteIds = Array.isArray(remoteItems) ? remoteItems.map(item => item.id) : [];
@@ -15842,7 +16144,6 @@ async function syncStateToSupabase() {
             });
             console.log(`[Safe Sync] Deleted ${idsToDelete.length} explicitly removed records from ${tableName}.`);
           }
-          // Remove processed IDs from deletion queue
           clearDeletedRecordIds(tableName, queuedDeletions);
         } catch (delErr) {
           console.warn(`Failed to process safe deletion for ${tableName}:`, delErr.message);
@@ -15851,10 +16152,10 @@ async function syncStateToSupabase() {
 
       // Gather valid foreign keys for agreements to avoid 23503 constraint errors
       let validFk = {};
-      if (tableName === 'agreements') {
+      if (tableName === 'agreements' && localArray.length > 0) {
         try {
-          const clientFilter = hasValidUuid ? `&user_id=eq.${userId}` : '';
-          const propFilter = hasValidUuid ? `&user_id=eq.${userId}` : '';
+          const clientFilter = `&user_id=eq.${userId}`;
+          const propFilter = `&user_id=eq.${userId}`;
           const [cRes, pRes, tRes] = await Promise.all([
             supabaseFetch(`/rest/v1/clients?select=id${clientFilter}`),
             supabaseFetch(`/rest/v1/proposals?select=id${propFilter}`),
@@ -15871,117 +16172,80 @@ async function syncStateToSupabase() {
         }
       }
 
-      // B. Upsert local items
-      if (localArray.length > 0) {
-        let payload = localArray.map(item => mapper(item, rawUserId, validFk));
-        if (tableName === 'work_logs') {
-          console.log("Initial work_logs payload:", JSON.stringify(payload));
-        }
-        try {
-          await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
-            method: 'POST',
-            headers: {
-              'Prefer': 'resolution=merge-duplicates'
-            },
-            body: JSON.stringify(payload)
+      // B. Upsert pending or dirty local items
+      const pendingItems = localArray.filter(item => item && item._pendingSync === true);
+      const rowsToPush = (!options.forceAll && pendingItems.length > 0) ? pendingItems : localArray;
+
+      if (rowsToPush.length > 0) {
+        const snapshotTimestamps = new Map();
+        rowsToPush.forEach(item => {
+          if (item && item.id) snapshotTimestamps.set(item.id, item._localUpdatedAt || 0);
+        });
+
+        const payload = rowsToPush.map(item => mapper(item, rawUserId, validFk));
+        const upsertResult = await upsertToSupabaseSafe(tableName, payload, { conflictCol: 'id' });
+
+        if (!upsertResult.ok) {
+          console.warn(`[syncStateToSupabase] Failed to sync ${tableName}: ${upsertResult.error}`);
+          rowsToPush.forEach(item => {
+            if (item) {
+              item._pendingSync = true;
+              item._syncError = upsertResult.error;
+            }
           });
-        } catch (err) {
-          if (err.message && (err.message.includes('PGRST204') || err.message.includes('23503'))) {
-            console.warn(`Error detected for ${tableName} (${err.message}). Retrying sync after sanitizing payload...`);
-            payload = payload.map(item => {
-              const cleaned = { ...item };
-              if (tableName === 'payroll') {
-                delete cleaned.proof_filename;
-                delete cleaned.proof_uploaded_at;
-              } else if (tableName === 'work_logs') {
-                delete cleaned.assignment_type;
-              } else if (tableName === 'agreements') {
-                cleaned.client_id = null;
-                cleaned.proposal_id = null;
-                cleaned.template_id = null;
-                cleaned.invoice_id = null;
-                delete cleaned.client_signature;
-                delete cleaned.client_signature_data;
-                delete cleaned.client_signed_name;
-                delete cleaned.client_signed_at;
-                delete cleaned.provider_name;
-                delete cleaned.provider_signed_name;
-                delete cleaned.provider_designation;
-                delete cleaned.provider_signature_data;
-                delete cleaned.provider_signed_at;
-                delete cleaned.subtotal_amount;
-                delete cleaned.discount_type;
-                delete cleaned.discount_value;
-                delete cleaned.discount_total;
-              } else if (tableName === 'clients') {
-                delete cleaned.client_name;
-                delete cleaned.service_type;
-              } else if (tableName === 'proposals') {
-                delete cleaned.slug;
-                delete cleaned.hero_headline;
-                delete cleaned.hero_subheading;
-                delete cleaned.project_objective;
-                delete cleaned.scope_of_work;
-                delete cleaned.why_work_with_us;
-                delete cleaned.timeline_phases;
-                delete cleaned.investment_breakdown;
-                delete cleaned.total_fee;
-                delete cleaned.payment_terms;
-                delete cleaned.deliverables;
-                delete cleaned.next_steps;
-              }
-              return cleaned;
-            });
-            try {
-              if (tableName === 'work_logs') {
-                console.log("Sending work_logs payload:", JSON.stringify(payload));
-              }
-              await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
-                method: 'POST',
-                headers: {
-                  'Prefer': 'resolution=merge-duplicates'
-                },
-                body: JSON.stringify(payload)
-              });
-            } catch (retryErr) {
-              if (retryErr.message && retryErr.message.includes('PGRST204') && tableName === 'work_logs') {
-                console.warn(`PGRST204 error still detected for work_logs. Retrying sync after removing both assignment_type and work_proof...`);
-                payload = payload.map(item => {
-                  const cleaned = { ...item };
-                  delete cleaned.work_proof;
-                  return cleaned;
-                });
-                try {
-                  await supabaseFetch(`/rest/v1/${tableName}?on_conflict=id`, {
-                    method: 'POST',
-                    headers: {
-                      'Prefer': 'resolution=merge-duplicates'
-                    },
-                    body: JSON.stringify(payload)
-                  });
-                } catch (retryErr2) {
-                  console.warn(`Failed to sync ${tableName} on second retry: ${retryErr2.message}. Skipping...`);
-                  continue;
-                }
-              } else {
-                console.warn(`Failed to sync ${tableName} on retry: ${retryErr.message}. Skipping...`);
-                continue;
+          failedTables.push({ table: tableName, error: upsertResult.error, isNetworkError: upsertResult.isNetworkError });
+          continue;
+        }
+
+        // Clear _pendingSync ONLY on records that were not edited again while upsert was in-flight
+        const targetCollection = arrayKey === 'activities' ? activities : state[arrayKey];
+        if (Array.isArray(targetCollection)) {
+          targetCollection.forEach(item => {
+            if (item && item.id && snapshotTimestamps.has(item.id)) {
+              if ((item._localUpdatedAt || 0) === snapshotTimestamps.get(item.id)) {
+                delete item._pendingSync;
+                delete item._syncError;
               }
             }
-          } else {
-            console.warn(`Failed to sync ${tableName}: ${err.message}. Skipping...`);
-            continue;
-          }
+          });
         }
       }
-      
-      // Successfully synced this table! Remove from dirty queue.
-      dirtyTables = dirtyTables.filter(t => t !== arrayKey);
-      localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+
+      // Remove from dirty queue only if no pending records remain in this collection
+      const targetAfter = arrayKey === 'activities' ? activities : state[arrayKey];
+      const stillHasPending = Array.isArray(targetAfter) && targetAfter.some(item => item && item._pendingSync === true);
+      if (!stillHasPending) {
+        dirtyTables = dirtyTables.filter(t => t !== arrayKey);
+        localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
+      }
+    }
+
+    // Persist cleared _pendingSync flags to localStorage without triggering saveState() loop
+    try {
+      localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+      localStorage.setItem('nexus_billing_activities', JSON.stringify(activities));
+    } catch (e) {}
+
+    if (failedTables.length > 0) {
+      localStorage.setItem('nexus_needs_sync', 'true');
+      const firstErr = failedTables[0];
+      const lastSyncText = document.getElementById('sync-last-timestamp');
+      if (lastSyncText) {
+        lastSyncText.textContent = firstErr.isNetworkError ? 'Sync Offline' : `Sync Warning (${firstErr.table})`;
+        lastSyncText.style.color = 'var(--danger)';
+      }
+      if (!firstErr.isNetworkError && typeof showToast === 'function') {
+        const nowMs = Date.now();
+        if (options.showErrors || (nowMs - lastSyncErrorToastAt > 10000)) {
+          lastSyncErrorToastAt = nowMs;
+          showToast(`Cloud save failed for ${firstErr.table}: ${firstErr.error}. Your changes are safely kept locally and will retry.`, 'error');
+        }
+      }
+      return { ok: false, error: firstErr.error, failedTables };
     }
 
     const currentCount = localStorage.getItem('nexus_change_count') || '0';
-    if (currentCount === syncStartCount && dirtyTables.length === 0) {
+    if (currentCount === syncStartCount && dirtyTables.length === 0 && !hasAnyPendingSyncRecords()) {
       localStorage.removeItem('nexus_needs_sync');
     }
     const nowStr = new Date().toLocaleString();
@@ -15991,7 +16255,8 @@ async function syncStateToSupabase() {
       lastSyncText.textContent = `Last synced: ${nowStr}`;
       lastSyncText.style.color = 'var(--text-muted)';
     }
-    console.log('Supabase full push sync completed successfully.');
+    console.log('Supabase push sync completed successfully.');
+    return { ok: true };
   } catch (error) {
     console.error('Error in syncStateToSupabase:', error);
     const lastSyncText = document.getElementById('sync-last-timestamp');
@@ -16000,7 +16265,7 @@ async function syncStateToSupabase() {
       lastSyncText.textContent = isNetworkError ? 'Sync Offline' : `Sync Error: ${error.message}`;
       lastSyncText.style.color = 'var(--danger)';
     }
-    if (!isNetworkError) {
+    if (!isNetworkError && typeof showToast === 'function') {
       showToast(`Supabase Sync Error: ${error.message}`, 'error');
     }
     throw error;
@@ -16014,35 +16279,41 @@ async function pullStateFromSupabase() {
     return;
   }
 
-  const rawUserId = cleanUserIdForDB(currentUser.id);
+  const rawUserId = resolveAuthenticatedUserId(session);
   const hasValidUuid = Boolean(rawUserId && isValidUUID(rawUserId));
   const userId = hasValidUuid ? encodeURIComponent(rawUserId) : '';
 
   try {
-    // 1. Pull Settings
-    let settingsRows = null;
-    try {
-      const settingsUrl = hasValidUuid
-        ? `/rest/v1/settings?user_id=eq.${userId}&select=*`
-        : `/rest/v1/settings?select=*&limit=1`;
-      const settingsRes = await supabaseFetch(settingsUrl);
-      settingsRows = await settingsRes.json();
-      if (!Array.isArray(settingsRows) || settingsRows.length === 0) {
-        // Fallback to query any agency settings record
-        const fallbackRes = await supabaseFetch('/rest/v1/settings?select=*&limit=1');
-        settingsRows = await fallbackRes.json();
-      }
-    } catch (sErr) {
-      console.warn('[pullStateFromSupabase] settings query note:', sErr.message);
+    // 1. Pull Settings (skip overwriting if local settings edits are still pending sync)
+    const dirtyTablesSnapshot = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
+    const hasPendingSettings = dirtyTablesSnapshot.includes('settings') || localStorage.getItem('nexus_settings_pending_sync') === 'true';
+
+    if (!hasPendingSettings) {
+      let settingsRows = null;
       try {
-        const fallbackRes = await supabaseFetch('/rest/v1/settings?select=*&limit=1');
-        settingsRows = await fallbackRes.json();
-      } catch (fbErr) {
-        console.warn('[pullStateFromSupabase] settings fallback note:', fbErr.message);
+        const settingsUrl = hasValidUuid
+          ? `/rest/v1/settings?user_id=eq.${userId}&select=*`
+          : `/rest/v1/settings?select=*&limit=1`;
+        const settingsRes = await supabaseFetch(settingsUrl);
+        settingsRows = await settingsRes.json();
+        if (!Array.isArray(settingsRows) || settingsRows.length === 0) {
+          const fallbackRes = await supabaseFetch('/rest/v1/settings?select=*&limit=1');
+          settingsRows = await fallbackRes.json();
+        }
+      } catch (sErr) {
+        console.warn('[pullStateFromSupabase] settings query note:', sErr.message);
+        try {
+          const fallbackRes = await supabaseFetch('/rest/v1/settings?select=*&limit=1');
+          settingsRows = await fallbackRes.json();
+        } catch (fbErr) {
+          console.warn('[pullStateFromSupabase] settings fallback note:', fbErr.message);
+        }
       }
-    }
-    if (Array.isArray(settingsRows) && settingsRows.length > 0) {
-      state.settings = mapSettingsFromDB(settingsRows[0]);
+      if (Array.isArray(settingsRows) && settingsRows.length > 0) {
+        state.settings = mapSettingsFromDB(settingsRows[0]);
+      }
+    } else {
+      console.log('[pullStateFromSupabase] Preserving local settings because local edits are pending sync.');
     }
 
     // List of tables to pull
@@ -16068,7 +16339,6 @@ async function pullStateFromSupabase() {
 
     for (const [stateKey, tableName, mapper] of tables) {
       try {
-        // For single-tenant agency workspace, query all agency records without invalid UUID filtering
         const res = await supabaseFetch(`/rest/v1/${tableName}?select=*`);
         const rows = await res.json();
         
@@ -16076,27 +16346,27 @@ async function pullStateFromSupabase() {
           const remoteItems = rows.map(mapper);
           const remoteIds = new Set(remoteItems.map(item => item.id));
           const deletedForTable = new Set(deletedMap[tableName] || []);
-          const filteredRemote = remoteItems.filter(item => !deletedForTable.has(item.id));
+          const merged = mergeRemoteAndLocalRecords(state[stateKey], remoteItems, deletedForTable);
 
-          // Supabase central database is 100% authoritative single source of truth
           if (stateKey === 'transactions') {
-            setTransactions(filteredRemote);
+            setTransactions(merged);
           } else if (stateKey === 'expenses') {
-            state.expenses = deduplicateExpenses([...filteredRemote, ...(state.personalReimbursements || [])]);
+            const pendingPersonal = (state.personalReimbursements || []).filter(r => r && r._pendingSync === true);
+            state.expenses = deduplicateExpenses([...merged, ...(state.personalReimbursements || []), ...pendingPersonal]);
           } else if (stateKey === 'pendingExpenses') {
-            state.pendingExpenses = deduplicatePendingExpenses(filteredRemote);
+            state.pendingExpenses = deduplicatePendingExpenses(merged);
           } else if (stateKey === 'invoices') {
-            state.invoices = deduplicateInvoices(filteredRemote);
+            state.invoices = deduplicateInvoices(merged);
           } else if (stateKey === 'clients') {
-            state.clients = deduplicateClients(filteredRemote);
+            state.clients = deduplicateClients(merged);
           } else if (stateKey === 'payroll') {
-            state.payroll = deduplicatePayroll(filteredRemote);
+            state.payroll = deduplicatePayroll(merged);
           } else if (stateKey === 'payments') {
-            state.payments = deduplicatePayments(filteredRemote);
+            state.payments = deduplicatePayments(merged);
           } else if (stateKey === 'workLogs') {
-            state.workLogs = deduplicateWorkLogs(filteredRemote);
+            state.workLogs = deduplicateWorkLogs(merged);
           } else {
-            state[stateKey] = filteredRemote;
+            state[stateKey] = merged;
           }
 
           if (deletedForTable.size > 0 && typeof clearDeletedRecordIds === 'function') {
@@ -16137,12 +16407,13 @@ async function pullStateFromSupabase() {
       console.warn('[pullStateFromSupabase] fetchReimbursements note:', reimbErr.message);
     }
 
-    // Special handling for website_enquiries
+    // Special handling for website_enquiries (merge with pending local records)
     try {
       const weRes = await supabaseFetch('/rest/v1/website_enquiries?select=*');
       const weRows = await weRes.json();
       if (Array.isArray(weRows)) {
-        state.websiteEnquiries = weRows.map(mapEnquiryFromDB);
+        const remoteEnquiries = weRows.map(mapEnquiryFromDB);
+        state.websiteEnquiries = mergeRemoteAndLocalRecords(state.websiteEnquiries, remoteEnquiries, new Set(deletedMap['website_enquiries'] || []));
       }
     } catch (weErr) {
       console.warn('[pullStateFromSupabase] website_enquiries query note:', weErr.message);
@@ -16154,17 +16425,17 @@ async function pullStateFromSupabase() {
     // Universal Deduplication across all sections
     deduplicateAllState();
 
-    // Ensure any partial invoice payments or initial payments have their ledger transactions generated
+    // Ensure any partial invoice payments or initial payments have their ledger transactions generated without launching concurrent saveState()
     if (typeof generateMissingTransactions === 'function') {
-      generateMissingTransactions();
+      generateMissingTransactions({ skipSave: true });
     }
 
-    // Pull Activities safely
+    // Pull Activities safely (preserve pending activities)
     try {
       const actRes = await supabaseFetch('/rest/v1/activities?select=*&order=time.desc&limit=20');
       const rows = await actRes.json();
       if (Array.isArray(rows)) {
-        activities = rows.map(mapActivityFromDB);
+        activities = mergeRemoteAndLocalRecords(activities, rows.map(mapActivityFromDB), new Set());
       }
     } catch (actErr) {
       console.warn('Failed to pull activities:', actErr.message);
@@ -16184,7 +16455,7 @@ async function pullStateFromSupabase() {
     }
 
     isReimbursementsLoading = false;
-    console.log('Supabase full pull sync completed successfully.');
+    console.log('Supabase full pull & merge completed successfully.');
 
     // Recalculate and update dashboard summary counters immediately
     const activeTag = document.activeElement?.tagName;
@@ -16214,25 +16485,34 @@ async function pullStateFromSupabase() {
   }
 }
 
-async function pushCloudSyncSilent() {
-  if (isSyncing) return;
+let activePushPromise = null;
+
+async function pushCloudSyncSilent(options = {}) {
+  if (isSyncing && activePushPromise) {
+    return await activePushPromise;
+  }
   const session = loadSupabaseSession();
-  if (!session) return;
+  if (!session) return { ok: false, error: 'No active session' };
 
   const pushStartCount = localStorage.getItem('nexus_change_count') || '0';
   isSyncing = true;
-  try {
-    await syncStateToSupabase();
-  } catch (error) {
-    console.warn('Background Supabase state push failed:', error);
-  } finally {
-    isSyncing = false;
-    const currentCount = localStorage.getItem('nexus_change_count') || '0';
-    if (currentCount !== pushStartCount && localStorage.getItem('nexus_needs_sync') === 'true') {
-      console.log('New changes detected during sync. Retrying push.');
-      pushCloudSyncSilent();
+  activePushPromise = (async () => {
+    try {
+      return await syncStateToSupabase(options);
+    } catch (error) {
+      console.warn('Background Supabase state push failed:', error);
+      return { ok: false, error: error.message };
+    } finally {
+      isSyncing = false;
+      activePushPromise = null;
+      const currentCount = localStorage.getItem('nexus_change_count') || '0';
+      if (currentCount !== pushStartCount && localStorage.getItem('nexus_needs_sync') === 'true') {
+        console.log('New changes detected during sync. Retrying push.');
+        pushCloudSyncSilent(options);
+      }
     }
-  }
+  })();
+  return await activePushPromise;
 }
 
 function isUserInteracting() {
@@ -16257,8 +16537,20 @@ function isUserInteracting() {
 }
 
 async function pullCloudSyncSilent() {
+  if (activePushPromise) {
+    try { await activePushPromise; } catch (_) {}
+  }
+  if (isSyncing) {
+    console.log('[pullCloudSyncSilent] Sync already in progress; deferring background pull.');
+    return;
+  }
   const session = loadSupabaseSession();
   if (!session) return;
+
+  // Always push pending local edits BEFORE pulling remote state
+  if (localStorage.getItem('nexus_needs_sync') === 'true' || hasAnyPendingSyncRecords()) {
+    await pushCloudSyncSilent();
+  }
 
   try {
     await pullStateFromSupabase();
@@ -16270,11 +16562,6 @@ async function pullCloudSyncSilent() {
     }
   } catch (error) {
     console.warn('Background Supabase state pull failed:', error);
-  }
-
-  // If local edits are pending sync, push them safely after merging
-  if (localStorage.getItem('nexus_needs_sync') === 'true') {
-    pushCloudSyncSilent();
   }
 }
 
@@ -16299,8 +16586,12 @@ async function forcePushLocalStateToCloud() {
     localStorage.setItem('nexus_dirty_tables', JSON.stringify(allTables));
     localStorage.setItem('nexus_needs_sync', 'true');
 
-    await syncStateToSupabase();
-    showToast('All local data (claims, balance, invoices) successfully pushed to central database!', 'success');
+    const syncRes = await syncStateToSupabase({ forceAll: true, showErrors: true });
+    if (syncRes && !syncRes.ok) {
+      showToast(`Sync completed with errors (${syncRes.error}). Unsynced changes remain saved locally.`, 'error');
+    } else {
+      showToast('All local data (claims, balance, invoices) successfully pushed to central database!', 'success');
+    }
     if (typeof refreshCurrentPane === 'function') refreshCurrentPane();
   } catch (err) {
     console.error('Manual force push failed:', err);
@@ -16320,10 +16611,13 @@ async function forcePullCloudToLocal() {
   const syncIcons = document.querySelectorAll('.sync-rotate-icon, #header-sync-icon');
   syncIcons.forEach(icon => icon.classList.add('fa-spin'));
   try {
-    showToast('Pulling latest state from cloud database...', 'info');
+    showToast('Syncing with cloud database...', 'info');
+    if (localStorage.getItem('nexus_needs_sync') === 'true' || hasAnyPendingSyncRecords()) {
+      await pushCloudSyncSilent({ showErrors: true });
+    }
     await pullStateFromSupabase();
     if (typeof refreshCurrentPane === 'function') refreshCurrentPane();
-    showToast('State successfully synced from cloud database!', 'success');
+    showToast('State successfully synced with cloud database!', 'success');
   } catch (err) {
     console.error('Manual force pull failed:', err);
     showToast(`Sync pull failed: ${err.message}`, 'error');
@@ -16559,27 +16853,21 @@ function syncInvoicePaymentAndTransaction(inv) {
     };
     state.payments.push(newPayment);
 
-    // Sync payment to Supabase
-    if (typeof supabaseFetch === 'function') {
-      const rawUserId = (typeof session !== 'undefined' && session?.user?.id) || (typeof currentUser !== 'undefined' && currentUser?.id);
-      if (rawUserId && typeof cleanUserIdForDB === 'function') {
-        const payload = {
-          id: newPayment.id,
-          user_id: cleanUserIdForDB(rawUserId),
-          invoice_id: inv.id,
-          date: newPayment.date,
-          amount: newPayment.amount,
-          currency: newPayment.currency,
-          method: newPayment.method,
-          reference: newPayment.reference,
-          proof_image: null
-        };
-        supabaseFetch('/rest/v1/payments', {
-          method: 'POST',
-          headers: { 'Prefer': 'resolution=merge-duplicates' },
-          body: JSON.stringify(payload)
-        }).catch(err => console.warn('[syncInvoicePaymentAndTransaction] Error saving payment to Supabase:', err));
-      }
+    // Sync payment to Supabase via safe upsert
+    const rawUserId = resolveAuthenticatedUserId();
+    if (rawUserId && typeof upsertToSupabaseSafe === 'function') {
+      const payload = {
+        id: newPayment.id,
+        user_id: rawUserId,
+        invoice_id: inv.id,
+        date: newPayment.date,
+        amount: newPayment.amount,
+        currency: newPayment.currency,
+        method: newPayment.method,
+        reference: newPayment.reference,
+        proof_image: null
+      };
+      upsertToSupabaseSafe('payments', payload).catch(err => console.warn('[syncInvoicePaymentAndTransaction] Error saving payment to Supabase:', err));
     }
 
     // Now log the transaction in Bank Statement ledger
@@ -16606,35 +16894,28 @@ function syncInvoicePaymentAndTransaction(inv) {
 
     state.transactions.push(txData);
 
-    if (typeof supabaseFetch === 'function') {
-      const rawUserId = (typeof session !== 'undefined' && session?.user?.id) || (typeof currentUser !== 'undefined' && currentUser?.id);
-      if (rawUserId && typeof cleanUserIdForDB === 'function') {
-        const txPayload = {
-          id: txData.id,
-          user_id: cleanUserIdForDB(rawUserId),
-          date: txData.date,
-          description: txData.description,
-          type: txData.type,
-          amount: txData.amount,
-          currency: txData.currency,
-          category: txData.category,
-          payment_method: txData.paymentMethod,
-          reference: txData.reference,
-          related_id: txData.relatedId,
-          reference_id: txData.reference_id,
-          status: txData.status
-        };
-        supabaseFetch('/rest/v1/transactions', {
-          method: 'POST',
-          headers: { 'Prefer': 'resolution=merge-duplicates' },
-          body: JSON.stringify(txPayload)
-        }).catch(err => console.warn('[syncInvoicePaymentAndTransaction] Error saving transaction to Supabase:', err));
-      }
+    if (rawUserId && typeof upsertToSupabaseSafe === 'function') {
+      const txPayload = {
+        id: txData.id,
+        user_id: rawUserId,
+        date: txData.date,
+        description: txData.description,
+        type: txData.type,
+        amount: txData.amount,
+        currency: txData.currency,
+        category: txData.category,
+        payment_method: txData.paymentMethod,
+        reference: txData.reference,
+        related_id: txData.relatedId,
+        reference_id: txData.reference_id,
+        status: txData.status
+      };
+      upsertToSupabaseSafe('transactions', txPayload).catch(err => console.warn('[syncInvoicePaymentAndTransaction] Error saving transaction to Supabase:', err));
     }
   }
 }
 
-function generateMissingTransactions() {
+function generateMissingTransactions(options = {}) {
   if (isGeneratingTransactions) return;
   isGeneratingTransactions = true;
 
@@ -16865,25 +17146,19 @@ function generateMissingTransactions() {
               state.payments.push(payRow);
               updated = true;
 
-              if (typeof supabaseFetch === 'function') {
-                const rawUserId = (typeof session !== 'undefined' && session?.user?.id) || (typeof currentUser !== 'undefined' && currentUser?.id);
-                if (rawUserId && typeof cleanUserIdForDB === 'function') {
-                  supabaseFetch('/rest/v1/payments', {
-                    method: 'POST',
-                    headers: { 'Prefer': 'resolution=merge-duplicates' },
-                    body: JSON.stringify({
-                      id: payRow.id,
-                      user_id: cleanUserIdForDB(rawUserId),
-                      invoice_id: inv.id,
-                      date: payRow.date,
-                      amount: payRow.amount,
-                      currency: payRow.currency,
-                      method: payRow.method,
-                      reference: payRow.reference,
-                      proof_image: null
-                    })
-                  }).catch(() => {});
-                }
+              const rawUserId = resolveAuthenticatedUserId();
+              if (rawUserId && typeof upsertToSupabaseSafe === 'function') {
+                upsertToSupabaseSafe('payments', {
+                  id: payRow.id,
+                  user_id: rawUserId,
+                  invoice_id: inv.id,
+                  date: payRow.date,
+                  amount: payRow.amount,
+                  currency: payRow.currency,
+                  method: payRow.method,
+                  reference: payRow.reference,
+                  proof_image: null
+                }).catch(() => {});
               }
             }
 
@@ -16924,29 +17199,23 @@ function generateMissingTransactions() {
               state.transactions.push(newTx);
               updated = true;
 
-              if (typeof supabaseFetch === 'function') {
-                const rawUserId = (typeof session !== 'undefined' && session?.user?.id) || (typeof currentUser !== 'undefined' && currentUser?.id);
-                if (rawUserId && typeof cleanUserIdForDB === 'function') {
-                  supabaseFetch('/rest/v1/transactions', {
-                    method: 'POST',
-                    headers: { 'Prefer': 'resolution=merge-duplicates' },
-                    body: JSON.stringify({
-                      id: newTx.id,
-                      user_id: cleanUserIdForDB(rawUserId),
-                      date: newTx.date,
-                      description: newTx.description,
-                      type: newTx.type,
-                      amount: newTx.amount,
-                      currency: newTx.currency,
-                      category: newTx.category,
-                      payment_method: newTx.paymentMethod,
-                      reference: newTx.reference,
-                      related_id: newTx.relatedId,
-                      reference_id: newTx.reference_id,
-                      status: newTx.status
-                    })
-                  }).catch(() => {});
-                }
+              const rawUserId = resolveAuthenticatedUserId();
+              if (rawUserId && typeof upsertToSupabaseSafe === 'function') {
+                upsertToSupabaseSafe('transactions', {
+                  id: newTx.id,
+                  user_id: rawUserId,
+                  date: newTx.date,
+                  description: newTx.description,
+                  type: newTx.type,
+                  amount: newTx.amount,
+                  currency: newTx.currency,
+                  category: newTx.category,
+                  payment_method: newTx.paymentMethod,
+                  reference: newTx.reference,
+                  related_id: newTx.relatedId,
+                  reference_id: newTx.reference_id,
+                  status: newTx.status
+                }).catch(() => {});
               }
             } else {
               const tx = matchingTxs[0];
@@ -17201,7 +17470,7 @@ function generateMissingTransactions() {
     }
 
     setTransactions(state.transactions);
-    if (updated) {
+    if (updated && !options.skipSave) {
       saveState();
     }
   } finally {
@@ -20432,8 +20701,12 @@ async function saveAgreement(statusOverride = null) {
     staffSignatureId: document.getElementById('agr-staff-sig-select')?.value || existingAgr.staffSignatureId || '',
     providerSignedAt: existingAgr.providerSignedAt || document.getElementById('agr-start-date')?.value || new Date().toISOString().substring(0, 10),
     signedPdfUrl: existingAgr.signedPdfUrl || '',
-    invoiceId: existingAgr.invoiceId || ''
+    invoiceId: existingAgr.invoiceId || '',
+    _pendingSync: true,
+    _localUpdatedAt: Date.now()
   };
+
+  const agrSavedAt = agr._localUpdatedAt;
 
   if (isNew) {
     state.agreements.unshift(agr);
@@ -20477,18 +20750,17 @@ async function saveAgreement(statusOverride = null) {
   switchAgreementSubTab('history');
   renderAgreementsHistory();
 
-  // Direct Supabase sync attempt for agreements
+  // Direct Supabase sync attempt for agreements via upsertToSupabaseSafe
   const session = loadSupabaseSession();
-  if (session && currentUser) {
+  const validUserId = resolveAuthenticatedUserId(session);
+  if (session && validUserId) {
     try {
       let validFk = {};
       try {
-        const hasValidUid = currentUser?.id && isValidUUID(currentUser.id);
-        const clientFilter = hasValidUid ? `&user_id=eq.${encodeURIComponent(currentUser.id)}` : '';
-        const propFilter = hasValidUid ? `&user_id=eq.${encodeURIComponent(currentUser.id)}` : '';
+        const uidParam = encodeURIComponent(validUserId);
         const [cRes, pRes, tRes] = await Promise.all([
-          supabaseFetch(`/rest/v1/clients?select=id${clientFilter}`),
-          supabaseFetch(`/rest/v1/proposals?select=id${propFilter}`),
+          supabaseFetch(`/rest/v1/clients?select=id&user_id=eq.${uidParam}`),
+          supabaseFetch(`/rest/v1/proposals?select=id&user_id=eq.${uidParam}`),
           supabaseFetch(`/rest/v1/agreement_templates?select=id`)
         ]);
         const [cData, pData, tData] = await Promise.all([cRes.json(), pRes.json(), tRes.json()]);
@@ -20501,56 +20773,30 @@ async function saveAgreement(statusOverride = null) {
         console.warn('[saveAgreement] FK pre-check note:', e.message);
       }
 
-      const dbPayload = mapAgreementToDB(agr, currentUser.id, validFk);
-      await supabaseFetch('/rest/v1/agreements?on_conflict=id', {
-        method: 'POST',
-        headers: {
-          'Prefer': 'resolution=merge-duplicates'
-        },
-        body: JSON.stringify(dbPayload)
-      });
-      console.log(`[saveAgreement] Agreement ${agr.number} successfully persisted directly to Supabase.`);
-    } catch (err) {
-      if (err.message && (err.message.includes('23503') || err.message.includes('PGRST204'))) {
-        console.warn(`[saveAgreement] Constraint or schema notice (${err.message}). Retrying with sanitized payload...`);
-        try {
-          const safePayload = {
-            ...mapAgreementToDB(agr, currentUser.id, {}),
-            client_id: null,
-            proposal_id: null,
-            template_id: null,
-            invoice_id: null
-          };
-          delete safePayload.client_signature;
-          delete safePayload.client_signature_data;
-          delete safePayload.client_signed_name;
-          delete safePayload.client_signed_at;
-          delete safePayload.provider_name;
-          delete safePayload.provider_signed_name;
-          delete safePayload.provider_designation;
-          delete safePayload.provider_signature_data;
-          delete safePayload.provider_signed_at;
-          delete safePayload.subtotal_amount;
-          delete safePayload.discount_type;
-          delete safePayload.discount_value;
-          delete safePayload.discount_total;
-
-          await supabaseFetch('/rest/v1/agreements?on_conflict=id', {
-            method: 'POST',
-            headers: {
-              'Prefer': 'resolution=merge-duplicates'
-            },
-            body: JSON.stringify(safePayload)
-          });
-          console.log(`[saveAgreement] Agreement ${agr.number} persisted directly to Supabase with sanitized payload.`);
-        } catch (retryErr) {
-          console.warn(`[saveAgreement] Direct Supabase push failed after retry: ${retryErr.message}. Background sync will retry.`);
-          localStorage.setItem('nexus_needs_sync', 'true');
+      const dbPayload = mapAgreementToDB(agr, validUserId, validFk);
+      const res = await upsertToSupabaseSafe('agreements', dbPayload, { conflictCol: 'id' });
+      if (res.ok) {
+        const liveAgr = (state.agreements || []).find(a => a.id === agr.id);
+        if (liveAgr && (liveAgr._localUpdatedAt || 0) === agrSavedAt) {
+          delete liveAgr._pendingSync;
+          delete liveAgr._syncError;
         }
+        try { localStorage.setItem('nexus_billing_state', JSON.stringify(state)); } catch (e) {}
+        console.log(`[saveAgreement] Agreement ${agr.number} successfully persisted directly to Supabase.`);
       } else {
-        console.warn(`[saveAgreement] Direct Supabase push encountered issue: ${err.message}. Background sync will retry.`);
+        agr._pendingSync = true;
+        agr._syncError = res.error;
         localStorage.setItem('nexus_needs_sync', 'true');
+        console.warn(`[saveAgreement] Direct Supabase push failed (${res.error}). Kept locally with _pendingSync.`);
+        if (!res.isNetworkError) {
+          showToast(`Agreement ${agr.number} saved locally, but cloud sync reported: ${res.error}`, 'error');
+        }
       }
+    } catch (err) {
+      agr._pendingSync = true;
+      agr._syncError = err.message;
+      localStorage.setItem('nexus_needs_sync', 'true');
+      console.warn(`[saveAgreement] Direct Supabase push error: ${err.message}. Background sync will retry.`);
     }
   }
 }
@@ -23010,6 +23256,22 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports.mapPayrollFromDB = mapPayrollFromDB;
   module.exports.mapReimbursementToDB = mapReimbursementToDB;
   module.exports.mapReimbursementFromDB = mapReimbursementFromDB;
+  module.exports.mapInvoiceToDB = mapInvoiceToDB;
+  module.exports.mapInvoiceFromDB = mapInvoiceFromDB;
+  module.exports.mapProposalToDB = mapProposalToDB;
+  module.exports.mapProposalFromDB = mapProposalFromDB;
+  module.exports.mapAgreementToDB = mapAgreementToDB;
+  module.exports.mapAgreementFromDB = mapAgreementFromDB;
+  module.exports.mergeRemoteAndLocalRecords = mergeRemoteAndLocalRecords;
+  module.exports.hasAnyPendingSyncRecords = hasAnyPendingSyncRecords;
+  module.exports.upsertToSupabaseSafe = upsertToSupabaseSafe;
+  module.exports.syncStateToSupabase = syncStateToSupabase;
+  module.exports.pullStateFromSupabase = pullStateFromSupabase;
+  module.exports.pullCloudSyncSilent = pullCloudSyncSilent;
+  module.exports.pushCloudSyncSilent = pushCloudSyncSilent;
+  module.exports.saveState = saveState;
+  module.exports.deduplicateInvoices = deduplicateInvoices;
+  module.exports.resolveAuthenticatedUserId = resolveAuthenticatedUserId;
 }
 
 
