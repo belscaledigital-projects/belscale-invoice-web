@@ -1,7 +1,6 @@
-const fs = require('fs');
-const path = require('path');
 const nodemailer = require('nodemailer');
 const { authenticateRequest } = require('./auth');
+const { escapeHtml, resolveEmailLogo, buildBrandedEmailHtml } = require('./email-template');
 
 module.exports = async (req, res) => {
   // Prevent all caching across Vercel serverless / edge / browser
@@ -46,7 +45,7 @@ module.exports = async (req, res) => {
       }));
     };
 
-    let { smtp, to, subject, body, attachments, isTest, testOnly } = req.body;
+    let { smtp, to, subject, body, attachments, isTest, testOnly, companyName, companyLogo, subtitle } = req.body;
 
     // 1.5 Environment Variable Fallback & Sanitization
     smtp = smtp || {};
@@ -175,111 +174,27 @@ module.exports = async (req, res) => {
       });
     }
 
-    // 4. Setup Mail Options
+    // 4. Setup Mail Options & Gmail-Safe Branding Header
     const senderName = finalSmtp.senderName || 'BelScale Digital';
+    const resolvedCompanyName = (companyName && String(companyName).trim())
+      ? String(companyName).trim()
+      : senderName;
     const fromAddress = finalSmtp.from;
 
-    // Attach official logo if present
-    const logoFileCandidates = ['belreach_concept-A_ripple_1080x1350.png', 'Novarae Nexus with tagline wt bck.png', 'novarae nexus logo.jpg'];
-    for (const cand of logoFileCandidates) {
-      const candidatePath = path.join(process.cwd(), cand);
-      if (fs.existsSync(candidatePath)) {
-        mailAttachments.push({
-          filename: 'logo.png',
-          content: fs.readFileSync(candidatePath),
-          cid: 'logo'
-        });
-        break;
-      }
+    // Attach uploaded custom logo via inline CID if base64 raster, or use HTTPS URL; omit <img> if none
+    const logoInfo = resolveEmailLogo(companyLogo);
+    if (logoInfo.hasLogo && logoInfo.nodemailerAttachment) {
+      mailAttachments.push(logoInfo.nodemailerAttachment);
     }
 
-    const htmlBody = body.replace(/\n/g, '<br>');
-    const emailHtml = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: #0a0b10;
-      font-family: 'Inter', 'Outfit', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      color: #f3f4f6;
-      -webkit-font-smoothing: antialiased;
-    }
-    .email-container {
-      max-width: 600px;
-      margin: 0 auto;
-      background-color: #11131c;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 16px;
-      overflow: hidden;
-      margin-top: 20px;
-      margin-bottom: 20px;
-      box-shadow: 0 16px 48px -8px rgba(0, 0, 0, 0.8);
-    }
-    .email-header {
-      background: linear-gradient(135deg, #181924 0%, #11131c 100%);
-      padding: 30px 40px;
-      text-align: center;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .email-header img {
-      max-height: 55px;
-      max-width: 100%;
-      height: auto;
-      object-fit: contain;
-    }
-    .email-body {
-      padding: 40px;
-      font-size: 15px;
-      line-height: 1.6;
-      color: #e5e7eb;
-    }
-    .email-footer {
-      background-color: #0b0c12;
-      padding: 30px 40px;
-      text-align: center;
-      font-size: 12px;
-      color: #9ca3af;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .email-footer a {
-      color: #7c4dff;
-      text-decoration: none;
-    }
-    @media only screen and (max-width: 600px) {
-      .email-container {
-        margin-top: 0;
-        margin-bottom: 0;
-        border-radius: 0;
-        border-left: none;
-        border-right: none;
-      }
-      .email-header, .email-body, .email-footer {
-        padding: 24px;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div class="email-container">
-    <div class="email-header">
-      <img src="cid:logo" alt="BelScale Digital">
-    </div>
-    <div class="email-body">
-      ${htmlBody}
-    </div>
-    <div class="email-footer">
-      <p>This is an automated notification from <strong>BelScale Digital</strong>.</p>
-      <p>&copy; ${new Date().getFullYear()} BelScale Digital. All rights reserved.</p>
-    </div>
-  </div>
-</body>
-</html>
-    `;
+    const htmlBody = `<div style="color: #e5e7eb; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.65;">${escapeHtml(body).replace(/\r?\n/g, '<br>')}</div>`;
+    const emailHtml = buildBrandedEmailHtml({
+      companyName: resolvedCompanyName,
+      subtitle: subtitle || '',
+      logoSrc: logoInfo.src,
+      bodyHtml: htmlBody,
+      title: subject || resolvedCompanyName
+    });
 
     const mailOptions = {
       from: `"${senderName}" <${fromAddress}>`,

@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
+const { escapeHtml, resolveEmailLogo, buildBrandedEmailHtml } = require('./email-template');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://oygjuqdudgruljzprvji.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
@@ -69,177 +70,103 @@ function resolveSmtpConfig(customSmtp = {}) {
 /**
  * Generate Branded HTML Email Content
  */
-function buildOtpEmailHtml(displayName, otp, type = 'registration') {
+function buildOtpEmailHtml(displayName, otp, type = 'registration', branding = {}) {
+  const companyName = (branding.companyName && String(branding.companyName).trim())
+    ? String(branding.companyName).trim()
+    : 'BelScale Digital';
+  const safeCompany = escapeHtml(companyName);
+  const safeDisplayName = escapeHtml(displayName || 'BelScale User');
+  const safeOtp = escapeHtml(otp);
+
   let subTitle = 'Billing & Invoicing Workspace';
-  let bodyText = `Thank you for creating an account with BelScale Digital. To complete your registration and activate your workspace, please enter the 6-digit verification code below:`;
-  let noticeText = `If you did not sign up for a BelScale Digital workspace, please disregard this email. Never share this code with anyone.`;
+  let bodyText = `Thank you for creating an account with ${safeCompany}. To complete your registration and activate your workspace, please enter the 6-digit verification code below:`;
+  let noticeText = `If you did not sign up for a ${safeCompany} workspace, please disregard this email. Never share this code with anyone.`;
 
   if (type === 'recovery' || type === 'reset') {
     subTitle = 'Password Reset Request';
-    bodyText = `We received a request to reset your password for BelScale Digital. To set a new password, please enter the 6-digit verification code below:`;
+    bodyText = `We received a request to reset your password for ${safeCompany}. To set a new password, please enter the 6-digit verification code below:`;
     noticeText = `If you did not request a password reset, please secure your account immediately or ignore this email. Never share this code with anyone.`;
   } else if (type === 'login' || type === 'otp-login') {
     subTitle = 'One-Time Login Code';
-    bodyText = `Here is your 6-digit one-time code to sign into your BelScale Digital workspace. Enter this code below to access your dashboard:`;
-    noticeText = `If you did not attempt to sign in to BelScale Digital, please ignore this email. Never share this code with anyone.`;
+    bodyText = `Here is your 6-digit one-time code to sign into your ${safeCompany} workspace. Enter this code below to access your dashboard:`;
+    noticeText = `If you did not attempt to sign in to ${safeCompany}, please ignore this email. Never share this code with anyone.`;
   }
 
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Your BelScale Digital Verification Code</title>
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: #0c0d14;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      color: #e5e7eb;
-    }
-    .wrapper {
-      max-width: 560px;
-      margin: 30px auto;
-      background: #131520;
-      border: 1px solid rgba(168, 85, 247, 0.2);
-      border-radius: 18px;
-      overflow: hidden;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-    }
-    .header {
-      background: linear-gradient(135deg, #1f1435 0%, #131520 100%);
-      padding: 32px 32px 24px;
-      text-align: center;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .brand-title {
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: #ffffff;
-      margin: 0 0 6px 0;
-    }
-    .brand-sub {
-      font-size: 13px;
-      color: #a855f7;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      margin: 0;
-      font-weight: 600;
-    }
-    .content {
-      padding: 36px 32px;
-    }
-    .greeting {
-      font-size: 16px;
-      color: #ffffff;
-      margin-bottom: 16px;
-    }
-    .text {
-      font-size: 14px;
-      line-height: 1.6;
-      color: #9ca3af;
-      margin-bottom: 24px;
-    }
-    .otp-card {
-      background: rgba(168, 85, 247, 0.08);
-      border: 1.5px dashed rgba(168, 85, 247, 0.4);
-      border-radius: 14px;
-      padding: 24px 16px;
-      text-align: center;
-      margin: 28px 0;
-    }
-    .otp-code {
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 38px;
-      font-weight: 800;
-      letter-spacing: 12px;
-      color: #c084fc;
-      margin: 0;
-      text-shadow: 0 0 20px rgba(192, 132, 252, 0.4);
-    }
-    .otp-meta {
-      font-size: 12px;
-      color: #94a3b8;
-      margin-top: 10px;
-    }
-    .footer {
-      background: #0e0f17;
-      padding: 20px 32px;
-      text-align: center;
-      font-size: 12px;
-      color: #64748b;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-    }
-  </style>
-</head>
-<body>
-  <div class="wrapper">
-    <div class="header">
-      <h1 class="brand-title">BelScale Digital</h1>
-      <p class="brand-sub">${subTitle}</p>
-    </div>
-    <div class="content">
-      <div class="greeting">Hello, <b>${displayName}</b></div>
-      <p class="text">
-        ${bodyText}
-      </p>
+  const otpBodyHtml = `
+    <div style="font-size: 16px; color: #FFFFFF; font-weight: 500; margin-bottom: 16px;">Hello, <b>${safeDisplayName}</b></div>
+    <p style="font-size: 14px; line-height: 1.6; color: #d1d5db; margin: 0 0 24px 0;">
+      ${bodyText}
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 24px 0;">
+      <tr>
+        <td align="center" bgcolor="#1b1530" style="background-color: #1b1530; border: 1.5px dashed #7c3aed; border-radius: 14px; padding: 24px 16px; text-align: center;">
+          <div style="font-family: 'Courier New', Courier, monospace; font-size: 36px; font-weight: 800; letter-spacing: 10px; color: #c084fc; margin: 0;">${safeOtp}</div>
+          <div style="font-size: 12px; color: #94a3b8; margin-top: 10px;">This code will expire in <strong style="color: #e5e7eb;">10 minutes</strong></div>
+        </td>
+      </tr>
+    </table>
+    <p style="font-size: 13px; line-height: 1.5; color: #9ca3af; margin: 0;">
+      ${noticeText}
+    </p>
+  `;
 
-      <div class="otp-card">
-        <div class="otp-code">${otp}</div>
-        <div class="otp-meta">This code will expire in <b>10 minutes</b></div>
-      </div>
-
-      <p class="text" style="font-size: 13px; color: #64748b; margin-bottom: 0;">
-        ${noticeText}
-      </p>
-    </div>
-    <div class="footer">
-      &copy; ${new Date().getFullYear()} BelScale Digital. All rights reserved.
-    </div>
-  </div>
-</body>
-</html>
-`;
+  return buildBrandedEmailHtml({
+    companyName,
+    subtitle: subTitle,
+    logoSrc: branding.logoSrc || null,
+    bodyHtml: otpBodyHtml,
+    title: `Your ${companyName} Verification Code`
+  });
 }
 
 /**
  * Dispatch Email via Resend REST API or Nodemailer SMTP
  */
-async function dispatchEmail(email, name, otp, customSmtp = {}, type = 'registration') {
+async function dispatchEmail(email, name, otp, customSmtp = {}, type = 'registration', branding = {}) {
   const displayName = name ? name.trim() : 'BelScale User';
-  const htmlContent = buildOtpEmailHtml(displayName, otp, type);
-  let emailSubject = `Your BelScale Digital Verification Code: ${otp}`;
-  let textContent = `Your BelScale Digital 6-digit verification code is: ${otp}. It will expire in 10 minutes.`;
+  const smtpConfig = resolveSmtpConfig(customSmtp);
+  const resolvedCompanyName = (branding.companyName && String(branding.companyName).trim())
+    ? String(branding.companyName).trim()
+    : (smtpConfig.senderName || 'BelScale Digital');
+  const logoInfo = resolveEmailLogo(branding.companyLogo);
+
+  const htmlContent = buildOtpEmailHtml(displayName, otp, type, {
+    companyName: resolvedCompanyName,
+    logoSrc: logoInfo.src
+  });
+  let emailSubject = `Your ${resolvedCompanyName} Verification Code: ${otp}`;
+  let textContent = `Your ${resolvedCompanyName} 6-digit verification code is: ${otp}. It will expire in 10 minutes.`;
 
   if (type === 'recovery' || type === 'reset') {
-    emailSubject = `Your BelScale Digital Password Reset Code: ${otp}`;
-    textContent = `Your BelScale Digital 6-digit password reset code is: ${otp}. It will expire in 10 minutes.`;
+    emailSubject = `Your ${resolvedCompanyName} Password Reset Code: ${otp}`;
+    textContent = `Your ${resolvedCompanyName} 6-digit password reset code is: ${otp}. It will expire in 10 minutes.`;
   } else if (type === 'login' || type === 'otp-login') {
-    emailSubject = `Your BelScale Digital Login Code: ${otp}`;
-    textContent = `Your BelScale Digital 6-digit login code is: ${otp}. It will expire in 10 minutes.`;
+    emailSubject = `Your ${resolvedCompanyName} Login Code: ${otp}`;
+    textContent = `Your ${resolvedCompanyName} 6-digit login code is: ${otp}. It will expire in 10 minutes.`;
   }
 
   // 1. Try Resend API if RESEND_API_KEY is configured
   const resendApiKey = process.env.RESEND_API_KEY;
   if (resendApiKey) {
     console.log("Sending OTP to:", email, "(via Resend API)");
-    const fromResend = process.env.RESEND_FROM || process.env.FROM_EMAIL || 'BelScale Digital <onboarding@resend.dev>';
+    const fromResend = process.env.RESEND_FROM || process.env.FROM_EMAIL || `${resolvedCompanyName} <onboarding@resend.dev>`;
+    const resendPayload = {
+      from: fromResend,
+      to: [email],
+      subject: emailSubject,
+      html: htmlContent,
+      text: textContent
+    };
+    if (logoInfo.hasLogo && logoInfo.resendAttachment) {
+      resendPayload.attachments = [logoInfo.resendAttachment];
+    }
     const resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${resendApiKey}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        from: fromResend,
-        to: [email],
-        subject: emailSubject,
-        html: htmlContent,
-        text: textContent
-      })
+      body: JSON.stringify(resendPayload)
     });
 
     const resendData = await resendRes.json();
@@ -251,8 +178,6 @@ async function dispatchEmail(email, name, otp, customSmtp = {}, type = 'registra
   }
 
   // 2. Try Nodemailer SMTP
-  const smtpConfig = resolveSmtpConfig(customSmtp);
-
   if (!smtpConfig.isConfigured) {
     const missing = [];
     if (!smtpConfig.host) missing.push('SMTP_HOST');
@@ -275,14 +200,19 @@ async function dispatchEmail(email, name, otp, customSmtp = {}, type = 'registra
   console.log("Sending OTP to:", email);
   console.log("SMTP Config used:", { host: smtpConfig.host, port: smtpConfig.port, secure: smtpConfig.secure, user: smtpConfig.user });
 
-  // Await transport.sendMail properly
-  const sendResult = await transporter.sendMail({
-    from: `"${smtpConfig.senderName}" <${smtpConfig.from}>`,
+  const mailOptions = {
+    from: `"${resolvedCompanyName}" <${smtpConfig.from}>`,
     to: email,
     subject: emailSubject,
     html: htmlContent,
     text: textContent
-  });
+  };
+  if (logoInfo.hasLogo && logoInfo.nodemailerAttachment) {
+    mailOptions.attachments = [logoInfo.nodemailerAttachment];
+  }
+
+  // Await transport.sendMail properly
+  const sendResult = await transporter.sendMail(mailOptions);
 
   console.log("Email send result:", sendResult);
   return { service: 'smtp', result: sendResult };
@@ -315,7 +245,7 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const { action, email, otp, name, userId, smtp, type, newPassword } = req.body || {};
+    const { action, email, otp, name, userId, smtp, type, newPassword, companyName, companyLogo } = req.body || {};
 
     if (!email || typeof email !== 'string') {
       return res.status(400).json({ success: false, message: 'Valid email address is required.' });
@@ -382,7 +312,7 @@ module.exports = async (req, res) => {
       // Dispatch Email via SMTP or Resend
       let emailSendResult = null;
       try {
-        emailSendResult = await dispatchEmail(normalizedEmail, name, otpCode, smtp, type);
+        emailSendResult = await dispatchEmail(normalizedEmail, name, otpCode, smtp, type, { companyName, companyLogo });
       } catch (error) {
         console.error("Email send failed with error:", error);
 
@@ -562,7 +492,7 @@ module.exports = async (req, res) => {
 
       // Dispatch Email
       try {
-        await dispatchEmail(normalizedEmail, name || existingProfile?.full_name, newOtp, smtp);
+        await dispatchEmail(normalizedEmail, name || existingProfile?.full_name, newOtp, smtp, 'registration', { companyName, companyLogo });
       } catch (mailErr) {
         console.error("Email send failed with error:", mailErr);
         const isDevFallback = process.env.NODE_ENV !== 'production' || !process.env.SMTP_HOST;

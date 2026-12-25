@@ -28,6 +28,20 @@ function isCustomCompanyLogoActive() {
   return Boolean(getActiveCompanyLogo());
 }
 
+function getEmailBrandingPayload(smtpOverride) {
+  const s = (typeof state !== 'undefined' && state && state.settings) ? state.settings : {};
+  const overrideName = smtpOverride && smtpOverride.senderName ? String(smtpOverride.senderName).trim() : '';
+  const smtpName = s.smtp && s.smtp.senderName ? String(s.smtp.senderName).trim() : '';
+  const profileName = s.companyName ? String(s.companyName).trim() : '';
+  const companyName = (profileName && profileName !== 'Belscale Billing')
+    ? profileName
+    : (overrideName || smtpName || profileName || 'BelScale Digital');
+  return {
+    companyName,
+    companyLogo: getActiveCompanyLogo() || null
+  };
+}
+
 function triggerLogoUpload(inputId) {
   const el = document.getElementById(inputId || 'settings-company-logo-input');
   if (el) el.click();
@@ -2254,7 +2268,8 @@ function sendProposalEmail(proposalId) {
         to: finalTo,
         subject: finalSubject,
         body: finalBody,
-        attachments: mailAttachments
+        attachments: mailAttachments,
+        ...getEmailBrandingPayload(smtp)
       })
     });
 
@@ -8648,7 +8663,8 @@ function handleSendEmail() {
           to: finalTo,
           subject: finalSubject,
           body: finalBody,
-          attachments: mailAttachments
+          attachments: mailAttachments,
+          ...getEmailBrandingPayload(smtp)
         })
       });
 
@@ -8731,7 +8747,8 @@ function handleSendEmail() {
           to: finalTo,
           subject: finalSubject,
           body: finalBody,
-          attachments: mailAttachments
+          attachments: mailAttachments,
+          ...getEmailBrandingPayload(smtp)
         })
       });
 
@@ -9510,7 +9527,8 @@ function emailClientReport(client) {
         to: finalTo,
         subject: finalSubject,
         body: finalBody,
-        attachments: mailAttachments
+        attachments: mailAttachments,
+        ...getEmailBrandingPayload(smtp)
       })
     });
     
@@ -10786,7 +10804,8 @@ function initForms() {
           smtp: testSmtp,
           to: testSmtp.from, // send to ourselves as test
           subject: 'Belscale Billing SMTP Connection Test',
-          body: 'Congratulations! Your SMTP settings are correctly configured and working. Outgoing emails will now be delivered automatically with attachments.'
+          body: 'Congratulations! Your SMTP settings are correctly configured and working. Outgoing emails will now be delivered automatically with attachments.',
+          ...getEmailBrandingPayload(testSmtp)
         })
       });
 
@@ -14036,7 +14055,8 @@ function initAuth() {
             type: 'recovery',
             email: targetEmail,
             name: 'BelScale User',
-            smtp: state?.settings?.smtp
+            smtp: state?.settings?.smtp,
+            ...getEmailBrandingPayload()
           })
         });
 
@@ -14379,7 +14399,8 @@ function initAuth() {
               type: 'login',
               email: targetEmail,
               name: 'BelScale User',
-              smtp: state?.settings?.smtp
+              smtp: state?.settings?.smtp,
+              ...getEmailBrandingPayload()
             })
           });
         } catch (backupErr) {
@@ -14442,7 +14463,8 @@ function initAuth() {
             type: 'recovery',
             email,
             name: 'BelScale User',
-            smtp: state?.settings?.smtp
+            smtp: state?.settings?.smtp,
+            ...getEmailBrandingPayload()
           })
         });
 
@@ -14618,7 +14640,8 @@ function initAuth() {
                 email: cleanEmail,
                 name: cleanName,
                 password: cleanPassword,
-                smtp: state?.settings?.smtp
+                smtp: state?.settings?.smtp,
+                ...getEmailBrandingPayload()
               })
             });
             const existingData = await existingRes.json().catch(() => ({}));
@@ -14692,7 +14715,8 @@ function initAuth() {
               email: cleanEmail,
               name: cleanName,
               userId: newUserId,
-              smtp: state?.settings?.smtp
+              smtp: state?.settings?.smtp,
+              ...getEmailBrandingPayload()
             })
           });
           const otpData = await otpRes.json().catch(() => ({}));
@@ -14753,7 +14777,8 @@ function initAuth() {
                   type: 'registration',
                   email: cleanEmail,
                   name: fallbackName,
-                  smtp: state?.settings?.smtp
+                  smtp: state?.settings?.smtp,
+                  ...getEmailBrandingPayload()
                 })
               }).catch(() => {});
             } catch (e) {}
@@ -14800,7 +14825,8 @@ function initAuth() {
                   email: cleanEmail,
                   name: unverifiedName,
                   userId: data.user.id || null,
-                  smtp: state?.settings?.smtp
+                  smtp: state?.settings?.smtp,
+                  ...getEmailBrandingPayload()
                 })
               }).catch(() => {});
             } catch (e) {}
@@ -15255,7 +15281,8 @@ function initAuth() {
             email: pendingAuthData.email,
             name: pendingAuthData.name,
             userId: pendingAuthData.userId,
-            smtp: state?.settings?.smtp
+            smtp: state?.settings?.smtp,
+            ...getEmailBrandingPayload()
           })
         });
 
