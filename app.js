@@ -3021,7 +3021,7 @@ function switchView(viewName) {
   });
 
   // Render updates
-  refreshCurrentPane();
+  refreshCurrentPane(true);
 
   // Fresh revalidation: pull latest central state from Supabase when switching views
   if (currentUser && typeof pullCloudSyncSilent === 'function') {
@@ -3029,9 +3029,9 @@ function switchView(viewName) {
   }
 }
 
-function refreshCurrentPane() {
+function refreshCurrentPane(force = false) {
   const activeTag = document.activeElement?.tagName;
-  if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+  if (!force && (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT')) {
     return; // Do NOT overwrite DOM while user is typing
   }
 
@@ -3059,9 +3059,14 @@ function refreshCurrentPane() {
     }
     renderDashboard();
       break;
-    case 'clients':
+    case 'clients': {
       renderClients();
+      const clientProfilePanel = document.getElementById('client-profile-panel');
+      if (selectedClientId && clientProfilePanel && clientProfilePanel.style.display === 'block') {
+        openClientProfile(selectedClientId, { preserveTab: true });
+      }
       break;
+    }
 
     case 'items':
       renderItems();
@@ -3086,9 +3091,14 @@ function refreshCurrentPane() {
     case 'payments':
       renderPayments();
       break;
-    case 'staff':
+    case 'staff': {
       renderStaff();
+      const staffProfilePanel = document.getElementById('staff-profile-panel');
+      if (selectedStaffId && staffProfilePanel && staffProfilePanel.style.display === 'block') {
+        openStaffProfile(selectedStaffId);
+      }
       break;
+    }
     case 'commissions':
       renderCommissions();
       break;
@@ -3138,6 +3148,9 @@ function openModal(modalId) {
 function closeModal(modalId) {
   const el = document.getElementById(modalId);
   if (el) {
+    if (document.activeElement && typeof el.contains === 'function' && el.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
     el.classList.remove('active');
   }
 }
@@ -3609,17 +3622,22 @@ function renderClients() {
   });
 }
 
-function openClientProfile(clientId) {
+function openClientProfile(clientId, options = {}) {
   selectedClientId = clientId;
   const client = state.clients.find(c => c.id === clientId);
   if (!client) return;
+  if (typeof window !== 'undefined') {
+    window.selectedClient = client;
+  }
   
   // Toggle visibility
   setElStyle('clients-main-panel', "display", 'none');
   setElStyle('client-profile-panel', "display", 'block');
   
-  // Reset tab selection to billing when profile is loaded
-  switchClientProfileTab('billing');
+  // Reset tab selection to billing when profile is loaded unless preserving active sub-tab on live edit
+  if (!options.preserveTab) {
+    switchClientProfileTab('billing');
+  }
   
   // Populate profile fields
   setElText('profile-client-name', client.name);
@@ -4441,7 +4459,11 @@ function handleInvoiceSubmit(isDraft = false) {
   if (invId) {
     // Update
     const idx = state.invoices.findIndex(i => i.id === invId);
-    state.invoices[idx] = invoiceData;
+    if (idx > -1) {
+      state.invoices = state.invoices.map(i => i.id === invId ? invoiceData : i);
+    } else {
+      state.invoices.push(invoiceData);
+    }
     logActivity('created', `Updated Invoice ${num}`);
     showToast(`Invoice ${num} updated successfully.`);
   } else {
@@ -4449,7 +4471,7 @@ function handleInvoiceSubmit(isDraft = false) {
     state.invoices.push(invoiceData);
     // Increment config
     state.settings.nextInvoiceNumber++;
-    logActivity('created', `Created Invoice ${num} for ${state.clients.find(c => c.id === clientId).name}`);
+    logActivity('created', `Created Invoice ${num} for ${state.clients.find(c => c.id === clientId)?.name || 'Client'}`);
     showToast(`Invoice ${num} generated successfully.`);
   }
 
@@ -4468,6 +4490,12 @@ function handleInvoiceSubmit(isDraft = false) {
   
   saveState();
   switchView('invoices');
+  renderInvoices();
+  if (typeof renderDashboard === 'function') renderDashboard();
+  const previewModalEl = document.getElementById('modal-document-preview');
+  if (previewModalEl && previewModalEl.classList.contains('active') && previewingDocType === 'invoice' && previewingDocId === invoiceData.id) {
+    previewInvoice(invoiceData.id, false);
+  }
 }
 
 function duplicateInvoice(invoiceId) {
@@ -5784,7 +5812,11 @@ function handleProposalSubmit(isDraft = false) {
   
   if (propId) {
     const idx = state.proposals.findIndex(p => p.id === propId);
-    state.proposals[idx] = proposalData;
+    if (idx > -1) {
+      state.proposals = state.proposals.map(p => p.id === propId ? proposalData : p);
+    } else {
+      state.proposals.push(proposalData);
+    }
     logActivity('proposal', `Updated Proposal ${num}`);
     showToastWithProposalEmailAction(`Proposal ${num} updated.`, proposalData.id);
   } else {
@@ -5796,6 +5828,12 @@ function handleProposalSubmit(isDraft = false) {
   
   saveState();
   switchView('proposals');
+  renderProposals();
+  if (typeof renderDashboard === 'function') renderDashboard();
+  const propPreviewEl = document.getElementById('modal-document-preview');
+  if (propPreviewEl && propPreviewEl.classList.contains('active') && previewingDocType === 'proposal' && previewingDocId === proposalData.id) {
+    previewProposal(proposalData.id, false);
+  }
 }
 
 function setProposalStatus(proposalId, newStatus) {
@@ -6681,16 +6719,21 @@ function handleStaffSubmit() {
   const joinDate = document.getElementById('modal-staff-join-date').value;
   const status = document.getElementById('modal-staff-status').value;
   
+  let editedStaffId = null;
   if (id) {
     // Edit
     const idx = state.staff.findIndex(s => s.id === id);
-    state.staff[idx] = { ...state.staff[idx], id, name, position, email, phone, salary, currency, joinDate, status };
+    if (idx > -1) {
+      const updatedStaff = { ...state.staff[idx], id, name, position, email, phone, salary, currency, joinDate, status, _pendingSync: true, _localUpdatedAt: Date.now() };
+      state.staff = state.staff.map(s => s.id === id ? updatedStaff : s);
+      editedStaffId = updatedStaff.id;
+    }
     logActivity('client', `Updated profile of employee: ${name}`);
     showToast(`Employee ${name} profile updated.`);
   } else {
     // Add
     const newId = makeId('staff');
-    state.staff.push({ id: newId, name, position, email, phone, salary, currency, joinDate, status });
+    state.staff.push({ id: newId, name, position, email, phone, salary, currency, joinDate, status, _pendingSync: true, _localUpdatedAt: Date.now() });
     logActivity('client', `Registered new employee: ${name} (${position})`);
     showToast(`Registered staff member ${name}!`);
   }
@@ -6698,6 +6741,12 @@ function handleStaffSubmit() {
   saveState();
   closeModal('modal-staff');
   renderStaff();
+  const staffProfilePanel = document.getElementById('staff-profile-panel');
+  if (editedStaffId && (selectedStaffId === editedStaffId || (staffProfilePanel && staffProfilePanel.style.display === 'block'))) {
+    openStaffProfile(selectedStaffId || editedStaffId);
+  }
+  refreshCurrentPane(true);
+  if (typeof renderDashboard === 'function') renderDashboard();
 }
 
 function handlePayrollSubmit() {
@@ -10561,10 +10610,46 @@ function initForms() {
     const autoWebEl = document.getElementById('modal-client-auto-web');
     const shouldAutoWeb = autoWebEl ? autoWebEl.checked : true;
     
+    let editedClientId = null;
     if (id) {
       // Edit mode
       const idx = state.clients.findIndex(c => c.id === id);
-      state.clients[idx] = { ...state.clients[idx], id, name, company, email, phone, address, taxId, notes, serviceType: pkg, client_name: company || name };
+      if (idx > -1) {
+        const updatedClient = {
+          ...state.clients[idx],
+          id,
+          name,
+          company,
+          email,
+          phone,
+          address,
+          taxId,
+          notes,
+          serviceType: pkg,
+          client_name: company || name,
+          _pendingSync: true,
+          _localUpdatedAt: Date.now()
+        };
+        state.clients = state.clients.map(c => c.id === id ? updatedClient : c);
+        editedClientId = updatedClient.id;
+        if (selectedClientId === id) {
+          selectedClientId = updatedClient.id;
+        }
+        if (typeof window !== 'undefined') {
+          window.selectedClient = updatedClient;
+        }
+        // Keep denormalized client fields on agreements synchronized
+        if (Array.isArray(state.agreements)) {
+          state.agreements.forEach(agr => {
+            if (agr.clientId === id) {
+              agr.clientName = name;
+              agr.companyName = company;
+              agr.clientCompany = company;
+              agr.clientEmail = email;
+            }
+          });
+        }
+      }
       logActivity('client', `Updated profile for client: ${name} (${company})`);
       showToast(`Updated profile for ${name}.`);
     } else {
@@ -10634,7 +10719,17 @@ function initForms() {
     
     saveState();
     closeModal('modal-client');
-    refreshCurrentPane();
+    renderClients();
+    const clientProfilePanel = document.getElementById('client-profile-panel');
+    const isClientDetailOpen = Boolean(
+      editedClientId &&
+      (selectedClientId === editedClientId || (clientProfilePanel && clientProfilePanel.style.display === 'block'))
+    );
+    if (isClientDetailOpen) {
+      openClientProfile(selectedClientId || editedClientId, { preserveTab: true });
+    }
+    refreshCurrentPane(true);
+    if (typeof renderDashboard === 'function') renderDashboard();
   });
   
   // 2. Product/Item Form Submission
@@ -10651,17 +10746,22 @@ function initForms() {
     
     if (id) {
       const idx = state.items.findIndex(i => i.id === id);
-      state.items[idx] = { id, name, sku, category, price, taxRate, desc };
+      if (idx > -1) {
+        const updatedItem = { ...state.items[idx], id, name, sku, category, price, taxRate, desc, _pendingSync: true, _localUpdatedAt: Date.now() };
+        state.items = state.items.map(i => i.id === id ? updatedItem : i);
+      }
       showToast(`Updated product details for ${name}.`);
     } else {
       const newId = makeId('i');
-      state.items.push({ id: newId, name, sku, category, price, taxRate, desc });
+      state.items.push({ id: newId, name, sku, category, price, taxRate, desc, _pendingSync: true, _localUpdatedAt: Date.now() });
       showToast(`Added new item ${name} to inventory database.`);
     }
     
     saveState();
     closeModal('modal-item');
-    refreshCurrentPane();
+    renderItems();
+    refreshCurrentPane(true);
+    if (typeof renderDashboard === 'function') renderDashboard();
   });
   
   // 3. Payment Form Submission
@@ -10773,7 +10873,10 @@ function initForms() {
     
     saveState();
     showToast('Company information settings saved.');
-    refreshCurrentPane();
+    if (typeof renderSettings === 'function') renderSettings();
+    if (typeof updateSettingsLogoUI === 'function') updateSettingsLogoUI();
+    refreshCurrentPane(true);
+    if (typeof renderDashboard === 'function') renderDashboard();
   });
   
   // 9. Format configurations settings submission
@@ -10793,7 +10896,9 @@ function initForms() {
     
     saveState();
     showToast('Invoicing structure and number formatting updated.');
-    refreshCurrentPane();
+    if (typeof renderSettings === 'function') renderSettings();
+    refreshCurrentPane(true);
+    if (typeof renderDashboard === 'function') renderDashboard();
   });
   
   // 10. Email templates settings submission
@@ -10805,7 +10910,8 @@ function initForms() {
     
     saveState();
     showToast('Email template structures saved successfully.');
-    refreshCurrentPane();
+    if (typeof renderSettings === 'function') renderSettings();
+    refreshCurrentPane(true);
   });
   
   // SMTP settings submission
@@ -10837,7 +10943,8 @@ function initForms() {
     };
     saveState();
     showToast('SMTP server configuration saved successfully.');
-    refreshCurrentPane();
+    if (typeof renderSettings === 'function') renderSettings();
+    refreshCurrentPane(true);
   });
 
   // Test SMTP button click
@@ -21282,9 +21389,11 @@ async function saveAgreement(statusOverride = null) {
   // Reset editor state so old data doesn't linger or re-open
   resetAgreementForm();
 
-  // Navigate view back to History tab and re-render
+  // Navigate view back to History tab and re-render list, KPIs, and active views
   switchAgreementSubTab('history');
   renderAgreementsHistory();
+  if (typeof renderAgreements === 'function') renderAgreements();
+  if (typeof renderDashboard === 'function') renderDashboard();
 
   // Direct Supabase sync attempt for agreements via upsertToSupabaseSafe
   const session = loadSupabaseSession();
