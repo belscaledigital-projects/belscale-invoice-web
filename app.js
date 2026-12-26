@@ -1944,27 +1944,37 @@ function getInvoiceAmount(inv) {
   ) || 0;
 }
 
-function getInvoicePaidAmount(inv) {
+function getInvoicePayments(inv, paymentsList = null) {
+  if (!inv) return [];
+  const list = Array.isArray(paymentsList)
+    ? paymentsList
+    : ((typeof state !== 'undefined' && Array.isArray(state.payments)) ? state.payments : []);
+  return list.filter(p => p && (
+    p.invoiceId === inv.id ||
+    (inv.number && (p.invoiceNumber === inv.number || (!p.invoiceId && p.reference === inv.number)))
+  ));
+}
+
+function getInvoicePaidAmount(inv, paymentsList = null) {
   if (!inv) return 0;
-  const directPaid = Number(
+  const receipts = getInvoicePayments(inv, paymentsList);
+  if (receipts.length > 0) {
+    return receipts.reduce((sum, p) => sum + (Number(p.amount ?? p.amountPaid) || 0), 0);
+  }
+  return Number(
     inv.amount_paid ??
     inv.paid_amount ??
     inv.paidAmount ??
     inv.totals?.amountPaid ??
     0
   ) || 0;
-  const logged = (typeof state !== 'undefined' && Array.isArray(state.payments))
-    ? state.payments
-        .filter(p => p.invoiceId === inv.id)
-        .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
-    : 0;
-  return Math.max(directPaid, logged);
 }
 
 if (typeof window !== 'undefined') {
   window.formatCurrency = formatCurrency;
   window.formatCurr = formatCurr;
   window.getInvoiceAmount = getInvoiceAmount;
+  window.getInvoicePayments = getInvoicePayments;
   window.getInvoicePaidAmount = getInvoicePaidAmount;
   window.getActiveCompanyLogo = getActiveCompanyLogo;
   window.isCustomCompanyLogoActive = isCustomCompanyLogoActive;
@@ -4477,13 +4487,13 @@ function handleInvoiceSubmit(isDraft = false) {
   
   const total = preDiscountTotal - totalDiscountCalculated;
   
-  const amountPaid = invId ? (state.invoices.find(i => i.id === invId)?.totals?.amountPaid || 0) : 0;
+  const existingInv = invId ? state.invoices.find(i => i.id === invId) : null;
+  const amountPaid = existingInv ? getInvoicePaidAmount(existingInv) : 0;
 
   // Decide status
   let status = isDraft ? 'Draft' : 'Unpaid';
   if (!isDraft) {
-    const outstandingPaid = invId ? state.payments.filter(p => p.invoiceId === invId).reduce((sum, p) => sum + Number(p.amount), 0) : 0;
-    const totalPaid = amountPaid + outstandingPaid;
+    const totalPaid = amountPaid;
     if (totalPaid >= total - 0.01) {
       status = 'Paid';
     } else if (totalPaid > 0) {
@@ -4633,9 +4643,9 @@ function triggerLogPaymentForInv(invoiceId) {
       const client = state.clients.find(c => c.id === inv.clientId);
       const clientName = client ? client.name : 'Unknown';
       
-      const initialPaid = Number(inv.totals.amountPaid) || 0;
-      const paidAmt = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-      const bal = inv.totals.total - initialPaid - paidAmt;
+      const invTotal = getInvoiceAmount(inv);
+      const paidAmt = getInvoicePaidAmount(inv);
+      const bal = Math.max(0, invTotal - paidAmt);
       
       const isSelected = inv.id === invoiceId ? 'selected' : '';
       select.innerHTML += `<option value="${inv.id}" ${isSelected} data-bal="${bal}" data-curr="${inv.currency || state.settings?.defaultCurrency || 'AED'}">${inv.number} - ${clientName} (Bal: ${formatCurr(bal, inv.currency)})</option>`;
@@ -5976,9 +5986,59 @@ function deleteProposal(proposalId) {
 // PAYMENT TRACKING LEDGER
 // ==========================================
 
+function computePaymentLedgerMetrics(invoicesList = state.invoices, paymentsList = state.payments) {
+  const dedupedPayments = deduplicatePayments(paymentsList || []);
+  const activeInvoices = (invoicesList || []).filter(inv => {
+    if (!inv) return false;
+    const st = (inv.status || '').toString().trim().toUpperCase();
+    return st !== 'CANCELLED' && st !== 'DRAFT';
+  });
+
+  // Count each payment receipt strictly once
+  let totalCollected = dedupedPayments.reduce((sum, p) => sum + (Number(p.amount ?? p.amountPaid) || 0), 0);
+  let totalInvoiced = 0;
+  let totalPending = 0;
+
+  activeInvoices.forEach(inv => {
+    const invTotal = getInvoiceAmount(inv);
+    totalInvoiced += invTotal;
+
+    const invReceipts = getInvoicePayments(inv, dedupedPayments);
+    let invCollected = invReceipts.reduce((sum, p) => sum + (Number(p.amount ?? p.amountPaid) || 0), 0);
+
+    // Fallback ONLY for PAID or PARTIALLY PAID invoices that have zero receipt rows in payments
+    if (invReceipts.length === 0) {
+      const st = (inv.status || '').toString().trim().toUpperCase();
+      if (st === 'PAID' || inv.isPaid === true) {
+        invCollected = invTotal > 0 ? invTotal : getInvoicePaidAmount(inv, []);
+        totalCollected += invCollected;
+      } else if (st === 'PARTIALLY PAID' || st === 'PARTIAL') {
+        invCollected = getInvoicePaidAmount(inv, []);
+        totalCollected += invCollected;
+      }
+    }
+
+    totalPending += Math.max(0, invTotal - invCollected);
+  });
+
+  const collectionRate = totalInvoiced > 0 ? ((totalCollected / totalInvoiced) * 100).toFixed(1) : '0.0';
+  return {
+    totalCollected,
+    totalPending,
+    totalInvoiced,
+    collectionRate,
+    dedupedPayments
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.computePaymentLedgerMetrics = computePaymentLedgerMetrics;
+}
+
 function renderPayments() {
   if (!state.payments) state.payments = [];
-  state.payments = deduplicatePayments(state.payments);
+  const metrics = computePaymentLedgerMetrics(state.invoices || [], state.payments);
+  state.payments = metrics.dedupedPayments;
   const search = document.getElementById('payment-search').value.toLowerCase();
   const tbody = document.getElementById('payments-list-body');
   tbody.innerHTML = '';
@@ -5994,30 +6054,10 @@ function renderPayments() {
            (p.reference && p.reference.toLowerCase().includes(search));
   });
   
-  // Calculate payments metrics
-  let totalPaid = 0;
-  let totalPending = 0;
-  
-  state.payments.forEach(p => {
-    totalPaid += Number(p.amount);
-  });
-  
-  state.invoices.forEach(inv => {
-    if (inv.status !== 'Cancelled' && inv.status !== 'Draft') {
-      const initialPaid = Number(inv.totals.amountPaid) || 0;
-      totalPaid += initialPaid;
-      const invPaid = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-      totalPending += Math.max(0, inv.totals.total - initialPaid - invPaid);
-    }
-  });
-  
-  const totalBilled = totalPaid + totalPending;
-  const colRate = totalBilled > 0 ? ((totalPaid / totalBilled) * 100).toFixed(1) : '100.0';
-  
-  setElText('payments-metric-total-paid', formatCurr(totalPaid));
-  setElText('payments-metric-total-pending', formatCurr(totalPending));
-  setElText('payments-metric-total-billed', formatCurr(totalBilled));
-  setElText('payments-metric-collection-rate', `${colRate}%`);
+  setElText('payments-metric-total-paid', formatCurr(metrics.totalCollected));
+  setElText('payments-metric-total-pending', formatCurr(metrics.totalPending));
+  setElText('payments-metric-total-billed', formatCurr(metrics.totalInvoiced));
+  setElText('payments-metric-collection-rate', `${metrics.collectionRate}%`);
   
   if (filtered.length === 0) {
     tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No payment records logged.</td></tr>`;
@@ -6120,10 +6160,8 @@ function updateLogPaymentSummary() {
     const invId = select.value;
     const inv = state.invoices.find(i => i.id === invId);
     if (inv) {
-      const total = inv.totals.total;
-      const initialPaid = Number(inv.totals.amountPaid) || 0;
-      const subsequentPaid = state.payments.filter(p => p.invoiceId === invId).reduce((sum, p) => sum + Number(p.amount), 0);
-      const received = initialPaid + subsequentPaid;
+      const total = getInvoiceAmount(inv);
+      const received = getInvoicePaidAmount(inv);
       const balance = Math.max(0, total - received);
       const percentage = total > 0 ? ((received / total) * 100).toFixed(0) : '0';
       
@@ -6208,12 +6246,9 @@ async function handleRecordPayment({
     throw new Error('Payment amount must be greater than zero.');
   }
 
-  const initialPaid = Number(inv.totals?.amountPaid) || 0;
-  const paidOnInv = (state.payments || [])
-    .filter(p => p.invoiceId === invoiceId)
-    .reduce((sum, p) => sum + Number(p.amount), 0);
-  const totalInvoice = Number(inv.totals?.total) || 0;
-  const remainingBal = totalInvoice - initialPaid - paidOnInv;
+  const paidSoFar = getInvoicePaidAmount(inv);
+  const totalInvoice = getInvoiceAmount(inv);
+  const remainingBal = Math.max(0, totalInvoice - paidSoFar);
 
   if (numAmount > (remainingBal + 0.01)) {
     throw new Error(`Payment must not exceed outstanding balance of ${formatCurr(remainingBal, inv.currency)}`);
@@ -6221,6 +6256,18 @@ async function handleRecordPayment({
 
   const txDate = paymentDate || getUaeDateString();
   const invCurrency = inv.currency || state.settings?.defaultCurrency || 'AED';
+
+  // Prevent duplicate receipt creation for the same invoice, amount, and date
+  if (!state.payments) state.payments = [];
+  const existingReceipt = state.payments.find(p =>
+    p.invoiceId === invoiceId &&
+    Math.abs((Number(p.amount) || 0) - numAmount) < 0.01 &&
+    (p.date || '') === txDate
+  );
+  if (existingReceipt) {
+    throw new Error('A matching payment receipt for this invoice and date already exists.');
+  }
+
   const pData = {
     id: makeId('pay'),
     invoiceId: invoiceId,
@@ -6232,11 +6279,10 @@ async function handleRecordPayment({
     proofImage: proofImage || ''
   };
 
-  if (!state.payments) state.payments = [];
   state.payments.push(pData);
 
   // 1. Recalculate invoice status
-  const finalPaid = initialPaid + paidOnInv + numAmount;
+  const finalPaid = paidSoFar + numAmount;
   if (finalPaid >= (totalInvoice - 0.01)) {
     inv.status = 'Paid';
   } else {
@@ -6388,9 +6434,12 @@ function deletePayment(paymentId) {
     // Recalculate invoice status
     const inv = state.invoices.find(i => i.id === pay.invoiceId);
     if (inv) {
-      const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-      const totalPaid = (inv.totals.amountPaid || 0) + paidOnInv;
-      if (totalPaid >= (inv.totals.total - 0.01)) {
+      if (inv.totals && typeof inv.totals.amountPaid === 'number' && inv.totals.amountPaid > 0) {
+        inv.totals.amountPaid = Math.max(0, Number(inv.totals.amountPaid) - Number(pay.amount || 0));
+      }
+      const totalPaid = getInvoicePaidAmount(inv);
+      const invTotal = getInvoiceAmount(inv);
+      if (totalPaid >= (invTotal - 0.01)) {
         inv.status = 'Paid';
       } else if (totalPaid > 0) {
         inv.status = 'Partially Paid';
@@ -17647,7 +17696,7 @@ function syncInvoicePaymentAndTransaction(inv) {
   if (!state.payments) state.payments = [];
   if (!state.transactions) state.transactions = [];
 
-  const existingPayments = state.payments.filter(p => p.invoiceId === inv.id);
+  const existingPayments = getInvoicePayments(inv, state.payments);
   const loggedAmt = existingPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   const remainingToLog = Math.max(0, totalAmt - loggedAmt);
 
@@ -17935,9 +17984,8 @@ function generateMissingTransactions(options = {}) {
           const isPaid = status === 'PAID' || inv.isPaid === true;
           const settledAmt = isPaid ? (totalAmt > 0 ? totalAmt : explicitPaid) : explicitPaid;
 
-          const loggedPaymentsSum = (state.payments || [])
-            .filter(p => p.invoiceId === inv.id)
-            .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+          const loggedPaymentsList = getInvoicePayments(inv, state.payments || []);
+          const loggedPaymentsSum = loggedPaymentsList.reduce((sum, p) => sum + Number(p.amount || 0), 0);
           const unloggedAmt = Math.max(0, settledAmt - loggedPaymentsSum);
           
           if (unloggedAmt > 0.01) {
@@ -17945,7 +17993,7 @@ function generateMissingTransactions(options = {}) {
             const payDate = inv.date || getUaeDateString();
 
             // A. If invoice is PAID and has no payment row in state.payments, record payment in state.payments
-            let payRow = (state.payments || []).find(p => p.invoiceId === inv.id);
+            let payRow = loggedPaymentsList[0] || null;
             if (!payRow && isPaid) {
               payRow = {
                 id: makeId('pay'),
@@ -18485,9 +18533,8 @@ function logTransaction({ id, date, description, type, amount, currency, categor
         
         const inv = state.invoices.find(i => i.id === pay.invoiceId);
         if (inv) {
-          const paidOnInv = state.payments.filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-          const totalPaid = (inv.totals.amountPaid || 0) + paidOnInv;
-          if (totalPaid >= (inv.totals.total - 0.01)) {
+          const totalPaid = getInvoicePaidAmount(inv);
+          if (totalPaid >= (getInvoiceAmount(inv) - 0.01)) {
             inv.status = 'Paid';
           } else if (totalPaid > 0) {
             inv.status = 'Partially Paid';
