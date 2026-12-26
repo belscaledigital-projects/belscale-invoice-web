@@ -1,4 +1,5 @@
 const { Client } = require('pg');
+const { isAuthorizedAdmin } = require('./_portal-auth.js');
 
 module.exports = async (req, res) => {
   // Prevent all caching across Vercel serverless / edge / browser
@@ -18,7 +19,7 @@ module.exports = async (req, res) => {
   }
 
   const { password, sql } = { ...req.query, ...req.body };
-  if (password !== 'nexus2026') {
+  if (!(await isAuthorizedAdmin(req, password, 'portal', { passwordOnly: true }))) {
     return res.status(401).json({ error: 'Unauthorized: invalid admin password' });
   }
 

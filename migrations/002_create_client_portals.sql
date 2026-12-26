@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS public.client_portals (
     slug TEXT UNIQUE NOT NULL,
     project_title TEXT NOT NULL,
     subtitle TEXT DEFAULT '',
-    admin_password_hash TEXT DEFAULT 'nexus2026',
+    admin_password_hash TEXT DEFAULT '',
     overall_status TEXT DEFAULT 'Not Started',
     current_stage TEXT DEFAULT 'Onboarding & Discovery',
     day_progress TEXT DEFAULT 'Day 0 of 21 Business Days',

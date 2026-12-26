@@ -5164,12 +5164,14 @@ async function generateProposalWebAction() {
 
   // 2. Sync to API
   try {
+    const authHeaders = (typeof getApiRequestHeaders === 'function')
+      ? getApiRequestHeaders()
+      : { 'Content-Type': 'application/json' };
     await fetch('/api/web-proposals', {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({
         slug: p.slug,
-        password: 'nexus2026',
         status: p.status || 'draft',
         updates: {
           client_name: clientName,
@@ -5293,8 +5295,8 @@ async function generateClientPortalWebAction() {
     client_id: (client && client.id) ? client.id : (p.clientId || null),
     slug: portalData.slug || slug,
     project_title: portalData.projectTitle || `${clientName} — ${serviceType}`,
-    subtitle: portalData.subtitle || 'Active project tracking · Novarae Nexus',
-    admin_password_hash: 'nexus2026',
+    subtitle: portalData.subtitle || 'Active project tracking · BelScale Digital',
+    admin_password_hash: '',
     overall_status: portalData.overallStatus || 'Not Started',
     current_stage: portalData.currentStage || 'Discovery & Blueprinting',
     day_progress: portalData.dayProgress || 'Day 0 of 21 Business Days',
@@ -5353,12 +5355,14 @@ async function generateClientPortalWebAction() {
 
   // 3. Seed to API
   try {
+    const authHeaders = (typeof getApiRequestHeaders === 'function')
+      ? getApiRequestHeaders()
+      : { 'Content-Type': 'application/json' };
     await fetch('/api/client-portals', {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({
         slug: portalData.slug,
-        password: 'nexus2026',
         status: portalPayload.overall_status,
         updates: {
           project_title: portalPayload.project_title,

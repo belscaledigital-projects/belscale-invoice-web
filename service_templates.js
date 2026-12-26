@@ -777,7 +777,7 @@
       status: (existingProposal && existingProposal.status) ? existingProposal.status.toLowerCase() : 'draft',
       websiteUrl: (existingProposal && existingProposal.websiteUrl && !existingProposal.websiteUrl.includes('novaraenexus.com')) ? existingProposal.websiteUrl : generateProposalUrl(slug),
       clientPortalUrl: (existingProposal && existingProposal.clientPortalUrl && !existingProposal.clientPortalUrl.includes('novaraenexus.com')) ? existingProposal.clientPortalUrl : generatePortalUrl(slug),
-      adminPasswordHash: (existingProposal && existingProposal.adminPasswordHash) ? existingProposal.adminPasswordHash : 'nexus2026'
+      adminPasswordHash: ''
     };
   }
 
@@ -811,7 +811,7 @@
       slug: slug,
       projectTitle: projectTitle,
       subtitle: p.subtitle || `${serviceKey} project showcase · Awaiting kickoff`,
-      adminPasswordHash: 'nexus2026',
+      adminPasswordHash: '',
       overallStatus: p.overallStatus || 'Not Started',
       currentStage: p.currentStage || 'Project Onboarding',
       dayProgress: p.dayProgress || 'Day 0 of 21 Business Days',

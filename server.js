@@ -2,6 +2,14 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
+try {
+  const dotenv = require('dotenv');
+  if (fs.existsSync(path.join(__dirname, '.env.local'))) {
+    dotenv.config({ path: path.join(__dirname, '.env.local') });
+  }
+  dotenv.config();
+} catch (e) {}
+
 let agreementsApi;
 try {
   agreementsApi = require('./api/agreements.js');

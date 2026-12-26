@@ -1,5 +1,6 @@
 const { Client } = require('pg');
 const templates = require('../service_templates.js');
+const { isAuthorizedAdmin } = require('./_portal-auth.js');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://oygjuqdudgruljzprvji.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
@@ -119,6 +120,8 @@ module.exports = async (req, res) => {
         p.ctaSubtext = p.cta_subtext || p.ctaSubtext;
         p.whatsappTemplate = p.whatsapp_template || p.whatsappTemplate;
         p.footerDisclaimer = p.footer_disclaimer || p.footerDisclaimer;
+        delete p.admin_password_hash;
+        delete p.adminPasswordHash;
         return res.status(200).json({ success: true, proposal: p });
       }
     } catch (e) {}
@@ -127,19 +130,29 @@ module.exports = async (req, res) => {
     const clientName = queryTerm.toUpperCase();
     const demoProp = templates.generateProposalData({ name: clientName, company: clientName }, 'Website Development');
     demoProp.slug = queryTerm;
+    delete demoProp.admin_password_hash;
+    delete demoProp.adminPasswordHash;
     return res.status(200).json({ success: true, proposal: demoProp, isFallback: true });
   }
 
-  // 2. PATCH: Accept or update proposal
+  // 2. PATCH: Accept, verify admin password, or update proposal
   if (req.method === 'PATCH' || req.method === 'POST') {
     const body = req.body || {};
-    const { slug, status, updates, password } = body;
+    const { action, slug, status, updates, password } = body;
+
+    if (action === 'verify_password') {
+      const ok = await isAuthorizedAdmin(req, password, 'proposal', { passwordOnly: true });
+      if (!ok) {
+        return res.status(401).json({ success: false, verified: false, message: 'Invalid admin password' });
+      }
+      return res.status(200).json({ success: true, verified: true });
+    }
 
     if (!slug) {
       return res.status(400).json({ success: false, message: 'Missing slug' });
     }
 
-    if (updates && password !== 'nexus2026') {
+    if (updates && !(await isAuthorizedAdmin(req, password, 'proposal'))) {
       return res.status(401).json({ success: false, message: 'Invalid admin password' });
     }
 

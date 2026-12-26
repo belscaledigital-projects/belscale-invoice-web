@@ -1565,7 +1565,7 @@
       <input type="password" class="auth-input" id="admin-pass-input" placeholder="Enter password" onkeydown="if(event.key==='Enter')verifyAdminPassword()" oninput="clearAdminError()">
       <div class="modal-buttons">
         <button class="btn-secondary" onclick="closeAdminGate()">Cancel</button>
-        <button class="btn-primary-gold" onclick="verifyAdminPassword()">Unlock Portal</button>
+        <button class="btn-primary-gold" id="btn-admin-unlock-submit" onclick="verifyAdminPassword()">Unlock Portal</button>
       </div>
     </div>
   </div>
@@ -3057,7 +3057,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             slug: p.slug,
-            password: 'nexus2026',
+            password: verifiedAdminPassword,
             updates: {
               tasks_checklist: p.tasksChecklist
             }
@@ -3118,7 +3118,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             slug: p.slug,
-            password: 'nexus2026',
+            password: verifiedAdminPassword,
             updates: {
               deliverables_list: p.deliverablesList
             }
@@ -3129,8 +3129,43 @@
       }
     }
 
+    let verifiedAdminPassword = '';
+
+    function clearLegacyAdminPasswordCache() {
+      try {
+        ['proposal_admin_unlocked', 'portal_admin_unlocked', 'admin_password', 'adminPassword', 'adminPasswordHash'].forEach((k) => {
+          localStorage.removeItem(k);
+          sessionStorage.removeItem(k);
+        });
+        const rawState = localStorage.getItem('nexus_billing_state');
+        if (rawState) {
+          const parsed = JSON.parse(rawState);
+          let changed = false;
+          if (Array.isArray(parsed.proposals)) {
+            parsed.proposals.forEach((pr) => {
+              if (pr && Object.prototype.hasOwnProperty.call(pr, 'adminPasswordHash')) {
+                delete pr.adminPasswordHash;
+                changed = true;
+              }
+            });
+          }
+          if (Array.isArray(parsed.clientPortals)) {
+            parsed.clientPortals.forEach((cp) => {
+              if (cp && Object.prototype.hasOwnProperty.call(cp, 'adminPasswordHash')) {
+                delete cp.adminPasswordHash;
+                changed = true;
+              }
+            });
+          }
+          if (changed) localStorage.setItem('nexus_billing_state', JSON.stringify(parsed));
+        }
+      } catch (e) {}
+    }
+
     function lockAdminMode() {
       isAdminUnlocked = false;
+      verifiedAdminPassword = '';
+      clearLegacyAdminPasswordCache();
       const floatingPanel = document.getElementById('floating-admin-panel');
       if (floatingPanel) floatingPanel.classList.remove('active');
       const gateBtn = document.getElementById('btn-admin-gate');
@@ -3141,13 +3176,51 @@
       showToast('Admin mode locked.');
     }
 
-    function verifyAdminPassword() {
+    async function verifyAdminPassword() {
       const input = document.getElementById('admin-pass-input');
-      const pass = input ? input.value.trim() : '';
-      const masterPass = (currentPortal && currentPortal.adminPasswordHash) ? currentPortal.adminPasswordHash : 'nexus2026';
+      const submitBtn = document.getElementById('btn-admin-unlock-submit');
+      const pass = input ? input.value : '';
 
-      if (pass === 'nexus2026' || pass === masterPass) {
+      if (!pass) {
+        const errEl = document.getElementById('admin-auth-error');
+        if (errEl) errEl.style.display = 'flex';
+        if (input) {
+          input.style.borderColor = '#EF4444';
+          input.focus();
+        }
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Verifying...';
+      }
+
+      let verified = false;
+      try {
+        const res = await fetch('/api/client-portals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'verify_password',
+            slug: (currentPortal && currentPortal.slug) ? currentPortal.slug : '',
+            password: pass
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        verified = Boolean(res.ok && data && data.success);
+      } catch (e) {
+        verified = false;
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Unlock Portal';
+        }
+      }
+
+      if (verified) {
         isAdminUnlocked = true;
+        verifiedAdminPassword = pass;
         clearAdminError();
         if (input) input.value = '';
         closeAdminGate();
@@ -3155,7 +3228,7 @@
         if (gateBtn) gateBtn.classList.add('unlocked');
         const gateIcon = document.getElementById('admin-gate-icon');
         if (gateIcon) gateIcon.className = 'fa-solid fa-lock-open';
-        
+
         // Show floating admin panel
         const floatingPanel = document.getElementById('floating-admin-panel');
         if (floatingPanel) floatingPanel.classList.add('active');
@@ -3164,6 +3237,8 @@
         renderPortal();
         openAdminEditModal();
       } else {
+        isAdminUnlocked = false;
+        verifiedAdminPassword = '';
         const errEl = document.getElementById('admin-auth-error');
         if (errEl) errEl.style.display = 'flex';
         if (input) {
@@ -3666,7 +3741,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             slug: p.slug,
-            password: 'nexus2026',
+            password: verifiedAdminPassword,
             updates: apiUpdates
           })
         });
@@ -3724,7 +3799,10 @@
       window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
     }
 
-    window.addEventListener('DOMContentLoaded', loadPortal);
+    window.addEventListener('DOMContentLoaded', () => {
+      clearLegacyAdminPasswordCache();
+      loadPortal();
+    });
   </script>
 </body>
 </html>

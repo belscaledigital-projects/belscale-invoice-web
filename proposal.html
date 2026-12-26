@@ -1598,7 +1598,7 @@
       <input type="password" class="auth-input" id="admin-pass-input" placeholder="Enter password" onkeydown="if(event.key==='Enter')verifyAdminPassword()" oninput="clearAdminError()">
       <div class="modal-buttons">
         <button class="btn-secondary" onclick="closeAdminGate()">Cancel</button>
-        <button class="btn-primary-gold" onclick="verifyAdminPassword()">Unlock Proposal</button>
+        <button class="btn-primary-gold" id="btn-admin-unlock-submit" onclick="verifyAdminPassword()">Unlock Proposal</button>
       </div>
     </div>
   </div>
@@ -2953,6 +2953,38 @@
 
     // Admin Access Gate & Editing
     let isAdminUnlocked = false;
+    let verifiedAdminPassword = '';
+
+    function clearLegacyAdminPasswordCache() {
+      try {
+        ['proposal_admin_unlocked', 'portal_admin_unlocked', 'admin_password', 'adminPassword', 'adminPasswordHash'].forEach((k) => {
+          localStorage.removeItem(k);
+          sessionStorage.removeItem(k);
+        });
+        const rawState = localStorage.getItem('nexus_billing_state');
+        if (rawState) {
+          const parsed = JSON.parse(rawState);
+          let changed = false;
+          if (Array.isArray(parsed.proposals)) {
+            parsed.proposals.forEach((pr) => {
+              if (pr && Object.prototype.hasOwnProperty.call(pr, 'adminPasswordHash')) {
+                delete pr.adminPasswordHash;
+                changed = true;
+              }
+            });
+          }
+          if (Array.isArray(parsed.clientPortals)) {
+            parsed.clientPortals.forEach((cp) => {
+              if (cp && Object.prototype.hasOwnProperty.call(cp, 'adminPasswordHash')) {
+                delete cp.adminPasswordHash;
+                changed = true;
+              }
+            });
+          }
+          if (changed) localStorage.setItem('nexus_billing_state', JSON.stringify(parsed));
+        }
+      } catch (e) {}
+    }
 
     function clearAdminError() {
       const errEl = document.getElementById('admin-auth-error');
@@ -2987,6 +3019,8 @@
 
     function lockAdminMode() {
       isAdminUnlocked = false;
+      verifiedAdminPassword = '';
+      clearLegacyAdminPasswordCache();
       const floatingPanel = document.getElementById('floating-admin-panel');
       if (floatingPanel) floatingPanel.classList.remove('active');
       const gateBtn = document.getElementById('btn-admin-gate');
@@ -2996,13 +3030,51 @@
       showToast('Admin mode locked.');
     }
 
-    function verifyAdminPassword() {
+    async function verifyAdminPassword() {
       const input = document.getElementById('admin-pass-input');
-      const pass = input ? input.value.trim() : '';
-      const masterPass = (currentProposal && currentProposal.adminPasswordHash) ? currentProposal.adminPasswordHash : 'nexus2026';
+      const submitBtn = document.getElementById('btn-admin-unlock-submit');
+      const pass = input ? input.value : '';
 
-      if (pass === 'nexus2026' || pass === masterPass) {
+      if (!pass) {
+        const errEl = document.getElementById('admin-auth-error');
+        if (errEl) errEl.style.display = 'flex';
+        if (input) {
+          input.style.borderColor = '#EF4444';
+          input.focus();
+        }
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Verifying...';
+      }
+
+      let verified = false;
+      try {
+        const res = await fetch('/api/web-proposals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'verify_password',
+            slug: (currentProposal && currentProposal.slug) ? currentProposal.slug : '',
+            password: pass
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        verified = Boolean(res.ok && data && data.success);
+      } catch (e) {
+        verified = false;
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Unlock Proposal';
+        }
+      }
+
+      if (verified) {
         isAdminUnlocked = true;
+        verifiedAdminPassword = pass;
         clearAdminError();
         if (input) input.value = '';
         closeAdminGate();
@@ -3010,7 +3082,7 @@
         if (gateBtn) gateBtn.classList.add('unlocked');
         const gateIcon = document.getElementById('admin-gate-icon');
         if (gateIcon) gateIcon.className = 'fa-solid fa-lock-open';
-        
+
         // Show persistent floating admin panel
         const floatingPanel = document.getElementById('floating-admin-panel');
         if (floatingPanel) floatingPanel.classList.add('active');
@@ -3018,6 +3090,8 @@
         showToast('Admin controls unlocked!');
         openAdminEditModal();
       } else {
+        isAdminUnlocked = false;
+        verifiedAdminPassword = '';
         const errEl = document.getElementById('admin-auth-error');
         if (errEl) errEl.style.display = 'flex';
         if (input) {
@@ -3219,12 +3293,12 @@
 
       // 3. Sync to serverless API
       try {
-        await fetch('/api/web-proposals', {
+        const apiRes = await fetch('/api/web-proposals', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             slug: p.slug,
-            password: 'nexus2026',
+            password: verifiedAdminPassword,
             status: p.status,
             updates: {
               client_name: p.clientName,
@@ -3262,7 +3336,10 @@
       showToast('Proposal changes saved and live!');
     }
 
-    window.addEventListener('DOMContentLoaded', loadProposal);
+    window.addEventListener('DOMContentLoaded', () => {
+      clearLegacyAdminPasswordCache();
+      loadProposal();
+    });
   </script>
 </body>
 </html>

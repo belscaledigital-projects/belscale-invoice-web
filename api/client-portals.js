@@ -1,5 +1,6 @@
 const { Client } = require('pg');
 const templates = require('../service_templates.js');
+const { isAuthorizedAdmin } = require('./_portal-auth.js');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://oygjuqdudgruljzprvji.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_WKM4r-D3BH6EpyFA04nhXg_ujq9xQar';
@@ -86,6 +87,8 @@ module.exports = async (req, res) => {
         portal.completionPctOverride = typeof portal.completion_pct_override === 'number' ? portal.completion_pct_override : null;
         portal.completedDelivOverride = typeof portal.completed_deliv_override === 'number' ? portal.completed_deliv_override : null;
         portal.totalDelivOverride = typeof portal.total_deliv_override === 'number' ? portal.total_deliv_override : null;
+        delete portal.admin_password_hash;
+        delete portal.adminPasswordHash;
         return res.status(200).json({ success: true, portal });
       }
     } catch (e) {
@@ -111,6 +114,8 @@ module.exports = async (req, res) => {
           portal.projectTitle = portal.project_title || portal.projectTitle;
           portal.kickoffDate = portal.kickoff_date || portal.kickoffDate || null;
           portal.kickoff_date = portal.kickoff_date || portal.kickoffDate || null;
+          delete portal.admin_password_hash;
+          delete portal.adminPasswordHash;
           return res.status(200).json({ success: true, portal });
         }
       } catch (e) {}
@@ -121,16 +126,26 @@ module.exports = async (req, res) => {
     const demoPortal = templates.generatePortalData({ name: clientName, company: clientName }, 'Website Development');
     demoPortal.slug = queryTerm;
     demoPortal.tasksChecklist = demoPortal.tasksChecklist || [];
+    delete demoPortal.admin_password_hash;
+    delete demoPortal.adminPasswordHash;
     return res.status(200).json({ success: true, portal: demoPortal, isFallback: true });
   }
 
-  // 2. PATCH / POST: Update portal (admin updates)
+  // 2. PATCH / POST: Verify admin password or update portal (admin updates)
   if (req.method === 'PATCH' || req.method === 'POST') {
     const body = req.body || {};
-    const { slug, password, updates } = body;
+    const { action, slug, password, updates = {} } = body;
 
-    // Check admin password
-    if (password !== 'nexus2026') {
+    if (action === 'verify_password') {
+      const ok = await isAuthorizedAdmin(req, password, 'portal', { passwordOnly: true });
+      if (!ok) {
+        return res.status(401).json({ success: false, verified: false, message: 'Invalid admin password' });
+      }
+      return res.status(200).json({ success: true, verified: true });
+    }
+
+    // Check admin password or authenticated Dashboard JWT
+    if (!(await isAuthorizedAdmin(req, password, 'portal'))) {
       return res.status(401).json({ success: false, message: 'Invalid admin password' });
     }
 
