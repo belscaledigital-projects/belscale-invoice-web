@@ -1493,7 +1493,10 @@ function deduplicateClients(items) {
 
     if (id && idIndexMap.has(id)) {
       const existingIdx = idIndexMap.get(id);
-      if (item._pendingSync && !result[existingIdx]?._pendingSync) {
+      const existing = result[existingIdx];
+      const itemTs = Number(item._localUpdatedAt || 0);
+      const existingTs = Number(existing?._localUpdatedAt || 0);
+      if ((item._pendingSync && !existing?._pendingSync) || (itemTs > existingTs)) {
         result[existingIdx] = item;
       }
       continue;
@@ -1501,7 +1504,10 @@ function deduplicateClients(items) {
 
     if (name && fpIndexMap.has(fingerprint)) {
       const existingIdx = fpIndexMap.get(fingerprint);
-      if (item._pendingSync && !result[existingIdx]?._pendingSync) {
+      const existing = result[existingIdx];
+      const itemTs = Number(item._localUpdatedAt || 0);
+      const existingTs = Number(existing?._localUpdatedAt || 0);
+      if ((item._pendingSync && !existing?._pendingSync) || (itemTs > existingTs)) {
         result[existingIdx] = item;
         if (id) idIndexMap.set(id, existingIdx);
       }
@@ -1708,7 +1714,10 @@ function mergeRemoteAndLocalRecords(localList, remoteList, deletedIdsSet) {
 
   for (const lItem of safeLocal) {
     if (!lItem || !lItem.id || delSet.has(lItem.id)) continue;
-    if (lItem._pendingSync === true) {
+    const existingRemote = mergedMap.get(lItem.id);
+    const lUpdated = Date.parse(lItem.updated_at || lItem.updatedAt || '') || 0;
+    const rUpdated = Date.parse(existingRemote?.updated_at || existingRemote?.updatedAt || '') || 0;
+    if (lItem._pendingSync === true || !existingRemote || (lUpdated > 0 && rUpdated > 0 && lUpdated > rUpdated)) {
       mergedMap.set(lItem.id, lItem);
     }
   }
@@ -1740,7 +1749,7 @@ function hasAnyPendingSyncRecords() {
   return false;
 }
 
-function saveState() {
+function saveState(options = {}) {
   deduplicateAllState();
 
   let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
@@ -1801,7 +1810,9 @@ function saveState() {
   localStorage.setItem('nexus_change_count', changeCount.toString());
   localStorage.setItem('nexus_needs_sync', 'true');
   
-  pushCloudSyncSilent();
+  if (!options || !options.skipCloudPush) {
+    pushCloudSyncSilent();
+  }
 }
 
 function seedDummyData() {
@@ -10595,22 +10606,24 @@ function initForms() {
 
   // 1. Client Form Submission
   const clientForm = document.getElementById('modal-client-form');
-  clientForm.addEventListener('submit', (e) => {
+  clientForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('modal-client-id').value;
-    const name = document.getElementById('modal-client-name').value;
-    const company = document.getElementById('modal-client-company').value;
-    const email = document.getElementById('modal-client-email').value;
-    const phone = document.getElementById('modal-client-phone').value;
-    const address = document.getElementById('modal-client-address').value;
-    const taxId = document.getElementById('modal-client-tax').value;
+    const name = (document.getElementById('modal-client-name').value || '').trim();
+    const company = (document.getElementById('modal-client-company').value || '').trim();
+    const email = (document.getElementById('modal-client-email').value || '').trim();
+    const phone = (document.getElementById('modal-client-phone').value || '').trim();
+    const address = (document.getElementById('modal-client-address').value || '').trim();
+    const taxId = (document.getElementById('modal-client-tax').value || '').trim();
     const notesInput = document.getElementById('modal-client-notes').value;
     const pkg = document.getElementById('modal-client-package').value;
     const notes = injectClientPackage(notesInput, pkg);
     const autoWebEl = document.getElementById('modal-client-auto-web');
     const shouldAutoWeb = autoWebEl ? autoWebEl.checked : true;
+    const nowIso = new Date().toISOString();
     
     let editedClientId = null;
+    let targetClient = null;
     if (id) {
       // Edit mode
       const idx = state.clients.findIndex(c => c.id === id);
@@ -10619,6 +10632,8 @@ function initForms() {
           ...state.clients[idx],
           id,
           name,
+          clientName: name,
+          client_name: name,
           company,
           email,
           phone,
@@ -10626,12 +10641,15 @@ function initForms() {
           taxId,
           notes,
           serviceType: pkg,
-          client_name: company || name,
+          packageTier: pkg,
+          updatedAt: nowIso,
+          updated_at: nowIso,
           _pendingSync: true,
           _localUpdatedAt: Date.now()
         };
         state.clients = state.clients.map(c => c.id === id ? updatedClient : c);
         editedClientId = updatedClient.id;
+        targetClient = updatedClient;
         if (selectedClientId === id) {
           selectedClientId = updatedClient.id;
         }
@@ -10655,8 +10673,26 @@ function initForms() {
     } else {
       // Add mode
       const newId = makeId('c');
-      const newClient = { id: newId, name, company, email, phone, address, taxId, notes, serviceType: pkg, client_name: company || name };
+      const newClient = {
+        id: newId,
+        name,
+        clientName: name,
+        client_name: name,
+        company,
+        email,
+        phone,
+        address,
+        taxId,
+        notes,
+        serviceType: pkg,
+        packageTier: pkg,
+        updatedAt: nowIso,
+        updated_at: nowIso,
+        _pendingSync: true,
+        _localUpdatedAt: Date.now()
+      };
       state.clients.push(newClient);
+      targetClient = newClient;
       logActivity('client', `Registered new client: ${name} (${company})`);
 
       // Auto-populate trigger: automatically seed proposal deliverables, investment figures, and milestones from predefined service templates
@@ -10717,7 +10753,10 @@ function initForms() {
       }
     }
     
-    saveState();
+    // Persist master state to localStorage synchronously before UI update or cloud push
+    saveState({ skipCloudPush: true });
+    const savedClientTs = targetClient ? Number(targetClient._localUpdatedAt || 0) : 0;
+
     closeModal('modal-client');
     renderClients();
     const clientProfilePanel = document.getElementById('client-profile-panel');
@@ -10730,6 +10769,56 @@ function initForms() {
     }
     refreshCurrentPane(true);
     if (typeof renderDashboard === 'function') renderDashboard();
+
+    // Await direct remote database update for this client so tab switches/refreshes cannot revert
+    if (targetClient && typeof upsertToSupabaseSafe === 'function') {
+      const session = loadSupabaseSession();
+      const rawUserId = resolveAuthenticatedUserId(session);
+      if (session && rawUserId && isValidUUID(rawUserId)) {
+        try {
+          const clientPayload = mapClientToDB(targetClient, rawUserId);
+          const syncRes = await upsertToSupabaseSafe('clients', clientPayload, { conflictCol: 'id' });
+          if (syncRes && syncRes.ok) {
+            const liveClient = (state.clients || []).find(c => c.id === targetClient.id);
+            if (liveClient && Number(liveClient._localUpdatedAt || 0) === savedClientTs) {
+              delete liveClient._pendingSync;
+              delete liveClient._syncError;
+            }
+            try { localStorage.setItem('nexus_billing_state', JSON.stringify(state)); } catch (lsErr) {}
+            if (typeof pushCloudSyncSilent === 'function') {
+              pushCloudSyncSilent();
+            }
+          } else {
+            const liveClient = (state.clients || []).find(c => c.id === targetClient.id);
+            if (liveClient) {
+              liveClient._pendingSync = true;
+              liveClient._syncError = syncRes?.error || 'Supabase update failed';
+            }
+            try {
+              localStorage.setItem('nexus_needs_sync', 'true');
+              localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+            } catch (lsErr) {}
+            if (syncRes && !syncRes.isNetworkError) {
+              showToast(`Saved locally, but cloud update for client failed: ${syncRes.error}`, 'error');
+            }
+          }
+        } catch (cloudErr) {
+          const liveClient = (state.clients || []).find(c => c.id === targetClient.id);
+          if (liveClient) {
+            liveClient._pendingSync = true;
+            liveClient._syncError = cloudErr.message;
+          }
+          try {
+            localStorage.setItem('nexus_needs_sync', 'true');
+            localStorage.setItem('nexus_billing_state', JSON.stringify(state));
+          } catch (lsErr) {}
+          const isNetErr = cloudErr instanceof TypeError || /Failed to fetch|NetworkError/i.test(cloudErr?.message || '');
+          if (!isNetErr) {
+            showToast(`Saved locally, but cloud sync reported: ${cloudErr.message}`, 'error');
+          }
+        }
+      }
+    }
   });
   
   // 2. Product/Item Form Submission
@@ -15639,20 +15728,24 @@ let isSyncing = false;
 // SUPABASE STATE MAPPING FUNCTIONS
 // ==========================================
 
-const mapClientToDB = (c, userId) => ({
-  id: c.id,
-  user_id: cleanUserIdForDB(userId),
-  name: c.name || '',
-  client_name: c.clientName || c.client_name || c.name || '',
-  service_type: c.serviceType || c.service_type || c.packageTier || parseClientPackage(c.notes || '') || 'Website Development',
-  company: c.company || '',
-  email: c.email || '',
-  phone: c.phone || '',
-  address: c.address || '',
-  tax_id: c.taxId || '',
-  notes: c.notes || '',
-  package_tier: c.serviceType || c.service_type || c.packageTier || parseClientPackage(c.notes || '')
-});
+const mapClientToDB = (c, userId) => {
+  const resolvedName = (c.name || c.clientName || c.client_name || '').trim();
+  const pkg = c.serviceType || c.service_type || c.packageTier || parseClientPackage(c.notes || '') || 'Website Development';
+  return {
+    id: c.id,
+    user_id: cleanUserIdForDB(userId),
+    name: resolvedName,
+    client_name: resolvedName,
+    service_type: pkg,
+    company: c.company || '',
+    email: c.email || '',
+    phone: c.phone || '',
+    address: c.address || '',
+    tax_id: c.taxId || '',
+    notes: c.notes || '',
+    package_tier: pkg
+  };
+};
 
 const mapEnquiryToDB = (e, userId) => ({
   id: e.id,
@@ -15677,19 +15770,24 @@ const mapEnquiryToDB = (e, userId) => ({
   updated_at: e.updatedAt || new Date().toISOString()
 });
 
-const mapClientFromDB = (row) => ({
-  id: row.id,
-  name: row.client_name || row.name,
-  clientName: row.client_name || row.name,
-  serviceType: row.service_type || row.package_tier || '',
-  company: row.company || '',
-  email: row.email || '',
-  phone: row.phone || '',
-  address: row.address || '',
-  taxId: row.tax_id || '',
-  notes: row.notes || '',
-  packageTier: row.package_tier || row.service_type || parseClientPackage(row.notes || '')
-});
+const mapClientFromDB = (row) => {
+  const resolvedName = row.name || row.client_name || '';
+  return {
+    id: row.id,
+    name: resolvedName,
+    clientName: resolvedName,
+    client_name: resolvedName,
+    serviceType: row.service_type || row.package_tier || '',
+    company: row.company || '',
+    email: row.email || '',
+    phone: row.phone || '',
+    address: row.address || '',
+    taxId: row.tax_id || '',
+    notes: row.notes || '',
+    packageTier: row.package_tier || row.service_type || parseClientPackage(row.notes || ''),
+    updatedAt: row.updated_at || ''
+  };
+};
 
 const mapEnquiryFromDB = (row) => ({
   id: row.id,
