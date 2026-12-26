@@ -69,7 +69,7 @@ module.exports = async (req, res) => {
   function normalizeApiAgreement(agr) {
     if (!agr) return agr;
     const cv = (agr.custom_variables && typeof agr.custom_variables === 'object') ? agr.custom_variables : {};
-    agr.provider_name = agr.provider_name || cv.provider_name || 'Novarae Nexus';
+    agr.provider_name = agr.provider_name || cv.provider_name || 'BelScale Digital';
     agr.provider_signed_name = agr.provider_signed_name || cv.provider_signed_name || '';
     agr.provider_designation = agr.provider_designation || cv.provider_designation || 'Authorized Signatory';
     agr.provider_signature_data = agr.provider_signature_data || cv.provider_signature_data || '';

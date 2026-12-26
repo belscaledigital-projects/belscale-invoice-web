@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Novarae Nexus — Web Proposal</title>
+  <title>BelScale Digital — Web Proposal</title>
   
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,19 +22,23 @@
 
   <style>
     :root {
-      --bg-deep: #080808;
-      --bg-card: #0f0f10;
-      --bg-card-hover: #141416;
-      --border-subtle: #1f1f1f;
-      --border-focus: #2d2d30;
-      --text-white: #FFFFFF;
-      --text-muted: #8E8E93;
-      --text-sub: #A1A1AA;
-      --gold-primary: #D4AF37;
-      --gold-secondary: #E5A93C;
-      --gold-dark: #997A1E;
-      --gold-glow: rgba(212, 175, 55, 0.15);
-      --gold-border: rgba(212, 175, 55, 0.35);
+      --bg-deep: #0b1d3a;
+      --bg-card: #10284e;
+      --bg-card-hover: #153363;
+      --border-subtle: rgba(247, 244, 239, 0.12);
+      --border-focus: rgba(247, 244, 239, 0.28);
+      --text-white: #f7f4ef;
+      --text-muted: rgba(247, 244, 239, 0.72);
+      --text-sub: rgba(247, 244, 239, 0.85);
+      --brand-burgundy: #6b1e2e;
+      --brand-red: #8e1f3a;
+      --brand-glow: rgba(142, 31, 58, 0.28);
+      --brand-border: rgba(247, 244, 239, 0.22);
+      --gold-primary: #8e1f3a;
+      --gold-secondary: #f7f4ef;
+      --gold-dark: #6b1e2e;
+      --gold-glow: rgba(142, 31, 58, 0.28);
+      --gold-border: rgba(247, 244, 239, 0.22);
       --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
@@ -84,8 +88,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 16px 24px;
-      background: rgba(15, 15, 16, 0.7);
+      padding: 14px 24px;
+      background: rgba(16, 40, 78, 0.88);
       backdrop-filter: blur(12px);
       border: 1px solid var(--border-subtle);
       border-radius: 9999px;
@@ -96,7 +100,7 @@
     }
 
     .brand-logo {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 12px;
       text-decoration: none;
@@ -104,21 +108,32 @@
       font-family: var(--font-heading);
       font-size: 14px;
       font-weight: 700;
-      letter-spacing: 0.18em;
+      letter-spacing: 0.16em;
+      background: transparent;
+    }
+
+    .brand-logo img {
+      max-height: 38px;
+      max-width: 170px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      background: transparent;
     }
 
     .brand-glyph {
       width: 28px;
       height: 28px;
       border-radius: 6px;
-      background: linear-gradient(135deg, var(--gold-secondary) 0%, var(--gold-dark) 100%);
+      background: linear-gradient(135deg, var(--brand-red) 0%, var(--brand-burgundy) 100%);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #000;
+      color: #f7f4ef;
       font-weight: 900;
       font-size: 14px;
-      box-shadow: 0 0 16px var(--gold-glow);
+      box-shadow: 0 0 16px var(--brand-glow);
     }
 
     .client-badge-pill {
@@ -126,19 +141,19 @@
       align-items: center;
       gap: 8px;
       padding: 6px 16px;
-      background: rgba(212, 175, 55, 0.08);
-      border: 1px solid var(--gold-border);
+      background: var(--brand-burgundy);
+      border: 1px solid rgba(247, 244, 239, 0.2);
       border-radius: 9999px;
       font-size: 11px;
       font-weight: 600;
       letter-spacing: 0.12em;
       text-transform: uppercase;
-      color: var(--gold-secondary);
+      color: #f7f4ef;
     }
 
     .client-badge-pill i {
       font-size: 8px;
-      color: var(--gold-primary);
+      color: #f7f4ef;
     }
 
     /* Hero Section */
@@ -158,9 +173,9 @@
     }
 
     .gold-emphasis {
-      background: linear-gradient(135deg, #FFF0B8 0%, var(--gold-primary) 50%, var(--gold-secondary) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      color: #f7f4ef;
+      border-bottom: 3px solid var(--brand-red);
+      padding-bottom: 2px;
       display: inline-block;
     }
 
@@ -202,7 +217,7 @@
       width: 4px;
       height: 4px;
       border-radius: 50%;
-      background: var(--gold-primary);
+      background: var(--brand-red);
     }
 
     /* Scroll Indicator */
@@ -220,7 +235,7 @@
 
     .scroll-arrow {
       animation: bounce 2s infinite ease-in-out;
-      color: var(--gold-primary);
+      color: #f7f4ef;
       font-size: 14px;
     }
 
@@ -246,12 +261,12 @@
       font-family: var(--font-heading);
       font-size: 12px;
       font-weight: 700;
-      color: var(--gold-primary);
+      color: #f7f4ef;
       letter-spacing: 0.1em;
       text-transform: uppercase;
       padding: 4px 10px;
-      background: rgba(212, 175, 55, 0.08);
-      border: 1px solid var(--gold-border);
+      background: var(--brand-burgundy);
+      border: 1px solid rgba(247, 244, 239, 0.2);
       border-radius: 6px;
     }
 
@@ -260,17 +275,18 @@
       font-size: 24px;
       font-weight: 700;
       letter-spacing: -0.01em;
+      color: #f7f4ef;
     }
 
     /* Project Objective Box */
     .objective-box {
-      background: radial-gradient(circle at 10% 20%, rgba(212, 175, 55, 0.08) 0%, rgba(15, 15, 16, 0.95) 70%);
-      border: 1px solid var(--gold-border);
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
       border-radius: 16px;
       padding: 32px 36px;
       position: relative;
       overflow: hidden;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 10px 30px rgba(4, 12, 28, 0.45);
     }
 
     .objective-box::before {
@@ -280,7 +296,7 @@
       left: 0;
       width: 4px;
       height: 100%;
-      background: linear-gradient(to bottom, var(--gold-secondary), var(--gold-dark));
+      background: linear-gradient(to bottom, var(--brand-red), var(--brand-burgundy));
     }
 
     .objective-label {
@@ -288,9 +304,13 @@
       font-weight: 700;
       letter-spacing: 0.15em;
       text-transform: uppercase;
-      color: var(--gold-primary);
-      margin-bottom: 12px;
-      display: flex;
+      color: #f7f4ef;
+      background: var(--brand-burgundy);
+      border: 1px solid rgba(247, 244, 239, 0.16);
+      padding: 5px 12px;
+      border-radius: 9999px;
+      margin-bottom: 14px;
+      display: inline-flex;
       align-items: center;
       gap: 8px;
     }
@@ -298,7 +318,7 @@
     .objective-text {
       font-size: 18px;
       line-height: 1.6;
-      color: #E2E8F0;
+      color: #f7f4ef;
       font-weight: 400;
     }
 
@@ -328,12 +348,12 @@
       width: 42px;
       height: 42px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border-subtle);
+      background: var(--brand-burgundy);
+      border: 1px solid rgba(247, 244, 239, 0.16);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--gold-primary);
+      color: #f7f4ef;
       font-size: 16px;
       margin-bottom: 16px;
     }
@@ -364,7 +384,7 @@
       border: 1px solid var(--border-subtle);
       border-radius: 14px;
       padding: 26px;
-      border-left: 3px solid var(--gold-primary);
+      border-left: 3px solid var(--brand-red);
     }
 
     .why-card-title {
@@ -414,8 +434,8 @@
       width: 24px;
       height: 24px;
       border-radius: 50%;
-      background: #080808;
-      border: 2px solid var(--gold-primary);
+      background: #0b1d3a;
+      border: 2px solid var(--brand-red);
       flex-shrink: 0;
       display: flex;
       align-items: center;
@@ -428,7 +448,7 @@
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--gold-secondary);
+      background: #f7f4ef;
     }
 
     .timeline-content {
@@ -436,12 +456,16 @@
     }
 
     .timeline-tag {
-      font-size: 11px;
+      display: inline-block;
+      font-size: 10.5px;
       font-weight: 700;
       letter-spacing: 0.12em;
       text-transform: uppercase;
-      color: var(--gold-primary);
-      margin-bottom: 4px;
+      color: #f7f4ef;
+      background: var(--brand-burgundy);
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 6px;
     }
 
     .timeline-title {
@@ -509,7 +533,7 @@
     }
 
     .price-currency {
-      color: var(--gold-primary);
+      color: #f7f4ef;
       font-size: 26px;
     }
 
@@ -525,18 +549,18 @@
       justify-content: space-between;
       align-items: center;
       font-size: 13.5px;
-      color: #CBD5E1;
+      color: rgba(247, 244, 239, 0.85);
       padding: 6px 0;
     }
 
     .itemized-row.free-item {
-      color: var(--gold-secondary);
+      color: #f7f4ef;
     }
 
     .free-pill {
-      background: rgba(212, 175, 55, 0.15);
-      border: 1px solid var(--gold-border);
-      color: var(--gold-secondary);
+      background: var(--brand-burgundy);
+      border: 1px solid rgba(247, 244, 239, 0.22);
+      color: #f7f4ef;
       font-size: 11px;
       font-weight: 700;
       padding: 2px 8px;
@@ -544,7 +568,7 @@
     }
 
     .payment-term-box {
-      background: rgba(255, 255, 255, 0.02);
+      background: rgba(11, 29, 58, 0.65);
       border: 1px solid var(--border-subtle);
       border-radius: 10px;
       padding: 16px;
@@ -592,12 +616,12 @@
       align-items: flex-start;
       gap: 12px;
       font-size: 13.5px;
-      color: #E2E8F0;
+      color: #f7f4ef;
       margin-bottom: 14px;
     }
 
     .check-icon {
-      color: var(--gold-primary);
+      color: var(--brand-red);
       font-size: 14px;
       margin-top: 3px;
     }
@@ -613,12 +637,12 @@
       font-family: var(--font-heading);
       font-size: 14px;
       font-weight: 800;
-      color: var(--gold-primary);
+      color: #f7f4ef;
       width: 28px;
       height: 28px;
       border-radius: 8px;
-      background: rgba(212, 175, 55, 0.08);
-      border: 1px solid var(--gold-border);
+      background: var(--brand-burgundy);
+      border: 1px solid rgba(247, 244, 239, 0.22);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -627,19 +651,19 @@
 
     .step-text {
       font-size: 13.5px;
-      color: #CBD5E1;
+      color: rgba(247, 244, 239, 0.85);
       padding-top: 4px;
       line-height: 1.5;
     }
 
     /* Footer CTA */
     .footer-cta {
-      background: radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.12) 0%, rgba(15, 15, 16, 0.98) 70%);
-      border: 1px solid var(--gold-border);
+      background: radial-gradient(circle at 50% 0%, rgba(142, 31, 58, 0.2) 0%, #10284e 75%);
+      border: 1px solid var(--border-subtle);
       border-radius: 20px;
       padding: 50px 32px;
       text-align: center;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 20px 40px rgba(4, 12, 28, 0.55);
       margin-top: 50px;
     }
 
@@ -648,6 +672,7 @@
       font-size: clamp(24px, 4vw, 36px);
       font-weight: 800;
       margin-bottom: 12px;
+      color: #f7f4ef;
     }
 
     .cta-subtext {
@@ -666,37 +691,37 @@
     }
 
     .btn-solid-gold {
-      background: linear-gradient(135deg, var(--gold-secondary) 0%, var(--gold-primary) 50%, var(--gold-dark) 100%);
-      color: #080808;
+      background: linear-gradient(135deg, var(--brand-red) 0%, var(--brand-burgundy) 100%);
+      color: #f7f4ef;
       font-family: var(--font-heading);
       font-weight: 700;
       font-size: 14.5px;
       padding: 14px 28px;
       border-radius: 10px;
-      border: none;
+      border: 1px solid rgba(247, 244, 239, 0.2);
       cursor: pointer;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
       gap: 10px;
       transition: all 0.25s ease;
-      box-shadow: 0 4px 20px rgba(212, 175, 55, 0.3);
+      box-shadow: 0 4px 20px rgba(142, 31, 58, 0.35);
     }
 
     .btn-solid-gold:hover {
       transform: translateY(-2px);
-      box-shadow: 0 8px 25px rgba(212, 175, 55, 0.45);
+      box-shadow: 0 8px 25px rgba(142, 31, 58, 0.5);
     }
 
     .btn-outline-gold {
-      background: rgba(15, 15, 16, 0.8);
-      color: var(--text-white);
+      background: #0b1d3a;
+      color: #f7f4ef;
       font-family: var(--font-heading);
       font-weight: 600;
       font-size: 14.5px;
       padding: 14px 28px;
       border-radius: 10px;
-      border: 1px solid var(--gold-border);
+      border: 1px solid rgba(247, 244, 239, 0.22);
       cursor: pointer;
       text-decoration: none;
       display: inline-flex;
@@ -706,8 +731,8 @@
     }
 
     .btn-outline-gold:hover {
-      border-color: var(--gold-primary);
-      background: rgba(212, 175, 55, 0.08);
+      border-color: var(--brand-red);
+      background: var(--brand-burgundy);
       transform: translateY(-2px);
     }
 
@@ -734,7 +759,7 @@
 
     .footer-disclaimer {
       font-size: 11px;
-      color: #52525B;
+      color: var(--text-muted);
       margin-top: 18px;
       text-transform: uppercase;
       letter-spacing: 0.1em;
@@ -778,14 +803,14 @@
       position: fixed;
       bottom: 24px;
       right: 24px;
-      background: #111;
-      border: 1px solid var(--gold-primary);
-      color: #fff;
+      background: #10284e;
+      border: 1px solid var(--brand-red);
+      color: #f7f4ef;
       padding: 12px 20px;
       border-radius: 8px;
       font-size: 13px;
       z-index: 9999;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+      box-shadow: 0 4px 20px rgba(4, 12, 28, 0.65);
       transform: translateY(100px);
       opacity: 0;
       transition: all 0.3s ease;
@@ -801,7 +826,7 @@
       width: 36px;
       height: 36px;
       border-radius: 50%;
-      background: rgba(255, 255, 255, 0.04);
+      background: rgba(247, 244, 239, 0.06);
       border: 1px solid var(--border-subtle);
       color: var(--text-muted);
       cursor: pointer;
@@ -813,15 +838,15 @@
     }
 
     .admin-unlock-btn:hover {
-      color: var(--gold-primary);
-      border-color: var(--gold-border);
-      background: rgba(212, 175, 55, 0.08);
+      color: #f7f4ef;
+      border-color: var(--brand-red);
+      background: var(--brand-burgundy);
     }
 
     .admin-unlock-btn.unlocked {
-      background: rgba(212, 175, 55, 0.15);
-      border-color: var(--gold-primary);
-      color: var(--gold-secondary);
+      background: var(--brand-red);
+      border-color: rgba(247, 244, 239, 0.28);
+      color: #f7f4ef;
     }
 
     /* Admin Auth & Edit Modals */
@@ -924,9 +949,9 @@
     }
 
     .btn-primary-gold {
-      background: linear-gradient(135deg, var(--gold-secondary), var(--gold-dark));
-      color: #000;
-      border: none;
+      background: linear-gradient(135deg, var(--brand-red), var(--brand-burgundy));
+      color: #f7f4ef;
+      border: 1px solid rgba(247, 244, 239, 0.2);
       padding: 10px 20px;
       border-radius: 8px;
       cursor: pointer;
@@ -949,28 +974,28 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      background: #121212;
-      border: 1px solid #262626;
+      background: #10284e;
+      border: 1px solid var(--border-subtle);
       border-radius: 14px;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9);
+      box-shadow: 0 25px 60px rgba(4, 12, 28, 0.85);
     }
 
     .admin-edit-header,
     .admin-modal-header {
       padding: 18px 24px;
-      border-bottom: 1px solid #262626;
+      border-bottom: 1px solid var(--border-subtle);
       flex-shrink: 0;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: #121212;
+      background: #0b1d3a;
     }
 
     .admin-edit-header h3,
     .admin-modal-header h3 {
       font-family: var(--font-heading);
       font-size: 18px;
-      color: #fff;
+      color: #f7f4ef;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -985,12 +1010,12 @@
       overflow-x: auto;
       white-space: nowrap;
       padding: 8px 18px 14px 18px;
-      border-bottom: 1px solid #262626;
+      border-bottom: 1px solid var(--border-subtle);
       margin-bottom: 0;
-      background: #121212;
+      background: #0b1d3a;
       flex-shrink: 0;
       scrollbar-width: thin;
-      scrollbar-color: #333333 #161616;
+      scrollbar-color: rgba(247, 244, 239, 0.25) #0b1d3a;
     }
     .admin-modal-tabs::-webkit-scrollbar,
     .admin-tab-nav::-webkit-scrollbar {
@@ -1028,9 +1053,9 @@
     .admin-tab-btn:hover,
     .admin-modal-tab-btn.active,
     .admin-tab-btn.active {
-      color: #D4AF37;
-      background: #1C1C1E;
-      border-color: rgba(212, 175, 55, 0.3);
+      color: #f7f4ef;
+      background: var(--brand-burgundy);
+      border-color: rgba(247, 244, 239, 0.25);
     }
 
     .admin-edit-body,
@@ -1065,12 +1090,12 @@
     .admin-edit-footer,
     .admin-modal-footer {
       padding: 16px 24px;
-      border-top: 1px solid #262626;
+      border-top: 1px solid var(--border-subtle);
       flex-shrink: 0;
       display: flex;
       justify-content: flex-end;
       gap: 12px;
-      background: #161616;
+      background: #0b1d3a;
     }
 
     .edit-form-group {
@@ -1111,8 +1136,8 @@
     }
 
     .admin-repeater-card {
-      background: #161616;
-      border: 1px solid #262626;
+      background: #0b1d3a;
+      border: 1px solid var(--border-subtle);
       border-radius: 10px;
       padding: 16px;
       margin-bottom: 14px;
@@ -1123,7 +1148,7 @@
       margin-bottom: 0;
     }
     .admin-repeater-card:hover {
-      border-color: rgba(212, 175, 55, 0.3);
+      border-color: var(--brand-red);
     }
 
     .admin-repeater-header {
@@ -1132,7 +1157,7 @@
       align-items: center;
       margin-bottom: 12px;
       padding-bottom: 8px;
-      border-bottom: 1px solid #222222;
+      border-bottom: 1px solid var(--border-subtle);
     }
 
     .admin-repeater-header span {
@@ -1140,13 +1165,13 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: var(--gold-secondary, #D4AF37);
+      color: #f7f4ef;
     }
 
     .btn-add-repeater {
-      background: rgba(212, 175, 55, 0.08);
-      border: 1px dashed var(--gold-border);
-      color: var(--gold-primary);
+      background: rgba(107, 30, 46, 0.35);
+      border: 1px dashed rgba(247, 244, 239, 0.28);
+      color: #f7f4ef;
       padding: 10px 16px;
       border-radius: 8px;
       font-size: 12.5px;
@@ -1162,8 +1187,8 @@
       font-family: inherit;
     }
     .btn-add-repeater:hover {
-      background: rgba(212, 175, 55, 0.16);
-      border-color: var(--gold-primary);
+      background: var(--brand-burgundy);
+      border-color: var(--brand-red);
     }
 
     .btn-del-repeater {
@@ -1201,12 +1226,12 @@
       display: none;
       align-items: center;
       gap: 10px;
-      background: rgba(14, 14, 16, 0.94);
-      border: 1px solid var(--gold-border);
+      background: rgba(16, 40, 78, 0.96);
+      border: 1px solid var(--border-subtle);
       backdrop-filter: blur(12px);
       padding: 8px 14px;
       border-radius: 50px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 20px rgba(212, 175, 55, 0.18);
+      box-shadow: 0 10px 30px rgba(4, 12, 28, 0.75);
       z-index: 999;
     }
     .floating-admin-bar.active {
@@ -1220,14 +1245,14 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: var(--gold-primary);
+      color: #f7f4ef;
       padding-right: 8px;
-      border-right: 1px solid rgba(255, 255, 255, 0.12);
+      border-right: 1px solid rgba(247, 244, 239, 0.18);
     }
     .btn-floating-edit {
-      background: linear-gradient(135deg, var(--gold-secondary), var(--gold-dark));
-      color: #080808;
-      border: none;
+      background: linear-gradient(135deg, var(--brand-red), var(--brand-burgundy));
+      color: #f7f4ef;
+      border: 1px solid rgba(247, 244, 239, 0.2);
       padding: 6px 14px;
       border-radius: 20px;
       font-size: 12px;
@@ -1263,20 +1288,20 @@
 
     /* Dropdown Option Background & Text Contrast */
     select, select option {
-      background-color: #161616 !important;
-      color: #ffffff !important;
+      background-color: #0b1d3a !important;
+      color: #f7f4ef !important;
     }
 
     select option:hover, select option:checked {
-      background-color: #242424 !important;
-      color: #D4AF37 !important;
+      background-color: #6b1e2e !important;
+      color: #f7f4ef !important;
     }
 
     .edit-select {
       width: 100%;
       padding: 10px 38px 10px 14px;
-      background-color: #161616 !important;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23D4AF37' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-color: #0b1d3a !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23f7f4ef' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
       background-position: right 14px center;
       background-size: 14px;
@@ -1285,7 +1310,7 @@
       -moz-appearance: none;
       border: 1px solid var(--border-subtle);
       border-radius: 8px;
-      color: #ffffff !important;
+      color: #f7f4ef !important;
       font-size: 13.5px;
       outline: none;
       cursor: pointer;
@@ -1294,8 +1319,8 @@
     }
 
     .edit-select:focus {
-      border-color: var(--gold-primary) !important;
-      box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2);
+      border-color: var(--brand-red) !important;
+      box-shadow: 0 0 0 2px rgba(142, 31, 58, 0.3);
     }
 
     .edit-input {
@@ -1321,7 +1346,7 @@
       inset: 0;
       width: 100vw;
       height: 100vh;
-      background: #080808;
+      background: #0b1d3a;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -1338,8 +1363,8 @@
     .loader-spinner {
       width: 36px;
       height: 36px;
-      border: 3px solid rgba(212, 175, 55, 0.15);
-      border-top-color: var(--gold-primary);
+      border: 3px solid rgba(247, 244, 239, 0.16);
+      border-top-color: var(--brand-red);
       border-radius: 50%;
       animation: spinLoader 0.75s linear infinite;
     }
@@ -1360,7 +1385,6 @@
 
   <!-- Full-Page Loading State -->
   <div id="nexus-page-loader" class="page-loader-overlay">
-    <div class="brand-glyph" style="width: 36px; height: 36px; font-size: 16px;">N</div>
     <div class="loader-spinner"></div>
     <div class="loader-text">Loading Proposal...</div>
   </div>
@@ -1369,15 +1393,14 @@
     
     <!-- Top Navigation Header -->
     <header class="brand-nav">
-      <a href="/" class="brand-logo">
-        <div class="brand-glyph">N</div>
-        <span>NOVARAE NEXUS</span>
+      <a href="/" class="brand-logo" id="proposal-brand-logo-link">
+        <span id="proposal-brand-text">BELSCALE DIGITAL</span>
       </a>
-      <div style="display: flex; align-items: center; gap: 10px;">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
         <button class="admin-unlock-btn" id="btn-admin-gate" title="Admin Proposal Controls" onclick="openAdminGate()">
           <i class="fa-solid fa-lock" id="admin-gate-icon"></i>
         </button>
-        <div class="client-badge-pill" id="proposal-status-pill" style="display: none; border-color: rgba(212, 175, 55, 0.4); background: rgba(212, 175, 55, 0.08); color: var(--gold-primary);">
+        <div class="client-badge-pill" id="proposal-status-pill" style="display: none; background: var(--brand-red); border-color: rgba(247, 244, 239, 0.25); color: #f7f4ef;">
           <i class="fa-solid fa-tag"></i>
           <span id="badge-proposal-status">DRAFT</span>
         </div>
@@ -1390,7 +1413,7 @@
 
     <!-- Hero Section -->
     <section class="hero-section">
-      <div class="hero-eyebrow" id="proposal-hero-eyebrow" style="font-size: 12px; font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; color: var(--gold-primary); margin-bottom: 14px;">NOVARAE NEXUS</div>
+      <div class="hero-eyebrow" id="proposal-hero-eyebrow" style="font-size: 12px; font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; color: #f7f4ef; margin-bottom: 14px;">BELSCALE DIGITAL</div>
       <h1 class="hero-title" id="proposal-hero-headline">
         Turn browsers into <span class="gold-emphasis">enquiries.</span>
       </h1>
@@ -1411,7 +1434,7 @@
         <div class="metadata-dot"></div>
         <div class="metadata-item">
           <span>Prepared by:</span>
-          <strong>Novarae Nexus</strong>
+          <strong id="meta-prepared-by">BelScale Digital</strong>
         </div>
       </div>
 
@@ -1554,7 +1577,7 @@
       </div>
 
       <div class="footer-disclaimer" id="proposal-footer-disclaimer">
-        © 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.
+        © 2026 BelScale Digital. All rights reserved. Confidential & Proprietary.
       </div>
     </footer>
 
@@ -1636,7 +1659,7 @@
 
           <div class="edit-form-group">
             <label class="edit-label">Hero Eyebrow / Tagline</label>
-            <input type="text" class="edit-input" id="edit-hero-eyebrow" placeholder="NOVARAE NEXUS">
+            <input type="text" class="edit-input" id="edit-hero-eyebrow" placeholder="BELSCALE DIGITAL">
           </div>
 
           <div class="edit-form-group">
@@ -1687,8 +1710,8 @@
 
         <!-- Tab 3: Why Us & Timeline -->
         <div class="admin-tab-pane" id="tab-pane-why-timeline">
-          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
-            <i class="fa-solid fa-award"></i> "Why Work With Us" Value Proposition Cards
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #f7f4ef; margin-bottom: 12px;">
+            <i class="fa-solid fa-award" style="color: var(--brand-red); margin-right: 6px;"></i> "Why Work With Us" Value Proposition Cards
           </h4>
           <div class="admin-list-group" id="editor-why-list">
             <!-- Dynamic why us cards -->
@@ -1697,8 +1720,8 @@
             <i class="fa-solid fa-plus"></i> Add Value Proposition Card
           </button>
 
-          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
-            <i class="fa-solid fa-timeline"></i> Project Timeline & Sprint Phasing
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #f7f4ef; margin-bottom: 12px;">
+            <i class="fa-solid fa-timeline" style="color: var(--brand-red); margin-right: 6px;"></i> Project Timeline & Sprint Phasing
           </h4>
           <div class="admin-list-group" id="editor-timeline-list">
             <!-- Dynamic timeline phases -->
@@ -1721,8 +1744,8 @@
             </div>
           </div>
 
-          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
-            <i class="fa-solid fa-table-list"></i> Itemized Investment Breakdown Table
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #f7f4ef; margin-bottom: 12px;">
+            <i class="fa-solid fa-table-list" style="color: var(--brand-red); margin-right: 6px;"></i> Itemized Investment Breakdown Table
           </h4>
           <div class="admin-list-group" id="editor-breakdown-list">
             <!-- Dynamic itemized items -->
@@ -1731,8 +1754,8 @@
             <i class="fa-solid fa-plus"></i> Add Itemized Deliverable / Service
           </button>
 
-          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
-            <i class="fa-solid fa-shield-halved"></i> Staged Payment Terms
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #f7f4ef; margin-bottom: 12px;">
+            <i class="fa-solid fa-shield-halved" style="color: var(--brand-red); margin-right: 6px;"></i> Staged Payment Terms
           </h4>
           <div class="admin-list-group" id="editor-payment-terms-list">
             <!-- Dynamic payment terms -->
@@ -1744,8 +1767,8 @@
 
         <!-- Tab 5: Deliverables & Steps -->
         <div class="admin-tab-pane" id="tab-pane-deliverables">
-          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
-            <i class="fa-solid fa-box-archive"></i> Guaranteed Handover Deliverables
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #f7f4ef; margin-bottom: 12px;">
+            <i class="fa-solid fa-box-archive" style="color: var(--brand-red); margin-right: 6px;"></i> Guaranteed Handover Deliverables
           </h4>
           <div class="admin-list-group" id="editor-deliverables-list">
             <!-- Dynamic deliverables rows -->
@@ -1754,8 +1777,8 @@
             <i class="fa-solid fa-plus"></i> Add Guaranteed Deliverable
           </button>
 
-          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold-primary); margin-bottom: 12px;">
-            <i class="fa-solid fa-arrow-right-arrow-left"></i> Onboarding Roadmap (Next Steps)
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #f7f4ef; margin-bottom: 12px;">
+            <i class="fa-solid fa-arrow-right-arrow-left" style="color: var(--brand-red); margin-right: 6px;"></i> Onboarding Roadmap (Next Steps)
           </h4>
           <div class="admin-list-group" id="editor-nextsteps-list">
             <!-- Dynamic next steps -->
@@ -1790,13 +1813,13 @@
 
           <div class="edit-form-group">
             <label class="edit-label">WhatsApp Acceptance Message Template</label>
-            <textarea class="edit-input" id="edit-whatsapp-template" rows="2" style="resize: vertical;" placeholder="Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name})."></textarea>
+            <textarea class="edit-input" id="edit-whatsapp-template" rows="2" style="resize: vertical;" placeholder="Hello BelScale Digital Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name})."></textarea>
             <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">Dynamic tokens: <code>{client_name}</code>, <code>{project_name}</code></span>
           </div>
 
           <div class="edit-form-group">
             <label class="edit-label">Footer Disclaimer Text</label>
-            <input type="text" class="edit-input" id="edit-footer-disclaimer" placeholder="© 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.">
+            <input type="text" class="edit-input" id="edit-footer-disclaimer" placeholder="© 2026 BelScale Digital. All rights reserved. Confidential & Proprietary.">
           </div>
         </div>
       </div>
@@ -1991,7 +2014,7 @@
         clientName: clientName,
         date: data.date || data.proposal_date || (window.NovaraeTimezone ? window.NovaraeTimezone.formatUaeDate(new Date()) : new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dubai', month: 'short', day: 'numeric', year: 'numeric' })),
         status: (data.status || 'draft').toLowerCase(),
-        heroEyebrow: data.hero_eyebrow || data.heroEyebrow || 'NOVARAE NEXUS',
+        heroEyebrow: data.hero_eyebrow || data.heroEyebrow || 'BELSCALE DIGITAL',
         heroHeadline: data.hero_headline || data.heroHeadline || 'Turn browsers into enquiries.',
         heroSubheading: data.hero_subheading || data.heroSubheading || `A bespoke, high-converting digital storefront crafted exclusively for ${clientName}.`,
         objectiveSubtitle: data.objective_subtitle || data.objectiveSubtitle || 'Target Strategic Outcome',
@@ -2009,8 +2032,8 @@
         ctaSubtext: data.cta_subtext || data.ctaSubtext || 'Accept this proposal online or connect directly with our engineering team.',
         contactEmail: data.contact_email || data.contactEmail || 'belscaledigital@gmail.com',
         contactPhone: data.contact_phone || data.contactPhone || '+971 54 271 3775',
-        whatsappTemplate: data.whatsapp_template || data.whatsappTemplate || 'Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.',
-        footerDisclaimer: data.footer_disclaimer || data.footerDisclaimer || '© 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.'
+        whatsappTemplate: data.whatsapp_template || data.whatsappTemplate || 'Hello BelScale Digital Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.',
+        footerDisclaimer: data.footer_disclaimer || data.footerDisclaimer || '© 2026 BelScale Digital. All rights reserved. Confidential & Proprietary.'
       };
     }
 
@@ -2363,21 +2386,53 @@
       container.appendChild(card);
     }
 
+    function getActiveProposalBranding(p) {
+      let companyName = 'BelScale Digital';
+      let companyLogo = '';
+      try {
+        const rawState = localStorage.getItem('nexus_billing_state');
+        if (rawState) {
+          const st = JSON.parse(rawState);
+          if (st?.settings?.companyName && String(st.settings.companyName).trim()) {
+            companyName = String(st.settings.companyName).trim();
+          }
+          if (st?.settings?.companyLogo || st?.settings?.logoUrl) {
+            companyLogo = String(st.settings.companyLogo || st.settings.logoUrl).trim();
+          }
+        }
+        if (!companyLogo) {
+          const localLogo = localStorage.getItem('novarae_company_logo');
+          if (localLogo && localLogo.trim()) companyLogo = localLogo.trim();
+        }
+      } catch (e) {}
+      if (p && (p.companyName || p.company_name)) {
+        companyName = String(p.companyName || p.company_name).trim();
+      }
+      if (p && (p.companyLogo || p.logoUrl || p.company_logo)) {
+        companyLogo = String(p.companyLogo || p.logoUrl || p.company_logo).trim();
+      }
+      return { companyName: companyName || 'BelScale Digital', companyLogo: companyLogo || null };
+    }
+
     function renderProposal() {
       if (!currentProposal) return;
       const p = currentProposal;
       const clientName = p.clientName || 'Valued Client';
+      const branding = getActiveProposalBranding(p);
 
-      document.title = `Novarae Nexus — Proposal for ${clientName}`;
+      document.title = `${branding.companyName} — Proposal for ${clientName}`;
 
-      // Dynamic Brand Logo
-      const customLogo = (p && (p.companyLogo || p.logoUrl)) || (typeof localStorage !== 'undefined' ? localStorage.getItem('novarae_company_logo') : '');
-      if (customLogo) {
-        const brandLogoLink = document.querySelector('.brand-logo');
-        if (brandLogoLink) {
-          brandLogoLink.innerHTML = `<img src="${customLogo}" alt="Company Logo" style="max-height: 36px; max-width: 160px; object-fit: contain;">`;
+      // Dynamic Brand Logo & Company Name (zero mismatched background box; omit <img> when no logo)
+      const brandLogoLink = document.getElementById('proposal-brand-logo-link') || document.querySelector('.brand-logo');
+      if (brandLogoLink) {
+        if (branding.companyLogo) {
+          brandLogoLink.innerHTML = `<img src="${branding.companyLogo}" alt="${escapeHtml(branding.companyName)}" style="max-height: 38px; max-width: 170px; object-fit: contain; background: transparent; display: block;">`;
+        } else {
+          brandLogoLink.innerHTML = `<span>${escapeHtml(branding.companyName.toUpperCase())}</span>`;
         }
       }
+      const prepByEl = document.getElementById('meta-prepared-by');
+      if (prepByEl) prepByEl.textContent = branding.companyName;
       
       // Header tag
       document.getElementById('badge-client-name').textContent = `PREPARED FOR ${clientName.toUpperCase()}`;
@@ -2391,11 +2446,25 @@
         const st = (p.status || 'draft').toUpperCase();
         statusBadge.textContent = st;
         statusPill.style.display = 'inline-flex';
+        if (st === 'ACCEPTED') {
+          statusPill.style.background = '#8e1f3a';
+          statusPill.style.borderColor = 'rgba(247, 244, 239, 0.28)';
+          statusPill.style.color = '#f7f4ef';
+        } else {
+          statusPill.style.background = '#6b1e2e';
+          statusPill.style.borderColor = 'rgba(247, 244, 239, 0.22)';
+          statusPill.style.color = '#f7f4ef';
+        }
       }
 
       // Hero Eyebrow, Headline, Subheading
       const eyebrowEl = document.getElementById('proposal-hero-eyebrow');
-      if (eyebrowEl) eyebrowEl.textContent = p.heroEyebrow || 'NOVARAE NEXUS';
+      if (eyebrowEl) {
+        const rawEyebrow = (p.heroEyebrow || '').trim();
+        eyebrowEl.textContent = (!rawEyebrow || rawEyebrow.toUpperCase() === 'NOVARAE NEXUS')
+          ? branding.companyName.toUpperCase()
+          : rawEyebrow;
+      }
 
       if (p.heroHeadline) {
         const parts = p.heroHeadline.split('into');
@@ -2780,7 +2849,7 @@
         div.innerHTML = `
           <div class="payment-term-label">
             <span>${escapeHtml(term.label)}</span>
-            <span style="color: var(--gold-secondary); font-weight: 700;">${currSymbol} ${term.amount.toLocaleString(numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</span>
+            <span style="color: #f7f4ef; font-weight: 700;">${currSymbol} ${term.amount.toLocaleString(numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</span>
           </div>
           <div class="payment-term-timing">${escapeHtml(term.timing)}</div>
         `;
@@ -2831,7 +2900,12 @@
         }
       }
       const discEl = document.getElementById('proposal-footer-disclaimer');
-      if (discEl && p.footerDisclaimer) discEl.textContent = p.footerDisclaimer;
+      if (discEl) {
+        const rawDisc = (p.footerDisclaimer || '').trim();
+        discEl.textContent = (!rawDisc || rawDisc.includes('Novarae Nexus'))
+          ? `© 2026 ${branding.companyName}. All rights reserved. Confidential & Proprietary.`
+          : rawDisc;
+      }
     }
 
     function showToast(msg) {
@@ -2843,9 +2917,10 @@
 
     function acceptProposalViaEmail() {
       const clientName = currentProposal ? currentProposal.clientName : 'Client';
-      const subject = encodeURIComponent(`Proposal Acceptance: ${clientName} — Novarae Nexus`);
+      const branding = getActiveProposalBranding(currentProposal);
+      const subject = encodeURIComponent(`Proposal Acceptance: ${clientName} — ${branding.companyName}`);
       const body = encodeURIComponent(
-        `Hi Novarae Nexus Team,\n\n` +
+        `Hi ${branding.companyName} Team,\n\n` +
         `I am writing to formally accept the project proposal for ${clientName}.\n\n` +
         `Project: ${currentProposal ? currentProposal.serviceType : 'Website Development'}\n` +
         `Total Investment: ${currentProposal ? currentProposal.currency : 'AED'} ${currentProposal ? currentProposal.totalFee : '2,750'}\n\n` +
@@ -2859,19 +2934,20 @@
 
     function acceptProposalViaWhatsApp() {
       const clientName = currentProposal ? (currentProposal.clientName || 'Client') : 'Client';
+      const branding = getActiveProposalBranding(currentProposal);
       const projectName = (currentProposal && (currentProposal.serviceType || currentProposal.projectTitle))
         ? (currentProposal.serviceType || currentProposal.projectTitle)
         : 'Website Development';
       let tpl = (currentProposal && currentProposal.whatsappTemplate)
         ? currentProposal.whatsappTemplate
-        : 'Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.';
+        : `Hello ${branding.companyName} Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.`;
       
       const rawText = tpl.replace(/{client_name}/g, clientName).replace(/{project_name}/g, projectName);
       const text = encodeURIComponent(rawText);
       const phone = (currentProposal && currentProposal.contactPhone)
         ? currentProposal.contactPhone.replace(/\D/g, '')
         : '971542713775';
-      showToast('Connecting to Novarae Nexus WhatsApp VIP line...');
+      showToast(`Connecting to ${branding.companyName} WhatsApp line...`);
       window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
     }
 
@@ -2960,7 +3036,7 @@
       document.getElementById('edit-client-name').value = p.clientName || '';
       document.getElementById('edit-proposal-date').value = p.date || '';
       document.getElementById('edit-proposal-status').value = (p.status || 'draft').toLowerCase();
-      document.getElementById('edit-hero-eyebrow').value = p.heroEyebrow || 'NOVARAE NEXUS';
+      document.getElementById('edit-hero-eyebrow').value = p.heroEyebrow || 'BELSCALE DIGITAL';
       document.getElementById('edit-hero-headline').value = p.heroHeadline || '';
       document.getElementById('edit-hero-subheading').value = p.heroSubheading || '';
       document.getElementById('edit-objective-subtitle').value = p.objectiveSubtitle || 'Target Strategic Outcome';
@@ -2997,8 +3073,8 @@
       document.getElementById('edit-cta-subtext').value = p.ctaSubtext || '';
       document.getElementById('edit-contact-email').value = p.contactEmail || 'belscaledigital@gmail.com';
       document.getElementById('edit-contact-phone').value = p.contactPhone || '+971 54 271 3775';
-      document.getElementById('edit-whatsapp-template').value = p.whatsappTemplate || 'Hello Novarae Nexus Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.';
-      document.getElementById('edit-footer-disclaimer').value = p.footerDisclaimer || '© 2026 Novarae Nexus Agency. All rights reserved. Confidential & Proprietary.';
+      document.getElementById('edit-whatsapp-template').value = p.whatsappTemplate || 'Hello BelScale Digital Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.';
+      document.getElementById('edit-footer-disclaimer').value = p.footerDisclaimer || '© 2026 BelScale Digital. All rights reserved. Confidential & Proprietary.';
 
       document.getElementById('modal-admin-edit').classList.add('active');
     }
@@ -3011,7 +3087,7 @@
       p.clientName = document.getElementById('edit-client-name').value.trim() || p.clientName;
       p.date = document.getElementById('edit-proposal-date').value.trim() || p.date;
       p.status = document.getElementById('edit-proposal-status').value;
-      p.heroEyebrow = document.getElementById('edit-hero-eyebrow').value.trim() || 'NOVARAE NEXUS';
+      p.heroEyebrow = document.getElementById('edit-hero-eyebrow').value.trim() || 'BELSCALE DIGITAL';
       p.heroHeadline = document.getElementById('edit-hero-headline').value.trim() || p.heroHeadline;
       p.heroSubheading = document.getElementById('edit-hero-subheading').value.trim() || p.heroSubheading;
       p.objectiveSubtitle = document.getElementById('edit-objective-subtitle').value.trim() || 'Target Strategic Outcome';

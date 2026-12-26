@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Novarae Nexus - Client Agreement E-Signature Portal</title>
+  <title>BelScale Digital - Client Agreement E-Signature Portal</title>
 
   <!-- Root path resolution -->
   <base href="/">
@@ -40,8 +40,8 @@
     }
 
     body {
-      background-color: #0b0f19;
-      color: #f1f5f9;
+      background-color: #0b1d3a;
+      color: #f7f4ef;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       line-height: 1.5;
       min-height: 100vh;
@@ -56,7 +56,7 @@
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      background: radial-gradient(circle at 50% 0%, #1e1b4b 0%, #0b0f19 55%, #05070c 100%);
+      background: radial-gradient(circle at 50% 0%, #10284e 0%, #0b1d3a 60%, #0b1d3a 100%);
       padding: 14px 12px 48px 12px;
       box-sizing: border-box;
       width: 100%;
@@ -124,13 +124,13 @@
       justify-content: space-between;
       gap: 14px;
       padding: 16px;
-      background: rgba(15, 23, 42, 0.8);
+      background: #10284e;
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(247, 244, 239, 0.12);
       border-radius: 14px;
       margin-bottom: 20px;
-      box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 8px 32px -4px rgba(4, 12, 28, 0.45);
       width: 100%;
       box-sizing: border-box;
     }
@@ -162,13 +162,25 @@
       width: 40px;
       height: 40px;
       border-radius: 10px;
-      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      background: linear-gradient(135deg, #8e1f3a 0%, #6b1e2e 100%);
+      border: 1px solid rgba(247, 244, 239, 0.2);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #ffffff;
+      color: #f7f4ef;
       font-size: 18px;
-      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+      box-shadow: 0 4px 14px rgba(142, 31, 58, 0.4);
+      flex-shrink: 0;
+    }
+
+    .brand-logo-img {
+      max-height: 42px;
+      max-width: 165px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      background: transparent;
       flex-shrink: 0;
     }
 
@@ -190,7 +202,7 @@
     .brand-name {
       font-size: 18px;
       font-weight: 700;
-      color: #ffffff;
+      color: #f7f4ef;
       letter-spacing: -0.3px;
       line-height: 1.2;
       white-space: nowrap;
@@ -207,7 +219,7 @@
     .brand-sub {
       font-size: 10.5px;
       font-weight: 600;
-      color: #818cf8;
+      color: rgba(247, 244, 239, 0.72);
       text-transform: uppercase;
       letter-spacing: 0.6px;
       margin-top: 2px;
@@ -259,33 +271,33 @@
     }
 
     .status-badge.pending {
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fbbf24;
+      background: #6b1e2e;
+      border: 1px solid rgba(247, 244, 239, 0.22);
+      color: #f7f4ef;
     }
 
     .status-badge.signed {
-      background: rgba(16, 185, 129, 0.15);
-      border: 1px solid rgba(16, 185, 129, 0.4);
-      color: #34d399;
+      background: #8e1f3a;
+      border: 1px solid rgba(247, 244, 239, 0.28);
+      color: #f7f4ef;
     }
 
     .status-badge.declined {
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      color: #f87171;
+      background: rgba(142, 31, 58, 0.3);
+      border: 1px solid #8e1f3a;
+      color: #f7f4ef;
     }
 
     .header-date-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #0b1d3a;
+      border: 1px solid rgba(247, 244, 239, 0.14);
       padding: 6px 10px;
       border-radius: 8px;
       font-size: 11.5px;
-      color: #94a3b8;
+      color: rgba(247, 244, 239, 0.72);
       white-space: nowrap;
     }
 
@@ -297,15 +309,15 @@
     }
 
     .header-date-pill strong {
-      color: #e2e8f0;
+      color: #f7f4ef;
       font-weight: 600;
     }
 
     /* Top Actions Button */
     .btn-header-action {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #ffffff;
+      background: #6b1e2e;
+      border: 1px solid rgba(247, 244, 239, 0.22);
+      color: #f7f4ef;
       padding: 6px 12px;
       border-radius: 8px;
       font-size: 12px;
@@ -327,7 +339,7 @@
     }
 
     .btn-header-action:hover {
-      background: rgba(255, 255, 255, 0.14);
+      background: #8e1f3a;
       transform: translateY(-1px);
     }
 
@@ -422,7 +434,7 @@
     .paper-agr-number {
       font-size: clamp(16px, 3.5vw, 18px);
       font-weight: 700;
-      color: #4f46e5;
+      color: #6b1e2e;
       font-family: 'Outfit', sans-serif;
       letter-spacing: 0.5px;
       margin-bottom: 4px;
@@ -604,7 +616,7 @@
         margin-top: 6px;
         font-size: 14px;
         font-weight: 700;
-        color: #4f46e5;
+        color: #6b1e2e;
       }
     }
 
@@ -686,7 +698,7 @@
 
     .fin-val.highlight {
       font-size: 17px;
-      color: #4f46e5;
+      color: #6b1e2e;
     }
 
     @media (min-width: 640px) {
@@ -895,13 +907,13 @@
       width: 100%;
       max-width: 896px;
       margin: 0 auto 28px auto;
-      background: rgba(30, 41, 59, 0.85);
+      background: #10284e;
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(247, 244, 239, 0.12);
       border-radius: 14px;
       padding: 20px 16px;
-      box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 15px 35px -5px rgba(4, 12, 28, 0.5);
       box-sizing: border-box;
     }
 
@@ -923,8 +935,9 @@
       width: 38px;
       height: 38px;
       border-radius: 10px;
-      background: rgba(99, 102, 241, 0.2);
-      color: #818cf8;
+      background: #6b1e2e;
+      border: 1px solid rgba(247, 244, 239, 0.2);
+      color: #f7f4ef;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -943,7 +956,7 @@
     .sig-card-title {
       font-size: 17px;
       font-weight: 700;
-      color: #ffffff;
+      color: #f7f4ef;
       line-height: 1.25;
     }
 
@@ -955,7 +968,7 @@
 
     .sig-card-desc {
       font-size: 12px;
-      color: #94a3b8;
+      color: rgba(247, 244, 239, 0.72);
       margin-top: 2px;
       line-height: 1.4;
     }
@@ -1016,7 +1029,7 @@
       align-items: center;
       justify-content: space-between;
       font-size: 11.5px;
-      color: #94a3b8;
+      color: rgba(247, 244, 239, 0.72);
       margin-bottom: 18px;
       gap: 8px;
       flex-wrap: wrap;
@@ -1047,15 +1060,15 @@
     .form-label {
       font-size: 11.5px;
       font-weight: 600;
-      color: #cbd5e1;
+      color: #f7f4ef;
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
 
     .form-input {
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #ffffff;
+      background: #0b1d3a;
+      border: 1px solid rgba(247, 244, 239, 0.16);
+      color: #f7f4ef;
       padding: 12px 14px;
       border-radius: 8px;
       font-size: 16px; /* 16px font prevents iOS Safari auto-zoom on input focus */
@@ -1068,20 +1081,20 @@
 
     .form-input:focus {
       outline: none;
-      border-color: #6366f1;
-      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+      border-color: #8e1f3a;
+      box-shadow: 0 0 0 2px rgba(142, 31, 58, 0.28);
     }
 
     .form-input[readonly] {
-      background: rgba(15, 23, 42, 0.4);
-      color: #94a3b8;
+      background: rgba(11, 29, 58, 0.65);
+      color: rgba(247, 244, 239, 0.72);
       cursor: default;
     }
 
     /* Consent Checkbox */
     .consent-block {
-      background: rgba(15, 23, 42, 0.55);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #0b1d3a;
+      border: 1px solid rgba(247, 244, 239, 0.12);
       border-radius: 10px;
       padding: 14px;
       margin-bottom: 20px;
@@ -1093,7 +1106,7 @@
       gap: 10px;
       cursor: pointer;
       font-size: 13px;
-      color: #e2e8f0;
+      color: #f7f4ef;
       line-height: 1.45;
       user-select: none;
     }
@@ -1102,7 +1115,7 @@
       width: 20px;
       height: 20px;
       margin-top: 1px;
-      accent-color: #6366f1;
+      accent-color: #8e1f3a;
       cursor: pointer;
       flex-shrink: 0;
     }
@@ -1114,7 +1127,7 @@
       display: flex;
       gap: 8px;
       margin-bottom: 16px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 1px solid rgba(247, 244, 239, 0.12);
       padding-bottom: 12px;
       overflow-x: auto;
     }
@@ -1125,9 +1138,9 @@
       gap: 8px;
       padding: 8px 16px;
       border-radius: 8px;
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: #94a3b8;
+      background: #0b1d3a;
+      border: 1px solid rgba(247, 244, 239, 0.14);
+      color: rgba(247, 244, 239, 0.72);
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -1137,16 +1150,16 @@
     }
 
     .sig-mode-tab:hover {
-      color: #ffffff;
-      background: rgba(30, 41, 59, 0.8);
-      border-color: rgba(255, 255, 255, 0.2);
+      color: #f7f4ef;
+      background: rgba(107, 30, 46, 0.45);
+      border-color: rgba(247, 244, 239, 0.25);
     }
 
     .sig-mode-tab.active {
-      background: rgba(99, 102, 241, 0.2);
-      border-color: #6366f1;
-      color: #818cf8;
-      box-shadow: 0 0 12px rgba(99, 102, 241, 0.25);
+      background: #6b1e2e;
+      border-color: #8e1f3a;
+      color: #f7f4ef;
+      box-shadow: 0 0 12px rgba(142, 31, 58, 0.32);
     }
 
     /* Type Signature Pad */
@@ -1173,7 +1186,7 @@
       font-family: 'Caveat', cursive, sans-serif;
       font-size: 38px;
       font-weight: 700;
-      color: #1e1b4b;
+      color: #0b1d3a;
       line-height: 1.2;
       word-break: break-word;
     }
@@ -1184,8 +1197,8 @@
     }
 
     .sig-upload-dropzone {
-      background: rgba(15, 23, 42, 0.6);
-      border: 2px dashed rgba(255, 255, 255, 0.2);
+      background: #0b1d3a;
+      border: 2px dashed rgba(247, 244, 239, 0.22);
       border-radius: 12px;
       padding: 30px 20px;
       text-align: center;
@@ -1199,8 +1212,8 @@
     }
 
     .sig-upload-dropzone:hover {
-      border-color: #6366f1;
-      background: rgba(99, 102, 241, 0.08);
+      border-color: #8e1f3a;
+      background: rgba(107, 30, 46, 0.25);
     }
 
     .sig-upload-preview-box {
@@ -1258,23 +1271,23 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: #eff6ff;
-      border: 1.5px dashed #3b82f6;
+      background: rgba(107, 30, 46, 0.08);
+      border: 1.5px dashed #8e1f3a;
       border-radius: 6px;
       padding: 6px 14px;
       cursor: pointer;
       transition: all 0.2s ease;
-      color: #1d4ed8;
+      color: #6b1e2e;
       font-size: 13px;
       font-weight: 700;
       user-select: none;
     }
 
     .paper-client-sig-interactive:hover {
-      background: #dbeafe;
-      border-color: #1d4ed8;
+      background: rgba(142, 31, 58, 0.14);
+      border-color: #6b1e2e;
       transform: translateY(-1px);
-      box-shadow: 0 4px 10px rgba(59, 130, 246, 0.2);
+      box-shadow: 0 4px 10px rgba(142, 31, 58, 0.2);
     }
 
     /* Decline Modal Overlay */
@@ -1284,7 +1297,7 @@
       left: 0;
       right: 0;
       bottom: 0;
-      background: rgba(0, 0, 0, 0.75);
+      background: rgba(11, 29, 58, 0.8);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       z-index: 9999;
@@ -1295,21 +1308,21 @@
     }
 
     .portal-modal-card {
-      background: #1e293b;
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: #10284e;
+      border: 1px solid rgba(247, 244, 239, 0.14);
       border-radius: 14px;
       padding: 24px;
       max-width: 480px;
       width: 100%;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 20px 40px rgba(4, 12, 28, 0.55);
     }
 
     /* Standalone Submit CTA Button */
     .btn-submit-signature {
       width: 100%;
-      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-      color: #ffffff;
-      border: none;
+      background: linear-gradient(135deg, #8e1f3a 0%, #6b1e2e 100%);
+      color: #f7f4ef;
+      border: 1px solid rgba(247, 244, 239, 0.2);
       border-radius: 10px;
       padding: 14px 20px;
       font-size: 15px;
@@ -1320,16 +1333,16 @@
       justify-content: center;
       gap: 10px;
       min-height: 48px;
-      box-shadow: 0 6px 20px rgba(79, 70, 229, 0.4);
+      box-shadow: 0 6px 20px rgba(142, 31, 58, 0.4);
       transition: all 0.2s ease;
       box-sizing: border-box;
       font-family: inherit;
     }
 
     .btn-submit-signature:hover:not(:disabled) {
-      background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+      background: linear-gradient(135deg, #a32544 0%, #7d2336 100%);
       transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(79, 70, 229, 0.5);
+      box-shadow: 0 8px 24px rgba(142, 31, 58, 0.5);
     }
 
     .btn-submit-signature:disabled {
@@ -1345,12 +1358,12 @@
       width: 100%;
       max-width: 896px;
       margin: 0 auto 28px auto;
-      background: rgba(16, 185, 129, 0.08);
-      border: 1px solid rgba(16, 185, 129, 0.3);
+      background: #10284e;
+      border: 1px solid rgba(247, 244, 239, 0.16);
       border-radius: 14px;
       padding: 24px 16px;
       text-align: center;
-      box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 15px 35px -5px rgba(4, 12, 28, 0.45);
       box-sizing: border-box;
     }
 
@@ -1365,8 +1378,9 @@
       width: 52px;
       height: 52px;
       border-radius: 50%;
-      background: rgba(16, 185, 129, 0.18);
-      color: #34d399;
+      background: #6b1e2e;
+      border: 1px solid #8e1f3a;
+      color: #f7f4ef;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1377,7 +1391,7 @@
     .confirmation-title {
       font-size: 18px;
       font-weight: 700;
-      color: #ffffff;
+      color: #f7f4ef;
       margin-bottom: 6px;
     }
 
@@ -1390,7 +1404,7 @@
 
     .confirmation-desc {
       font-size: 13px;
-      color: #94a3b8;
+      color: rgba(247, 244, 239, 0.72);
       max-width: 520px;
       margin: 0 auto 20px auto;
       line-height: 1.5;
@@ -1399,8 +1413,8 @@
     .confirmation-meta-box {
       max-width: 480px;
       margin: 0 auto 20px auto;
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #0b1d3a;
+      border: 1px solid rgba(247, 244, 239, 0.12);
       border-radius: 10px;
       padding: 14px 16px;
       text-align: left;
@@ -1461,9 +1475,9 @@
     }
 
     .btn-download-signed-pdf {
-      background: #10b981;
-      color: #ffffff;
-      border: none;
+      background: #8e1f3a;
+      color: #f7f4ef;
+      border: 1px solid rgba(247, 244, 239, 0.22);
       border-radius: 8px;
       padding: 12px 18px;
       font-size: 13px;
@@ -1487,13 +1501,13 @@
     }
 
     .btn-download-signed-pdf:hover {
-      background: #059669;
+      background: #6b1e2e;
     }
 
     .btn-print-doc {
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      color: #ffffff;
+      background: #6b1e2e;
+      border: 1px solid rgba(247, 244, 239, 0.22);
+      color: #f7f4ef;
       border-radius: 8px;
       padding: 12px 18px;
       font-size: 13px;
@@ -1517,7 +1531,7 @@
     }
 
     .btn-print-doc:hover {
-      background: rgba(255, 255, 255, 0.18);
+      background: #8e1f3a;
     }
 
     /* ==========================================================================
@@ -1531,8 +1545,8 @@
     .spinner {
       width: 44px;
       height: 44px;
-      border: 4px solid rgba(99, 102, 241, 0.2);
-      border-top-color: #6366f1;
+      border: 4px solid rgba(247, 244, 239, 0.16);
+      border-top-color: #8e1f3a;
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
       margin: 0 auto 20px auto;
@@ -1545,19 +1559,21 @@
     .error-card {
       max-width: 520px;
       margin: 60px auto;
-      background: rgba(30, 41, 59, 0.85);
-      border: 1px solid rgba(239, 68, 68, 0.3);
+      background: #10284e;
+      border: 1px solid rgba(142, 31, 58, 0.55);
       border-radius: 14px;
       padding: 40px 30px;
       text-align: center;
+      box-shadow: 0 15px 35px rgba(4, 12, 28, 0.5);
     }
 
     .error-icon {
       width: 56px;
       height: 56px;
       border-radius: 50%;
-      background: rgba(239, 68, 68, 0.15);
-      color: #ef4444;
+      background: #6b1e2e;
+      border: 1px solid #8e1f3a;
+      color: #f7f4ef;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1570,14 +1586,15 @@
       position: fixed;
       bottom: 24px;
       right: 24px;
-      background: #1e293b;
-      color: #ffffff;
+      background: #10284e;
+      color: #f7f4ef;
       padding: 12px 20px;
       border-radius: 8px;
       font-size: 13.5px;
       font-weight: 500;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
-      border-left: 4px solid #6366f1;
+      box-shadow: 0 10px 25px rgba(4, 12, 28, 0.55);
+      border: 1px solid rgba(247, 244, 239, 0.12);
+      border-left: 4px solid #8e1f3a;
       z-index: 9999;
       display: none;
       animation: toastIn 0.3s ease forwards;
@@ -1653,12 +1670,12 @@
 
       <!-- ==================== 1. MINIMAL HEADER ==================== -->
       <header class="portal-header flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4">
-        <div class="brand-group">
-          <div class="brand-logo-icon">
+        <div class="brand-group" id="portal-brand-group">
+          <div class="brand-logo-icon" id="portal-brand-icon-wrap">
             <i class="fa-solid fa-file-signature"></i>
           </div>
           <div class="brand-titles">
-            <div class="brand-name" id="portal-agency-name">Novarae Nexus</div>
+            <div class="brand-name" id="portal-agency-name">BelScale Digital</div>
             <div class="brand-sub">Client Electronic Signature Portal</div>
           </div>
         </div>
@@ -1683,7 +1700,7 @@
       <!-- ==================== LOADING SKELETON ==================== -->
       <div id="portal-loading-view" class="loading-container">
         <div class="spinner"></div>
-        <p style="color: #94a3b8; font-size: 14px;">Loading agreement document...</p>
+        <p style="color: rgba(247, 244, 239, 0.72); font-size: 14px;">Loading agreement document...</p>
       </div>
 
       <!-- ==================== NOT FOUND VIEW ==================== -->
@@ -1691,11 +1708,11 @@
         <div class="error-icon">
           <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
-        <h2 style="font-size: 20px; font-weight: 700; color: #ffffff; margin-bottom: 8px;">Agreement Not Found</h2>
-        <p style="font-size: 13.5px; color: #94a3b8; line-height: 1.6; margin-bottom: 20px;">
+        <h2 style="font-size: 20px; font-weight: 700; color: #f7f4ef; margin-bottom: 8px;">Agreement Not Found</h2>
+        <p style="font-size: 13.5px; color: rgba(247, 244, 239, 0.72); line-height: 1.6; margin-bottom: 20px;">
           The agreement signing link is invalid or may have expired. Please verify your link or contact your account manager for a new link.
         </p>
-        <div style="font-size: 12px; color: #64748b;">Novarae Nexus • belscaledigital@gmail.com</div>
+        <div id="portal-error-footer" style="font-size: 12px; color: rgba(247, 244, 239, 0.72);">BelScale Digital • belscaledigital@gmail.com</div>
       </div>
 
       <!-- ==================== MAIN CONTENT WRAPPER ==================== -->
@@ -1765,9 +1782,9 @@
           <div id="sig-upload-container" class="sig-upload-container" style="display: none;">
             <input type="file" id="input-upload-sig-file" accept="image/png, image/jpeg, image/svg+xml" style="display: none;" onchange="handleSignatureFileUpload(event)">
             <div class="sig-upload-dropzone" id="sig-upload-dropzone" onclick="document.getElementById('input-upload-sig-file').click()">
-              <i class="fa-solid fa-cloud-arrow-up" style="font-size: 32px; color: #818cf8;"></i>
-              <div style="font-size: 14px; font-weight: 600; color: #ffffff;">Click to browse signature image</div>
-              <div style="font-size: 12px; color: #94a3b8;">PNG, JPG, or SVG • Transparent background recommended</div>
+              <i class="fa-solid fa-cloud-arrow-up" style="font-size: 32px; color: #f7f4ef;"></i>
+              <div style="font-size: 14px; font-weight: 600; color: #f7f4ef;">Click to browse signature image</div>
+              <div style="font-size: 12px; color: rgba(247, 244, 239, 0.72);">PNG, JPG, or SVG • Transparent background recommended</div>
             </div>
             <div id="sig-upload-preview-box" class="sig-upload-preview-box" style="display: none;">
               <img id="sig-upload-preview-img" class="sig-upload-preview-img" alt="Uploaded Signature Preview">
@@ -1901,7 +1918,7 @@
       if (!toast) return;
       toast.textContent = message;
       toast.style.display = 'block';
-      toast.style.borderLeftColor = type === 'error' ? '#ef4444' : (type === 'success' ? '#10b981' : '#6366f1');
+      toast.style.borderLeftColor = type === 'error' ? '#8e1f3a' : (type === 'success' ? '#10b981' : '#6b1e2e');
       clearTimeout(window.toastTimer);
       window.toastTimer = setTimeout(() => {
         toast.style.display = 'none';
@@ -2150,7 +2167,7 @@
             title: 'Master Digital Marketing & Social Retainer Agreement',
             status: 'Sent',
             content: `<h3>SOCIAL MEDIA MARKETING RETAINER AGREEMENT</h3>
-<p>This Retainer Agreement is entered into by and between <strong>Novarae Nexus</strong> and <strong>Sarah Jenkins (Alpha Corp)</strong>.</p>
+<p>This Retainer Agreement is entered into by and between <strong>BelScale Digital</strong> and <strong>Sarah Jenkins (Alpha Corp)</strong>.</p>
 <h4>1. SCOPE OF SERVICES & DELIVERABLES</h4>
 {SERVICES}
 <h4>2. FINANCIAL TERMS & PAYMENT MILESTONES</h4>
@@ -2187,7 +2204,7 @@
             title: 'E-Commerce Web Portal Development Contract',
             status: 'Sent',
             content: `<h3>WEB DESIGN & SOFTWARE DEVELOPMENT AGREEMENT</h3>
-<p>Effective Date: <strong>2026-06-10</strong> between <strong>Novarae Nexus</strong> and <strong>Michael Chang (Beta Trading LLC)</strong>.</p>
+<p>Effective Date: <strong>2026-06-10</strong> between <strong>BelScale Digital</strong> and <strong>Michael Chang (Beta Trading LLC)</strong>.</p>
 <h4>1. DELIVERABLES & TECHNICAL SPECIFICATIONS</h4>
 {SERVICES}
 <h4>2. PAYMENT MILESTONES</h4>
@@ -2284,7 +2301,8 @@
       });
 
       // Provider Authorization Details Resolution
-      const providerName = row.provider_name || row.providerName || cv.provider_name || 'Novarae Nexus';
+      const rawProvName = row.provider_name || row.providerName || cv.provider_name || '';
+      const providerName = (rawProvName && rawProvName !== 'Novarae Nexus') ? rawProvName : getActiveCompanyName();
       let providerSignedName = row.provider_signed_name || row.providerSignedName || cv.provider_signed_name || '';
       let providerDesignation = row.provider_designation || row.providerDesignation || cv.provider_designation || 'Authorized Signatory';
       let providerSignatureData = row.provider_signature_data || row.providerSignatureData || cv.provider_signature_data || '';
@@ -2380,7 +2398,81 @@
       };
     }
 
+    function getActiveCompanyLogo(agr = null) {
+      if (agr) {
+        const agrLogo = agr.providerLogo || agr.provider_logo;
+        if (agrLogo && typeof agrLogo === 'string' && agrLogo.trim()) {
+          return agrLogo.trim();
+        }
+      }
+      try {
+        const rawState = localStorage.getItem('nexus_billing_state') || localStorage.getItem('nexus_invoicing_state');
+        if (rawState) {
+          const parsed = JSON.parse(rawState);
+          const sLogo = parsed?.settings?.companyLogo || parsed?.settings?.logoUrl;
+          if (sLogo && typeof sLogo === 'string' && sLogo.trim()) return sLogo.trim();
+        }
+        const localLogo = localStorage.getItem('novarae_company_logo');
+        if (localLogo && typeof localLogo === 'string' && localLogo.trim()) return localLogo.trim();
+      } catch (e) {}
+      return null;
+    }
+
+    function getActiveCompanyName(agr = null) {
+      if (agr) {
+        const agrProv = agr.providerName || agr.provider_name;
+        if (agrProv && typeof agrProv === 'string' && agrProv.trim() && agrProv.trim() !== 'Novarae Nexus') {
+          return agrProv.trim();
+        }
+      }
+      try {
+        const rawState = localStorage.getItem('nexus_billing_state') || localStorage.getItem('nexus_invoicing_state');
+        if (rawState) {
+          const parsed = JSON.parse(rawState);
+          const sName = parsed?.settings?.companyName;
+          if (sName && typeof sName === 'string' && sName.trim() && sName.trim() !== 'Novarae Nexus' && sName.trim() !== 'Belscale Billing') {
+            return sName.trim();
+          }
+        }
+      } catch (e) {}
+      return 'BelScale Digital';
+    }
+
+    function applyPortalHeaderBranding(agr = null) {
+      const companyName = getActiveCompanyName(agr);
+      const logoUrl = getActiveCompanyLogo(agr);
+      const agencyEl = document.getElementById('portal-agency-name');
+      if (agencyEl) agencyEl.textContent = companyName;
+      const errFooterEl = document.getElementById('portal-error-footer');
+      if (errFooterEl) errFooterEl.textContent = `${companyName} • belscaledigital@gmail.com`;
+      document.title = `${companyName} - Client Agreement E-Signature Portal`;
+
+      const brandGroup = document.getElementById('portal-brand-group');
+      const iconWrap = document.getElementById('portal-brand-icon-wrap');
+      if (brandGroup) {
+        const existingImg = document.getElementById('portal-brand-uploaded-logo');
+        if (logoUrl) {
+          if (iconWrap) iconWrap.style.display = 'none';
+          if (existingImg) {
+            existingImg.src = logoUrl;
+            existingImg.alt = `${companyName} Logo`;
+          } else {
+            const img = document.createElement('img');
+            img.id = 'portal-brand-uploaded-logo';
+            img.className = 'brand-logo-img';
+            img.src = logoUrl;
+            img.alt = `${companyName} Logo`;
+            brandGroup.insertBefore(img, brandGroup.firstChild);
+          }
+        } else {
+          if (existingImg) existingImg.remove();
+          if (iconWrap) iconWrap.style.display = 'flex';
+        }
+      }
+    }
+
     function showError(msg) {
+      applyPortalHeaderBranding(null);
       document.getElementById('portal-loading-view').style.display = 'none';
       document.getElementById('portal-error-view').style.display = 'block';
       document.getElementById('portal-content-view').style.display = 'none';
@@ -2388,6 +2480,7 @@
 
     // 6. Render Full Agreement Portal
     function renderAgreementPortal(agr) {
+      applyPortalHeaderBranding(agr);
       document.getElementById('portal-loading-view').style.display = 'none';
       document.getElementById('portal-content-view').style.display = 'block';
 
@@ -2508,11 +2601,10 @@
       }
 
       // Determine explicit parties
-      const providerName = agr.providerName || agr.provider_name || 'Novarae Nexus';
-      const rawLogo = agr.providerLogo || agr.provider_logo || (typeof localStorage !== 'undefined' ? localStorage.getItem('novarae_company_logo') : null);
-      const providerLogo = (rawLogo && typeof rawLogo === 'string' && rawLogo.trim()) ? rawLogo.trim() : null;
+      const providerName = getActiveCompanyName(agr);
+      const providerLogo = getActiveCompanyLogo(agr);
       const providerLogoHtml = providerLogo
-        ? `<img src="${providerLogo}" alt="${escapeHtml(providerName)} Logo" style="max-height: 48px; max-width: 170px; object-fit: contain;">`
+        ? `<img src="${providerLogo}" alt="${escapeHtml(providerName)} Logo" style="max-height: 48px; max-width: 170px; object-fit: contain; background: transparent;">`
         : '';
       const clientName = agr.clientName || agr.client_name || agr.signerName || 'Valued Client';
       const clientCompany = agr.clientCompany || agr.client_company || agr.companyName || agr.company_name || 'Client Company';
@@ -2578,7 +2670,7 @@
       } else {
         providerSigHtml = `
           <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
-            <span class="font-serif text-lg italic text-slate-800" style="font-family: 'Caveat', cursive, Georgia, serif; font-size: 26px; color: #1e1b4b; font-weight: 700; line-height: 1;">
+            <span class="font-serif text-lg italic text-slate-800" style="font-family: 'Caveat', cursive, Georgia, serif; font-size: 26px; color: #0b1d3a; font-weight: 700; line-height: 1;">
               ${escapeHtml(providerSigner)}
             </span>
             <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
@@ -2602,7 +2694,7 @@
       } else if (isSigned) {
         clientSigHtml = `
           <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
-            <span style="font-family: 'Caveat', cursive; font-size: 26px; font-weight: 700; color: #1e1b4b; line-height: 1;">${escapeHtml(agr.signerName || agr.clientName)}</span>
+            <span style="font-family: 'Caveat', cursive; font-size: 26px; font-weight: 700; color: #0b1d3a; line-height: 1;">${escapeHtml(agr.signerName || agr.clientName)}</span>
             <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 6px; border-radius: 4px;">
               <i class="fa-solid fa-circle-check"></i> Legally Verified E-Signature
             </div>
@@ -2667,11 +2759,11 @@
         </div>
 
         <!-- Scope & Deliverables -->
-        <h3 class="paper-section-title"><i class="fa-solid fa-list-check" style="color: #6366f1;"></i> Scope of Work & Deliverables</h3>
+        <h3 class="paper-section-title"><i class="fa-solid fa-list-check" style="color: #6b1e2e;"></i> Scope of Work & Deliverables</h3>
         ${servicesTableHtml || '<p style="color: #64748b; font-size: 13px; font-style: italic; margin-bottom: 20px;">Services outlined under master service terms.</p>'}
 
         <!-- Financial Terms & Milestones -->
-        <h3 class="paper-section-title"><i class="fa-solid fa-calculator" style="color: #6366f1;"></i> Financial Terms & Payment Milestones</h3>
+        <h3 class="paper-section-title"><i class="fa-solid fa-calculator" style="color: #6b1e2e;"></i> Financial Terms & Payment Milestones</h3>
         ${renderAgreementFinancialBreakdownHtml({
           currency: curr,
           subtotal: agr.subtotalAmount ?? agr.subtotal_amount ?? agr.totalAmount ?? 0,
@@ -2684,7 +2776,7 @@
         })}
 
         <!-- Terms & Clauses -->
-        <h3 class="paper-section-title"><i class="fa-solid fa-scale-balanced" style="color: #6366f1;"></i> Agreement Terms & Conditions</h3>
+        <h3 class="paper-section-title"><i class="fa-solid fa-scale-balanced" style="color: #6b1e2e;"></i> Agreement Terms & Conditions</h3>
         <div class="clauses-body">
           ${formattedContent}
         </div>
@@ -2788,7 +2880,7 @@
       if (!ctx) return '';
       ctx.clearRect(0, 0, 600, 160);
       ctx.font = '700 46px "Caveat", cursive, Georgia, serif';
-      ctx.fillStyle = '#1e1b4b';
+      ctx.fillStyle = '#0b1d3a';
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
       ctx.fillText(name, 300, 80);
@@ -2893,7 +2985,7 @@
         previewContainer.innerHTML = `
           <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%;">
             <img src="${dataUrl}" class="sig-image-rendered" alt="Client Signature Preview" style="max-height: 50px; max-width: 100%; object-fit: contain; display: block;">
-            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #4338ca; background: #e0e7ff; border: 1px solid #c7d2fe; padding: 2px 6px; border-radius: 4px;">
+            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #6b1e2e; background: rgba(107, 30, 46, 0.1); border: 1px solid rgba(107, 30, 46, 0.28); padding: 2px 6px; border-radius: 4px;">
               <i class="fa-solid fa-pen-nib"></i> Live Signature Preview (Ready to Sign)
             </div>
           </div>
@@ -2913,8 +3005,8 @@
       if (card) {
         card.scrollIntoView({ behavior: 'smooth', block: 'center' });
         card.style.transition = 'box-shadow 0.3s ease, border-color 0.3s ease';
-        card.style.boxShadow = '0 0 0 3px #6366f1, 0 20px 40px rgba(99, 102, 241, 0.35)';
-        card.style.borderColor = '#6366f1';
+        card.style.boxShadow = '0 0 0 3px #8e1f3a, 0 20px 40px rgba(142, 31, 58, 0.35)';
+        card.style.borderColor = '#8e1f3a';
         setTimeout(() => {
           card.style.boxShadow = '';
           card.style.borderColor = '';
@@ -3057,7 +3149,7 @@
 
         canvasContext = canvas.getContext('2d');
         canvasContext.scale(dpr, dpr);
-        canvasContext.strokeStyle = '#1e1b4b';
+        canvasContext.strokeStyle = '#0b1d3a';
         canvasContext.lineWidth = 2.5;
         canvasContext.lineCap = 'round';
         canvasContext.lineJoin = 'round';
@@ -3212,7 +3304,7 @@
         signer_name: signerName,
         signer_title: signerTitle,
         signed_at: isoTimestamp,
-        provider_name: activeAgreement.providerName || activeAgreement.provider_name || 'Novarae Nexus',
+        provider_name: getActiveCompanyName(activeAgreement),
         provider_signed_name: activeAgreement.providerSignedName || activeAgreement.provider_signed_name || 'Authorized Signatory',
         provider_designation: activeAgreement.providerDesignation || activeAgreement.provider_designation || 'Authorized Signatory',
         provider_signature_data: activeAgreement.providerSignatureData || activeAgreement.provider_signature_data || ''
@@ -3537,6 +3629,7 @@
 
     // Event Listeners on DOM Load
     document.addEventListener('DOMContentLoaded', () => {
+      applyPortalHeaderBranding(null);
       document.getElementById('btn-submit-agreement')?.addEventListener('click', submitSignature);
       document.getElementById('btn-download-pdf')?.addEventListener('click', downloadSignedPdf);
 
