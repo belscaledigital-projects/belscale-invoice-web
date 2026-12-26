@@ -3776,6 +3776,61 @@ function deleteItem(itemId) {
   }
 }
 
+/**
+ * Find an existing product/service record with the same normalized SKU/ID (case-insensitive),
+ * excluding the record currently being edited.
+ */
+function findDuplicateItemBySku(inputCode, editingItemId = '') {
+  const normalizedId = String(inputCode || '').trim().toUpperCase();
+  if (!normalizedId) return null;
+  const itemsList = (typeof state !== 'undefined' && Array.isArray(state.items)) ? state.items : [];
+  const duplicate = itemsList.find((item) => {
+    if (!item) return false;
+    if (editingItemId && item.id === editingItemId) return false;
+    const existingCode = String(item.sku || item.code || item.serviceId || item.itemId || '').trim().toUpperCase();
+    return existingCode !== '' && existingCode === normalizedId;
+  });
+  return duplicate ? { normalizedId, duplicate } : null;
+}
+
+/**
+ * Validate the Item/Service modal SKU/ID input and update inline error UI + submit button state.
+ */
+function validateItemSkuInput() {
+  const skuInput = document.getElementById('modal-item-sku');
+  const idInput = document.getElementById('modal-item-id');
+  const errEl = document.getElementById('modal-item-sku-error');
+  const submitBtn = document.getElementById('modal-item-submit-btn');
+
+  const inputCode = skuInput ? skuInput.value : '';
+  const editingItemId = idInput ? idInput.value : '';
+  const conflict = findDuplicateItemBySku(inputCode, editingItemId);
+
+  if (conflict) {
+    if (skuInput) {
+      skuInput.style.borderColor = '#ef4444';
+      skuInput.style.boxShadow = '0 0 0 2px rgba(239, 68, 68, 0.2)';
+    }
+    if (errEl) {
+      errEl.textContent = `This ID already exists (used by "${conflict.duplicate.name || conflict.normalizedId}")`;
+      errEl.style.display = 'block';
+    }
+    if (submitBtn) submitBtn.disabled = true;
+    return { valid: false, normalizedId: conflict.normalizedId, duplicate: conflict.duplicate };
+  }
+
+  if (skuInput) {
+    skuInput.style.borderColor = '';
+    skuInput.style.boxShadow = '';
+  }
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.style.display = 'none';
+  }
+  if (submitBtn) submitBtn.disabled = false;
+  return { valid: true, normalizedId: String(inputCode || '').trim().toUpperCase(), duplicate: null };
+}
+
 // ==========================================
 // INVOICES & PROPOSALS SHARED DYNAMIC ROWS HELPERS
 // ==========================================
@@ -10825,13 +10880,26 @@ function initForms() {
     }
   });
   
-  // 2. Product/Item Form Submission
+  // 2. Product/Item Form Submission & Live SKU Uniqueness Check
+  const itemSkuInput = document.getElementById('modal-item-sku');
+  if (itemSkuInput) {
+    itemSkuInput.addEventListener('input', validateItemSkuInput);
+    itemSkuInput.addEventListener('change', validateItemSkuInput);
+  }
+
   const itemForm = document.getElementById('modal-item-form');
   itemForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    const skuCheck = validateItemSkuInput();
+    if (!skuCheck.valid && skuCheck.duplicate) {
+      showToast(`ID "${skuCheck.normalizedId}" already exists (used by "${skuCheck.duplicate.name}"). Please use a unique ID.`, 'error');
+      if (itemSkuInput) itemSkuInput.focus();
+      return;
+    }
+
     const id = document.getElementById('modal-item-id').value;
     const name = document.getElementById('modal-item-name').value;
-    const sku = document.getElementById('modal-item-sku').value;
+    const sku = String(document.getElementById('modal-item-sku').value || '').trim();
     const category = document.getElementById('modal-item-category').value;
     const price = Number(document.getElementById('modal-item-price').value);
     const taxRate = Number(document.getElementById('modal-item-tax').value) || 0;
@@ -11193,6 +11261,7 @@ function initForms() {
     setElVal('modal-item-id', '');
     setElText('modal-item-title', 'Add Item or Service');
     setElText('modal-item-submit-btn', 'Save Product');
+    validateItemSkuInput();
     openModal('modal-item');
   });
   
@@ -12315,6 +12384,7 @@ function editItem(itemId) {
   
   setElText('modal-item-title', 'Edit Item/Service');
   setElText('modal-item-submit-btn', 'Save Changes');
+  validateItemSkuInput();
   openModal('modal-item');
 }
 
