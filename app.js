@@ -405,6 +405,30 @@ function resolveAuthenticatedUserId(sessionObj = null) {
 }
 
 const PENDING_OTP_STORAGE_KEY = 'nexus_pending_otp_registration';
+const LOGOUT_LOCK_KEY = 'nexus_explicitly_logged_out';
+
+function isExplicitlyLoggedOut() {
+  try {
+    if (typeof window !== 'undefined' && window.isLoggingOut) return true;
+    return localStorage.getItem(LOGOUT_LOCK_KEY) === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
+function setExplicitLogoutLock() {
+  try {
+    if (typeof window !== 'undefined') window.isLoggingOut = true;
+    localStorage.setItem(LOGOUT_LOCK_KEY, '1');
+  } catch (e) {}
+}
+
+function clearExplicitLogoutLock() {
+  try {
+    if (typeof window !== 'undefined') window.isLoggingOut = false;
+    localStorage.removeItem(LOGOUT_LOCK_KEY);
+  } catch (e) {}
+}
 
 function getPendingOtpRegistration() {
   try {
@@ -456,6 +480,11 @@ function isUserEmailVerified(user) {
 }
 
 function loadSupabaseSession() {
+  if (isExplicitlyLoggedOut()) {
+    currentUser = null;
+    if (typeof window !== 'undefined') window.currentUser = null;
+    return null;
+  }
   const sessionData = localStorage.getItem('nexus_supabase_session');
   if (sessionData) {
     try {
@@ -2601,6 +2630,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function handleRootAuthGate(session) {
+    if (isExplicitlyLoggedOut()) {
+      currentUser = null;
+      if (typeof window !== 'undefined') window.currentUser = null;
+      showAuthGateContainer();
+      return;
+    }
+
     if (session?.user) {
       if (!isUserEmailVerified(session.user)) {
         // Unverified session MUST NOT bypass Email OTP Verification
@@ -2687,15 +2723,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (supabase && supabase.auth) {
     try {
-      // 1. Listen for auth changes: on SIGNED_IN set user and render Dashboard; NO automatic signOut/redirect-to-login
+      // 1. Listen for auth changes: respect explicit logout lock and keep login gate visible on SIGNED_OUT or !session
       if (typeof supabase.auth.onAuthStateChange === 'function') {
         supabase.auth.onAuthStateChange((event, session) => {
           console.log('[Root Auth Gate onAuthStateChange]:', event, session?.user?.email);
-          if ((event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') && session?.user) {
-            handleRootAuthGate(session);
-          } else if (event === 'SIGNED_OUT' && session === null) {
+          if (event === 'SIGNED_OUT' || !session || !session.user) {
             currentUser = null;
+            if (typeof window !== 'undefined') window.currentUser = null;
             handleRootAuthGate(null);
+            return;
+          }
+          if (isExplicitlyLoggedOut()) {
+            currentUser = null;
+            if (typeof window !== 'undefined') window.currentUser = null;
+            if (typeof supabase.auth.signOut === 'function') {
+              try { supabase.auth.signOut({ scope: 'local' }); } catch (e) {}
+            }
+            showAuthGateContainer();
+            return;
+          }
+          if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+            handleRootAuthGate(session);
           }
         });
       }
@@ -2703,9 +2751,15 @@ document.addEventListener('DOMContentLoaded', () => {
       // 2. Check initial session once on mount
       if (typeof supabase.auth.getSession === 'function') {
         supabase.auth.getSession().then(({ data }) => {
-          if (data?.session?.user) {
-            handleRootAuthGate(data.session);
+          if (isExplicitlyLoggedOut() || !data?.session?.user) {
+            if (isExplicitlyLoggedOut()) {
+              currentUser = null;
+              if (typeof window !== 'undefined') window.currentUser = null;
+              showAuthGateContainer();
+            }
+            return;
           }
+          handleRootAuthGate(data.session);
         }).catch(err => {
           console.warn('[Root Auth Gate getSession error]:', err);
         });
@@ -2757,15 +2811,24 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Start background auto-pull interval every 15 seconds to sync multi-device changes
-  setInterval(() => {
-    if (currentUser) {
+  if (typeof window !== 'undefined' && window.syncIntervalId) {
+    clearInterval(window.syncIntervalId);
+  }
+  const syncIntervalHandle = setInterval(() => {
+    const activeSession = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
+    if (!isExplicitlyLoggedOut() && currentUser && currentUser.isEmailVerified && activeSession) {
       pullCloudSyncSilent();
     }
   }, 15000);
+  if (typeof window !== 'undefined') window.syncIntervalId = syncIntervalHandle;
 
   // Fast polling for website enquiries to ensure they appear immediately
-  setInterval(async () => {
-    if (currentUser && !isSyncing && localStorage.getItem('nexus_needs_sync') !== 'true') {
+  if (typeof window !== 'undefined' && window.enquirySyncIntervalId) {
+    clearInterval(window.enquirySyncIntervalId);
+  }
+  const enquiryIntervalHandle = setInterval(async () => {
+    const activeSession = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
+    if (!isExplicitlyLoggedOut() && currentUser && currentUser.isEmailVerified && activeSession && !isSyncing && localStorage.getItem('nexus_needs_sync') !== 'true') {
       try {
         const weQuery = (currentUser.id && isValidUUID(currentUser.id))
           ? `/rest/v1/website_enquiries?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`
@@ -2789,15 +2852,26 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   }, 5000);
+  if (typeof window !== 'undefined') window.enquirySyncIntervalId = enquiryIntervalHandle;
 
   // Window Focus & Tab Switch Auto-Refetch (Supabase single source of truth across devices)
   let isRefetchingOnFocus = false;
   let lastFocusRefetchTime = 0;
   async function refetchFinancialDataOnFocus() {
+    if (isExplicitlyLoggedOut()) {
+      currentUser = null;
+      if (typeof window !== 'undefined') window.currentUser = null;
+      showAuthGateContainer();
+      return;
+    }
+    const activeSession = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
+    if (!activeSession || !currentUser || !currentUser.isEmailVerified) {
+      return;
+    }
     const now = Date.now();
     // Throttle focus refetch to at most once every 3 seconds to avoid duplicate rapid triggers
     if (now - lastFocusRefetchTime < 3000) return;
-    if (isRefetchingOnFocus || !currentUser) return;
+    if (isRefetchingOnFocus) return;
     const activeTag = document.activeElement?.tagName;
     if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
       return; // Do NOT overwrite DOM while user is typing
@@ -13835,9 +13909,15 @@ function initAuth() {
       const prevEmail = pendingAuthData?.email || '';
       clearPendingOtpRegistration();
       currentUser = null;
+      if (typeof window !== 'undefined') window.currentUser = null;
       try { localStorage.removeItem('nexus_supabase_session'); } catch (e) {}
-      if (supabase && supabase.auth && typeof supabase.auth.signOut === 'function') {
-        try { supabase.auth.signOut(); } catch (e) {}
+      const otpAuthClient = (typeof window !== 'undefined' && window.supabaseClient)
+        ? window.supabaseClient
+        : (window.supabase && typeof window.supabase.createClient === 'function'
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+            : null);
+      if (otpAuthClient && otpAuthClient.auth && typeof otpAuthClient.auth.signOut === 'function') {
+        try { otpAuthClient.auth.signOut({ scope: 'local' }); } catch (e) {}
       }
       authState.setMode('signup');
       if (emailInput && prevEmail) {
@@ -14284,6 +14364,7 @@ function initAuth() {
           }
 
           // Immediately sign in with the new password
+          clearExplicitLogoutLock();
           if (supabase && supabase.auth && typeof supabase.auth.signInWithPassword === 'function') {
             const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
               email: targetEmail,
@@ -14593,6 +14674,9 @@ function initAuth() {
 
     // Persist email in state & storage
     authState.setEmail(cleanEmail);
+
+    // Clear explicit logout lock now that user initiated active authentication
+    clearExplicitLogoutLock();
 
     isAuthSubmitting = true;
     authState.setLoading(true);
@@ -14932,6 +15016,7 @@ function initAuth() {
       verifyBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying Code...';
 
       try {
+        clearExplicitLogoutLock();
         const supabase = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function'
           ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
           : null);
@@ -15338,46 +15423,101 @@ function initAuth() {
     });
   }
 
+  const handleLogout = async () => {
+    setExplicitLogoutLock();
+    try { createAutoBackup('pre_logout'); } catch (e) {}
+
+    // Cancel any running background sync intervals immediately
+    if (typeof window !== 'undefined') {
+      if (window.syncIntervalId) {
+        clearInterval(window.syncIntervalId);
+        window.syncIntervalId = null;
+      }
+      if (window.enquirySyncIntervalId) {
+        clearInterval(window.enquirySyncIntervalId);
+        window.enquirySyncIntervalId = null;
+      }
+    }
+
+    const authClient = (typeof window !== 'undefined' && window.supabaseClient)
+      ? window.supabaseClient
+      : (window.supabase && typeof window.supabase.createClient === 'function'
+          ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+          : null);
+
+    try {
+      // Sign out from Supabase (local scope ensures tokens clear even if network is slow)
+      if (authClient && authClient.auth && typeof authClient.auth.signOut === 'function') {
+        try {
+          await Promise.race([
+            authClient.auth.signOut({ scope: 'global' }),
+            new Promise(resolve => setTimeout(resolve, 1500))
+          ]);
+        } catch (globalErr) {
+          console.warn('Sign out global scope warning:', globalErr);
+        }
+        await authClient.auth.signOut({ scope: 'local' });
+      }
+    } catch (err) {
+      console.error('Sign out error:', err);
+    } finally {
+      // Clear all Supabase auth tokens & app session keys from storage (keep offline/unsynced business data keys)
+      try {
+        Object.keys(localStorage).forEach((key) => {
+          if (
+            key.startsWith('sb-') ||
+            key.includes('supabase') ||
+            key.includes('auth') ||
+            key === 'currentUser' ||
+            key === 'session' ||
+            key === 'nexus_current_user' ||
+            key === 'belscale_user_email' ||
+            key === PENDING_OTP_STORAGE_KEY
+          ) {
+            localStorage.removeItem(key);
+          }
+        });
+      } catch (storageErr) {}
+      try {
+        sessionStorage.clear();
+      } catch (ssErr) {}
+
+      // Persist explicit logout lock across reload until the user explicitly signs in again
+      setExplicitLogoutLock();
+
+      // Reset in-memory user/session state
+      currentUser = null;
+      if (typeof window !== 'undefined') {
+        window.currentUser = null;
+      }
+      activities = [];
+      dirtyTables = [];
+
+      // Hide workspace, show login card immediately
+      setElStyle('app-workspace-layout', 'display', 'none');
+      setElStyle('auth-container', 'display', 'flex');
+      setAuthFormMode('login');
+      showAuthView('auth-form-submit');
+
+      // Hard reload cleanly to the login gate so no stale listeners remain
+      if (typeof window !== 'undefined' && window.location && typeof window.location.replace === 'function') {
+        const cleanTarget = (window.location.origin && window.location.origin !== 'null')
+          ? window.location.origin
+          : window.location.href.split('#')[0].split('?')[0];
+        window.location.replace(cleanTarget);
+      }
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.handleLogout = handleLogout;
+  }
+
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', (e) => {
+    logoutBtn.addEventListener('click', async (e) => {
       e.preventDefault();
       if (confirm('Are you sure you want to sign out of your billing workspace?')) {
-        createAutoBackup('pre_logout');
-        currentUser = null;
-        clearPendingOtpRegistration();
-        localStorage.removeItem('nexus_supabase_session');
-        localStorage.removeItem('nexus_current_user');
-        
-        if (supabase && supabase.auth && typeof supabase.auth.signOut === 'function') {
-          try { supabase.auth.signOut(); } catch (e) {}
-        }
-        
-        // Full tenant isolation wipe
-        localStorage.removeItem('nexus_billing_state');
-        localStorage.removeItem('nexus_billing_activities');
-        localStorage.removeItem('nexus_dirty_tables');
-        localStorage.removeItem('nexus_change_count');
-        localStorage.removeItem('nexus_needs_sync');
-        localStorage.removeItem('nexus_last_sync_time');
-        
-        state = getDefaultState();
-        activities = [];
-        dirtyTables = [];
-        
-        // Hide workspace, show login card
-        setElStyle('app-workspace-layout', "display", 'none');
-        setElStyle('auth-container', "display", 'flex');
-        setAuthFormMode('login');
-        showAuthView('auth-form-submit');
-        
-        // Reset dashboard views & navigation
-        switchView('dashboard');
-        const navLinks = document.querySelectorAll('.nav-link');
-        navLinks.forEach(l => l.classList.remove('active'));
-        const firstNav = document.querySelector('.nav-link[data-view="dashboard"]');
-        if (firstNav) firstNav.classList.add('active');
-        
-        showToast('Signed out successfully.');
+        await handleLogout();
       }
     });
   }
@@ -23553,8 +23693,14 @@ window.addEventListener('storage', (event) => {
 
 // Cross-device auto-sync revalidation on focus and visibilitychange (e.g., when opening mobile browser)
 if (typeof window !== 'undefined') {
+  const canSyncOnTabResume = () => {
+    if (isExplicitlyLoggedOut()) return false;
+    const activeSession = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
+    return Boolean(activeSession && currentUser && currentUser.isEmailVerified);
+  };
+
   window.addEventListener('focus', () => {
-    if (currentUser) {
+    if (canSyncOnTabResume()) {
       if (typeof fetchReimbursements === 'function') {
         fetchReimbursements(false);
       }
@@ -23565,7 +23711,7 @@ if (typeof window !== 'undefined') {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && currentUser) {
+    if (document.visibilityState === 'visible' && canSyncOnTabResume()) {
       if (typeof fetchReimbursements === 'function') {
         fetchReimbursements(false);
       }
