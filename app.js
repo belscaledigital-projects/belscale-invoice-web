@@ -4137,7 +4137,7 @@ function renderInvoices() {
       <td>
         <div class="table-action-group">
           <button class="btn btn-secondary btn-icon" onclick="previewInvoice('${inv.id}')" title="Print/Preview PDF"><i class="fa-solid fa-file-lines"></i></button>
-          <button class="btn btn-secondary btn-icon" onclick="duplicateInvoice('${inv.id}')" title="Duplicate Invoice"><i class="fa-solid fa-clone"></i></button>
+          <button class="btn btn-secondary btn-icon" onclick="repeatInvoice('${inv.id}')" title="Repeat / Duplicate Invoice"><i class="fa-solid fa-repeat"></i></button>
           ${inv.status !== 'Paid' && inv.status !== 'Cancelled' ? `
             <button class="btn btn-success btn-icon" onclick="triggerLogPaymentForInv('${inv.id}')" title="Log Payment"><i class="fa-solid fa-dollar-sign"></i></button>
           ` : ''}
@@ -4301,7 +4301,7 @@ function attachInvoiceAgreementItems() {
   showToast(`Linked Agreement ${agr.number || agr.id} and imported deliverables!`, "success");
 }
 
-function openInvoiceBuilder(invoiceId = null) {
+function openInvoiceBuilder(invoiceId = null, repeatTemplate = null) {
   setElStyle('invoices-list-panel', "display", 'none');
   setElStyle('invoice-builder-panel', "display", 'block');
   
@@ -4344,14 +4344,37 @@ function openInvoiceBuilder(invoiceId = null) {
     const totals = inv.totals || {};
     setElVal('builder-invoice-discount-type', totals.totalDiscountType || 'Fixed');
     setElVal('builder-invoice-discount-value', totals.totalDiscountValue || 0);
+  } else if (repeatTemplate) {
+    // Repeat / Duplicate Mode (always saves as a brand-new invoice with $0 paid)
+    setElText('invoice-builder-title', `Repeat Invoice — ${repeatTemplate.number}`);
+    setElVal('builder-invoice-id', '');
+    setElVal('builder-invoice-number', repeatTemplate.number);
+    setElVal('builder-invoice-client', repeatTemplate.clientId || '');
+    setElVal('builder-invoice-currency', repeatTemplate.currency || state.settings?.defaultCurrency || 'AED');
+    setElVal('builder-invoice-date', repeatTemplate.date);
+    setElVal('builder-invoice-due-date', repeatTemplate.dueDate);
+    setElVal('builder-invoice-notes', repeatTemplate.notes || '');
+
+    populateInvoiceAgreementDropdown(repeatTemplate.clientId || null, repeatTemplate.agreementId || null);
+
+    if (Array.isArray(repeatTemplate.items) && repeatTemplate.items.length > 0) {
+      repeatTemplate.items.forEach(item => {
+        createBuilderRow('builder-items-tbody', item);
+      });
+    } else {
+      createBuilderRow('builder-items-tbody');
+    }
+
+    const totals = repeatTemplate.totals || {};
+    setElVal('builder-invoice-discount-type', totals.totalDiscountType || 'Fixed');
+    setElVal('builder-invoice-discount-value', totals.totalDiscountValue || 0);
   } else {
     // New Mode
     setElText('invoice-builder-title', 'Create Invoice');
     setElVal('builder-invoice-id', '');
     
-    const prefix = state.settings.invoicePrefix || 'INV-';
-    const num = state.settings.nextInvoiceNumber || 1001;
-    setElVal('builder-invoice-number', prefix + num);
+    const nextSeq = getNextSequentialInvoiceNumber();
+    setElVal('builder-invoice-number', nextSeq.number);
     setElVal('builder-invoice-currency', state.settings.defaultCurrency);
     
     const today = getUaeDateString();
@@ -4545,8 +4568,16 @@ function handleInvoiceSubmit(isDraft = false) {
   } else {
     // Insert
     state.invoices.push(invoiceData);
-    // Increment config
-    state.settings.nextInvoiceNumber++;
+    // Advance sequential invoice counter past the newly saved number
+    const prefix = (state.settings && state.settings.invoicePrefix) ? state.settings.invoicePrefix : 'INV-';
+    let nextVal = (Number(state.settings.nextInvoiceNumber) || 1001) + 1;
+    if (num && String(num).toUpperCase().startsWith(prefix.toUpperCase())) {
+      const parsedNum = parseInt(String(num).slice(prefix.length), 10);
+      if (!isNaN(parsedNum) && parsedNum + 1 > nextVal) {
+        nextVal = parsedNum + 1;
+      }
+    }
+    state.settings.nextInvoiceNumber = nextVal;
     logActivity('created', `Created Invoice ${num} for ${state.clients.find(c => c.id === clientId)?.name || 'Client'}`);
     showToast(`Invoice ${num} generated successfully.`);
   }
@@ -4567,6 +4598,7 @@ function handleInvoiceSubmit(isDraft = false) {
   saveState();
   switchView('invoices');
   renderInvoices();
+  if (typeof renderPayments === 'function') renderPayments();
   if (typeof renderDashboard === 'function') renderDashboard();
   const previewModalEl = document.getElementById('modal-document-preview');
   if (previewModalEl && previewModalEl.classList.contains('active') && previewingDocType === 'invoice' && previewingDocId === invoiceData.id) {
@@ -4574,27 +4606,94 @@ function handleInvoiceSubmit(isDraft = false) {
   }
 }
 
-function duplicateInvoice(invoiceId) {
-  const orig = state.invoices.find(i => i.id === invoiceId);
+function getNextSequentialInvoiceNumber() {
+  const prefix = (state.settings && state.settings.invoicePrefix) ? state.settings.invoicePrefix : 'INV-';
+  let nextNum = Number(state.settings && state.settings.nextInvoiceNumber) || 1001;
+  const existingNums = new Set(
+    (state.invoices || []).map(i => String(i.number || '').trim().toUpperCase())
+  );
+  (state.invoices || []).forEach(i => {
+    const str = String(i.number || '').trim();
+    if (str.toUpperCase().startsWith(prefix.toUpperCase())) {
+      const parsed = parseInt(str.slice(prefix.length), 10);
+      if (!isNaN(parsed) && parsed >= nextNum) {
+        nextNum = parsed + 1;
+      }
+    }
+  });
+  while (existingNums.has((prefix + nextNum).toUpperCase())) {
+    nextNum++;
+  }
+  return { prefix, numVal: nextNum, number: prefix + nextNum };
+}
+
+function computeInvoiceTermDays(issueDateStr, dueDateStr, fallbackDays = 30) {
+  const parseYmd = (val) => {
+    const m = String(val || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  };
+  const startUtc = parseYmd(issueDateStr);
+  const endUtc = parseYmd(dueDateStr);
+  if (startUtc === null || endUtc === null) return fallbackDays;
+  const diffDays = Math.round((endUtc - startUtc) / 86400000);
+  if (diffDays < 0 || diffDays > 365) return fallbackDays;
+  return diffDays;
+}
+
+function buildRepeatedInvoiceDraft(orig) {
+  if (!orig) return null;
+  const nextSeq = getNextSequentialInvoiceNumber();
+  const today = getUaeDateString();
+  const termDays = computeInvoiceTermDays(orig.date, orig.dueDate, 30);
+  const freshDueDate = addUaeDays(today, termDays);
+
+  const clonedItems = JSON.parse(JSON.stringify(orig.items || [])).map(it => ({
+    ...it,
+    desc: it.desc || it.description || '',
+    description: it.description || it.desc || ''
+  }));
+  const origTotals = JSON.parse(JSON.stringify(orig.totals || {}));
+  origTotals.amountPaid = 0;
+
+  return {
+    id: '',
+    number: nextSeq.number,
+    clientId: orig.clientId || '',
+    agreementId: orig.agreementId || null,
+    date: today,
+    dueDate: freshDueDate,
+    currency: orig.currency || (state.settings && state.settings.defaultCurrency) || 'AED',
+    status: 'Unpaid',
+    isPaid: false,
+    paidAmount: 0,
+    amount_paid: 0,
+    paid_amount: 0,
+    notes: orig.notes || '',
+    items: clonedItems,
+    totals: origTotals
+  };
+}
+
+function repeatInvoice(invoiceId) {
+  const orig = (state.invoices || []).find(i => i.id === invoiceId);
   if (!orig) return;
-  
-  const prefix = state.settings.invoicePrefix || 'INV-';
-  const numVal = state.settings.nextInvoiceNumber || 1001;
-  const num = prefix + numVal;
-  
-  const clone = JSON.parse(JSON.stringify(orig));
-  clone.id = makeId('inv');
-  clone.number = num;
-  clone.status = 'Draft';
-  clone.date = getUaeDateString();
-  
-  state.invoices.push(clone);
-  state.settings.nextInvoiceNumber++;
-  saveState();
-  
-  logActivity('created', `Duplicated Invoice ${orig.number} to new Draft ${num}`);
-  showToast(`Duplicated into draft ${num}.`);
-  renderInvoices();
+
+  const draft = buildRepeatedInvoiceDraft(orig);
+  if (!draft) return;
+
+  if (typeof closeModal === 'function') {
+    closeModal('modal-document-preview');
+  }
+  if (typeof switchView === 'function') {
+    switchView('invoices');
+  }
+  openInvoiceBuilder(null, draft);
+  showToast(`Cloned ${orig.number} into new invoice ${draft.number}. Review details and save.`);
+}
+
+function duplicateInvoice(invoiceId) {
+  repeatInvoice(invoiceId);
 }
 
 function editInvoice(invoiceId) {
@@ -8640,6 +8739,12 @@ function previewInvoice(invoiceId, showModal = true) {
     </div>
   `;
   
+  const repeatBtn = document.getElementById('modal-document-repeat-btn');
+  if (repeatBtn) {
+    repeatBtn.style.display = 'inline-flex';
+    repeatBtn.onclick = () => repeatInvoice(inv.id);
+  }
+
   if (showModal) {
     setElText('modal-document-preview-title', `Invoice ${inv.number} Preview`);
     openModal('modal-document-preview');
@@ -8775,6 +8880,12 @@ function previewProposal(proposalId, showModal = true) {
     </div>
   `;
   
+  const repeatBtn = document.getElementById('modal-document-repeat-btn');
+  if (repeatBtn) {
+    repeatBtn.style.display = 'none';
+    repeatBtn.onclick = null;
+  }
+
   if (showModal) {
     setElText('modal-document-preview-title', `Proposal ${prop.number} Preview`);
     openModal('modal-document-preview');
