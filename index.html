@@ -493,8 +493,8 @@
           </div>
 
           <!-- METRIC CARDS -->
-          <div class="dashboard-metrics-grid">
-            <div class="glass-card metric-card bank-balance" style="border-left: 4px solid var(--info);">
+          <div class="dashboard-metrics-grid" id="dashboard-metrics-grid">
+            <div class="glass-card metric-card bank-balance" data-dash-widget="bankBalance" style="border-left: 4px solid var(--info);">
               <div class="metric-card-header">
                 <span>Bank Balance</span>
                 <i class="fa-solid fa-building-columns metric-card-icon" style="color: var(--info);"></i>
@@ -505,7 +505,7 @@
               </div>
             </div>
 
-            <div class="glass-card metric-card due-to-you" style="border-left: 4px solid #f59e0b; cursor: pointer;" onclick="switchView('reimbursements')" title="Click to view Personal Reimbursements">
+            <div class="glass-card metric-card due-to-you" data-dash-widget="unpaidDue" style="border-left: 4px solid #f59e0b; cursor: pointer;" onclick="switchView('reimbursements')" title="Click to view Personal Reimbursements">
               <div class="metric-card-header">
                 <span>Unpaid / Due to You</span>
                 <i class="fa-solid fa-hand-holding-dollar metric-card-icon" style="color: #f59e0b;"></i>
@@ -516,7 +516,7 @@
               </div>
             </div>
             
-            <div class="glass-card metric-card revenue">
+            <div class="glass-card metric-card revenue" data-dash-widget="totalRevenue">
               <div class="metric-card-header">
                 <span>Total Revenue</span>
                 <i class="fa-solid fa-wallet metric-card-icon" style="color: var(--accent);"></i>
@@ -528,7 +528,7 @@
               </div>
             </div>
             
-            <div class="glass-card metric-card outstanding">
+            <div class="glass-card metric-card outstanding" data-dash-widget="outstandingPayments">
               <div class="metric-card-header">
                 <span>Outstanding Payments</span>
                 <i class="fa-solid fa-clock metric-card-icon" style="color: var(--warning);"></i>
@@ -539,7 +539,7 @@
               </div>
             </div>
             
-            <div class="glass-card metric-card paid">
+            <div class="glass-card metric-card paid" data-dash-widget="paidInvoices">
               <div class="metric-card-header">
                 <span>Paid Invoices</span>
                 <i class="fa-solid fa-circle-check metric-card-icon" style="color: var(--success);"></i>
@@ -550,7 +550,7 @@
               </div>
             </div>
             
-            <div class="glass-card metric-card clients">
+            <div class="glass-card metric-card clients" data-dash-widget="websiteEnquiries">
               <div class="metric-card-header">
                 <span>Website Enquiries</span>
                 <i class="fa-solid fa-globe metric-card-icon" style="color: var(--primary);"></i>
@@ -564,7 +564,7 @@
               </div>
             </div>
             
-            <div class="glass-card metric-card overdue">
+            <div class="glass-card metric-card overdue" data-dash-widget="overdueInvoices">
               <div class="metric-card-header">
                 <span>Overdue Invoices</span>
                 <i class="fa-solid fa-circle-exclamation metric-card-icon" style="color: var(--danger);"></i>
@@ -575,7 +575,7 @@
               </div>
             </div>
             
-            <div class="glass-card metric-card" style="border-left: 4px solid var(--accent);">
+            <div class="glass-card metric-card" data-dash-widget="payrollExpenses" style="border-left: 4px solid var(--accent);">
               <div class="metric-card-header">
                 <span>Total Payroll Expenses</span>
                 <i class="fa-solid fa-users-gear metric-card-icon" style="color: var(--accent);"></i>
@@ -588,8 +588,8 @@
           </div>
           
           <!-- DASHBOARD ROW 1 -->
-          <div class="dashboard-grid-row-1">
-            <div class="glass-card">
+          <div class="dashboard-grid-row-1" id="dashboard-grid-row-1">
+            <div class="glass-card" data-dash-widget="revenueSummary">
               <div class="glass-card-header">
                 <h3 class="glass-card-title"><i class="fa-solid fa-chart-area"></i> Revenue Summary</h3>
               </div>
@@ -598,7 +598,7 @@
               </div>
             </div>
             
-            <div class="glass-card">
+            <div class="glass-card" data-dash-widget="quickActions">
               <div class="glass-card-header">
                 <h3 class="glass-card-title"><i class="fa-solid fa-bolt"></i> Quick Actions</h3>
               </div>
@@ -3035,6 +3035,10 @@
                 <i class="fa-solid fa-shield-halved" style="width: 18px; font-size: 15px; margin-right: 8px;"></i>
                 <span>System & Security</span>
               </button>
+              <button type="button" class="settings-tab-btn w-full text-left px-4 py-3 rounded-xl text-sm font-semibold transition-all" data-tab="dashboard" onclick="switchSettingsTab('dashboard')">
+                <i class="fa-solid fa-table-columns" style="width: 18px; font-size: 15px; margin-right: 8px;"></i>
+                <span>Dashboard Display</span>
+              </button>
             </div>
 
             <!-- Right Tab Content Panel -->
@@ -3326,6 +3330,73 @@
                         <span class="badge" style="background-color: var(--border-light); font-size: 9px;">Future role</span>
                       </div>
                     </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dashboard Display Settings -->
+              <div class="settings-pane" id="settings-pane-dashboard" data-alias="display">
+                <div class="glass-card">
+                  <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                      <h3 class="glass-card-title"><i class="fa-solid fa-table-columns"></i> Dashboard Display Settings</h3>
+                      <p style="font-size: 13px; color: var(--text-muted); margin-top: 6px; margin-bottom: 0;">
+                        Tick the cards you want to show on your main Dashboard.
+                      </p>
+                    </div>
+                    <button type="button" class="btn btn-secondary" id="btn-dash-tick-all" onclick="tickAllDashboardWidgets()" style="font-size: 12.5px;">
+                      <i class="fa-solid fa-check-double"></i> Tick All
+                    </button>
+                  </div>
+
+                  <div class="dashboard-visibility-grid" id="dashboard-visibility-checkbox-grid">
+                    <label class="dash-vis-option">
+                      <input type="checkbox" class="dash-vis-checkbox" id="dash-vis-bankBalance" data-widget-key="bankBalance" checked onchange="saveDashboardVisibilityPreferences()">
+                      <span>Bank Balance</span>
+                    </label>
+                    <label class="dash-vis-option">
+                      <input type="checkbox" class="dash-vis-checkbox" id="dash-vis-unpaidDue" data-widget-key="unpaidDue" checked onchange="saveDashboardVisibilityPreferences()">
+                      <span>Unpaid / Due to You</span>
+                    </label>
+                    <label class="dash-vis-option">
+                      <input type="checkbox" class="dash-vis-checkbox" id="dash-vis-totalRevenue" data-widget-key="totalRevenue" checked onchange="saveDashboardVisibilityPreferences()">
+                      <span>Total Revenue</span>
+                    </label>
+                    <label class="dash-vis-option">
+                      <input type="checkbox" class="dash-vis-checkbox" id="dash-vis-outstandingPayments" data-widget-key="outstandingPayments" checked onchange="saveDashboardVisibilityPreferences()">
+                      <span>Outstanding Payments</span>
+                    </label>
+                    <label class="dash-vis-option">
+                      <input type="checkbox" class="dash-vis-checkbox" id="dash-vis-paidInvoices" data-widget-key="paidInvoices" checked onchange="saveDashboardVisibilityPreferences()">
+                      <span>Paid Invoices</span>
+                    </label>
+                    <label class="dash-vis-option">
+                      <input type="checkbox" class="dash-vis-checkbox" id="dash-vis-websiteEnquiries" data-widget-key="websiteEnquiries" checked onchange="saveDashboardVisibilityPreferences()">
+                      <span>Website Enquiries</span>
+                    </label>
+                    <label class="dash-vis-option">
+                      <input type="checkbox" class="dash-vis-checkbox" id="dash-vis-overdueInvoices" data-widget-key="overdueInvoices" checked onchange="saveDashboardVisibilityPreferences()">
+                      <span>Overdue Invoices</span>
+                    </label>
+                    <label class="dash-vis-option">
+                      <input type="checkbox" class="dash-vis-checkbox" id="dash-vis-payrollExpenses" data-widget-key="payrollExpenses" checked onchange="saveDashboardVisibilityPreferences()">
+                      <span>Total Payroll Expenses</span>
+                    </label>
+                    <label class="dash-vis-option">
+                      <input type="checkbox" class="dash-vis-checkbox" id="dash-vis-revenueSummary" data-widget-key="revenueSummary" checked onchange="saveDashboardVisibilityPreferences()">
+                      <span>Revenue Summary Chart</span>
+                    </label>
+                    <label class="dash-vis-option">
+                      <input type="checkbox" class="dash-vis-checkbox" id="dash-vis-quickActions" data-widget-key="quickActions" checked onchange="saveDashboardVisibilityPreferences()">
+                      <span>Quick Actions Panel</span>
+                    </label>
+                  </div>
+
+                  <div style="display: flex; align-items: center; gap: 12px; margin-top: 20px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary" id="btn-dash-save-prefs" onclick="saveDashboardVisibilityPreferences(true)">
+                      Save Preferences
+                    </button>
+                    <span style="font-size: 12px; color: var(--text-muted);">Changes apply immediately and are saved automatically.</span>
                   </div>
                 </div>
               </div>

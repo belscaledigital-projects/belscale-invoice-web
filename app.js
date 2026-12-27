@@ -724,9 +724,151 @@ let state = {
       pass: '',
       from: ''
     },
-    requireProofForDigital: true
+    requireProofForDigital: true,
+    dashboardVisibility: {
+      bankBalance: true,
+      unpaidDue: true,
+      totalRevenue: true,
+      outstandingPayments: true,
+      paidInvoices: true,
+      websiteEnquiries: true,
+      overdueInvoices: true,
+      payrollExpenses: true,
+      revenueSummary: true,
+      quickActions: true
+    }
   }
 };
+
+const DASHBOARD_WIDGET_KEYS = [
+  'bankBalance',
+  'unpaidDue',
+  'totalRevenue',
+  'outstandingPayments',
+  'paidInvoices',
+  'websiteEnquiries',
+  'overdueInvoices',
+  'payrollExpenses',
+  'revenueSummary',
+  'quickActions'
+];
+
+function getDefaultDashboardVisibility() {
+  const defaults = {};
+  DASHBOARD_WIDGET_KEYS.forEach((key) => {
+    defaults[key] = true;
+  });
+  return defaults;
+}
+
+function getDashboardVisibilityPrefs() {
+  const prefs = getDefaultDashboardVisibility();
+  try {
+    const rawLocal = typeof localStorage !== 'undefined' ? localStorage.getItem('dashboard_visibility_prefs') : null;
+    if (rawLocal) {
+      const parsed = JSON.parse(rawLocal);
+      if (parsed && typeof parsed === 'object') {
+        DASHBOARD_WIDGET_KEYS.forEach((key) => {
+          if (key in parsed) prefs[key] = parsed[key] !== false;
+        });
+      }
+    }
+  } catch (e) {}
+  const stateVis = (typeof state !== 'undefined' && state && state.settings && state.settings.dashboardVisibility && typeof state.settings.dashboardVisibility === 'object')
+    ? state.settings.dashboardVisibility
+    : null;
+  if (stateVis) {
+    DASHBOARD_WIDGET_KEYS.forEach((key) => {
+      if (key in stateVis) prefs[key] = stateVis[key] !== false;
+    });
+  }
+  return prefs;
+}
+
+function applyDashboardVisibility() {
+  if (typeof document === 'undefined') return;
+  const prefs = getDashboardVisibilityPrefs();
+  const widgetNodes = document.querySelectorAll('#view-dashboard [data-dash-widget]');
+  widgetNodes.forEach((el) => {
+    const key = el.getAttribute('data-dash-widget');
+    if (!key) return;
+    el.style.display = prefs[key] !== false ? '' : 'none';
+  });
+
+  const metricsGrid = document.getElementById('dashboard-metrics-grid') || document.querySelector('#view-dashboard .dashboard-metrics-grid');
+  if (metricsGrid) {
+    const visibleMetrics = Array.from(metricsGrid.querySelectorAll('[data-dash-widget]')).filter(el => el.style.display !== 'none').length;
+    metricsGrid.style.display = visibleMetrics === 0 ? 'none' : '';
+  }
+
+  const row1Grid = document.getElementById('dashboard-grid-row-1') || document.querySelector('#view-dashboard .dashboard-grid-row-1');
+  if (row1Grid) {
+    const visibleRow1 = Array.from(row1Grid.querySelectorAll('[data-dash-widget]')).filter(el => el.style.display !== 'none').length;
+    if (visibleRow1 === 0) {
+      row1Grid.style.display = 'none';
+      row1Grid.style.gridTemplateColumns = '';
+    } else if (visibleRow1 === 1) {
+      row1Grid.style.display = 'grid';
+      row1Grid.style.gridTemplateColumns = '1fr';
+    } else {
+      row1Grid.style.display = '';
+      row1Grid.style.gridTemplateColumns = '';
+    }
+  }
+}
+
+function syncDashboardVisibilityCheckboxes() {
+  if (typeof document === 'undefined') return;
+  const prefs = getDashboardVisibilityPrefs();
+  DASHBOARD_WIDGET_KEYS.forEach((key) => {
+    const cb = document.getElementById(`dash-vis-${key}`) || document.querySelector(`.dash-vis-checkbox[data-widget-key="${key}"]`);
+    if (cb) {
+      cb.checked = prefs[key] !== false;
+    }
+  });
+}
+
+function saveDashboardVisibilityPreferences(showConfirmationToast = false) {
+  const prefs = getDefaultDashboardVisibility();
+  if (typeof document !== 'undefined') {
+    DASHBOARD_WIDGET_KEYS.forEach((key) => {
+      const cb = document.getElementById(`dash-vis-${key}`) || document.querySelector(`.dash-vis-checkbox[data-widget-key="${key}"]`);
+      if (cb) {
+        prefs[key] = Boolean(cb.checked);
+      }
+    });
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('dashboard_visibility_prefs', JSON.stringify(prefs));
+    }
+  } catch (e) {}
+  if (typeof state !== 'undefined' && state) {
+    if (!state.settings) state.settings = {};
+    state.settings.dashboardVisibility = { ...prefs };
+    if (typeof saveState === 'function') {
+      saveState();
+    }
+  }
+  applyDashboardVisibility();
+  if (typeof charts !== 'undefined' && charts.dashRevenue && prefs.revenueSummary && typeof charts.dashRevenue.resize === 'function') {
+    try { charts.dashRevenue.resize(); } catch (e) {}
+  }
+  if (showConfirmationToast && typeof showToast === 'function') {
+    showToast('Dashboard display preferences saved!');
+  }
+  return prefs;
+}
+
+function tickAllDashboardWidgets() {
+  if (typeof document !== 'undefined') {
+    DASHBOARD_WIDGET_KEYS.forEach((key) => {
+      const cb = document.getElementById(`dash-vis-${key}`) || document.querySelector(`.dash-vis-checkbox[data-widget-key="${key}"]`);
+      if (cb) cb.checked = true;
+    });
+  }
+  return saveDashboardVisibilityPreferences(true);
+}
 
 function isProofRequiredForMethod(method) {
   if (!method || method === 'Cash') return false;
@@ -1014,7 +1156,8 @@ function getDefaultState() {
         pass: '',
         from: ''
       },
-      requireProofForDigital: true
+      requireProofForDigital: true,
+      dashboardVisibility: getDefaultDashboardVisibility()
     }
   };
 }
@@ -2803,6 +2946,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 1. Unconditionally load local state first so public client signers have access to agreements
   loadState();
+  if (typeof applyDashboardVisibility === 'function') applyDashboardVisibility();
+  if (typeof syncDashboardVisibilityCheckboxes === 'function') syncDashboardVisibilityCheckboxes();
 
   // 2. Check if URL contains public agreement signing parameters
   const isPublicSigningRoute = checkUrlForSigningToken();
@@ -3468,6 +3613,11 @@ function renderDashboard() {
   
   // 3. Render charts
   renderDashboardCharts(totalRevenue, totalOutstanding);
+
+  // 4. Apply user Dashboard card/widget visibility preferences
+  if (typeof applyDashboardVisibility === 'function') {
+    applyDashboardVisibility();
+  }
 }
 
 function renderDashboardCharts(revenue, outstanding) {
@@ -8476,9 +8626,13 @@ function renderSettings() {
     const lastSync = localStorage.getItem('nexus_last_sync_time');
     lastSyncText.textContent = lastSync ? `Last synced: ${lastSync}` : 'Last synced: Never';
   }
+
+  if (typeof syncDashboardVisibilityCheckboxes === 'function') {
+    syncDashboardVisibilityCheckboxes();
+  }
 }
 
-// Active Settings Tab State ('profile' | 'billing' | 'templates' | 'smtp' | 'security')
+// Active Settings Tab State ('profile' | 'billing' | 'templates' | 'smtp' | 'security' | 'dashboard')
 let activeSettingsTab = 'smtp';
 try {
   const savedTab = localStorage.getItem('nexus_active_settings_tab');
@@ -8494,7 +8648,9 @@ const SETTINGS_TAB_ALIASES = {
   emails: ['templates', 'emails'],
   smtp: ['smtp'],
   security: ['security', 'system'],
-  system: ['security', 'system']
+  system: ['security', 'system'],
+  dashboard: ['dashboard', 'display'],
+  display: ['dashboard', 'display']
 };
 
 function initSettingsTabs() {
@@ -8521,6 +8677,10 @@ function switchSettingsTab(tabName) {
     const activeEl = document.activeElement;
     if (!activeEl || !activeEl.closest('#settings-smtp-form')) {
       populateSmtpFormFields();
+    }
+  } else if (tabName === 'dashboard' || tabName === 'display') {
+    if (typeof syncDashboardVisibilityCheckboxes === 'function') {
+      syncDashboardVisibilityCheckboxes();
     }
   }
 
@@ -8554,6 +8714,10 @@ function switchSettingsTab(tabName) {
 // Global exports
 window.activeSettingsTab = activeSettingsTab;
 window.switchSettingsTab = switchSettingsTab;
+window.saveDashboardVisibilityPreferences = saveDashboardVisibilityPreferences;
+window.tickAllDashboardWidgets = tickAllDashboardWidgets;
+window.applyDashboardVisibility = applyDashboardVisibility;
+window.getDashboardVisibilityPrefs = getDashboardVisibilityPrefs;
 
 // ==========================================
 // DOCUMENTS PREVIEW SHEET & PDF GENERATOR
@@ -12493,6 +12657,11 @@ function initHeaderActions() {
         }
 
         state = mergedState;
+        try {
+          if (state.settings && state.settings.dashboardVisibility) {
+            localStorage.setItem('dashboard_visibility_prefs', JSON.stringify(state.settings.dashboardVisibility));
+          }
+        } catch (e) {}
         if (Array.isArray(incomingActivities) && incomingActivities.length > 0) {
           const actMap = new Map();
           (activities || []).forEach(a => { if (a && a.id) actMap.set(a.id, a); });
@@ -12501,6 +12670,8 @@ function initHeaderActions() {
         }
 
         saveState();
+        if (typeof applyDashboardVisibility === 'function') applyDashboardVisibility();
+        if (typeof syncDashboardVisibilityCheckboxes === 'function') syncDashboardVisibilityCheckboxes();
         showToast(`Workspace restored successfully! (${shouldMerge ? 'Merged' : 'Replaced'})`);
         refreshCurrentPane();
         fileInput.value = '';
@@ -16549,6 +16720,7 @@ function parseSmtpSettings(templateStr) {
     pass: '',
     from: ''
   };
+  let dashboardVisibility = null;
 
   const match = cleanTemplate.match(/<!--SMTP:([A-Za-z0-9+/=]+)-->/);
   if (match) {
@@ -16565,12 +16737,28 @@ function parseSmtpSettings(templateStr) {
     }
   }
 
-  return { cleanTemplate, smtpSettings };
+  const visMatch = cleanTemplate.match(/<!--DASHVIS:([A-Za-z0-9+/=]+)-->/);
+  if (visMatch) {
+    try {
+      const decodedVis = atob(visMatch[1]);
+      const parsedVis = JSON.parse(decodedVis);
+      if (parsedVis && typeof parsedVis === 'object') {
+        dashboardVisibility = { ...getDefaultDashboardVisibility(), ...parsedVis };
+      }
+      cleanTemplate = cleanTemplate.replace(/[\r\n]*<!--DASHVIS:[A-Za-z0-9+/=]+-->/, '');
+    } catch (e) {
+      console.error('Error decoding dashboard visibility settings:', e);
+    }
+  }
+
+  return { cleanTemplate, smtpSettings, dashboardVisibility };
 }
 
-function injectSmtpSettings(templateStr, smtpObj) {
-  // First strip existing comment if any
-  let cleanTemplate = (templateStr || '').replace(/[\r\n]*<!--SMTP:[A-Za-z0-9+/=]+-->/, '');
+function injectSmtpSettings(templateStr, smtpObj, dashVisibilityObj = null) {
+  // First strip existing metadata comments if any
+  let cleanTemplate = (templateStr || '')
+    .replace(/[\r\n]*<!--SMTP:[A-Za-z0-9+/=]+-->/g, '')
+    .replace(/[\r\n]*<!--DASHVIS:[A-Za-z0-9+/=]+-->/g, '');
   
   if (smtpObj && smtpObj.host) {
     try {
@@ -16578,6 +16766,15 @@ function injectSmtpSettings(templateStr, smtpObj) {
       cleanTemplate += `\n<!--SMTP:${encoded}-->`;
     } catch (e) {
       console.error('Error encoding SMTP settings:', e);
+    }
+  }
+
+  if (dashVisibilityObj && typeof dashVisibilityObj === 'object') {
+    try {
+      const encodedVis = btoa(JSON.stringify(dashVisibilityObj));
+      cleanTemplate += `\n<!--DASHVIS:${encodedVis}-->`;
+    } catch (e) {
+      console.error('Error encoding dashboard visibility settings:', e);
     }
   }
   return cleanTemplate;
@@ -16599,7 +16796,7 @@ const mapSettingsToDB = (s, userId) => {
     default_currency: s.defaultCurrency || 'AED',
     email_template_invoice: s.emailTemplateInvoice || '',
     email_template_proposal: s.emailTemplateProposal || '',
-    email_template_reminder: injectSmtpSettings(s.emailTemplateReminder, s.smtp)
+    email_template_reminder: injectSmtpSettings(s.emailTemplateReminder, s.smtp, s.dashboardVisibility || getDashboardVisibilityPrefs())
   };
   if (s.companyLogo) {
     payload.company_logo = s.companyLogo;
@@ -16612,6 +16809,10 @@ const mapSettingsFromDB = (row) => {
   const logo = row.company_logo || row.logo_url || (typeof state !== 'undefined' && state.settings && (state.settings.companyLogo || state.settings.logoUrl)) || (typeof localStorage !== 'undefined' && localStorage.getItem('novarae_company_logo')) || '';
   if (logo && typeof localStorage !== 'undefined') {
     try { localStorage.setItem('novarae_company_logo', logo); } catch (e) {}
+  }
+  const resolvedDashVis = parsed.dashboardVisibility || getDashboardVisibilityPrefs();
+  if (typeof localStorage !== 'undefined') {
+    try { localStorage.setItem('dashboard_visibility_prefs', JSON.stringify(resolvedDashVis)); } catch (e) {}
   }
   return {
     companyLogo: logo,
@@ -16630,7 +16831,8 @@ const mapSettingsFromDB = (row) => {
     emailTemplateInvoice: row.email_template_invoice || '',
     emailTemplateProposal: row.email_template_proposal || '',
     emailTemplateReminder: parsed.cleanTemplate,
-    smtp: parsed.smtpSettings
+    smtp: parsed.smtpSettings,
+    dashboardVisibility: resolvedDashVis
   };
 };
 
