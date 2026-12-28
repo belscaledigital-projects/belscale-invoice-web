@@ -8,7 +8,7 @@
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- FontAwesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -1340,467 +1340,87 @@
       border-color: var(--gold-primary);
     }
 
-    /* Digital Marketing Video-1 Master Proposal Experience */
-    #dm-bg-canvas {
-      display: none;
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      pointer-events: none;
-      z-index: 0;
-    }
-    #dm-ambient-glow {
-      display: none;
-      position: fixed;
-      right: -120px;
-      top: 14%;
-      width: 620px;
-      height: 620px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(142, 31, 58, 0.22) 0%, rgba(107, 30, 46, 0.08) 46%, transparent 72%);
-      pointer-events: none;
-      z-index: 0;
-    }
-    body.dm-proposal-mode::before {
-      opacity: 0.35;
-    }
-    body.dm-proposal-mode #dm-bg-canvas,
-    body.dm-proposal-mode #dm-ambient-glow {
-      display: block;
-    }
-    body.dm-proposal-mode .proposal-container {
-      max-width: 1060px;
-      padding: 28px 28px 64px;
-    }
-    body.dm-proposal-mode header.brand-nav {
-      background: transparent;
-      backdrop-filter: none;
-      border: none;
-      border-radius: 0;
-      padding: 8px 0 18px;
-      margin-bottom: 52px;
-      position: relative;
-      top: 0;
-    }
-    .dm-dash-eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-family: var(--font-heading);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: rgba(247, 244, 239, 0.65);
-      margin-bottom: 14px;
-    }
-    .dm-dash-eyebrow::before {
-      content: "";
-      display: inline-block;
-      width: 22px;
-      height: 1.5px;
-      background: #8e1f3a;
-    }
-    .dm-hero {
-      padding: 12px 0 60px;
-    }
-    .dm-hero-title {
-      font-family: var(--font-heading);
-      font-size: clamp(2.45rem, 5.2vw, 3.9rem);
-      font-weight: 700;
-      line-height: 1.08;
-      letter-spacing: -0.03em;
-      color: #f7f4ef;
-      max-width: 780px;
-      margin-bottom: 22px;
-    }
-    .dm-hero-accent {
-      color: #8e1f3a;
-    }
-    .dm-hero-sub {
-      font-size: 16.5px;
-      line-height: 1.65;
-      color: rgba(247, 244, 239, 0.72);
-      max-width: 560px;
-      margin-bottom: 28px;
-    }
-    .dm-hero-actions {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 54px;
-    }
-    .dm-btn-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 11px 24px;
-      border-radius: 9999px;
-      border: 1px solid #8e1f3a;
-      background: #8e1f3a;
-      color: #f7f4ef;
-      font-size: 13.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-    }
-    .dm-btn-primary:hover {
-      background: #a32544;
-      transform: translateY(-1px);
-      box-shadow: 0 8px 24px rgba(142, 31, 58, 0.35);
-    }
-    .dm-btn-outline {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 11px 24px;
-      border-radius: 9999px;
-      border: 1px solid rgba(247, 244, 239, 0.24);
-      background: rgba(16, 40, 78, 0.55);
-      color: #f7f4ef;
-      font-size: 13.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: border-color 0.18s ease, background 0.18s ease;
-    }
-    .dm-btn-outline:hover {
-      background: #10284e;
-      border-color: rgba(247, 244, 239, 0.45);
-    }
-    .dm-meta-strip {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 20px;
-      padding-top: 24px;
-      border-top: 1px solid rgba(247, 244, 239, 0.12);
-    }
-    .dm-meta-label {
-      font-size: 11.5px;
-      color: rgba(247, 244, 239, 0.55);
-      margin-bottom: 4px;
-    }
-    .dm-meta-value {
-      font-family: var(--font-heading);
-      font-size: 14.5px;
-      font-weight: 600;
-      color: #f7f4ef;
-    }
-    .dm-section {
-      padding: 58px 0;
-      border-top: 1px solid rgba(247, 244, 239, 0.08);
-    }
-    .dm-section-title {
-      font-family: var(--font-heading);
-      font-size: clamp(1.65rem, 3vw, 2.15rem);
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: #f7f4ef;
-      line-height: 1.22;
-      margin-bottom: 12px;
-    }
-    .dm-section-desc {
-      font-size: 15px;
-      line-height: 1.65;
-      color: rgba(247, 244, 239, 0.72);
-      max-width: 650px;
-    }
-    .dm-services-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-      margin-top: 28px;
-    }
-    .dm-service-card {
-      background: rgba(16, 40, 78, 0.88);
-      border: 1px solid rgba(247, 244, 239, 0.12);
-      border-radius: 14px;
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 16px;
-      transition: border-color 0.2s ease, transform 0.2s ease;
-    }
-    .dm-service-card:hover {
-      border-color: rgba(247, 244, 239, 0.26);
-      transform: translateY(-2px);
-    }
-    .dm-service-num {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: rgba(247, 244, 239, 0.45);
-      margin-bottom: 8px;
-    }
-    .dm-service-title {
-      font-family: var(--font-heading);
-      font-size: 16.5px;
-      font-weight: 700;
-      color: #f7f4ef;
-      margin-bottom: 8px;
-    }
-    .dm-service-desc {
-      font-size: 13px;
-      line-height: 1.55;
-      color: rgba(247, 244, 239, 0.72);
-    }
-    .dm-covered-toggle {
-      background: none;
-      border: none;
-      padding: 0;
-      color: rgba(247, 244, 239, 0.86);
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 4px;
-    }
-    .dm-covered-toggle:hover {
-      color: #f7f4ef;
-    }
-    .dm-covered-drawer {
-      display: none;
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid rgba(247, 244, 239, 0.12);
-      font-size: 12.5px;
-      line-height: 1.55;
-      color: rgba(247, 244, 239, 0.82);
-    }
-    .dm-service-card.is-open .dm-covered-drawer {
-      display: block;
-    }
-    .dm-tile-filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin: 22px 0 26px;
-    }
-    .dm-filter-pill {
-      padding: 7px 14px;
-      border-radius: 9999px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1px solid rgba(247, 244, 239, 0.14);
-      background: #10284e;
-      color: rgba(247, 244, 239, 0.82);
-      transition: all 0.16s ease;
-    }
-    .dm-filter-pill.active {
-      background: #f7f4ef;
-      color: #0b1d3a;
-      border-color: #f7f4ef;
-    }
-    .dm-tile-group {
-      margin-bottom: 24px;
-    }
-    .dm-tile-group-label {
-      font-size: 13px;
-      font-weight: 600;
-      color: rgba(247, 244, 239, 0.88);
-      margin-bottom: 12px;
-    }
-    .dm-tile-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .dm-tile-box {
-      width: 56px;
-      height: 56px;
-      border-radius: 10px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--font-heading);
-      font-size: 12px;
-      font-weight: 700;
-      color: #f7f4ef;
-      cursor: pointer;
-      transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
-    }
-    .dm-tile-box:hover {
-      transform: translateY(-2px);
-    }
-    .dm-tile-box.kind-posts {
-      background: #10284e;
-      border: 1px solid rgba(247, 244, 239, 0.16);
-    }
-    .dm-tile-box.kind-reels {
-      background: #6b1e2e;
-      border: 1px solid rgba(247, 244, 239, 0.22);
-    }
-    .dm-tile-box.kind-production {
-      background: #8e1f3a;
-      border: 1px solid rgba(247, 244, 239, 0.28);
-    }
-    .dm-tile-box.is-selected {
-      box-shadow: 0 0 0 2px #f7f4ef;
-    }
-    .dm-tile-detail-bar {
-      background: rgba(16, 40, 78, 0.85);
-      border: 1px solid rgba(247, 244, 239, 0.12);
-      border-radius: 12px;
-      padding: 16px 20px;
-      margin-top: 8px;
-    }
-    .dm-timeline {
-      position: relative;
-      margin-top: 30px;
-      padding-left: 28px;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-    .dm-timeline::before {
-      content: "";
-      position: absolute;
-      left: 5px;
-      top: 8px;
-      bottom: 8px;
-      width: 1px;
-      background: rgba(247, 244, 239, 0.14);
-    }
-    .dm-timeline-item {
-      position: relative;
-    }
-    .dm-timeline-dot {
-      position: absolute;
-      left: -28px;
-      top: 6px;
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: #8e1f3a;
-      box-shadow: 0 0 0 4px rgba(142, 31, 58, 0.22);
-    }
-    .dm-timeline-title {
-      font-family: var(--font-heading);
-      font-size: 16px;
-      font-weight: 700;
-      color: #f7f4ef;
-      margin-bottom: 4px;
-    }
-    .dm-timeline-desc {
-      font-size: 13.5px;
-      color: rgba(247, 244, 239, 0.72);
-      line-height: 1.55;
-    }
-    .dm-invest-grid {
-      display: grid;
-      grid-template-columns: 0.88fr 1.12fr;
-      gap: 24px;
-      margin-top: 28px;
-      align-items: stretch;
-    }
-    .dm-invest-left {
-      background: rgba(16, 40, 78, 0.58);
-      border: 1px solid rgba(247, 244, 239, 0.12);
-      border-radius: 16px;
-      padding: 26px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .dm-offer-toggle {
-      display: inline-flex;
-      background: #0b1d3a;
-      border: 1px solid rgba(247, 244, 239, 0.14);
-      border-radius: 9999px;
-      padding: 4px;
-      gap: 4px;
-      width: fit-content;
-    }
-    .dm-offer-pill {
-      padding: 6px 14px;
-      border-radius: 9999px;
-      font-size: 12px;
-      font-weight: 700;
-      border: none;
-      background: transparent;
-      color: rgba(247, 244, 239, 0.72);
-      cursor: pointer;
-    }
-    .dm-offer-pill.active {
-      background: #f7f4ef;
-      color: #0b1d3a;
-    }
-    .dm-big-price {
-      font-family: var(--font-heading);
-      font-size: 42px;
-      font-weight: 800;
-      color: #f7f4ef;
-      letter-spacing: -0.02em;
-      line-height: 1.1;
-      margin-top: 22px;
-    }
-    .dm-save-badge {
-      display: inline-block;
-      margin-top: 14px;
-      padding: 6px 14px;
-      border-radius: 9999px;
-      background: #8e1f3a;
-      color: #f7f4ef;
-      font-size: 12px;
-      font-weight: 700;
-      width: fit-content;
-    }
-    .dm-invest-table {
-      background: rgba(16, 40, 78, 0.68);
-      border: 1px solid rgba(247, 244, 239, 0.12);
-      border-radius: 16px;
-      padding: 20px 26px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .dm-price-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      padding: 12px 0;
-      border-bottom: 1px solid rgba(247, 244, 239, 0.08);
-      font-size: 13.5px;
-      color: rgba(247, 244, 239, 0.85);
-    }
-    .dm-price-row:last-child {
-      border-bottom: none;
-    }
-    .dm-price-vals {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      white-space: nowrap;
-      font-family: var(--font-heading);
-    }
-    .dm-strike {
-      color: rgba(247, 244, 239, 0.42);
-      text-decoration: line-through;
-      font-size: 12.5px;
-    }
-    .dm-footer-strip {
-      margin-top: 56px;
-      padding-top: 22px;
-      border-top: 1px solid rgba(247, 244, 239, 0.12);
-      font-size: 12.5px;
-      color: rgba(247, 244, 239, 0.55);
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    @media (max-width: 900px) {
-      .dm-services-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .dm-invest-grid { grid-template-columns: 1fr; }
-      .dm-meta-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 600px) {
-      .dm-services-grid { grid-template-columns: 1fr; }
+    /* Cloudline-exact Social Media Proposal Shell & Animations */
+    html{scroll-behavior:smooth}
+    #sky,#glow,#bar{display:none}
+    body.dm-proposal-mode{
+      --navy:#0b1d3a;--burg:#6b1e2e;--red:#8e1f3a;--cream:#f7f4ef;--soft:#c3c8d4;--line:#f7f4ef1f;--card:#102548d9;
+      background:var(--navy);color:var(--cream);font:400 16px/1.65 Inter,system-ui,sans-serif;overflow-x:hidden;
+    }
+    body.dm-proposal-mode::before{display:none}
+    body.dm-proposal-mode #sky{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+    body.dm-proposal-mode #glow{display:block;position:fixed;left:0;top:0;width:520px;height:520px;margin:-260px;border-radius:50%;pointer-events:none;z-index:0;background:radial-gradient(circle,#8e1f3a40,transparent 65%);opacity:0;transition:opacity .4s}
+    body.dm-proposal-mode #bar{display:block;position:fixed;top:0;left:0;height:3px;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,var(--red),var(--cream));z-index:9}
+    body.dm-proposal-mode .proposal-container{max-width:1040px;margin:auto;padding:0 22px 0 22px;position:relative;z-index:1}
+    body.dm-proposal-mode header.brand-nav{
+      position:relative;top:0;z-index:1;max-width:1040px;margin:auto;
+      display:flex;justify-content:space-between;align-items:center;gap:14px;
+      padding:24px 0 0 0;margin-bottom:0;background:transparent;backdrop-filter:none;border:0;border-radius:0;
+    }
+    body.dm-proposal-mode .us,body.dm-proposal-mode header .us{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.14em;font-size:13px;color:var(--cream);text-decoration:none}
+    body.dm-proposal-mode .us img,body.dm-proposal-mode header .us img{width:auto;height:40px;max-width:170px;object-fit:contain;background:transparent;display:block}
+    body.dm-proposal-mode header .client{height:54px;width:auto;object-fit:contain;display:block}
+    #dm-proposal-sections section,#dm-proposal-sections footer{position:relative;z-index:1;padding-left:0;padding-right:0}
+    #dm-proposal-sections section{padding-top:96px}
+    #dm-proposal-sections .hero{min-height:88vh;display:flex;flex-direction:column;justify-content:center;padding-top:40px}
+    #dm-proposal-sections .eye{font-size:12px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--soft);display:flex;align-items:center;gap:10px;margin-bottom:14px}
+    #dm-proposal-sections .eye:before{content:"";width:28px;height:2px;background:#c4365a}
+    #dm-proposal-sections h1{font-size:clamp(38px,7.4vw,76px);line-height:1.04;letter-spacing:-.035em;max-width:860px;font-weight:800;color:var(--cream)}
+    #dm-proposal-sections h1 em{font-style:normal;color:#e58a9f}
+    #dm-proposal-sections h2{font-size:clamp(28px,4.2vw,44px);line-height:1.15;letter-spacing:-.025em;margin-bottom:12px;font-weight:800;color:var(--cream)}
+    #dm-proposal-sections h3{font-size:19px;line-height:1.35;font-weight:700;color:var(--cream)}
+    #dm-proposal-sections .lead{color:var(--soft);font-size:18px;max-width:620px;margin-top:18px}
+    #dm-proposal-sections .meta{display:flex;flex-wrap:wrap;gap:16px 44px;border-top:1px solid var(--line);margin-top:44px;padding-top:22px}
+    #dm-proposal-sections .meta span{display:block;color:var(--soft);font-size:12px}
+    #dm-proposal-sections .meta b{font-size:15px;color:var(--cream)}
+    #dm-proposal-sections .btn{font:600 15px Inter,system-ui,sans-serif;color:var(--cream);background:var(--red);border:1px solid var(--red);border-radius:99px;padding:14px 26px;cursor:pointer;text-decoration:none;display:inline-block;transition:transform .2s,background .2s}
+    #dm-proposal-sections .btn.ghost{background:transparent;border-color:#f7f4ef55}
+    #dm-proposal-sections .btn:hover{background:var(--burg)}
+    #dm-proposal-sections .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+    #dm-proposal-sections button:focus-visible,#dm-proposal-sections a:focus-visible{outline:2px solid var(--cream);outline-offset:3px}
+    #dm-proposal-sections .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:34px;align-items:start}
+    #dm-proposal-sections .card{--rx:0deg;--ry:0deg;--x:50%;--y:50%;background:radial-gradient(260px circle at var(--x) var(--y),#c4365a26,transparent 70%),var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;transform:perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));transition:transform .18s,border-color .25s}
+    #dm-proposal-sections .card:hover{border-color:#e58a9f66}
+    #dm-proposal-sections .card p,#dm-proposal-sections .card li{color:var(--soft);font-size:14.5px}
+    #dm-proposal-sections .num{font-size:12px;font-weight:700;letter-spacing:.14em;color:#e58a9f}
+    #dm-proposal-sections .card h3{margin:8px 0}
+    #dm-proposal-sections .more{font:600 13px Inter,system-ui,sans-serif;color:var(--cream);background:none;border:0;cursor:pointer;margin-top:16px;padding:4px 0}
+    #dm-proposal-sections .detail{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s,visibility .35s;visibility:hidden}
+    #dm-proposal-sections .detail>div{overflow:hidden}
+    #dm-proposal-sections .detail ul{padding:12px 0 0 18px}
+    #dm-proposal-sections .open .detail{grid-template-rows:1fr;visibility:visible}
+    #dm-proposal-sections .chips{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 18px}
+    #dm-proposal-sections .chip{font:600 13px Inter,system-ui,sans-serif;color:var(--cream);background:transparent;border:1px solid #f7f4ef40;border-radius:99px;padding:9px 16px;cursor:pointer}
+    #dm-proposal-sections .chip[aria-pressed=true]{background:var(--cream);color:var(--navy);border-color:var(--cream)}
+    #dm-proposal-sections #tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+    #dm-proposal-sections .tile{aspect-ratio:4/5;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--cream);font:700 13px Inter,system-ui,sans-serif;cursor:pointer;transition:opacity .25s,transform .2s,border-color .2s}
+    #dm-proposal-sections .tile.talk{background:#6b1e2ee6;aspect-ratio:4/5}
+    #dm-proposal-sections .tile.pro{background:#8e1f3a;border-color:#e58a9f}
+    #dm-proposal-sections .tile:hover{transform:translateY(-5px)}
+    #dm-proposal-sections .tile.sel{border:2px solid var(--cream)}
+    #dm-proposal-sections .tile.dim{opacity:.18}
+    #dm-proposal-sections #info{margin-top:16px;border-left:3px solid #c4365a;padding:4px 0 4px 16px;min-height:58px;color:var(--soft)}
+    #dm-proposal-sections #info b{color:var(--cream);display:block}
+    #dm-proposal-sections .flow{list-style:none;margin-top:34px;border-left:1px solid #f7f4ef33}
+    #dm-proposal-sections .flow li{position:relative;padding:0 0 30px 28px}
+    #dm-proposal-sections .flow li:before{content:"";position:absolute;left:-6px;top:8px;width:11px;height:11px;border-radius:50%;background:var(--navy);border:2px solid #e58a9f;transition:background .4s,box-shadow .4s}
+    #dm-proposal-sections .flow li.in:before{background:#e58a9f;box-shadow:0 0 0 6px #e58a9f26}
+    #dm-proposal-sections .flow p{color:var(--soft);font-size:15px}
+    #dm-proposal-sections .invest{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px;margin-top:30px;align-items:start}
+    #dm-proposal-sections .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px}
+    #dm-proposal-sections .big{font-size:clamp(40px,7vw,58px);font-weight:800;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--cream)}
+    #dm-proposal-sections .row{display:flex;justify-content:space-between;gap:14px;padding:13px 8px;border-bottom:1px solid var(--line);font-size:14.5px;border-radius:8px;transition:background .2s,transform .2s;color:var(--cream)}
+    #dm-proposal-sections .row:hover{background:#f7f4ef12;transform:translateX(4px)}
+    #dm-proposal-sections .row span:last-child{white-space:nowrap;text-align:right;font-weight:600}
+    #dm-proposal-sections .row s{color:var(--soft);font-weight:400;margin-right:8px}
+    #dm-proposal-sections .save{display:inline-block;background:var(--red);color:var(--cream);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:600}
+    #dm-proposal-sections footer{border-top:1px solid var(--line);margin-top:90px;padding-top:26px;padding-bottom:40px;color:var(--soft);font-size:13px}
+    .js #dm-proposal-sections .rv{opacity:0;translate:0 26px;transition:opacity .7s,translate .7s,transform .18s,border-color .25s}
+    .js #dm-proposal-sections .rv.in{opacity:1;translate:0 0}
+    @media(prefers-reduced-motion:reduce){
+      html{scroll-behavior:auto}
+      body.dm-proposal-mode *{transition:none!important}
+      .js #dm-proposal-sections .rv{opacity:1;translate:0 0}
     }
 
     /* Page Loader Overlay */
@@ -1846,8 +1466,7 @@
 </head>
 <body>
 
-  <canvas id="dm-bg-canvas" aria-hidden="true"></canvas>
-  <div id="dm-ambient-glow" aria-hidden="true"></div>
+  <canvas id="sky" aria-hidden="true"></canvas><div id="glow" aria-hidden="true"></div><div id="bar" aria-hidden="true"></div>
 
   <!-- Full-Page Loading State -->
   <div id="nexus-page-loader" class="page-loader-overlay">
@@ -1859,7 +1478,7 @@
     
     <!-- Top Navigation Header -->
     <header class="brand-nav">
-      <a href="/" class="brand-logo" id="proposal-brand-logo-link">
+      <a href="/" class="brand-logo us" id="proposal-brand-logo-link">
         <span id="proposal-brand-text">BELSCALE DIGITAL</span>
       </a>
       <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -3489,89 +3108,166 @@
       });
     }
 
-    let dmCanvasRafId = null;
-    function startDigitalMarketingCanvasBg() {
-      const canvas = document.getElementById('dm-bg-canvas');
-      if (!canvas || typeof canvas.getContext !== 'function') return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      if (dmCanvasRafId && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(dmCanvasRafId);
-        dmCanvasRafId = null;
+    try {
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.add('js');
+      }
+    } catch (e) {}
+
+    let dmSkyRafId = null;
+    let dmSkyListenersBound = false;
+    let dmSkyDrawFn = null;
+    let dmSkyRipples = [];
+    let dmSkyEnergy = 0;
+
+    function startCloudlineSkyEngine() {
+      const still = (typeof matchMedia === 'function')
+        ? matchMedia('(prefers-reduced-motion: reduce)').matches
+        : false;
+      const cv = document.getElementById('sky');
+      if (!cv || typeof cv.getContext !== 'function') return;
+      const g = cv.getContext('2d');
+      if (!g) return;
+
+      if (dmSkyRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(dmSkyRafId);
+        dmSkyRafId = null;
       }
 
-      let width = 0;
-      let height = 0;
-      const particles = Array.from({ length: 46 }, (_, idx) => ({
-        x: ((idx * 97) % 100) / 100,
-        y: ((idx * 53) % 100) / 100,
-        r: (idx % 3) * 0.45 + 0.9,
-        vx: ((idx % 2 === 0 ? 1 : -1) * (0.00008 + (idx % 5) * 0.00003)),
-        vy: ((idx % 3 === 0 ? 1 : -1) * (0.00005 + (idx % 4) * 0.00002)),
-        crimson: idx % 5 === 0
-      }));
+      let W = 0, H = 0, mx = -999, my = -999, sx = -999, sy = -999;
+      let lastY = (typeof scrollY === 'number' ? scrollY : (window.scrollY || 0));
+      let clock = 0, prev = 0;
+      const stars = Array.from({ length: 60 }, () => [Math.random(), Math.random(), Math.random() * 1.4 + 0.4]);
 
-      const resize = () => {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        width = window.innerWidth || 1280;
-        height = window.innerHeight || 720;
-        canvas.width = Math.floor(width * dpr);
-        canvas.height = Math.floor(height * dpr);
-        if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const size = () => {
+        const d = Math.min((typeof devicePixelRatio === 'number' ? devicePixelRatio : (window.devicePixelRatio || 1)) || 1, 2);
+        W = (typeof innerWidth === 'number' ? innerWidth : (window.innerWidth || 1280));
+        H = (typeof innerHeight === 'number' ? innerHeight : (window.innerHeight || 720));
+        cv.width = W * d;
+        cv.height = H * d;
+        if (typeof g.setTransform === 'function') g.setTransform(d, 0, 0, d, 0, 0);
+        if (still && dmSkyDrawFn) dmSkyDrawFn();
       };
-      resize();
-      if (!window._dmCanvasResizeBound) {
-        window._dmCanvasResizeBound = true;
-        window.addEventListener('resize', resize);
-      }
 
-      let tick = 0;
-      const waves = [
-        { amp: 32, freq: 0.0032, speed: 0.007, yRatio: 0.22, color: 'rgba(28, 66, 128, 0.38)', lw: 1.15 },
-        { amp: 44, freq: 0.0024, speed: -0.006, yRatio: 0.38, color: 'rgba(142, 31, 58, 0.32)', lw: 1.15 },
-        { amp: 28, freq: 0.0038, speed: 0.009, yRatio: 0.56, color: 'rgba(34, 78, 148, 0.28)', lw: 1.0 },
-        { amp: 38, freq: 0.0027, speed: -0.008, yRatio: 0.72, color: 'rgba(107, 30, 46, 0.34)', lw: 1.15 },
-        { amp: 24, freq: 0.0044, speed: 0.005, yRatio: 0.86, color: 'rgba(28, 66, 128, 0.32)', lw: 1.0 }
-      ];
+      const draw = () => {
+        if (!document.body.classList.contains('dm-proposal-mode')) return;
+        g.clearRect(0, 0, W, H);
+        const curScrollY = (typeof scrollY === 'number' ? scrollY : (window.scrollY || 0));
+        const docEl = document.documentElement || {};
+        const depth = curScrollY / Math.max(1, (docEl.scrollHeight || H) - H);
 
-      const drawFrame = () => {
+        for (const [a, b, r] of stars) {
+          g.fillStyle = 'rgba(247,244,239,.22)';
+          g.beginPath();
+          g.arc(a * W, ((b * H - curScrollY * r * 0.06) % H + H) % H, r, 0, 7);
+          g.fill();
+        }
+        for (let i = 0; i < 9; i++) {
+          const base = H * (i + 0.5) / 9;
+          g.beginPath();
+          for (let x = -20; x <= W + 20; x += 14) {
+            let y = base
+              + Math.sin(x * 0.004 + clock * 0.35 + i * 0.8 + depth * 5) * (22 + dmSkyEnergy * 18)
+              + Math.sin(x * 0.0017 - clock * 0.2 + i) * 30;
+            const dx = x - sx, dy = y - sy, d = Math.hypot(dx, dy);
+            if (d < 190) y += (dy < 0 ? -1 : 1) * (1 - d / 190) ** 2 * 55;
+            for (const p of dmSkyRipples) {
+              const q = Math.hypot(x - p.x, y - p.y) - p.r;
+              if (Math.abs(q) < 60) y += Math.sin(q / 60 * Math.PI) * 16 * p.a;
+            }
+            if (x === -20) g.moveTo(x, y);
+            else g.lineTo(x, y);
+          }
+          g.strokeStyle = i % 3 === 1 ? 'rgba(196,54,90,.34)' : 'rgba(247,244,239,.09)';
+          g.lineWidth = 1;
+          g.stroke();
+
+          if (i % 3 === 1) {
+            const x = ((clock * (26 + i * 3) + i * 190) % (W + 200)) - 100;
+            const y = base
+              + Math.sin(x * 0.004 + clock * 0.35 + i * 0.8 + depth * 5) * (22 + dmSkyEnergy * 18)
+              + Math.sin(x * 0.0017 - clock * 0.2 + i) * 30;
+            g.fillStyle = 'rgba(247,244,239,.75)';
+            g.beginPath();
+            g.arc(x, y, 2.2, 0, 7);
+            g.fill();
+          }
+        }
+        for (const p of dmSkyRipples) {
+          g.strokeStyle = `rgba(229,138,159,${p.a * 0.5})`;
+          g.beginPath();
+          g.arc(p.x, p.y, p.r, 0, 7);
+          g.stroke();
+        }
+      };
+      dmSkyDrawFn = draw;
+
+      const frame = (t) => {
         if (!document.body.classList.contains('dm-proposal-mode')) {
-          dmCanvasRafId = null;
+          dmSkyRafId = null;
           return;
         }
-        tick += 1;
-        ctx.clearRect(0, 0, width, height);
-
-        waves.forEach((w, idx) => {
-          ctx.beginPath();
-          const baseY = height * w.yRatio;
-          for (let x = 0; x <= width + 24; x += 24) {
-            const y = baseY
-              + Math.sin(x * w.freq + tick * w.speed + idx * 1.1) * w.amp
-              + Math.cos(x * w.freq * 0.55 - tick * w.speed * 0.8) * (w.amp * 0.45);
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.strokeStyle = w.color;
-          ctx.lineWidth = w.lw;
-          ctx.stroke();
-        });
-
-        particles.forEach(pt => {
-          pt.x = (pt.x + pt.vx + 1) % 1;
-          pt.y = (pt.y + pt.vy + 1) % 1;
-          ctx.beginPath();
-          ctx.arc(pt.x * width, pt.y * height, pt.r, 0, Math.PI * 2);
-          ctx.fillStyle = pt.crimson ? 'rgba(142, 31, 58, 0.42)' : 'rgba(247, 244, 239, 0.22)';
-          ctx.fill();
-        });
-
+        const dt = Math.min(0.05, (t - prev) / 1000 || 0);
+        prev = t;
+        clock += dt;
+        sx += (mx - sx) * 0.08;
+        sy += (my - sy) * 0.08;
+        dmSkyEnergy *= 0.95;
+        dmSkyRipples.forEach(p => { p.r += 320 * dt; p.a -= 0.8 * dt; });
+        dmSkyRipples = dmSkyRipples.filter(p => p.a > 0);
+        draw();
         if (typeof requestAnimationFrame === 'function') {
-          dmCanvasRafId = requestAnimationFrame(drawFrame);
+          dmSkyRafId = requestAnimationFrame(frame);
         }
       };
 
-      drawFrame();
+      if (!dmSkyListenersBound) {
+        dmSkyListenersBound = true;
+        window.addEventListener('resize', size);
+        window.addEventListener('scroll', () => {
+          if (!document.body.classList.contains('dm-proposal-mode')) return;
+          const docEl = document.documentElement || {};
+          const winH = typeof innerHeight === 'number' ? innerHeight : (window.innerHeight || 720);
+          const curY = typeof scrollY === 'number' ? scrollY : (window.scrollY || 0);
+          const max = (docEl.scrollHeight || winH) - winH;
+          const bar = document.getElementById('bar');
+          if (bar) bar.style.transform = `scaleX(${curY / Math.max(1, max)})`;
+          dmSkyEnergy = Math.min(1, dmSkyEnergy + Math.abs(curY - lastY) / 300);
+          lastY = curY;
+          if (still && dmSkyDrawFn) dmSkyDrawFn();
+        }, { passive: true });
+
+        if (!still) {
+          window.addEventListener('pointerdown', (e) => {
+            if (!document.body.classList.contains('dm-proposal-mode')) return;
+            dmSkyRipples.push({ x: e.clientX, y: e.clientY, r: 0, a: 1 });
+          });
+          window.addEventListener('pointermove', (e) => {
+            if (!document.body.classList.contains('dm-proposal-mode') || e.pointerType !== 'mouse') return;
+            mx = e.clientX;
+            my = e.clientY;
+            const glowEl = document.getElementById('glow');
+            if (glowEl) {
+              glowEl.style.opacity = 1;
+              glowEl.style.transform = `translate(${mx}px,${my}px)`;
+            }
+          });
+          if (document.documentElement) {
+            document.documentElement.addEventListener('pointerleave', () => {
+              mx = my = -999;
+              const glowEl = document.getElementById('glow');
+              if (glowEl) glowEl.style.opacity = 0;
+            });
+          }
+        }
+      }
+
+      size();
+      if (!still && typeof requestAnimationFrame === 'function') {
+        dmSkyRafId = requestAnimationFrame(frame);
+      } else {
+        draw();
+      }
     }
 
     function formatDmHeroHeadlineHtml(headlineText, clientName) {
@@ -3584,10 +3280,42 @@
           const before = raw.slice(0, idx);
           const match = raw.slice(idx, idx + safeClient.length);
           const after = raw.slice(idx + safeClient.length);
-          return `${escapeHtml(before)}<span class="dm-hero-accent">${escapeHtml(match)}</span>${escapeHtml(after)}`;
+          return `${escapeHtml(before)}<em>${escapeHtml(match)}</em>${escapeHtml(after)}`;
         }
       }
       return escapeHtml(raw);
+    }
+
+    function normalizeDmTileFilterKey(rawKind) {
+      const k = String(rawKind || 'post').toLowerCase();
+      if (k === 'reels' || k === 'talk') return 'talk';
+      if (k === 'production' || k === 'pro') return 'pro';
+      return 'post';
+    }
+
+    function formatCoveredBulletsHtml(coveredText) {
+      const raw = String(coveredText || '').trim();
+      if (!raw) return '';
+      const parts = raw.includes('\n')
+        ? raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+        : [raw];
+      return `<ul>${parts.map(pt => `<li>${escapeHtml(pt)}</li>`).join('')}</ul>`;
+    }
+
+    function acceptProposalViaGmail() {
+      const clientName = currentProposal ? (currentProposal.clientName || 'Client') : 'Client';
+      const branding = getActiveProposalBranding(currentProposal);
+      const email = (currentProposal && currentProposal.contactEmail) ? currentProposal.contactEmail : 'belscaledigital@gmail.com';
+      const curr = (currentProposal && currentProposal.currency) ? currentProposal.currency : 'AED';
+      const currSym = curr === 'INR' ? '₹' : curr;
+      const total = currentProposal && currentProposal.totalFee !== undefined ? currentProposal.totalFee : '2,800';
+      const subject = encodeURIComponent(`${clientName} ${currentProposal ? (currentProposal.serviceType || 'social media proposal') : 'proposal'}`);
+      const body = encodeURIComponent(
+        `Hello ${branding.companyName},\n\n` +
+        `We would like to go ahead with the ${clientName} proposal at ${currSym} ${Number(total).toLocaleString('en-US')} per month.`
+      );
+      showToast('Opening Gmail compose to confirm...');
+      window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${subject}&body=${body}`, '_blank', 'noopener');
     }
 
     function applyProposalLayoutMode(ctx) {
@@ -3618,23 +3346,29 @@
         statusPill.style.display = 'none';
       }
 
+      // Dynamic company logo (no hardcoded base64/default fallback)
       if (brandLogoLink) {
         if (branding.companyLogo) {
-          brandLogoLink.innerHTML = `<img src="${branding.companyLogo}" alt="${escapeHtml(branding.companyName)}" style="max-height: 36px; max-width: 165px; object-fit: contain; background: transparent; display: block;"><span>${escapeHtml(branding.companyName.toUpperCase())}</span>`;
+          brandLogoLink.innerHTML = `<img src="${branding.companyLogo}" alt="${escapeHtml(branding.companyName)}"><span>${escapeHtml(branding.companyName.toUpperCase())}</span>`;
         } else {
           brandLogoLink.innerHTML = `<span>${escapeHtml(branding.companyName.toUpperCase())}</span>`;
         }
       }
 
+      // Dynamic client logo on right if uploaded; omit <img> cleanly otherwise
       if (clientLogoWrap) {
         const clientLogo = (p.clientLogo || p.client_logo || '').trim();
-        clientLogoWrap.style.display = 'inline-flex';
-        clientLogoWrap.innerHTML = clientLogo
-          ? `<img src="${clientLogo}" alt="${escapeHtml(clientName)}" style="max-height: 32px; max-width: 130px; object-fit: contain;"><span>${escapeHtml(clientName)}</span>`
-          : `<span style="color: rgba(247, 244, 239, 0.88); font-family: var(--font-heading); font-weight: 600;">${escapeHtml(clientName)}</span>`;
+        if (clientLogo) {
+          clientLogoWrap.style.display = 'inline-flex';
+          clientLogoWrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientName)}">`;
+        } else {
+          clientLogoWrap.style.display = 'inline-flex';
+          clientLogoWrap.innerHTML = `<span style="color: var(--soft); font-size: 13px; font-weight: 600;">${escapeHtml(clientName)}</span>`;
+        }
       }
 
       const fmtMoney = (val) => `${currSymbol} ${Number(val || 0).toLocaleString(numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+      const fmtNum = (val) => Number(val || 0).toLocaleString(numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
       // Resolve pricing rows with offer + list price breakdown
       const templatePreset = (window.NexusTemplates && window.NexusTemplates.getServiceTemplateByIdOrName)
@@ -3700,26 +3434,26 @@
         : Math.round(computedOfferTotal * fallbackMult);
       const savingsAmt = Math.max(0, computedListTotal - computedOfferTotal);
 
-      // Resolve tiles + counts + grouped structure
+      // Resolve tiles + filter counts + grouped structure
       const tiles = (Array.isArray(resolvedTiles) && resolvedTiles.length > 0) ? resolvedTiles : [];
-      const postCount = tiles.filter(t => String(t.kind || '').toLowerCase() === 'posts').length;
-      const reelCount = tiles.filter(t => String(t.kind || '').toLowerCase() === 'reels').length;
-      const proCount = tiles.filter(t => String(t.kind || '').toLowerCase() === 'production').length;
+      const postCount = tiles.filter(t => normalizeDmTileFilterKey(t.kind) === 'post').length;
+      const reelCount = tiles.filter(t => normalizeDmTileFilterKey(t.kind) === 'talk').length;
+      const proCount = tiles.filter(t => normalizeDmTileFilterKey(t.kind) === 'pro').length;
       const totalPieces = tiles.length;
 
       const groupMap = new Map();
       tiles.forEach((tile, idx) => {
         const gName = (tile.group && String(tile.group).trim()) ? String(tile.group).trim() : 'Monthly Deliverables';
         if (!groupMap.has(gName)) groupMap.set(gName, []);
-        groupMap.get(gName).push({ ...tile, _idx: idx });
+        groupMap.get(gName).push({ ...tile, _idx: idx, _normKind: normalizeDmTileFilterKey(tile.kind) });
       });
 
       const groupBreakdownLines = [];
       groupMap.forEach((gTiles, gName) => {
         if (groupMap.size > 1 || gName !== 'Monthly Deliverables') {
-          const gp = gTiles.filter(x => x.kind === 'posts').length;
-          const gr = gTiles.filter(x => x.kind === 'reels').length;
-          const gpro = gTiles.filter(x => x.kind === 'production').length;
+          const gp = gTiles.filter(x => x._normKind === 'post').length;
+          const gr = gTiles.filter(x => x._normKind === 'talk').length;
+          const gpro = gTiles.filter(x => x._normKind === 'pro').length;
           const totalReels = gr + gpro;
           groupBreakdownLines.push(`${gName}: ${gp} posts and ${totalReels} reels (${gr} talking-face, ${gpro} professional).`);
         }
@@ -3733,7 +3467,7 @@
 
       const eyebrowText = (p.heroEyebrow && p.heroEyebrow.toUpperCase() !== 'BELSCALE DIGITAL' && p.heroEyebrow.toUpperCase() !== 'NOVARAE NEXUS')
         ? p.heroEyebrow
-        : 'SOCIAL MEDIA PROPOSAL';
+        : 'Social media proposal';
 
       const formattedDate = (window.NovaraeTimezone
         ? window.NovaraeTimezone.formatUaeDate(p.date)
@@ -3744,259 +3478,274 @@
       const investmentNote = p.investmentNote || (templatePreset && templatePreset.investmentNote) || 'Advertising spend is paid separately and is not part of this total.';
       const ctaHeadline = p.ctaHeadline || (templatePreset && templatePreset.ctaHeadline) || 'Ready when you are.';
       const ctaSubtext = p.ctaSubtext || (templatePreset && templatePreset.ctaSubtext) || 'To go ahead, message us on WhatsApp or Gmail. We will then arrange the kickoff.';
-      const footerTagline = p.footerTagline || (templatePreset && templatePreset.footerTagline) || 'Built to scale, Designed to Lead';
+      const footerTagline = p.footerTagline || (templatePreset && templatePreset.footerTagline) || 'Built to scale. Designed to Lead';
+
+      const chipsHtml = [
+        ['all', `All ${totalPieces}`],
+        postCount > 0 ? ['post', `${postCount} posts`] : null,
+        reelCount > 0 ? ['talk', `${reelCount} talking-face reels`] : null,
+        proCount > 0 ? ['pro', `${proCount} professional reels`] : null
+      ].filter(Boolean).map((c, i) => `<button type="button" class="chip" data-f="${c[0]}" aria-pressed="${!i}">${escapeHtml(c[1])}</button>`).join('');
+
+      let tilesHtml = '';
+      groupMap.forEach((gTiles, gName) => {
+        if (groupMap.size > 1 || gName !== 'Monthly Deliverables') {
+          tilesHtml += `<h3 style="flex-basis:100%;grid-column:1/-1;margin:14px 0 4px">${escapeHtml(gName)}</h3>`;
+        }
+        gTiles.forEach(tl => {
+          const kindCls = tl._normKind === 'talk' ? 'talk' : (tl._normKind === 'pro' ? 'pro' : '');
+          const kindWord = tl._normKind === 'talk' ? 'Talking-face reel' : (tl._normKind === 'pro' ? 'Professional reel' : 'Post');
+          tilesHtml += `<button type="button" class="tile ${kindCls}" data-k="${tl._normKind}" data-idx="${tl._idx}" aria-label="${escapeHtml(gName)}: ${escapeHtml(kindWord)} ${escapeHtml(tl.code)}">${escapeHtml(tl.code)}</button>`;
+        });
+      });
+
+      const tableRowsHtml = dmPriceRows.map(r => {
+        const rightHtml = r.isIncluded
+          ? 'Included'
+          : (r.listAmount > r.offerAmount ? `<s>${escapeHtml(fmtMoney(r.listAmount))}</s>${escapeHtml(fmtMoney(r.offerAmount))}` : escapeHtml(fmtMoney(r.offerAmount)));
+        return `<div class="row"><span>${escapeHtml(r.label)}</span><span>${rightHtml}</span></div>`;
+      }).join('');
+      const tableTotalRightHtml = computedListTotal > computedOfferTotal
+        ? `<s>${escapeHtml(fmtMoney(computedListTotal))}</s>${escapeHtml(fmtMoney(computedOfferTotal))}`
+        : escapeHtml(fmtMoney(computedOfferTotal));
 
       dmRoot.innerHTML = `
-        <section class="dm-hero">
-          <div class="dm-dash-eyebrow">${escapeHtml(eyebrowText)}</div>
-          <h1 class="dm-hero-title">${formatDmHeroHeadlineHtml(p.heroHeadline || `A clear, consistent presence for ${clientName}.`, clientName)}</h1>
-          <p class="dm-hero-sub">${escapeHtml(rawSubhead)}</p>
-          <div class="dm-hero-actions">
-            <button type="button" class="dm-btn-primary" onclick="document.getElementById('dm-section-services')?.scrollIntoView({ behavior: 'smooth' })">See the services</button>
-            <button type="button" class="dm-btn-outline" onclick="document.getElementById('dm-section-investment')?.scrollIntoView({ behavior: 'smooth' })">Go to pricing</button>
+        <section class="hero">
+          <div class="eye">${escapeHtml(eyebrowText)}</div>
+          <h1>${formatDmHeroHeadlineHtml(p.heroHeadline || `A clear, consistent presence for ${clientName}.`, clientName)}</h1>
+          <p class="lead">${escapeHtml(rawSubhead)}</p>
+          <div class="actions">
+            <a class="btn mag" href="#dm-services" onclick="event.preventDefault(); document.getElementById('dm-services')?.scrollIntoView({ behavior: 'smooth' })">See the services</a>
+            <a class="btn ghost mag" href="#dm-investment" onclick="event.preventDefault(); document.getElementById('dm-investment')?.scrollIntoView({ behavior: 'smooth' })">Go to pricing</a>
           </div>
-          <div class="dm-meta-strip">
-            <div>
-              <div class="dm-meta-label">Prepared for</div>
-              <div class="dm-meta-value">${escapeHtml(clientName)}</div>
-            </div>
-            <div>
-              <div class="dm-meta-label">Prepared by</div>
-              <div class="dm-meta-value">${escapeHtml(branding.companyName)}</div>
-            </div>
-            <div>
-              <div class="dm-meta-label">Date</div>
-              <div class="dm-meta-value">${escapeHtml(formattedDate)}</div>
-            </div>
-            <div>
-              <div class="dm-meta-label">Monthly total</div>
-              <div class="dm-meta-value">${escapeHtml(fmtMoney(computedOfferTotal))}</div>
-            </div>
+          <div class="meta">
+            <div><span>Prepared for</span><b>${escapeHtml(clientName)}</b></div>
+            <div><span>Prepared by</span><b>${escapeHtml(branding.companyName)}</b></div>
+            <div><span>Date</span><b>${escapeHtml(formattedDate)}</b></div>
+            <div><span>Monthly total</span><b>${escapeHtml(fmtMoney(computedOfferTotal))}</b></div>
           </div>
         </section>
 
-        <section class="dm-section">
-          <div class="dm-dash-eyebrow">THE AIM</div>
-          <h2 class="dm-section-title">${escapeHtml(aimHeading)}</h2>
-          <p class="dm-section-desc">${escapeHtml(aimBody)}</p>
+        <section id="dm-objective">
+          <div class="eye">The aim</div>
+          <h2>${escapeHtml(aimHeading)}</h2>
+          <p class="lead">${escapeHtml(aimBody)}</p>
         </section>
 
-        <section class="dm-section" id="dm-section-services">
-          <div class="dm-dash-eyebrow">WHAT WE PROVIDE</div>
-          <h2 class="dm-section-title">Every service, explained.</h2>
-          <p class="dm-section-desc">Open a card to see what it covers.</p>
-          <div class="dm-services-grid">
+        <section id="dm-services">
+          <div class="eye">What we provide</div>
+          <h2>Every service, explained.</h2>
+          <p class="lead">Open a card to see what it covers.</p>
+          <div class="grid" id="cards">
             ${(scopesToRender || []).map((svc, idx) => {
               const numStr = String(idx + 1).padStart(2, '0');
               const coveredText = (svc.whatsCovered || svc.description || '').trim();
               return `
-                <div class="dm-service-card" data-dm-svc-idx="${idx}">
-                  <div>
-                    <div class="dm-service-num">${numStr}</div>
-                    <h3 class="dm-service-title">${escapeHtml(svc.title || 'Service')}</h3>
-                    <p class="dm-service-desc">${escapeHtml(svc.description || '')}</p>
-                    ${coveredText ? `<div class="dm-covered-drawer">${escapeHtml(coveredText)}</div>` : ''}
-                  </div>
-                  <div>
-                    <button type="button" class="dm-covered-toggle" onclick="toggleDmServiceCard(${idx}, this)">
-                      <span>What's covered</span> <span class="dm-plus-sign">+</span>
-                    </button>
-                  </div>
-                </div>
+                <article class="card rv">
+                  <div class="num">${numStr}</div>
+                  <h3>${escapeHtml(svc.title || 'Service')}</h3>
+                  <p>${escapeHtml(svc.description || '')}</p>
+                  <button type="button" class="more" aria-expanded="false">What's covered +</button>
+                  <div class="detail"><div>${formatCoveredBulletsHtml(coveredText)}</div></div>
+                </article>
               `;
             }).join('')}
           </div>
         </section>
 
         ${totalPieces > 0 ? `
-        <section class="dm-section" id="dm-section-content">
-          <div class="dm-dash-eyebrow">YOUR MONTH IN CONTENT</div>
-          <h2 class="dm-section-title">${totalPieces} pieces, every month.</h2>
-          <div class="dm-section-desc">
-            ${groupBreakdownLines.map(line => `<div>${escapeHtml(line)}</div>`).join('')}
-            <div>Filter by type, then select any tile.</div>
-          </div>
-          <div class="dm-tile-filters" id="dm-tile-filters">
-            <button type="button" class="dm-filter-pill active" data-kind="all" onclick="filterDmContentTiles('all', this)">All ${totalPieces}</button>
-            ${postCount > 0 ? `<button type="button" class="dm-filter-pill" data-kind="posts" onclick="filterDmContentTiles('posts', this)">${postCount} posts</button>` : ''}
-            ${reelCount > 0 ? `<button type="button" class="dm-filter-pill" data-kind="reels" onclick="filterDmContentTiles('reels', this)">${reelCount} talking-face reels</button>` : ''}
-            ${proCount > 0 ? `<button type="button" class="dm-filter-pill" data-kind="production" onclick="filterDmContentTiles('production', this)">${proCount} professional reels</button>` : ''}
-          </div>
-          <div id="dm-tile-groups-wrap"></div>
-          <div class="dm-tile-detail-bar" id="dm-tile-detail-bar">
-            <div style="font-size: 13px; font-weight: 700; color: #f7f4ef; margin-bottom: 3px;" id="dm-tile-detail-title">Select a tile</div>
-            <div style="font-size: 12.5px; color: rgba(247, 244, 239, 0.72);" id="dm-tile-detail-desc">Each one is a piece of content in your monthly package.</div>
-          </div>
+        <section id="dm-month">
+          <div class="eye">Your month in content</div>
+          <h2>${totalPieces} pieces, every month.</h2>
+          <p class="lead">
+            ${groupBreakdownLines.map(line => `${escapeHtml(line)}<br>`).join('')}Filter by type, then select any tile.
+          </p>
+          <div class="chips" id="chips">${chipsHtml}</div>
+          <div id="tiles">${tilesHtml}</div>
+          <div id="info" aria-live="polite"><b>Select a tile</b>Each one is a piece of content in your monthly package.</div>
         </section>
         ` : ''}
 
-        <section class="dm-section" id="dm-section-work">
-          <div class="dm-dash-eyebrow">HOW WE WORK</div>
-          <h2 class="dm-section-title">A simple monthly cycle.</h2>
-          <div class="dm-timeline">
+        <section id="dm-process">
+          <div class="eye">How we work</div>
+          <h2>A simple monthly cycle.</h2>
+          <ol class="flow">
             ${(timelineToRender || []).map(step => `
-              <div class="dm-timeline-item">
-                <span class="dm-timeline-dot"></span>
-                <div class="dm-timeline-title">${escapeHtml(step.title || '')}</div>
-                <div class="dm-timeline-desc">${escapeHtml(step.description || '')}</div>
-              </div>
+              <li class="rv"><h3>${escapeHtml(step.title || '')}</h3><p>${escapeHtml(step.description || '')}</p></li>
             `).join('')}
-          </div>
+          </ol>
         </section>
 
-        <section class="dm-section" id="dm-section-investment">
-          <div class="dm-dash-eyebrow">INVESTMENT</div>
-          <h2 class="dm-section-title">Your pricing, with the discounts shown.</h2>
-          <div class="dm-invest-grid">
-            <div class="dm-invest-left">
-              <div>
-                <div class="dm-offer-toggle">
-                  <button type="button" class="dm-offer-pill active" id="dm-btn-offer" onclick="setDmPricingMode('offer')">Your offer</button>
-                  <button type="button" class="dm-offer-pill" id="dm-btn-list" onclick="setDmPricingMode('list')">List price</button>
-                </div>
-                <div class="dm-big-price" id="dm-big-price">${escapeHtml(fmtMoney(computedOfferTotal))}</div>
-                <div style="font-size: 13px; color: rgba(247, 244, 239, 0.72); margin-top: 6px;" id="dm-price-caption">per month, with discounts applied</div>
-                ${savingsAmt > 0 ? `<div class="dm-save-badge" id="dm-save-badge">You save ${escapeHtml(fmtMoney(savingsAmt))}</div>` : ''}
+        <section id="dm-investment">
+          <div class="eye">Investment</div>
+          <h2>Your pricing, with the discounts shown.</h2>
+          <div class="invest">
+            <div class="box rv">
+              <div class="chips" style="margin-top:0">
+                <button type="button" class="chip" data-p="offer" aria-pressed="true">Your offer</button>
+                <button type="button" class="chip" data-p="list" aria-pressed="false">List price</button>
               </div>
-              <div style="border-top: 1px solid rgba(247, 244, 239, 0.12); margin-top: 24px; padding-top: 16px; font-size: 12.5px; color: rgba(247, 244, 239, 0.65);">
-                ${escapeHtml(investmentNote)}
-              </div>
+              <div class="big">${escapeHtml(currSymbol)} <span id="dm-total">${escapeHtml(fmtNum(computedOfferTotal))}</span></div>
+              <p style="color:var(--soft)" id="dm-per">per month, with discounts applied</p>
+              ${savingsAmt > 0 ? `<p style="margin-top:16px" id="dm-save-wrap"><span class="save">You save ${escapeHtml(fmtMoney(savingsAmt))}</span></p>` : ''}
+              <p style="color:var(--soft);font-size:14px;margin-top:18px">${escapeHtml(investmentNote)}</p>
             </div>
-            <div class="dm-invest-table" id="dm-invest-table"></div>
+            <div class="box rv" id="dm-invest-breakdown-box">
+              ${tableRowsHtml}
+              <div class="row" style="border:0;font-size:18px"><span><b>Monthly total</b></span><span>${tableTotalRightHtml}</span></div>
+            </div>
           </div>
         </section>
 
-        <section class="dm-section">
-          <div class="dm-dash-eyebrow">NEXT STEP</div>
-          <h2 class="dm-section-title">${escapeHtml(ctaHeadline)}</h2>
-          <p class="dm-section-desc">${escapeHtml(ctaSubtext)}</p>
-          <div class="dm-hero-actions" style="margin-top: 24px; margin-bottom: 0;">
-            <button type="button" class="dm-btn-primary" onclick="acceptProposalViaWhatsApp()">Message us on WhatsApp</button>
-            <button type="button" class="dm-btn-outline" onclick="acceptProposalViaEmail()">Email us on Gmail</button>
+        <section id="dm-next">
+          <div class="eye">Next step</div>
+          <h2>${escapeHtml(ctaHeadline)}</h2>
+          <p class="lead">${escapeHtml(ctaSubtext)}</p>
+          <div class="actions">
+            <button type="button" class="btn mag" onclick="acceptProposalViaWhatsApp()">Message us on WhatsApp</button>
+            <button type="button" class="btn ghost mag" onclick="acceptProposalViaGmail()">Email us on Gmail</button>
           </div>
         </section>
 
-        <footer class="dm-footer-strip">
-          <span>${escapeHtml(branding.companyName)} · ${escapeHtml(footerTagline)} · Prepared for ${escapeHtml(clientName)}</span>
-        </footer>
+        <footer>${escapeHtml(branding.companyName)} · ${escapeHtml(footerTagline)} · Prepared for ${escapeHtml(clientName)}</footer>
       `;
 
-      window.toggleDmServiceCard = function(idx, btnEl) {
-        const card = btnEl ? btnEl.closest('.dm-service-card') : document.querySelector(`[data-dm-svc-idx="${idx}"]`);
-        if (!card) return;
-        const isOpen = card.classList.toggle('is-open');
-        const sign = card.querySelector('.dm-plus-sign');
-        if (sign) sign.textContent = isOpen ? '−' : '+';
-      };
+      // Wire expandable cards (.more)
+      dmRoot.querySelectorAll('.more').forEach(b => {
+        b.onclick = () => {
+          const card = b.parentElement;
+          const o = card.classList.toggle('open');
+          b.setAttribute('aria-expanded', o);
+          b.textContent = o ? 'Close −' : "What's covered +";
+        };
+      });
 
-      let selectedTileKey = null;
-      let activeTileFilter = 'all';
-      const renderDmTiles = () => {
-        const wrap = document.getElementById('dm-tile-groups-wrap');
-        if (!wrap) return;
-        let html = '';
-        groupMap.forEach((gTiles, gName) => {
-          const filtered = activeTileFilter === 'all'
-            ? gTiles
-            : gTiles.filter(tl => String(tl.kind || '').toLowerCase() === activeTileFilter);
-          if (filtered.length === 0) return;
-          html += `<div class="dm-tile-group">`;
-          if (groupMap.size > 1 || gName !== 'Monthly Deliverables') {
-            html += `<div class="dm-tile-group-label">${escapeHtml(gName)}</div>`;
-          }
-          html += `<div class="dm-tile-grid">`;
-          filtered.forEach(tl => {
-            const key = `${gName}::${tl.code}::${tl._idx}`;
-            const kindCls = `kind-${String(tl.kind || 'posts').toLowerCase()}`;
-            const selCls = selectedTileKey === key ? 'is-selected' : '';
-            html += `<button type="button" class="dm-tile-box ${kindCls} ${selCls}" onclick="selectDmContentTile(${tl._idx})">${escapeHtml(tl.code)}</button>`;
-          });
-          html += `</div></div>`;
-        });
-        wrap.innerHTML = html;
-      };
-
-      window.filterDmContentTiles = function(kind, btnEl) {
-        activeTileFilter = kind || 'all';
-        const bar = document.getElementById('dm-tile-filters');
-        if (bar) {
-          bar.querySelectorAll('.dm-filter-pill').forEach(b => {
-            b.classList.toggle('active', btnEl ? (b === btnEl) : (b.dataset.kind === activeTileFilter));
-          });
-        }
-        renderDmTiles();
-      };
-
-      window.selectDmContentTile = function(idx) {
+      // Wire tile selection + filter dimming (Cloudline exact behavior)
+      const selectTileByEl = (t) => {
+        if (!t) return;
+        const idx = Number(t.dataset.idx);
         const tile = tiles[idx];
-        if (!tile) return;
-        const gName = (tile.group && String(tile.group).trim()) ? String(tile.group).trim() : 'Monthly Deliverables';
-        selectedTileKey = `${gName}::${tile.code}::${idx}`;
-        const titleEl = document.getElementById('dm-tile-detail-title');
-        const descEl = document.getElementById('dm-tile-detail-desc');
-        if (titleEl) {
-          const kindName = tile.kindLabel || (tile.kind === 'reels' ? 'Talking-face reel' : (tile.kind === 'production' ? 'Professional reel' : 'Post'));
-          titleEl.textContent = `${tile.code} — ${tile.title || kindName}${tile.group ? ` (${tile.group})` : ''}`;
+        dmRoot.querySelectorAll('.tile').forEach(x => x.classList.toggle('sel', x === t));
+        const infoEl = document.getElementById('info');
+        if (infoEl && tile) {
+          const gName = (tile.group && String(tile.group).trim()) ? String(tile.group).trim() : 'Monthly Deliverables';
+          const nKind = normalizeDmTileFilterKey(tile.kind);
+          const kindLabel = tile.kindLabel || (nKind === 'talk' ? 'Talking-face reel' : (nKind === 'pro' ? 'Professional reel' : 'Post'));
+          const detailFallback = nKind === 'talk'
+            ? 'A person speaking to camera, covering one topic in a short video.'
+            : (nKind === 'pro' ? 'Filmed by a professional cameraman, then edited into a finished reel.' : 'A designed post about your services, with its own caption.');
+          infoEl.innerHTML = `<b>${escapeHtml(gName)}: ${escapeHtml(kindLabel)} ${escapeHtml(tile.code)}${tile.title ? ` — ${escapeHtml(tile.title)}` : ''}</b>${escapeHtml(tile.detail || detailFallback)}`;
         }
-        if (descEl) descEl.textContent = tile.detail || 'Included in your monthly content package.';
-        renderDmTiles();
       };
-      renderDmTiles();
 
-      window.setDmPricingMode = function(mode) {
-        const isList = mode === 'list';
-        const btnOffer = document.getElementById('dm-btn-offer');
-        const btnList = document.getElementById('dm-btn-list');
-        const bigPrice = document.getElementById('dm-big-price');
-        const caption = document.getElementById('dm-price-caption');
-        const saveBadge = document.getElementById('dm-save-badge');
-        const table = document.getElementById('dm-invest-table');
+      dmRoot.querySelectorAll('.tile').forEach(t => {
+        t.onclick = () => selectTileByEl(t);
+      });
 
-        if (btnOffer) btnOffer.classList.toggle('active', !isList);
-        if (btnList) btnList.classList.toggle('active', isList);
-        if (bigPrice) bigPrice.textContent = fmtMoney(isList ? computedListTotal : computedOfferTotal);
-        if (caption) caption.textContent = isList ? 'per month at standard list rates' : 'per month, with discounts applied';
-        if (saveBadge) saveBadge.style.display = (!isList && savingsAmt > 0) ? 'inline-block' : 'none';
+      window.selectDmContentTile = (idx) => {
+        const target = dmRoot.querySelector(`.tile[data-idx="${idx}"]`);
+        if (target) selectTileByEl(target);
+      };
 
-        if (table) {
-          const rowsHtml = dmPriceRows.map(r => {
-            let rightHtml = '';
-            if (r.isIncluded) {
-              rightHtml = '<span style="color: rgba(247, 244, 239, 0.72);">Included</span>';
-            } else if (isList) {
-              rightHtml = `<strong style="color: #f7f4ef;">${escapeHtml(fmtMoney(r.listAmount))}</strong>`;
-            } else if (r.listAmount > r.offerAmount) {
-              rightHtml = `<span class="dm-strike">${escapeHtml(fmtMoney(r.listAmount))}</span><strong style="color: #f7f4ef;">${escapeHtml(fmtMoney(r.offerAmount))}</strong>`;
-            } else {
-              rightHtml = `<strong style="color: #f7f4ef;">${escapeHtml(fmtMoney(r.offerAmount))}</strong>`;
-            }
-            return `
-              <div class="dm-price-row">
-                <span>${escapeHtml(r.label)}</span>
-                <span class="dm-price-vals">${rightHtml}</span>
-              </div>
-            `;
-          }).join('');
+      window.filterDmContentTiles = (filterKind) => {
+        const f = filterKind || 'all';
+        dmRoot.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x.dataset.f === f));
+        dmRoot.querySelectorAll('.tile').forEach(t => t.classList.toggle('dim', f !== 'all' && t.dataset.k !== f));
+      };
 
-          const totalRight = (!isList && computedListTotal > computedOfferTotal)
-            ? `<span class="dm-strike">${escapeHtml(fmtMoney(computedListTotal))}</span><strong style="color: #f7f4ef; font-size: 16px;">${escapeHtml(fmtMoney(computedOfferTotal))}</strong>`
-            : `<strong style="color: #f7f4ef; font-size: 16px;">${escapeHtml(fmtMoney(isList ? computedListTotal : computedOfferTotal))}</strong>`;
+      dmRoot.querySelectorAll('[data-f]').forEach(c => {
+        c.onclick = () => window.filterDmContentTiles(c.dataset.f);
+      });
 
-          table.innerHTML = `
-            <div>${rowsHtml}</div>
-            <div class="dm-price-row" style="border-top: 1px solid rgba(247, 244, 239, 0.16); border-bottom: none; padding-top: 14px; margin-top: 4px; font-weight: 700; color: #f7f4ef;">
-              <span>Monthly total</span>
-              <span class="dm-price-vals">${totalRight}</span>
-            </div>
-          `;
+      // Wire animated offer vs list pricing toggle
+      const still = (typeof matchMedia === 'function') ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+      let shown = computedOfferTotal;
+      let anim = null;
+      window.setDmPricingMode = (mode) => {
+        const offer = mode !== 'list';
+        dmRoot.querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === (offer ? 'offer' : 'list')));
+        const to = offer ? computedOfferTotal : computedListTotal;
+        const from = shown;
+        const perEl = document.getElementById('dm-per');
+        if (perEl) {
+          perEl.textContent = offer ? 'per month, with discounts applied' : 'per month at list price, before your discounts';
+        }
+        const saveWrap = document.getElementById('dm-save-wrap');
+        if (saveWrap) {
+          saveWrap.style.opacity = offer ? '1' : '0.45';
+        }
+        if (typeof cancelAnimationFrame === 'function' && anim) cancelAnimationFrame(anim);
+
+        const totalSpan = document.getElementById('dm-total');
+        if (still || typeof requestAnimationFrame !== 'function' || typeof performance === 'undefined') {
+          shown = to;
+          if (totalSpan) totalSpan.textContent = fmtNum(shown);
+        } else {
+          const t0 = performance.now();
+          const step = (t) => {
+            const prog = Math.max(0, Math.min(1, (t - t0) / 500));
+            shown = Math.round(from + (to - from) * prog);
+            if (totalSpan) totalSpan.textContent = fmtNum(shown);
+            if (prog < 1) anim = requestAnimationFrame(step);
+          };
+          anim = requestAnimationFrame(step);
         }
         if (typeof window.setProposalPricingMode === 'function') {
           const stdOfferBtn = document.getElementById('btn-price-offer');
-          if (stdOfferBtn) window.setProposalPricingMode(isList ? 'list' : 'offer');
+          if (stdOfferBtn) window.setProposalPricingMode(offer ? 'offer' : 'list');
         }
       };
-      window.setDmPricingMode('offer');
-      startDigitalMarketingCanvasBg();
+
+      dmRoot.querySelectorAll('[data-p]').forEach(c => {
+        c.onclick = () => window.setDmPricingMode(c.dataset.p);
+      });
+
+      // Scroll reveal (.rv -> .in) with fallback when IntersectionObserver is unavailable
+      const revealEls = Array.from(dmRoot.querySelectorAll('.rv'));
+      if (typeof IntersectionObserver === 'function' && !still) {
+        const io = new IntersectionObserver(es => {
+          es.forEach(e => {
+            if (e.isIntersecting) {
+              e.target.classList.add('in');
+              io.unobserve(e.target);
+            }
+          });
+        }, { threshold: 0.12 });
+        revealEls.forEach(el => io.observe(el));
+      } else {
+        revealEls.forEach(el => el.classList.add('in'));
+      }
+
+      // Interactive 3D tilt on .card and magnetic cursor on .mag
+      if (!still) {
+        dmRoot.querySelectorAll('.card').forEach(c => {
+          c.addEventListener('pointermove', e => {
+            if (e.pointerType !== 'mouse' || typeof c.getBoundingClientRect !== 'function') return;
+            const r = c.getBoundingClientRect();
+            const x = (e.clientX - r.left) / Math.max(1, r.width);
+            const y = (e.clientY - r.top) / Math.max(1, r.height);
+            c.style.setProperty('--x', x * 100 + '%');
+            c.style.setProperty('--y', y * 100 + '%');
+            c.style.setProperty('--rx', (0.5 - y) * 5 + 'deg');
+            c.style.setProperty('--ry', (x - 0.5) * 5 + 'deg');
+          });
+          c.addEventListener('pointerleave', () => {
+            c.style.setProperty('--rx', '0deg');
+            c.style.setProperty('--ry', '0deg');
+          });
+        });
+
+        dmRoot.querySelectorAll('.mag').forEach(b => {
+          b.addEventListener('pointermove', e => {
+            if (typeof b.getBoundingClientRect !== 'function') return;
+            const r = b.getBoundingClientRect();
+            b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.18}px,${(e.clientY - r.top - r.height / 2) * 0.3}px)`;
+          });
+          b.addEventListener('pointerleave', () => { b.style.transform = ''; });
+        });
+      }
+
+      startCloudlineSkyEngine();
     }
 
     function showToast(msg) {

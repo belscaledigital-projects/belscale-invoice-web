@@ -90,7 +90,7 @@
         {
           title: 'Posts',
           description: '18 designed posts a month: 10 for your business license assistance company and 8 for your visa assistance company.',
-          whatsCovered: 'Custom branded graphics and carousels covering setup steps, pricing transparency, visa eligibility, FAQs, and trust proof — 10 posts for Business License Assistance and 8 posts for Visa Assistance.',
+          whatsCovered: 'Topics such as services offered, documents to prepare and common questions\nDesigned in your brand style\nCaptions written for each post',
           pricingLabel: '18 posts (10 business license, 8 visa)',
           qty: 1,
           rate: 900,
@@ -99,7 +99,7 @@
         {
           title: 'Talking-face reels',
           description: '6 short videos of a person speaking to camera: 3 for each company.',
-          whatsCovered: 'Hook writing, clear bullet scripts, kinetic subtitles, tight jump-cut editing, and sound leveling — 3 reels per company every month.',
+          whatsCovered: 'Good for answering one question per video\nA direct, personal way to build familiarity\nEdited with on-screen captions',
           pricingLabel: '6 talking-face reels (3 business license, 3 visa)',
           qty: 1,
           rate: 750,
@@ -108,7 +108,7 @@
         {
           title: 'Professional reels',
           description: '2 reels a month filmed by a professional cameraman: 1 for each company.',
-          whatsCovered: 'Dedicated cameraman shoot with pro lighting, wireless audio, cinema framing, color grade, and polished delivery — 1 flagship reel per company every month.',
+          whatsCovered: 'Planned shots, proper framing and lighting\nSuited to introducing your team, office and process\nEdited into finished vertical videos',
           pricingLabel: '2 professional reels (1 business license, 1 visa)',
           qty: 1,
           rate: 500,
@@ -117,7 +117,7 @@
         {
           title: 'Account management',
           description: 'We look after your Facebook, Instagram and TikTok accounts.',
-          whatsCovered: 'Consistent publishing schedule, captions, hashtags, bio and highlight structure, and day-to-day channel upkeep across Facebook, Instagram, and TikTok.',
+          whatsCovered: 'Scheduling and publishing approved content\nKeeping profile details current\nOne consistent look across all three',
           pricingLabel: 'Facebook, Instagram and TikTok accounts',
           qty: 1,
           rate: 200,
@@ -126,7 +126,7 @@
         {
           title: 'Ad management',
           description: 'Unlimited ad management for your paid campaigns.',
-          whatsCovered: 'Unlimited active ad sets, audience segmentation, WhatsApp/lead-form setup, creative testing, and ongoing optimization (ad spend paid directly to platforms).',
+          whatsCovered: 'Campaign setup and audience targeting\nOngoing checks and adjustments\nAd spend is billed separately',
           pricingLabel: 'Ad management (unlimited)',
           qty: 1,
           rate: 350,
@@ -135,7 +135,7 @@
         {
           title: 'Competitor research',
           description: 'A look at what others offering business license and visa assistance are doing online.',
-          whatsCovered: 'Ongoing audit of top competitors’ content hooks, ad library creatives, messaging angles, and positioning so your brands stay ahead.',
+          whatsCovered: 'What they post and promote\nGaps you can use\nFindings feed the content plan',
           pricingLabel: 'Competitor research',
           qty: 1,
           rate: 100,
@@ -144,7 +144,7 @@
         {
           title: 'Bi-weekly report',
           description: 'A progress update every two weeks, included at no charge.',
-          whatsCovered: 'Plain-English update every 14 days covering reach, top-performing posts/reels, paid lead metrics, and next sprint adjustments.',
+          whatsCovered: 'What was published\nHow content and ads performed\nWhat we suggest next',
           pricingLabel: 'Bi-weekly report',
           qty: 1,
           rate: 0,
