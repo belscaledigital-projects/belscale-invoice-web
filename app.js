@@ -5537,7 +5537,7 @@ async function openProposalWebsiteModal(proposalId) {
 }
 
 // Generate Proposal Web Action
-async function generateProposalWebAction() {
+async function generateProposalWebAction(overrideTemplate = null) {
   const proposalId = document.getElementById('proposal-website-id').value;
   const p = state.proposals.find(item => item.id === proposalId);
   if (!p) return;
@@ -5551,12 +5551,19 @@ async function generateProposalWebAction() {
   const client = state.clients.find(c => c.id === p.clientId);
   const clientName = client ? (client.company || client.name) : 'Client';
   const t = window.NexusTemplates;
-  let serviceType = p.templateId || p.serviceType || (client ? (client.serviceType || client.packageTier) : 'Website Development');
-  if (!p.templateId && !p.serviceType && t && t.detectServiceCategory) {
-    const detectedCat = t.detectServiceCategory(p.items || p.investmentBreakdown || (client && client.serviceType));
-    if (detectedCat === 'VIDEO_PHOTO') serviceType = 'Video & Photo Production';
-    else if (detectedCat === 'WEB_DEV') serviceType = 'Website Development';
-    else if (detectedCat === 'DIGITAL_MARKETING') serviceType = 'Digital Marketing / Social Media Management';
+  let serviceType = '';
+  if (overrideTemplate && overrideTemplate.id) {
+    serviceType = overrideTemplate.id;
+    p.templateId = overrideTemplate.id;
+    p.serviceType = overrideTemplate.serviceType || overrideTemplate.name;
+  } else {
+    serviceType = p.templateId || p.serviceType || (client ? (client.serviceType || client.packageTier) : 'Website Development');
+    if (!p.templateId && !p.serviceType && t && t.detectServiceCategory) {
+      const detectedCat = t.detectServiceCategory(p.items || p.investmentBreakdown || (client && client.serviceType));
+      if (detectedCat === 'VIDEO_PHOTO') serviceType = 'Video & Photo Production';
+      else if (detectedCat === 'WEB_DEV') serviceType = 'Website Development';
+      else if (detectedCat === 'DIGITAL_MARKETING') serviceType = 'Digital Marketing / Social Media Management';
+    }
   }
 
   const slug = (p.slug && p.slug !== 'null') 
@@ -5569,7 +5576,7 @@ async function generateProposalWebAction() {
     : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
 
   p.slug = slug;
-  p.websiteUrl = `${origin}/proposal/${slug}`;
+  p.websiteUrl = (p.isWebCreated && p.websiteUrl && p.websiteUrl.trim()) ? p.websiteUrl : `${origin}/proposal/${slug}`;
   p.isWebCreated = true;
   p.templateId = webData.templateId || p.templateId || '';
   p.serviceType = webData.serviceType || serviceType;
@@ -5632,6 +5639,7 @@ async function generateProposalWebAction() {
 
   // 1. Sync to Supabase proposals
   try {
+    const mappedProp = typeof mapProposalToDB === 'function' ? mapProposalToDB(p, currentUser ? currentUser.id : null) : null;
     await supabaseFetch(`/rest/v1/proposals?id=eq.${p.id}`, {
       method: 'PATCH',
       body: JSON.stringify({
@@ -5645,6 +5653,7 @@ async function generateProposalWebAction() {
         timeline_phases: p.timelinePhases,
         investment_breakdown: p.investmentBreakdown,
         total_fee: p.totalFee,
+        totals: mappedProp ? mappedProp.totals : p.totals,
         payment_terms: p.paymentTerms,
         deliverables: p.deliverables,
         next_steps: p.nextSteps,
@@ -6183,6 +6192,27 @@ function openProposalBuilder(proposalId = null, preselectedTemplate = null) {
     
     currentProposalDocument = null;
   }
+  const stdBtn = document.getElementById('proposal-builder-standard-btn');
+  const tmplBtn = document.getElementById('proposal-builder-change-template-btn');
+  const hasTemplateMode = Boolean((templateIdHidden && templateIdHidden.value.trim()) || preselectedTemplate);
+  if (stdBtn && tmplBtn) {
+    if (hasTemplateMode) {
+      stdBtn.style.background = 'transparent';
+      stdBtn.style.borderColor = 'transparent';
+      stdBtn.style.color = 'rgba(247, 244, 239, 0.78)';
+      tmplBtn.style.background = '#8e1f3a';
+      tmplBtn.style.borderColor = '#8e1f3a';
+      tmplBtn.style.color = '#f7f4ef';
+    } else {
+      stdBtn.style.background = '#8e1f3a';
+      stdBtn.style.borderColor = '#8e1f3a';
+      stdBtn.style.color = '#f7f4ef';
+      tmplBtn.style.background = 'transparent';
+      tmplBtn.style.borderColor = 'transparent';
+      tmplBtn.style.color = 'rgba(247, 244, 239, 0.78)';
+    }
+  }
+
   renderProposalDocumentList();
   calculateBuilderTotals('proposal-builder-items-tbody');
 }
@@ -12796,7 +12826,7 @@ function initHeaderActions() {
   });
   document.getElementById('qa-create-proposal').addEventListener('click', () => {
     switchView('proposals');
-    openServiceTemplateSelector('proposal');
+    openProposalBuilder();
   });
   document.getElementById('qa-add-client').addEventListener('click', () => {
     document.getElementById('add-client-trigger').click();
@@ -13039,11 +13069,7 @@ function createInvoiceTrigger() {
 document.getElementById('create-invoice-trigger').addEventListener('click', createInvoiceTrigger);
 
 function createProposalTrigger() {
-  if (typeof openServiceTemplateSelector === 'function') {
-    openServiceTemplateSelector('proposal');
-  } else {
-    openProposalBuilder();
-  }
+  openProposalBuilder();
 }
 document.getElementById('create-proposal-trigger').addEventListener('click', createProposalTrigger);
 
@@ -13051,7 +13077,7 @@ document.getElementById('create-proposal-trigger').addEventListener('click', cre
 // SERVICE-TYPE TEMPLATE SELECTOR & EDITOR
 // ==========================================
 
-let serviceSelectorMode = 'proposal'; // 'proposal' | 'portal'
+let serviceSelectorMode = 'proposal'; // 'proposal' | 'portal' | 'proposal-web'
 let serviceSelectorContext = {};
 let selectedServiceTemplateId = 'digital-marketing';
 let activeTemplateEditorId = 'digital-marketing';
@@ -13071,10 +13097,11 @@ function getServiceTemplateById(templateId) {
 }
 
 function openServiceTemplateSelector(mode = 'proposal', context = {}) {
-  serviceSelectorMode = mode === 'portal' ? 'portal' : 'proposal';
+  serviceSelectorMode = (mode === 'portal' || mode === 'proposal-web') ? mode : 'proposal';
   serviceSelectorContext = context || {};
 
-  const templates = getServiceTemplatesStore().filter(t => t && (t.type === 'both' || t.type === serviceSelectorMode));
+  const targetScopeType = serviceSelectorMode === 'portal' ? 'portal' : 'proposal';
+  const templates = getServiceTemplatesStore().filter(t => t && (t.type === 'both' || t.type === targetScopeType));
   const titleEl = document.getElementById('service-selector-modal-title');
   const subtitleEl = document.getElementById('service-selector-modal-subtitle');
   const clientRow = document.getElementById('service-selector-client-row');
@@ -13082,17 +13109,29 @@ function openServiceTemplateSelector(mode = 'proposal', context = {}) {
   const useBtn = document.getElementById('btn-use-selected-template');
 
   if (titleEl) {
-    titleEl.innerHTML = `<i class="fa-solid fa-compass-drafting" style="color: #8e1f3a; margin-right: 8px;"></i> Which type of service is this for?`;
+    titleEl.innerHTML = serviceSelectorMode === 'proposal-web'
+      ? `<i class="fa-solid fa-layer-group" style="color: #8e1f3a; margin-right: 8px;"></i> Select or Switch Web Proposal Template`
+      : `<i class="fa-solid fa-compass-drafting" style="color: #8e1f3a; margin-right: 8px;"></i> Which type of service is this for?`;
   }
   if (subtitleEl) {
-    subtitleEl.textContent = serviceSelectorMode === 'portal'
-      ? 'Select a service template to configure deliverables, timeline, and checklist for your Client Project Portal.'
-      : 'Pick a BelScale Digital service template to pre-load sections, deliverables, timeline, and pricing.';
+    if (serviceSelectorMode === 'portal') {
+      subtitleEl.textContent = 'Select a service template to configure deliverables, timeline, and checklist for your Client Project Portal.';
+    } else if (serviceSelectorMode === 'proposal-web') {
+      subtitleEl.textContent = 'Preview, edit, or switch the web proposal layout & sections, then apply and re-sync your live web link (preserving pricing & items).';
+    } else {
+      subtitleEl.textContent = 'Pick a BelScale Digital service template to pre-load sections, deliverables, timeline, and pricing.';
+    }
   }
   if (useBtn) {
-    useBtn.innerHTML = serviceSelectorMode === 'portal'
-      ? '<i class="fa-solid fa-check"></i> Use This Template for Portal'
-      : '<i class="fa-solid fa-check"></i> Use This Template';
+    if (serviceSelectorMode === 'portal') {
+      useBtn.innerHTML = '<i class="fa-solid fa-check"></i> Use This Template for Portal';
+    } else if (serviceSelectorMode === 'proposal-web') {
+      useBtn.innerHTML = serviceSelectorContext.isAlreadyLive
+        ? '<i class="fa-solid fa-arrows-rotate"></i> Apply Template & Re-Sync'
+        : '<i class="fa-solid fa-check"></i> Apply Template to Web Proposal';
+    } else {
+      useBtn.innerHTML = '<i class="fa-solid fa-check"></i> Use This Template';
+    }
   }
 
   if (clientRow && clientSelect) {
@@ -13119,6 +13158,21 @@ function openServiceTemplateSelector(mode = 'proposal', context = {}) {
   openModal('modal-service-template-selector');
 }
 
+function openServiceTemplateSelectorForModalWebProposal() {
+  const proposalId = document.getElementById('proposal-website-id')?.value || '';
+  const prop = (state.proposals || []).find(p => p.id === proposalId);
+  const client = prop ? (state.clients || []).find(c => c.id === prop.clientId) : null;
+  const preferredKey = (prop && (prop.templateId || prop.serviceType)) || (client && (client.serviceType || client.packageTier)) || 'website-development';
+  const isAlreadyLive = Boolean(prop && prop.isWebCreated && prop.websiteUrl);
+  closeModal('modal-proposal-website');
+  openServiceTemplateSelector('proposal-web', {
+    proposalId,
+    clientId: prop ? prop.clientId : null,
+    defaultTemplateId: preferredKey,
+    isAlreadyLive
+  });
+}
+
 function openServiceTemplateSelectorForModalPortal() {
   const proposalId = document.getElementById('proposal-website-id')?.value || '';
   const prop = (state.proposals || []).find(p => p.id === proposalId);
@@ -13135,7 +13189,8 @@ function openServiceTemplateSelectorForModalPortal() {
 function renderServiceTemplateSelectorCards(templatesList = null) {
   const grid = document.getElementById('service-selector-cards-grid');
   if (!grid) return;
-  const list = templatesList || getServiceTemplatesStore().filter(t => t && (t.type === 'both' || t.type === serviceSelectorMode));
+  const targetScopeType = serviceSelectorMode === 'portal' ? 'portal' : 'proposal';
+  const list = templatesList || getServiceTemplatesStore().filter(t => t && (t.type === 'both' || t.type === targetScopeType));
   grid.innerHTML = '';
 
   list.forEach(t => {
@@ -13232,6 +13287,35 @@ function editSelectedTemplateFromSelector() {
 async function confirmUseSelectedServiceTemplate() {
   const tmpl = getServiceTemplateById(selectedServiceTemplateId);
   if (!tmpl) return;
+
+  if (serviceSelectorMode === 'proposal-web') {
+    const proposalId = serviceSelectorContext.proposalId;
+    const prop = (state.proposals || []).find(p => p.id === proposalId);
+    closeModal('modal-service-template-selector');
+    if (prop) {
+      prop.templateId = tmpl.id;
+      prop.serviceType = tmpl.serviceType || tmpl.name;
+      // Clear previous template section overrides so the newly chosen template sections render cleanly
+      delete prop.heroEyebrow;
+      delete prop.heroHeadline;
+      delete prop.heroSubheading;
+      delete prop.objectiveSubtitle;
+      delete prop.projectObjective;
+      delete prop.scopeOfWork;
+      delete prop.whyWorkWithUs;
+      delete prop.timelinePhases;
+      delete prop.deliverables;
+      delete prop.nextSteps;
+      delete prop.interactiveMode;
+      delete prop.contentTiles;
+      prop._pendingSync = true;
+      prop._localUpdatedAt = Date.now();
+      saveState();
+      await openProposalWebsiteModal(prop.id);
+      await generateProposalWebAction(tmpl);
+    }
+    return;
+  }
 
   if (serviceSelectorMode === 'portal') {
     if (serviceSelectorContext.proposalId) {
@@ -25574,6 +25658,9 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports.convertProposalToInvoice = convertProposalToInvoice;
   module.exports.buildRepeatedInvoiceDraft = buildRepeatedInvoiceDraft;
   module.exports.openServiceTemplateSelector = openServiceTemplateSelector;
+  module.exports.openServiceTemplateSelectorForModalWebProposal = openServiceTemplateSelectorForModalWebProposal;
+  module.exports.openServiceTemplateSelectorForModalPortal = openServiceTemplateSelectorForModalPortal;
+  module.exports.generateProposalWebAction = generateProposalWebAction;
   module.exports.selectServiceTemplateCard = selectServiceTemplateCard;
   module.exports.confirmUseSelectedServiceTemplate = confirmUseSelectedServiceTemplate;
   module.exports.openTemplateManagerModal = openTemplateManagerModal;
@@ -25593,6 +25680,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
 if (typeof window !== 'undefined') {
   window.openServiceTemplateSelector = openServiceTemplateSelector;
+  window.openServiceTemplateSelectorForModalWebProposal = openServiceTemplateSelectorForModalWebProposal;
   window.openServiceTemplateSelectorForModalPortal = openServiceTemplateSelectorForModalPortal;
   window.selectServiceTemplateCard = selectServiceTemplateCard;
   window.confirmUseSelectedServiceTemplate = confirmUseSelectedServiceTemplate;

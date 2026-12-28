@@ -1300,9 +1300,14 @@
               <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <h2 id="proposal-builder-title" style="font-size: 20px; font-weight: 700;">Create Proposal</h2>
                 <span id="proposal-builder-template-badge" style="display: none; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 9999px; background: #6b1e2e; color: #f7f4ef; border: 1px solid rgba(247, 244, 239, 0.2);"></span>
-                <button type="button" class="btn btn-secondary" id="proposal-builder-change-template-btn" onclick="openServiceTemplateSelector('proposal')" style="font-size: 11.5px; padding: 5px 10px;">
-                  <i class="fa-solid fa-wand-magic-sparkles"></i> Change Template
-                </button>
+                <div style="display: inline-flex; gap: 6px; align-items: center; background: rgba(11, 29, 58, 0.6); border: 1px solid rgba(247, 244, 239, 0.14); border-radius: 10px; padding: 3px;">
+                  <button type="button" class="btn btn-secondary" id="proposal-builder-standard-btn" onclick="openProposalBuilder()" style="font-size: 11.5px; padding: 5px 10px; background: #8e1f3a; border-color: #8e1f3a; color: #f7f4ef;">
+                    <i class="fa-solid fa-file-invoice-dollar"></i> Blank / Standard Proposal
+                  </button>
+                  <button type="button" class="btn btn-secondary" id="proposal-builder-change-template-btn" onclick="openServiceTemplateSelector('proposal')" style="font-size: 11.5px; padding: 5px 10px;">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Start from Template
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -3993,7 +3998,12 @@
               <i class="fa-solid fa-globe" style="color: var(--accent);"></i>
               <span>Client-Facing Web Proposal</span>
             </div>
-            <span id="proposal-web-badge" class="badge" style="font-size: 11px; background: rgba(255, 255, 255, 0.08); color: #8E8E93; border: 1px solid rgba(255, 255, 255, 0.12);">NOT CREATED</span>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <button type="button" class="btn btn-secondary" id="btn-proposal-web-templates" onclick="openServiceTemplateSelectorForModalWebProposal()" style="padding: 3px 9px; font-size: 11px;">
+                <i class="fa-solid fa-layer-group"></i> Templates
+              </button>
+              <span id="proposal-web-badge" class="badge" style="font-size: 11px; background: rgba(255, 255, 255, 0.08); color: #8E8E93; border: 1px solid rgba(255, 255, 255, 0.12);">NOT CREATED</span>
+            </div>
           </div>
 
           <!-- Action State: Not Generated or Ready to Generate -->
