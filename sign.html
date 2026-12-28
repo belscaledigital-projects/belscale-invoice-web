@@ -1681,6 +1681,7 @@
         </div>
 
         <div class="header-indicators">
+          <div class="client-brand" id="sign-client-brand" style="display: none; align-items: center; gap: 8px;"></div>
           <div class="status-badge pending" id="portal-status-badge">
             <i class="fa-solid fa-clock"></i>
             <span id="portal-status-text">Agreement #AGR • Pending Signature</span>
@@ -2344,9 +2345,18 @@
       const clientName = row.client_name || row.clientName || (row.clients && (row.clients.name || row.clients.client_name)) || cv.client_name || 'Valued Client';
       const companyName = row.company_name || row.companyName || (row.clients && (row.clients.company || row.clients.company_name)) || cv.company_name || '';
       const clientEmail = row.client_email || row.clientEmail || (row.clients && (row.clients.email || row.clients.client_email)) || cv.client_email || '';
+      const clientLogo = String(
+        row.client_logo ||
+        row.clientLogo ||
+        cv.client_logo ||
+        cv.clientLogo ||
+        (row.clients && (row.clients.logo_url || row.clients.client_logo || row.clients.logoUrl)) ||
+        ''
+      ).trim();
 
       return {
         id: row.id,
+        clientId: row.client_id || row.clientId || cv.client_id || '',
         number: row.number || row.agreement_number || 'AGR',
         title: getCleanAgreementTitle(row.title, 'Master Services Agreement'),
         status: isSigned ? 'Signed' : (row.status || 'Draft'),
@@ -2354,6 +2364,8 @@
         clientName,
         companyName,
         clientEmail,
+        clientLogo,
+        client_logo: clientLogo,
         startDate: row.start_date || row.startDate || new Date().toISOString().substring(0, 10),
         endDate: row.end_date || row.endDate || '',
         currency: row.currency || 'AED',
@@ -2471,6 +2483,48 @@
       }
     }
 
+    function resolveSignClientLogo(agr = null) {
+      if (agr) {
+        const direct = (agr.clientLogo || agr.client_logo || (agr.clients && (agr.clients.logo_url || agr.clients.client_logo || agr.clients.logoUrl)) || '').trim();
+        if (direct) return direct;
+        const cv = (agr.custom_variables && typeof agr.custom_variables === 'object') ? agr.custom_variables : (agr.customVariables || {});
+        if (cv.client_logo && String(cv.client_logo).trim()) return String(cv.client_logo).trim();
+      }
+      try {
+        const rawState = localStorage.getItem('nexus_billing_state') || localStorage.getItem('nexus_invoicing_state');
+        if (rawState) {
+          const parsed = JSON.parse(rawState);
+          const clients = Array.isArray(parsed.clients) ? parsed.clients : [];
+          const cid = agr && (agr.clientId || agr.client_id);
+          const comp = String((agr && (agr.companyName || agr.clientCompany)) || '').trim().toLowerCase();
+          const cName = String((agr && agr.clientName) || '').trim().toLowerCase();
+          const matched = clients.find(c =>
+            (cid && c.id === cid) ||
+            (comp && (c.company || '').trim().toLowerCase() === comp) ||
+            (cName && (c.name || '').trim().toLowerCase() === cName)
+          );
+          if (matched && (matched.logoUrl || matched.clientLogo || matched.logo_url)) {
+            return String(matched.logoUrl || matched.clientLogo || matched.logo_url).trim();
+          }
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function applyPortalClientBranding(agr = null) {
+      const wrap = document.getElementById('sign-client-brand');
+      if (!wrap) return;
+      const clientLogo = resolveSignClientLogo(agr);
+      if (clientLogo) {
+        const clientLabel = (agr && (agr.companyName || agr.clientName)) || 'Client';
+        wrap.style.display = 'inline-flex';
+        wrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientLabel)}" style="max-height: 40px; max-width: 150px; width: auto; object-fit: contain; background: transparent; display: block;">`;
+      } else {
+        wrap.style.display = 'none';
+        wrap.innerHTML = '';
+      }
+    }
+
     function showError(msg) {
       applyPortalHeaderBranding(null);
       document.getElementById('portal-loading-view').style.display = 'none';
@@ -2481,6 +2535,7 @@
     // 6. Render Full Agreement Portal
     function renderAgreementPortal(agr) {
       applyPortalHeaderBranding(agr);
+      applyPortalClientBranding(agr);
       document.getElementById('portal-loading-view').style.display = 'none';
       document.getElementById('portal-content-view').style.display = 'block';
 

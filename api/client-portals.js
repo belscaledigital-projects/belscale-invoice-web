@@ -74,6 +74,12 @@ module.exports = async (req, res) => {
     return Array.isArray(files) ? files.filter(f => f && f.file_type !== '_portal_meta') : files;
   }
 
+  function extractClientLogoFromPortalMeta(files) {
+    if (!Array.isArray(files)) return '';
+    const meta = files.find(f => f && f.file_type === '_portal_meta');
+    return (meta && meta.client_logo) ? String(meta.client_logo).trim() : '';
+  }
+
   // 1. GET: Fetch portal by slug or id
   if (req.method === 'GET') {
     const { slug, id } = req.query || {};
@@ -106,8 +112,19 @@ module.exports = async (req, res) => {
         portal.deliverablesList = portal.deliverables_list || portal.deliverablesList;
         portal.tasksChecklist = portal.tasks_checklist || portal.tasksChecklist || [];
         portal.timelineSteps = portal.timeline_steps || portal.timelineSteps;
+        const metaClientLogo = extractClientLogoFromPortalMeta(portal.files_and_links || portal.filesAndLinks);
         portal.filesAndLinks = stripInternalPortalMetaFiles(portal.files_and_links || portal.filesAndLinks);
         portal.files_and_links = portal.filesAndLinks;
+        portal.clientLogo = String(portal.client_logo || portal.clientLogo || metaClientLogo || '').trim();
+        if (!portal.clientLogo && portal.client_id) {
+          try {
+            const clRows = await supabaseRestFetch(`/rest/v1/clients?id=eq.${encodeURIComponent(portal.client_id)}&select=logo_url&limit=1`);
+            if (Array.isArray(clRows) && clRows[0] && clRows[0].logo_url) {
+              portal.clientLogo = String(clRows[0].logo_url).trim();
+            }
+          } catch (clErr) {}
+        }
+        portal.client_logo = portal.clientLogo;
         portal.projectTitle = portal.project_title || portal.projectTitle;
         portal.kickoffDate = portal.kickoff_date || portal.kickoffDate || null;
         portal.kickoff_date = portal.kickoff_date || portal.kickoffDate || null;
@@ -154,8 +171,11 @@ module.exports = async (req, res) => {
           portal.deliverablesList = portal.deliverables_list || portal.deliverablesList;
           portal.tasksChecklist = portal.tasks_checklist || portal.tasksChecklist || [];
           portal.timelineSteps = portal.timeline_steps || portal.timelineSteps;
+          const pgMetaClientLogo = extractClientLogoFromPortalMeta(portal.files_and_links || portal.filesAndLinks);
           portal.filesAndLinks = stripInternalPortalMetaFiles(portal.files_and_links || portal.filesAndLinks);
           portal.files_and_links = portal.filesAndLinks;
+          portal.clientLogo = String(portal.client_logo || portal.clientLogo || pgMetaClientLogo || '').trim();
+          portal.client_logo = portal.clientLogo;
           portal.projectTitle = portal.project_title || portal.projectTitle;
           portal.kickoffDate = portal.kickoff_date || portal.kickoffDate || null;
           portal.kickoff_date = portal.kickoff_date || portal.kickoffDate || null;
@@ -239,12 +259,9 @@ module.exports = async (req, res) => {
         payload.contact_email = email || 'belscaledigital@gmail.com';
       }
 
-      if (updates.is_active !== undefined || updates.portalStatus !== undefined) {
-        const nextActive = updates.is_active !== undefined
-          ? Boolean(updates.is_active)
-          : String(updates.portalStatus || '').toLowerCase() !== 'deactivated';
-        payload.is_active = nextActive;
-
+      const hasActiveUpdate = updates.is_active !== undefined || updates.portalStatus !== undefined;
+      const hasClientLogoUpdate = updates.client_logo !== undefined || updates.clientLogo !== undefined;
+      if (hasActiveUpdate || hasClientLogoUpdate) {
         let baseFiles = Array.isArray(payload.files_and_links) ? [...payload.files_and_links] : null;
         if (!baseFiles) {
           try {
@@ -256,11 +273,21 @@ module.exports = async (req, res) => {
             baseFiles = [];
           }
         }
+        const prevMeta = baseFiles.find(f => f && f.file_type === '_portal_meta') || {};
+        const nextActive = hasActiveUpdate
+          ? (updates.is_active !== undefined ? Boolean(updates.is_active) : String(updates.portalStatus || '').toLowerCase() !== 'deactivated')
+          : (prevMeta.is_active !== false);
+        const nextClientLogo = hasClientLogoUpdate
+          ? String(updates.client_logo ?? updates.clientLogo ?? '').trim()
+          : String(prevMeta.client_logo || '').trim();
+        if (hasActiveUpdate) payload.is_active = nextActive;
+
         const cleaned = baseFiles.filter(f => f && f.file_type !== '_portal_meta');
         cleaned.push({
           file_type: '_portal_meta',
           is_active: nextActive,
           status: nextActive ? 'live' : 'deactivated',
+          client_logo: nextClientLogo,
           updated_at: new Date().toISOString()
         });
         payload.files_and_links = cleaned;

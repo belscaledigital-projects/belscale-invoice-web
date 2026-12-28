@@ -113,6 +113,20 @@
       background: transparent;
     }
 
+    @media (max-width: 640px) {
+      header.brand-nav {
+        padding: 12px 16px;
+        border-radius: 18px;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .brand-logo img,
+      #portal-client-brand img.client {
+        max-height: 32px !important;
+        max-width: 125px !important;
+      }
+    }
+
     .brand-glyph {
       width: 28px;
       height: 28px;
@@ -1433,6 +1447,7 @@
         <span>BELSCALE DIGITAL</span>
       </a>
       <div class="nav-actions">
+        <div class="client-brand" id="portal-client-brand" style="display: none; align-items: center; gap: 10px;"></div>
         <button class="admin-unlock-btn" id="btn-admin-gate" title="Admin Portal Settings" onclick="openAdminGate()">
           <i class="fa-solid fa-lock" id="admin-gate-icon"></i>
         </button>
@@ -2096,6 +2111,10 @@
 
     function mapDbPortalToFrontend(data, associatedItems = null) {
       if (!data) return null;
+      const rawFiles = Array.isArray(data.files_and_links) ? data.files_and_links : (Array.isArray(data.filesAndLinks) ? data.filesAndLinks : []);
+      const metaEntry = rawFiles.find(f => f && f.file_type === '_portal_meta');
+      const clientLogoFromMeta = (metaEntry && metaEntry.client_logo) ? String(metaEntry.client_logo).trim() : '';
+      let resolvedClientLogo = String(data.client_logo || data.clientLogo || clientLogoFromMeta || '').trim();
       const rawDeliv = Array.isArray(data.deliverables_list) ? data.deliverables_list : (Array.isArray(data.deliverablesList) ? data.deliverablesList : null);
       const rawTasks = Array.isArray(data.tasks_checklist) ? data.tasks_checklist : (Array.isArray(data.tasksChecklist) ? data.tasksChecklist : null);
       const rawTimeline = Array.isArray(data.timeline_steps) ? data.timeline_steps : (Array.isArray(data.timelineSteps) ? data.timelineSteps : null);
@@ -2235,6 +2254,8 @@
 
       return {
         ...data,
+        clientLogo: resolvedClientLogo,
+        client_logo: resolvedClientLogo,
         slug: data.slug || getSlugFromUrl(),
         overallStatus: overallStatus,
         currentStage: data.current_stage || data.currentStage || 'Kickoff',
@@ -2340,6 +2361,16 @@
               }
               console.log('Hydrating portal from Supabase database record:', data.slug);
               window.__portalDbColumns = new Set(Object.keys(data));
+              if (!data.client_logo && !data.clientLogo && data.client_id) {
+                try {
+                  const { data: clRow } = await window.supabaseClient
+                    .from('clients')
+                    .select('logo_url')
+                    .eq('id', data.client_id)
+                    .maybeSingle();
+                  if (clRow && clRow.logo_url) data.client_logo = clRow.logo_url;
+                } catch (clErr) {}
+              }
               currentPortal = mapDbPortalToFrontend(data, associatedItems);
               renderPortal();
               return;
@@ -2770,7 +2801,7 @@
       const brandLogoLink = document.getElementById('portal-brand-logo-link') || document.querySelector('.brand-logo');
       if (brandLogoLink) {
         if (branding.companyLogo) {
-          brandLogoLink.innerHTML = `<img src="${branding.companyLogo}" alt="${escapeHtml(branding.companyName)} Logo" style="max-height: 38px; max-width: 170px; object-fit: contain; background: transparent;">`;
+          brandLogoLink.innerHTML = `<img src="${branding.companyLogo}" alt="${escapeHtml(branding.companyName)} Logo" style="max-height: 38px; max-width: 170px; object-fit: contain; background: transparent;"><span>${escapeHtml(branding.companyName.toUpperCase())}</span>`;
         } else {
           brandLogoLink.innerHTML = `<span style="color: #f7f4ef;">${escapeHtml(branding.companyName.toUpperCase())}</span>`;
         }
@@ -2786,10 +2817,54 @@
       return branding;
     }
 
+    function resolvePortalClientLogo(p = null) {
+      if (p) {
+        const direct = (p.clientLogo || p.client_logo || '').trim();
+        if (direct) return direct;
+        const files = Array.isArray(p.files_and_links) ? p.files_and_links : (Array.isArray(p.filesAndLinks) ? p.filesAndLinks : []);
+        const meta = files.find(f => f && f.file_type === '_portal_meta');
+        if (meta && meta.client_logo && String(meta.client_logo).trim()) return String(meta.client_logo).trim();
+      }
+      try {
+        const rawState = localStorage.getItem('nexus_billing_state') || localStorage.getItem('nexus_invoicing_state');
+        if (rawState) {
+          const parsed = JSON.parse(rawState);
+          const clients = Array.isArray(parsed.clients) ? parsed.clients : [];
+          const cid = p && (p.clientId || p.client_id);
+          const cName = String((p && (p.clientName || p.client_name)) || '').trim().toLowerCase();
+          const cSlug = String((p && p.slug) || '').trim().toLowerCase();
+          const matched = clients.find(c =>
+            (cid && c.id === cid) ||
+            (cName && ((c.company || '').trim().toLowerCase() === cName || (c.name || '').trim().toLowerCase() === cName)) ||
+            (cSlug && ((c.company || c.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === cSlug.replace(/[^a-z0-9]/g, '')))
+          );
+          if (matched && (matched.logoUrl || matched.clientLogo || matched.logo_url)) {
+            return String(matched.logoUrl || matched.clientLogo || matched.logo_url).trim();
+          }
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function applyPortalClientLogo(p = null) {
+      const wrap = document.getElementById('portal-client-brand');
+      if (!wrap) return;
+      const clientLogo = resolvePortalClientLogo(p);
+      if (clientLogo) {
+        const clientLabel = (p && (p.clientName || p.client_name)) || 'Client';
+        wrap.style.display = 'inline-flex';
+        wrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientLabel)}" style="height: 40px; max-height: 48px; width: auto; max-width: 170px; object-fit: contain; background: transparent; display: block;">`;
+      } else {
+        wrap.style.display = 'none';
+        wrap.innerHTML = '';
+      }
+    }
+
     function renderPortal() {
       if (!currentPortal) return;
       const p = currentPortal;
       const branding = applyPortalBrandHeader(p);
+      applyPortalClientLogo(p);
 
       document.title = `${branding.companyName} — Portal: ${p.projectTitle || p.clientName}`;
 

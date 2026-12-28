@@ -88,6 +88,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
       padding: 14px 24px;
       background: rgba(16, 40, 78, 0.88);
       backdrop-filter: blur(12px);
@@ -97,6 +99,22 @@
       position: sticky;
       top: 20px;
       z-index: 100;
+    }
+
+    @media (max-width: 640px) {
+      header.brand-nav {
+        border-radius: 18px;
+        padding: 12px 16px;
+        gap: 10px;
+      }
+      header.brand-nav .brand-logo img,
+      header.brand-nav #dm-header-client-logo-wrap img.client {
+        max-height: 32px !important;
+        max-width: 125px !important;
+      }
+      body.dm-proposal-mode header.brand-nav {
+        padding: 18px 0 0 0;
+      }
     }
 
     .brand-logo {
@@ -2148,6 +2166,8 @@
         date: data.date || data.proposal_date || (window.NovaraeTimezone ? window.NovaraeTimezone.formatUaeDate(new Date()) : new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dubai', month: 'short', day: 'numeric', year: 'numeric' })),
         status: (data.status || 'draft').toLowerCase(),
         heroEyebrow: data.hero_eyebrow || data.heroEyebrow || tMeta.heroEyebrow || 'BELSCALE DIGITAL',
+        clientLogo: String(data.client_logo || data.clientLogo || tMeta.clientLogo || '').trim(),
+        client_logo: String(data.client_logo || data.clientLogo || tMeta.clientLogo || '').trim(),
         heroHeadline: data.hero_headline || data.heroHeadline || 'Turn browsers into enquiries.',
         heroSubheading: data.hero_subheading || data.heroSubheading || `A bespoke, high-converting digital storefront crafted exclusively for ${clientName}.`,
         objectiveSubtitle: data.objective_subtitle || data.objectiveSubtitle || tMeta.objectiveSubtitle || 'Target Strategic Outcome',
@@ -2238,6 +2258,16 @@
                 return;
               }
               console.log('Hydrating proposal from Supabase database record:', data.slug);
+              if (!data.client_logo && !data.clientLogo && !(data.totals && data.totals._templateMeta && data.totals._templateMeta.clientLogo) && data.client_id) {
+                try {
+                  const { data: clRow } = await window.supabaseClient
+                    .from('clients')
+                    .select('logo_url')
+                    .eq('id', data.client_id)
+                    .maybeSingle();
+                  if (clRow && clRow.logo_url) data.client_logo = clRow.logo_url;
+                } catch (clErr) {}
+              }
               currentProposal = mapDbProposalToFrontend(data);
               if (!currentProposal.items || currentProposal.items.length === 0 || currentProposal.items.some(i => isMockLineItem(i.name || i.item || i.description))) {
                 const assoc = await fetchAssociatedProposalItems(slug, currentProposal.client_id || currentProposal.clientId);
@@ -2605,11 +2635,44 @@
       return { companyName: companyName || 'BelScale Digital', companyLogo: companyLogo || null };
     }
 
+    function resolveProposalClientLogo(p = null) {
+      if (p) {
+        const direct = (p.clientLogo || p.client_logo || '').trim();
+        if (direct) return direct;
+        const tMeta = (p.totals && typeof p.totals === 'object' && p.totals._templateMeta) ? p.totals._templateMeta : {};
+        if (tMeta.clientLogo && String(tMeta.clientLogo).trim()) return String(tMeta.clientLogo).trim();
+      }
+      try {
+        const rawState = localStorage.getItem('nexus_billing_state') || localStorage.getItem('nexus_invoicing_state');
+        if (rawState) {
+          const parsed = JSON.parse(rawState);
+          const clients = Array.isArray(parsed.clients) ? parsed.clients : [];
+          const cid = p && (p.clientId || p.client_id);
+          const cName = String((p && p.clientName) || '').trim().toLowerCase();
+          const cSlug = String((p && p.slug) || '').trim().toLowerCase();
+          const matched = clients.find(c =>
+            (cid && c.id === cid) ||
+            (cName && ((c.company || '').trim().toLowerCase() === cName || (c.name || '').trim().toLowerCase() === cName)) ||
+            (cSlug && ((c.company || c.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === cSlug.replace(/[^a-z0-9]/g, '')))
+          );
+          if (matched && (matched.logoUrl || matched.clientLogo || matched.logo_url)) {
+            return String(matched.logoUrl || matched.clientLogo || matched.logo_url).trim();
+          }
+        }
+      } catch (e) {}
+      return '';
+    }
+
     function renderProposal() {
       if (!currentProposal) return;
       const p = currentProposal;
       const clientName = p.clientName || 'Valued Client';
       const branding = getActiveProposalBranding(p);
+      const resolvedClientLogo = resolveProposalClientLogo(p);
+      if (resolvedClientLogo && !p.clientLogo) {
+        p.clientLogo = resolvedClientLogo;
+        p.client_logo = resolvedClientLogo;
+      }
 
       document.title = `${branding.companyName} — Proposal for ${clientName}`;
 
@@ -2617,7 +2680,7 @@
       const brandLogoLink = document.getElementById('proposal-brand-logo-link') || document.querySelector('.brand-logo');
       if (brandLogoLink) {
         if (branding.companyLogo) {
-          brandLogoLink.innerHTML = `<img src="${branding.companyLogo}" alt="${escapeHtml(branding.companyName)}" style="max-height: 38px; max-width: 170px; object-fit: contain; background: transparent; display: block;">`;
+          brandLogoLink.innerHTML = `<img src="${branding.companyLogo}" alt="${escapeHtml(branding.companyName)}" style="max-height: 38px; max-width: 170px; object-fit: contain; background: transparent; display: block;"><span>${escapeHtml(branding.companyName.toUpperCase())}</span>`;
         } else {
           brandLogoLink.innerHTML = `<span>${escapeHtml(branding.companyName.toUpperCase())}</span>`;
         }
@@ -3331,11 +3394,20 @@
         document.body.classList.toggle('dm-proposal-mode', Boolean(isDigitalMarketingMode));
       }
 
+      const clientLogo = resolveProposalClientLogo(p);
       if (!isDigitalMarketingMode || !dmRoot) {
         if (dmRoot) dmRoot.style.display = 'none';
         if (stdRoot) stdRoot.style.display = 'block';
-        if (clientLogoWrap) clientLogoWrap.style.display = 'none';
-        if (headerClientTag) headerClientTag.style.display = 'inline-flex';
+        if (clientLogoWrap) {
+          if (clientLogo) {
+            clientLogoWrap.style.display = 'inline-flex';
+            clientLogoWrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientName)}" style="height: 44px; max-height: 54px; width: auto; max-width: 170px; object-fit: contain; background: transparent; display: block;">`;
+          } else {
+            clientLogoWrap.style.display = 'none';
+            clientLogoWrap.innerHTML = '';
+          }
+        }
+        if (headerClientTag) headerClientTag.style.display = clientLogo ? 'none' : 'inline-flex';
         return;
       }
 
@@ -3357,10 +3429,9 @@
 
       // Dynamic client logo on right if uploaded; omit <img> cleanly otherwise
       if (clientLogoWrap) {
-        const clientLogo = (p.clientLogo || p.client_logo || '').trim();
         if (clientLogo) {
           clientLogoWrap.style.display = 'inline-flex';
-          clientLogoWrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientName)}">`;
+          clientLogoWrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientName)}" style="height: 54px; max-height: 54px; width: auto; max-width: 180px; object-fit: contain; background: transparent; display: block;">`;
         } else {
           clientLogoWrap.style.display = 'inline-flex';
           clientLogoWrap.innerHTML = `<span style="color: var(--soft); font-size: 13px; font-weight: 600;">${escapeHtml(clientName)}</span>`;

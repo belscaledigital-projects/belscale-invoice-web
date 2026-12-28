@@ -84,6 +84,11 @@ module.exports = async (req, res) => {
       agr.company_name = agr.company_name || agr.clients.company || '';
       agr.client_email = agr.client_email || agr.clients.email || '';
     }
+    const joinedClientLogo = (agr.clients && typeof agr.clients === 'object')
+      ? (agr.clients.logo_url || agr.clients.client_logo || agr.clients.logoUrl || '')
+      : '';
+    agr.client_logo = String(agr.client_logo || agr.clientLogo || cv.client_logo || cv.clientLogo || joinedClientLogo || '').trim();
+    agr.clientLogo = agr.client_logo;
     let cleanTitle = String(agr.title || '').trim();
     cleanTitle = cleanTitle.replace(/^agreement\s+for\s+proposal\s+[\w\-#]+/i, '')
                            .replace(/^agreement\s+for\s+proposal/i, '')

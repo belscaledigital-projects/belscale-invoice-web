@@ -142,6 +142,16 @@ module.exports = async (req, res) => {
         p.footerTagline = tMeta.footerTagline || p.footerTagline || 'Built to scale, Designed to Lead';
         p.heroEyebrow = p.hero_eyebrow || p.heroEyebrow || tMeta.heroEyebrow || p.heroEyebrow;
         p.objectiveSubtitle = p.objective_subtitle || p.objectiveSubtitle || tMeta.objectiveSubtitle || p.objectiveSubtitle;
+        p.clientLogo = String(p.client_logo || p.clientLogo || tMeta.clientLogo || '').trim();
+        if (!p.clientLogo && p.client_id) {
+          try {
+            const clRows = await supabaseRestFetch(`/rest/v1/clients?id=eq.${encodeURIComponent(p.client_id)}&select=logo_url&limit=1`);
+            if (Array.isArray(clRows) && clRows[0] && clRows[0].logo_url) {
+              p.clientLogo = String(clRows[0].logo_url).trim();
+            }
+          } catch (clErr) {}
+        }
+        p.client_logo = p.clientLogo;
         p.contentTiles = (Array.isArray(tMeta.contentTiles) && tMeta.contentTiles.length > 0) ? tMeta.contentTiles : (p.contentTiles || []);
         p.deliverables = p.deliverables || p.deliverables;
         p.nextSteps = p.next_steps || p.nextSteps;
@@ -220,15 +230,8 @@ module.exports = async (req, res) => {
         if (updates.footerDisclaimer || updates.footer_disclaimer) patchData.footer_disclaimer = updates.footerDisclaimer || updates.footer_disclaimer;
 
         const hasActiveToggle = updates.is_active !== undefined || updates.webActive !== undefined || updates.webStatus !== undefined || (updates.totals && updates.totals._webIsActive !== undefined);
-        if (hasActiveToggle) {
-          const activeFlag = updates.is_active !== undefined
-            ? Boolean(updates.is_active)
-            : (updates.webActive !== undefined
-              ? Boolean(updates.webActive)
-              : (updates.totals && updates.totals._webIsActive !== undefined
-                ? Boolean(updates.totals._webIsActive)
-                : String(updates.webStatus || '').toLowerCase() !== 'deactivated'));
-
+        const hasClientLogoUpdate = updates.client_logo !== undefined || updates.clientLogo !== undefined;
+        if (hasActiveToggle || hasClientLogoUpdate) {
           let baseTotals = (updates.totals && typeof updates.totals === 'object') ? { ...updates.totals } : null;
           if (!baseTotals) {
             try {
@@ -240,10 +243,26 @@ module.exports = async (req, res) => {
               baseTotals = {};
             }
           }
-          baseTotals._webIsActive = activeFlag;
-          baseTotals._webStatus = activeFlag ? 'live' : 'deactivated';
+          if (hasActiveToggle) {
+            const activeFlag = updates.is_active !== undefined
+              ? Boolean(updates.is_active)
+              : (updates.webActive !== undefined
+                ? Boolean(updates.webActive)
+                : (updates.totals && updates.totals._webIsActive !== undefined
+                  ? Boolean(updates.totals._webIsActive)
+                  : String(updates.webStatus || '').toLowerCase() !== 'deactivated'));
+            baseTotals._webIsActive = activeFlag;
+            baseTotals._webStatus = activeFlag ? 'live' : 'deactivated';
+            patchData.is_active = activeFlag;
+          }
+          if (hasClientLogoUpdate) {
+            const nextLogo = String(updates.client_logo ?? updates.clientLogo ?? '').trim();
+            baseTotals._templateMeta = {
+              ...(baseTotals._templateMeta && typeof baseTotals._templateMeta === 'object' ? baseTotals._templateMeta : {}),
+              clientLogo: nextLogo
+            };
+          }
           patchData.totals = baseTotals;
-          patchData.is_active = activeFlag;
         } else if (updates.totals && typeof updates.totals === 'object') {
           patchData.totals = updates.totals;
         }

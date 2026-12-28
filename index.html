@@ -1312,25 +1312,46 @@
             </div>
 
             <!-- Quick Document Branding Bar -->
-            <div class="glass-card builder-quick-brand-bar" style="margin-bottom: 20px; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: rgba(15, 23, 42, 0.45); border: 1px solid var(--border-light); border-radius: 12px;">
-              <div style="display: flex; align-items: center; gap: 14px;">
-                <div class="builder-quick-logo-thumb" style="width: 100px; height: 38px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden;">
+            <div class="glass-card builder-quick-brand-bar" style="margin-bottom: 20px; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; background: rgba(15, 23, 42, 0.45); border: 1px solid var(--border-light); border-radius: 12px;">
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <div class="builder-quick-logo-thumb" style="width: 96px; height: 38px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden;">
                   <div class="builder-quick-logo-empty" style="color: var(--text-muted); font-size: 11px; display: flex; align-items: center; gap: 6px;">
                     <i class="fa-regular fa-image" style="font-size: 14px; opacity: 0.6;"></i>
                     <span>No logo</span>
                   </div>
-                  <img class="builder-quick-logo-img" src="" alt="Active Logo" style="max-height: 30px; max-width: 90px; object-fit: contain; display: none;">
+                  <img class="builder-quick-logo-img" src="" alt="Active Logo" style="max-height: 30px; max-width: 88px; object-fit: contain; display: none;">
                 </div>
                 <div>
-                  <div style="font-size: 12px; font-weight: 600; color: #fff;">Proposal Branding</div>
+                  <div style="font-size: 12px; font-weight: 600; color: #fff;">Company Logo</div>
                   <div class="builder-quick-logo-label" style="font-size: 11px; color: var(--text-muted);">No custom logo (text header)</div>
                 </div>
-              </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
                 <input type="file" id="proposal-builder-logo-input" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display: none;" onchange="handleCompanyLogoUpload(event)">
                 <button type="button" class="btn btn-secondary" onclick="triggerLogoUpload('proposal-builder-logo-input')" style="font-size: 11px; padding: 6px 12px;">
                   <i class="fa-solid fa-arrow-up-from-bracket" style="margin-right: 5px;"></i> <span class="builder-quick-logo-btn-text">Upload Logo</span>
                 </button>
+              </div>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-left: 1px solid rgba(255,255,255,0.08); padding-left: 14px;">
+                <input type="hidden" id="builder-proposal-client-logo-data" value="">
+                <input type="file" id="builder-proposal-client-logo-input" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display: none;" onchange="handleBuilderClientLogoUpload(event)">
+                <div style="width: 96px; height: 38px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden;">
+                  <div id="builder-client-logo-empty" style="color: var(--text-muted); font-size: 11px; display: flex; align-items: center; gap: 6px;">
+                    <i class="fa-regular fa-building" style="font-size: 13px; opacity: 0.6;"></i>
+                    <span>No logo</span>
+                  </div>
+                  <img id="builder-client-logo-img" src="" alt="Client Logo" style="max-height: 30px; max-width: 88px; object-fit: contain; display: none;">
+                </div>
+                <div>
+                  <div style="font-size: 12px; font-weight: 600; color: #fff;">Client Logo</div>
+                  <div id="builder-client-logo-label" style="font-size: 11px; color: var(--text-muted);">No client logo uploaded</div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <button type="button" class="btn btn-secondary" onclick="triggerLogoUpload('builder-proposal-client-logo-input')" style="font-size: 11px; padding: 6px 12px;">
+                    <i class="fa-solid fa-arrow-up-from-bracket" style="margin-right: 5px;"></i> <span id="builder-client-logo-btn-text">Client Logo</span>
+                  </button>
+                  <button type="button" id="builder-client-logo-remove-btn" class="btn btn-secondary" onclick="removeBuilderClientLogo()" style="display: none; font-size: 11px; padding: 6px 10px; color: #f87171;">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
               </div>
             </div>
             
@@ -3830,6 +3851,29 @@
             </div>
           </div>
           <div class="form-group">
+            <label class="form-label">Client Logo (Optional — shown on Proposals &amp; Portals)</label>
+            <input type="hidden" id="modal-client-logo-data" value="">
+            <input type="file" id="modal-client-logo-input" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display: none;" onchange="handleClientModalLogoUpload(event)">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; background: rgba(15, 23, 42, 0.45); border: 1px dashed rgba(255, 255, 255, 0.16); border-radius: 10px;">
+              <div style="width: 110px; height: 46px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden;">
+                <span id="modal-client-logo-empty" style="font-size: 11px; color: var(--text-muted);">No logo uploaded</span>
+                <img id="modal-client-logo-img" src="" alt="Client Logo" style="max-height: 38px; max-width: 100px; object-fit: contain; display: none;">
+              </div>
+              <div style="flex: 1; min-width: 150px;">
+                <div id="modal-client-logo-status" style="font-size: 12px; font-weight: 600; color: #fff; margin-bottom: 4px;">No client logo uploaded</div>
+                <div style="font-size: 11px; color: var(--text-muted);">PNG, JPG, SVG, or WebP (max 2MB)</div>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" class="btn btn-secondary" onclick="triggerLogoUpload('modal-client-logo-input')" style="font-size: 11.5px; padding: 6px 11px;">
+                  <i class="fa-solid fa-arrow-up-from-bracket" style="margin-right: 4px;"></i> <span id="modal-client-logo-btn-text">Upload Logo</span>
+                </button>
+                <button type="button" id="modal-client-logo-remove-btn" class="btn btn-secondary" onclick="removeClientModalLogo()" style="display: none; font-size: 11.5px; padding: 6px 10px; color: #f87171;">
+                  <i class="fa-solid fa-trash" style="margin-right: 4px;"></i> Remove Logo
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
             <label class="form-label" for="modal-client-notes">Internal Notes</label>
             <textarea class="form-textarea" id="modal-client-notes" rows="2" placeholder="Special terms, projects details..."></textarea>
           </div>
@@ -3990,6 +4034,29 @@
       </div>
       <div class="modal-body">
         <input type="hidden" id="proposal-website-id">
+
+        <!-- Client Logo Dual-Header Quick Upload -->
+        <div class="glass-card" style="margin-bottom: 14px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: rgba(15, 23, 42, 0.48); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px;">
+          <input type="file" id="modal-web-client-logo-input" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display: none;" onchange="handleWebModalClientLogoUpload(event)">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 92px; height: 38px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden;">
+              <span id="modal-web-client-logo-empty" style="font-size: 10.5px; color: var(--text-muted);">No logo</span>
+              <img id="modal-web-client-logo-img" src="" alt="Client Logo" style="max-height: 30px; max-width: 84px; object-fit: contain; display: none;">
+            </div>
+            <div>
+              <div style="font-size: 12px; font-weight: 600; color: #fff;">Client Logo (Header Right)</div>
+              <div id="modal-web-client-logo-label" style="font-size: 11px; color: var(--text-muted);">Optional logo shown opposite BelScale Digital</div>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button type="button" class="btn btn-secondary" onclick="triggerLogoUpload('modal-web-client-logo-input')" style="font-size: 11px; padding: 5px 10px;">
+              <i class="fa-solid fa-arrow-up-from-bracket" style="margin-right: 4px;"></i> <span id="modal-web-client-logo-btn-text">Upload Logo</span>
+            </button>
+            <button type="button" id="modal-web-client-logo-remove-btn" class="btn btn-secondary" onclick="removeWebModalClientLogo()" style="display: none; font-size: 11px; padding: 5px 9px; color: #f87171;">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </div>
         
         <!-- Proposal Website Section -->
         <div class="nexus-web-card">

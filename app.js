@@ -227,6 +227,263 @@ function handleCompanyLogoReset() {
   }
 }
 
+function getClientLogoUrl(client) {
+  if (!client || typeof client !== 'object') return '';
+  return String(client.logoUrl || client.clientLogo || client.logo_url || '').trim();
+}
+
+function readLogoImageFileAsDataUrl(e, onDataUrl) {
+  const file = e && e.target && e.target.files && e.target.files[0];
+  if (!file) return;
+
+  const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml', 'image/webp'];
+  if (!validTypes.includes(file.type)) {
+    if (typeof showToast === 'function') {
+      showToast('Unsupported file format. Please upload a PNG, JPG, SVG, or WebP image.', 'error');
+    } else {
+      alert('Unsupported file format. Please upload a PNG, JPG, SVG, or WebP image.');
+    }
+    if (e.target) e.target.value = '';
+    return;
+  }
+
+  const maxSize = 2 * 1024 * 1024;
+  if (file.size > maxSize) {
+    if (typeof showToast === 'function') {
+      showToast('File size exceeds 2MB limit. Please upload a smaller image file.', 'error');
+    } else {
+      alert('File size exceeds 2MB limit. Please upload a smaller image file.');
+    }
+    if (e.target) e.target.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    const dataUrl = evt.target && evt.target.result;
+    if (!dataUrl) {
+      if (typeof showToast === 'function') showToast('Failed to read image data.', 'error');
+      return;
+    }
+    onDataUrl(String(dataUrl));
+    if (e.target) e.target.value = '';
+  };
+  reader.onerror = function() {
+    if (typeof showToast === 'function') showToast('Error reading uploaded image file.', 'error');
+    if (e.target) e.target.value = '';
+  };
+  reader.readAsDataURL(file);
+}
+
+function applyLogoPreviewBox(ids, logoUrl, labels) {
+  const cleanLogo = String(logoUrl || '').trim();
+  const hiddenEl = ids.hidden ? document.getElementById(ids.hidden) : null;
+  const imgEl = ids.img ? document.getElementById(ids.img) : null;
+  const emptyEl = ids.empty ? document.getElementById(ids.empty) : null;
+  const statusEl = ids.status ? document.getElementById(ids.status) : null;
+  const btnTextEl = ids.btnText ? document.getElementById(ids.btnText) : null;
+  const removeBtn = ids.removeBtn ? document.getElementById(ids.removeBtn) : null;
+
+  if (hiddenEl) hiddenEl.value = cleanLogo;
+  if (imgEl) {
+    if (cleanLogo) {
+      imgEl.src = cleanLogo;
+      imgEl.style.display = 'block';
+    } else {
+      imgEl.src = '';
+      imgEl.style.display = 'none';
+    }
+  }
+  if (emptyEl) emptyEl.style.display = cleanLogo ? 'none' : 'flex';
+  if (statusEl) statusEl.textContent = cleanLogo ? labels.activeStatus : labels.emptyStatus;
+  if (btnTextEl) btnTextEl.textContent = cleanLogo ? labels.changeBtn : labels.uploadBtn;
+  if (removeBtn) removeBtn.style.display = cleanLogo ? 'inline-flex' : 'none';
+}
+
+function updateClientModalLogoUI(logoUrl = '') {
+  applyLogoPreviewBox(
+    {
+      hidden: 'modal-client-logo-data',
+      img: 'modal-client-logo-img',
+      empty: 'modal-client-logo-empty',
+      status: 'modal-client-logo-status',
+      btnText: 'modal-client-logo-btn-text',
+      removeBtn: 'modal-client-logo-remove-btn'
+    },
+    logoUrl,
+    {
+      activeStatus: 'Client logo ready for Proposals & Portals',
+      emptyStatus: 'No client logo uploaded',
+      changeBtn: 'Change Logo',
+      uploadBtn: 'Upload Logo'
+    }
+  );
+}
+
+function handleClientModalLogoUpload(e) {
+  readLogoImageFileAsDataUrl(e, (dataUrl) => {
+    updateClientModalLogoUI(dataUrl);
+    if (typeof showToast === 'function') showToast('Client logo attached. Save client to apply.', 'success');
+  });
+}
+
+function removeClientModalLogo() {
+  updateClientModalLogoUI('');
+  if (typeof showToast === 'function') showToast('Client logo removed.', 'info');
+}
+
+function updateBuilderClientLogoUI(logoUrl = '') {
+  applyLogoPreviewBox(
+    {
+      hidden: 'builder-proposal-client-logo-data',
+      img: 'builder-client-logo-img',
+      empty: 'builder-client-logo-empty',
+      status: 'builder-client-logo-label',
+      btnText: 'builder-client-logo-btn-text',
+      removeBtn: 'builder-client-logo-remove-btn'
+    },
+    logoUrl,
+    {
+      activeStatus: 'Client logo active (header right)',
+      emptyStatus: 'No client logo uploaded',
+      changeBtn: 'Change Client Logo',
+      uploadBtn: 'Client Logo'
+    }
+  );
+}
+
+function handleBuilderClientLogoUpload(e) {
+  readLogoImageFileAsDataUrl(e, (dataUrl) => {
+    updateBuilderClientLogoUI(dataUrl);
+    if (typeof showToast === 'function') showToast('Client logo updated for this proposal.', 'success');
+  });
+}
+
+function removeBuilderClientLogo() {
+  updateBuilderClientLogoUI('');
+  if (typeof showToast === 'function') showToast('Proposal client logo cleared.', 'info');
+}
+
+function updateWebModalClientLogoUI(proposal, client = null) {
+  const logoUrl = (proposal && (proposal.clientLogo || proposal.client_logo))
+    || getClientLogoUrl(client)
+    || '';
+  applyLogoPreviewBox(
+    {
+      img: 'modal-web-client-logo-img',
+      empty: 'modal-web-client-logo-empty',
+      status: 'modal-web-client-logo-label',
+      btnText: 'modal-web-client-logo-btn-text',
+      removeBtn: 'modal-web-client-logo-remove-btn'
+    },
+    logoUrl,
+    {
+      activeStatus: 'Shown on right side of Proposal & Portal headers',
+      emptyStatus: 'Optional logo shown opposite BelScale Digital',
+      changeBtn: 'Change Logo',
+      uploadBtn: 'Upload Logo'
+    }
+  );
+}
+
+async function persistClientLogoForProposalContext(proposalId, logoUrl) {
+  const p = (state.proposals || []).find(item => item.id === proposalId);
+  if (!p) return;
+  const cleanLogo = String(logoUrl || '').trim();
+  const client = (state.clients || []).find(c => c.id === p.clientId) || null;
+
+  p.clientLogo = cleanLogo;
+  p.totals = {
+    ...(p.totals || {}),
+    _templateMeta: {
+      ...((p.totals && p.totals._templateMeta) || {}),
+      clientLogo: cleanLogo
+    }
+  };
+  p._pendingSync = true;
+  p._localUpdatedAt = Date.now();
+
+  if (client) {
+    client.logoUrl = cleanLogo;
+    client.clientLogo = cleanLogo;
+    client._logoCleared = !cleanLogo;
+    client._pendingSync = true;
+    client._localUpdatedAt = Date.now();
+  }
+  saveState();
+  updateWebModalClientLogoUI(p, client);
+
+  if (client && typeof upsertToSupabaseSafe === 'function') {
+    try {
+      const session = loadSupabaseSession();
+      const rawUserId = resolveAuthenticatedUserId(session);
+      if (session && rawUserId && isValidUUID(rawUserId)) {
+        await upsertToSupabaseSafe('clients', mapClientToDB(client, rawUserId), { conflictCol: 'id' });
+      }
+    } catch (err) {}
+  }
+
+  if (p.slug) {
+    try {
+      await supabaseFetch(`/rest/v1/proposals?id=eq.${encodeURIComponent(p.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ totals: p.totals, updated_at: getUaeIsoString() })
+      });
+    } catch (err) {}
+    const authHeaders = (typeof getApiRequestHeaders === 'function')
+      ? getApiRequestHeaders()
+      : { 'Content-Type': 'application/json' };
+    try {
+      await fetch('/api/web-proposals', {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({
+          slug: p.slug,
+          updates: { client_logo: cleanLogo, clientLogo: cleanLogo, totals: p.totals }
+        })
+      });
+    } catch (err) {}
+    const portalSlug = p.portalSlug || p.slug;
+    if (p.isPortalCreated && portalSlug) {
+      const updatedFiles = mergePortalMetaFilesAndLinks(p.portalFilesAndLinks || [], extractPortalActiveFlag(null, p), { client_logo: cleanLogo });
+      p.portalFilesAndLinks = updatedFiles;
+      saveState();
+      try {
+        await supabaseFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(portalSlug)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ files_and_links: updatedFiles, updated_at: getUaeIsoString() })
+        });
+      } catch (err) {}
+      try {
+        await fetch('/api/client-portals', {
+          method: 'PATCH',
+          headers: authHeaders,
+          body: JSON.stringify({
+            slug: portalSlug,
+            updates: { client_logo: cleanLogo, clientLogo: cleanLogo, files_and_links: updatedFiles }
+          })
+        });
+      } catch (err) {}
+    }
+  }
+}
+
+function handleWebModalClientLogoUpload(e) {
+  const proposalId = document.getElementById('proposal-website-id')?.value;
+  if (!proposalId) return;
+  readLogoImageFileAsDataUrl(e, async (dataUrl) => {
+    await persistClientLogoForProposalContext(proposalId, dataUrl);
+    if (typeof showToast === 'function') showToast('Client logo updated across web proposal & portal!', 'success');
+  });
+}
+
+async function removeWebModalClientLogo() {
+  const proposalId = document.getElementById('proposal-website-id')?.value;
+  if (!proposalId) return;
+  await persistClientLogoForProposalContext(proposalId, '');
+  if (typeof showToast === 'function') showToast('Client logo removed from web proposal & portal.', 'info');
+}
+
 // ==========================================
 // NULL-SAFE DOM HELPERS
 // ==========================================
@@ -5290,14 +5547,18 @@ function extractPortalActiveFlag(portalRecord, fallbackProposal = null) {
   return true;
 }
 
-function mergePortalMetaFilesAndLinks(existingFiles, isActive) {
-  const cleanFiles = Array.isArray(existingFiles)
-    ? existingFiles.filter(f => f && f.file_type !== '_portal_meta')
-    : [];
+function mergePortalMetaFilesAndLinks(existingFiles, isActive, extraMeta = {}) {
+  const filesArr = Array.isArray(existingFiles) ? existingFiles : [];
+  const prevMeta = filesArr.find(f => f && f.file_type === '_portal_meta') || {};
+  const cleanFiles = filesArr.filter(f => f && f.file_type !== '_portal_meta');
+  const resolvedClientLogo = extraMeta.client_logo !== undefined
+    ? String(extraMeta.client_logo || '').trim()
+    : String(prevMeta.client_logo || '').trim();
   cleanFiles.push({
     file_type: '_portal_meta',
     is_active: Boolean(isActive),
     status: isActive ? 'live' : 'deactivated',
+    client_logo: resolvedClientLogo,
     updated_at: new Date().toISOString()
   });
   return cleanFiles;
@@ -5425,6 +5686,7 @@ async function openProposalWebsiteModal(proposalId) {
 
   const client = state.clients.find(c => c.id === p.clientId);
   const clientName = client ? (client.company || client.name) : 'Client';
+  updateWebModalClientLogoUI(p, client);
   const cleanSlug = (p.slug && p.slug !== 'null') 
     ? (window.NexusTemplates ? window.NexusTemplates.generateSlug(p.slug) : p.slug) 
     : (window.NexusTemplates ? window.NexusTemplates.generateSlug(clientName) : 'client');
@@ -5710,6 +5972,7 @@ async function generateProposalWebAction(overrideTemplate = null) {
 
   const client = state.clients.find(c => c.id === p.clientId);
   const clientName = client ? (client.company || client.name) : 'Client';
+  updateWebModalClientLogoUI(p, client);
   const t = window.NexusTemplates;
   let serviceType = '';
   if (overrideTemplate && overrideTemplate.id) {
@@ -5803,6 +6066,7 @@ async function generateProposalWebAction(overrideTemplate = null) {
   p.deliverables = webData.deliverables || p.deliverables || [];
   p.nextSteps = webData.nextSteps || p.nextSteps || [];
   p.currency = p.currency || webData.currency || 'AED';
+  p.clientLogo = (p.clientLogo || p.client_logo || getClientLogoUrl(client) || webData.clientLogo || '').trim();
 
   saveState();
 
@@ -5864,6 +6128,8 @@ async function generateProposalWebAction(overrideTemplate = null) {
           next_steps: p.nextSteps,
           total_fee: p.totalFee,
           currency: p.currency,
+          client_logo: p.clientLogo || '',
+          clientLogo: p.clientLogo || '',
           is_active: keepWebActive,
           totals: p.totals
         }
@@ -5909,6 +6175,7 @@ async function generateClientPortalWebAction(overrideTemplate = null) {
 
   const client = state.clients.find(c => c.id === p.clientId);
   const clientName = client ? (client.company || client.name) : 'Client';
+  updateWebModalClientLogoUI(p, client);
   const t = window.NexusTemplates;
   let serviceType = '';
   if (overrideTemplate && overrideTemplate.id) {
@@ -5940,14 +6207,17 @@ async function generateClientPortalWebAction(overrideTemplate = null) {
     : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
 
   const keepPortalActive = p.isPortalCreated ? extractPortalActiveFlag(null, p) : true;
+  const portalClientLogo = (p.clientLogo || p.client_logo || getClientLogoUrl(client) || portalData.clientLogo || '').trim();
   p.clientPortalUrl = `${origin}/portal/${slug}`;
   p.isPortalCreated = true;
   p.portalSlug = portalData.slug || slug;
   p.portalIsActive = keepPortalActive;
   p.portalStatus = keepPortalActive ? 'live' : 'deactivated';
+  p.clientLogo = portalClientLogo;
   p.totals = { ...(p.totals || {}), _portalIsActive: keepPortalActive, _portalStatus: p.portalStatus };
-  const mergedPortalFiles = mergePortalMetaFilesAndLinks(portalData.filesAndLinks || [], keepPortalActive);
+  const mergedPortalFiles = mergePortalMetaFilesAndLinks(portalData.filesAndLinks || [], keepPortalActive, { client_logo: portalClientLogo });
   portalData.is_active = keepPortalActive;
+  portalData.clientLogo = portalClientLogo;
   portalData.filesAndLinks = mergedPortalFiles;
   p.portalFilesAndLinks = mergedPortalFiles;
 
@@ -6059,6 +6329,8 @@ async function generateClientPortalWebAction(overrideTemplate = null) {
           timeline_steps: portalPayload.timeline_steps,
           payments: portalPayload.payments,
           files_and_links: portalPayload.files_and_links,
+          client_logo: portalClientLogo,
+          clientLogo: portalClientLogo,
           is_active: keepPortalActive
         }
       })
@@ -6117,6 +6389,7 @@ async function toggleProposalWebActiveStatus() {
 
   const client = state.clients.find(c => c.id === p.clientId);
   const clientName = client ? (client.company || client.name) : 'Client';
+  updateWebModalClientLogoUI(p, client);
   const fallbackSlug = (p.websiteUrl && p.websiteUrl.includes('/proposal/'))
     ? p.websiteUrl.split('/proposal/').pop().split('?')[0].split('#')[0]
     : '';
@@ -6190,6 +6463,7 @@ async function togglePortalWebActiveStatus() {
 
   const client = state.clients.find(c => c.id === p.clientId);
   const clientName = client ? (client.company || client.name) : 'Client';
+  updateWebModalClientLogoUI(p, client);
   const fallbackSlug = (p.clientPortalUrl && p.clientPortalUrl.includes('/portal/'))
     ? p.clientPortalUrl.split('/portal/').pop().split('?')[0].split('#')[0]
     : '';
@@ -6466,11 +6740,12 @@ function openProposalBuilder(proposalId = null, preselectedTemplate = null) {
   const templateBadge = document.getElementById('proposal-builder-template-badge');
 
   clientSelect.onchange = () => {
+    const selectedId = clientSelect.value;
+    const cl = state.clients.find(c => c.id === selectedId);
+    updateBuilderClientLogoUI(getClientLogoUrl(cl));
     const isNew = !document.getElementById('builder-proposal-id').value;
     const explicitTemplateId = templateIdHidden ? templateIdHidden.value.trim() : '';
     if (isNew && !explicitTemplateId) {
-      const selectedId = clientSelect.value;
-      const cl = state.clients.find(c => c.id === selectedId);
       if (cl && window.NexusTemplates) {
         const pkg = cl.serviceType || cl.packageTier || 'Website Development';
         const tmplData = window.NexusTemplates.generateProposalData(cl, pkg);
@@ -6518,6 +6793,8 @@ function openProposalBuilder(proposalId = null, preselectedTemplate = null) {
     setElVal('builder-proposal-date', prop.date);
     setElVal('builder-proposal-expiry', prop.expiryDate);
     setElVal('builder-proposal-terms', prop.terms || '');
+    const propClient = state.clients.find(c => c.id === prop.clientId);
+    updateBuilderClientLogoUI(prop.clientLogo || prop.client_logo || getClientLogoUrl(propClient));
     
     prop.items.forEach(item => {
       createBuilderRow('proposal-builder-items-tbody', item);
@@ -6545,6 +6822,7 @@ function openProposalBuilder(proposalId = null, preselectedTemplate = null) {
     
     setElVal('proposal-builder-discount-type', 'Fixed');
     setElVal('proposal-builder-discount-value', 0);
+    updateBuilderClientLogoUI('');
 
     const activeTmpl = preselectedTemplate || null;
     if (templateIdHidden) templateIdHidden.value = activeTmpl ? activeTmpl.id : '';
@@ -6771,6 +7049,15 @@ function handleProposalSubmit(isDraft = false) {
   const clientObj = state.clients.find(c => c.id === clientId);
   const clientName = clientObj ? (clientObj.company || clientObj.name) : 'Client';
   const existingProp = propId ? state.proposals.find(p => p.id === propId) : null;
+  const builderClientLogoVal = (document.getElementById('builder-proposal-client-logo-data')?.value || '').trim();
+  const resolvedPropClientLogo = builderClientLogoVal || getClientLogoUrl(clientObj) || '';
+  if (clientObj && builderClientLogoVal && !getClientLogoUrl(clientObj)) {
+    clientObj.logoUrl = builderClientLogoVal;
+    clientObj.clientLogo = builderClientLogoVal;
+    clientObj._logoCleared = false;
+    clientObj._pendingSync = true;
+    clientObj._localUpdatedAt = Date.now();
+  }
   const slug = (existingProp && existingProp.slug) ? existingProp.slug : (window.NexusTemplates ? window.NexusTemplates.generateSlug(clientName) : clientName.toLowerCase().replace(/[\s\W-]+/g, '-'));
 
   const chosenTemplateId = (document.getElementById('builder-proposal-template-id') && document.getElementById('builder-proposal-template-id').value.trim())
@@ -6787,6 +7074,11 @@ function handleProposalSubmit(isDraft = false) {
     : (window.NexusTemplates ? window.NexusTemplates.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
 
   proposalData.slug = slug;
+  proposalData.clientLogo = resolvedPropClientLogo;
+  proposalData.totals._templateMeta = {
+    ...(proposalData.totals._templateMeta || {}),
+    clientLogo: resolvedPropClientLogo
+  };
   proposalData.isWebCreated = Boolean(existingProp && existingProp.isWebCreated && existingProp.websiteUrl);
   proposalData.websiteUrl = proposalData.isWebCreated ? existingProp.websiteUrl : null;
   proposalData.isPortalCreated = Boolean(existingProp && existingProp.isPortalCreated && existingProp.clientPortalUrl);
@@ -11692,6 +11984,7 @@ function initForms() {
     const notesInput = document.getElementById('modal-client-notes').value;
     const pkg = document.getElementById('modal-client-package').value;
     const notes = injectClientPackage(notesInput, pkg);
+    const clientLogoVal = (document.getElementById('modal-client-logo-data')?.value || '').trim();
     const autoWebEl = document.getElementById('modal-client-auto-web');
     const shouldAutoWeb = autoWebEl ? autoWebEl.checked : true;
     const nowIso = new Date().toISOString();
@@ -11716,6 +12009,9 @@ function initForms() {
           notes,
           serviceType: pkg,
           packageTier: pkg,
+          logoUrl: clientLogoVal,
+          clientLogo: clientLogoVal,
+          _logoCleared: !clientLogoVal,
           updatedAt: nowIso,
           updated_at: nowIso,
           _pendingSync: true,
@@ -11730,7 +12026,25 @@ function initForms() {
         if (typeof window !== 'undefined') {
           window.selectedClient = updatedClient;
         }
-        // Keep denormalized client fields on agreements synchronized
+        // Keep denormalized client fields on proposals, portals, and agreements synchronized
+        if (Array.isArray(state.proposals)) {
+          state.proposals.forEach(prop => {
+            if (prop.clientId === id) {
+              prop.clientLogo = clientLogoVal;
+              if (prop.totals && typeof prop.totals === 'object') {
+                prop.totals._templateMeta = { ...(prop.totals._templateMeta || {}), clientLogo: clientLogoVal };
+              }
+            }
+          });
+        }
+        if (Array.isArray(state.clientPortals)) {
+          state.clientPortals.forEach(cp => {
+            if (cp.clientId === id) {
+              cp.clientLogo = clientLogoVal;
+              cp.filesAndLinks = mergePortalMetaFilesAndLinks(cp.filesAndLinks || [], extractPortalActiveFlag(cp, null), { client_logo: clientLogoVal });
+            }
+          });
+        }
         if (Array.isArray(state.agreements)) {
           state.agreements.forEach(agr => {
             if (agr.clientId === id) {
@@ -11738,6 +12052,7 @@ function initForms() {
               agr.companyName = company;
               agr.clientCompany = company;
               agr.clientEmail = email;
+              agr.clientLogo = clientLogoVal;
             }
           });
         }
@@ -11760,6 +12075,9 @@ function initForms() {
         notes,
         serviceType: pkg,
         packageTier: pkg,
+        logoUrl: clientLogoVal,
+        clientLogo: clientLogoVal,
+        _logoCleared: !clientLogoVal,
         updatedAt: nowIso,
         updated_at: nowIso,
         _pendingSync: true,
@@ -12268,6 +12586,7 @@ function initForms() {
     document.getElementById('modal-client-form').reset();
     setElVal('modal-client-id', '');
     setElVal('modal-client-package', 'None');
+    updateClientModalLogoUI('');
     setElText('modal-client-title', 'Add Client');
     setElText('modal-client-submit-btn', 'Save Client');
     openModal('modal-client');
@@ -13244,6 +13563,7 @@ function initHeaderActions() {
     setElVal('modal-client-tax', c.taxId || '');
     setElVal('modal-client-notes', cleanClientNotes(c.notes || ''));
     setElVal('modal-client-package', parseClientPackage(c.notes || ''));
+    updateClientModalLogoUI(getClientLogoUrl(c));
     
     setElText('modal-client-title', 'Edit Client');
     setElText('modal-client-submit-btn', 'Save Changes');
@@ -13752,6 +14072,11 @@ async function createStandalonePortalWithTemplate(client, tmpl) {
     ? window.location.origin
     : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
   const portalUrl = `${origin}/portal/${portalData.slug}`;
+  const portalClientLogo = getClientLogoUrl(client) || (portalData.clientLogo || '').trim();
+  const portalFilesWithMeta = mergePortalMetaFilesAndLinks(portalData.filesAndLinks || [], true, { client_logo: portalClientLogo });
+  portalData.clientLogo = portalClientLogo;
+  portalData.is_active = true;
+  portalData.filesAndLinks = portalFilesWithMeta;
 
   if (!Array.isArray(state.clientPortals)) state.clientPortals = [];
   const existingIdx = state.clientPortals.findIndex(cp => cp && cp.slug === portalData.slug);
@@ -13773,7 +14098,7 @@ async function createStandalonePortalWithTemplate(client, tmpl) {
     tasks_checklist: portalData.tasksChecklist || [],
     timeline_steps: portalData.timelineSteps || [],
     payments: portalData.payments || [],
-    files_and_links: portalData.filesAndLinks || [],
+    files_and_links: portalFilesWithMeta,
     kick_off_date: null,
     updated_at: getUaeIsoString()
   };
@@ -17591,6 +17916,7 @@ let isSyncing = false;
 const mapClientToDB = (c, userId) => {
   const resolvedName = (c.name || c.clientName || c.client_name || '').trim();
   const pkg = c.serviceType || c.service_type || c.packageTier || parseClientPackage(c.notes || '') || 'Website Development';
+  const resolvedLogo = (c.logoUrl || c.clientLogo || c.logo_url || '').trim();
   return {
     id: c.id,
     user_id: cleanUserIdForDB(userId),
@@ -17603,7 +17929,8 @@ const mapClientToDB = (c, userId) => {
     address: c.address || '',
     tax_id: c.taxId || '',
     notes: c.notes || '',
-    package_tier: pkg
+    package_tier: pkg,
+    logo_url: resolvedLogo || null
   };
 };
 
@@ -17632,6 +17959,7 @@ const mapEnquiryToDB = (e, userId) => ({
 
 const mapClientFromDB = (row) => {
   const resolvedName = row.name || row.client_name || '';
+  const resolvedLogo = (row.logo_url || row.client_logo || row.logoUrl || '').trim();
   return {
     id: row.id,
     name: resolvedName,
@@ -17645,6 +17973,8 @@ const mapClientFromDB = (row) => {
     taxId: row.tax_id || '',
     notes: row.notes || '',
     packageTier: row.package_tier || row.service_type || parseClientPackage(row.notes || ''),
+    logoUrl: resolvedLogo,
+    clientLogo: resolvedLogo,
     updatedAt: row.updated_at || ''
   };
 };
@@ -17787,6 +18117,7 @@ const mapProposalToDB = (prop, userId) => {
     listPriceMultiplier: prop.listPriceMultiplier || 1.1536,
     heroEyebrow: prop.heroEyebrow || '',
     objectiveSubtitle: prop.objectiveSubtitle || '',
+    clientLogo: prop.clientLogo || prop.client_logo || '',
     contentTiles: Array.isArray(prop.contentTiles) ? prop.contentTiles : []
   };
   return {
@@ -17848,6 +18179,7 @@ const mapProposalFromDB = (row) => {
     listPriceMultiplier: tMeta.listPriceMultiplier || 1.1536,
     heroEyebrow: tMeta.heroEyebrow || '',
     objectiveSubtitle: tMeta.objectiveSubtitle || '',
+    clientLogo: row.client_logo || row.clientLogo || tMeta.clientLogo || '',
     contentTiles: Array.isArray(tMeta.contentTiles) ? tMeta.contentTiles : [],
     websiteUrl: row.proposal_website_url || '',
     clientPortalUrl: row.client_portal_url || '',
@@ -18519,6 +18851,7 @@ const mapAgreementToDB = (agr, userId, validForeignKeys = {}) => {
     client_company: agr.clientCompany || agr.client_company || agr.companyName || '',
     client_phone: agr.clientPhone || agr.client_phone || '',
     client_address: agr.clientAddress || agr.client_address || '',
+    client_logo: agr.clientLogo || agr.client_logo || '',
     package_type: agr.packageType || agr.package_type || 'Standard',
     package_name: agr.packageName || agr.package_name || '',
     package_description: agr.packageDescription || agr.package_description || '',
@@ -18632,6 +18965,7 @@ const mapAgreementFromDB = (row) => {
     clientEmail: row.client_email || '',
     clientPhone: row.client_phone || cv.client_phone || '',
     clientAddress: row.client_address || cv.client_address || '',
+    clientLogo: row.client_logo || cv.client_logo || '',
     startDate: row.start_date || '',
     endDate: row.end_date || '',
     packageType: row.package_type || cv.package_type || 'Standard',
@@ -18694,7 +19028,7 @@ const REQUIRED_FK_BY_TABLE = {
 };
 const OPTIONAL_COLS_FALLBACK = {
   settings: ['company_logo'],
-  clients: ['client_name', 'service_type', 'package_tier'],
+  clients: ['client_name', 'service_type', 'package_tier', 'logo_url'],
   invoices: ['currency', 'agreement_id'],
   proposals: ['currency', 'slug', 'is_active', 'hero_headline', 'hero_subheading', 'project_objective', 'scope_of_work', 'why_work_with_us', 'timeline_phases', 'investment_breakdown', 'total_fee', 'payment_terms', 'deliverables', 'next_steps'],
   agreements: ['client_phone', 'client_address', 'package_type', 'package_name', 'package_description', 'contract_duration', 'currency', 'payment_terms', 'deliverables', 'client_requirements', 'signer_email', 'client_signature', 'client_signature_data', 'client_signed_name', 'client_signed_at', 'provider_name', 'provider_signed_name', 'provider_designation', 'provider_signature_data', 'provider_signed_at', 'subtotal_amount', 'discount_type', 'discount_value', 'discount_total'],
@@ -19189,7 +19523,17 @@ async function pullStateFromSupabase() {
           } else if (stateKey === 'invoices') {
             state.invoices = deduplicateInvoices(merged);
           } else if (stateKey === 'clients') {
-            state.clients = deduplicateClients(merged);
+            const existingClientsById = new Map((state.clients || []).filter(c => c && c.id).map(c => [c.id, c]));
+            const preservedClients = merged.map(c => {
+              const localClient = existingClientsById.get(c.id);
+              const remoteHasLogo = Boolean((c.logoUrl || c.clientLogo || '').trim());
+              if (!remoteHasLogo && localClient && !localClient._logoCleared) {
+                const keptLogo = getClientLogoUrl(localClient);
+                if (keptLogo) return { ...c, logoUrl: keptLogo, clientLogo: keptLogo };
+              }
+              return c;
+            });
+            state.clients = deduplicateClients(preservedClients);
           } else if (stateKey === 'payroll') {
             state.payroll = deduplicatePayroll(merged);
           } else if (stateKey === 'payments') {
@@ -23500,6 +23844,7 @@ async function saveAgreement(statusOverride = null) {
     companyName: clientObj.company || '',
     clientCompany: clientObj.company || '',
     clientEmail: clientObj.email || '',
+    clientLogo: (existingAgr.clientLogo || getClientLogoUrl(clientObj) || '').trim(),
     startDate: document.getElementById('agr-start-date')?.value || new Date().toISOString().split('T')[0],
     endDate: document.getElementById('agr-end-date')?.value || '',
     currency: document.getElementById('agr-currency')?.value || state.settings.defaultCurrency || 'AED',
@@ -25949,6 +26294,13 @@ window.toggleCreateAgreementDropdown = toggleCreateAgreementDropdown;
 window.hideCreateAgreementDropdown = hideCreateAgreementDropdown;
 window.openAgreementTemplatePickerModal = openAgreementTemplatePickerModal;
 window.renderAgreementPickerModal = renderAgreementPickerModal;
+window.getClientLogoUrl = getClientLogoUrl;
+window.handleClientModalLogoUpload = handleClientModalLogoUpload;
+window.removeClientModalLogo = removeClientModalLogo;
+window.handleBuilderClientLogoUpload = handleBuilderClientLogoUpload;
+window.removeBuilderClientLogo = removeBuilderClientLogo;
+window.handleWebModalClientLogoUpload = handleWebModalClientLogoUpload;
+window.removeWebModalClientLogo = removeWebModalClientLogo;
 
 // Close dropdown menus when clicking outside, scrolling, or pressing Escape
 document.addEventListener('click', (e) => {
