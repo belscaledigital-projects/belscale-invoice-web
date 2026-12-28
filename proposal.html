@@ -1412,35 +1412,43 @@
     </header>
 
     <!-- Hero Section -->
-    <section class="hero-section">
-      <div class="hero-eyebrow" id="proposal-hero-eyebrow" style="font-size: 12px; font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; color: #f7f4ef; margin-bottom: 14px;">BELSCALE DIGITAL</div>
-      <h1 class="hero-title" id="proposal-hero-headline">
-        Turn browsers into <span class="gold-emphasis">enquiries.</span>
-      </h1>
-      <p class="hero-subtitle" id="proposal-hero-subheading">
-        A bespoke, high-converting digital storefront & digital marketing engine crafted exclusively for you.
-      </p>
-
-      <div class="metadata-bar">
-        <div class="metadata-item">
-          <span>Prepared for:</span>
-          <strong id="meta-client-name">Client Name</strong>
-        </div>
-        <div class="metadata-dot"></div>
-        <div class="metadata-item">
-          <span>Date:</span>
-          <strong id="meta-proposal-date">Current Date</strong>
-        </div>
-        <div class="metadata-dot"></div>
-        <div class="metadata-item">
-          <span>Prepared by:</span>
-          <strong id="meta-prepared-by">BelScale Digital</strong>
-        </div>
+    <section class="hero-section" style="position: relative; overflow: hidden;">
+      <div id="proposal-wave-backdrop" style="display: none; position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0.45;" aria-hidden="true">
+        <svg viewBox="0 0 1440 320" preserveAspectRatio="none" style="width: 100%; height: 100%; position: absolute; bottom: 0; left: 0;">
+          <path fill="#10284e" fill-opacity="0.7" d="M0,192L48,181.3C96,171,192,149,288,160C384,171,480,213,576,208C672,203,768,149,864,133.3C960,117,1056,139,1152,165.3C1248,192,1344,224,1392,240L1440,256L1440,320L0,320Z"></path>
+          <path fill="#6b1e2e" fill-opacity="0.35" d="M0,256L60,240C120,224,240,192,360,186.7C480,181,600,203,720,218.7C840,235,960,245,1080,229.3C1200,213,1320,171,1380,149.3L1440,128L1440,320L0,320Z"></path>
+        </svg>
       </div>
+      <div style="position: relative; z-index: 1;">
+        <div class="hero-eyebrow" id="proposal-hero-eyebrow" style="font-size: 12px; font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; color: #f7f4ef; margin-bottom: 14px;">BELSCALE DIGITAL</div>
+        <h1 class="hero-title" id="proposal-hero-headline">
+          Turn browsers into <span class="gold-emphasis">enquiries.</span>
+        </h1>
+        <p class="hero-subtitle" id="proposal-hero-subheading">
+          A bespoke, high-converting digital storefront & digital marketing engine crafted exclusively for you.
+        </p>
 
-      <div class="scroll-indicator">
-        <span>Scroll to explore</span>
-        <i class="fa-solid fa-chevron-down scroll-arrow"></i>
+        <div class="metadata-bar">
+          <div class="metadata-item">
+            <span>Prepared for:</span>
+            <strong id="meta-client-name">Client Name</strong>
+          </div>
+          <div class="metadata-dot"></div>
+          <div class="metadata-item">
+            <span>Date:</span>
+            <strong id="meta-proposal-date">Current Date</strong>
+          </div>
+          <div class="metadata-dot"></div>
+          <div class="metadata-item">
+            <span>Prepared by:</span>
+            <strong id="meta-prepared-by">BelScale Digital</strong>
+          </div>
+        </div>
+
+        <div class="scroll-indicator">
+          <span>Scroll to explore</span>
+          <i class="fa-solid fa-chevron-down scroll-arrow"></i>
+        </div>
       </div>
     </section>
 
@@ -1468,6 +1476,23 @@
       </div>
       <div class="scope-grid" id="proposal-scope-grid">
         <!-- Dynamically rendered -->
+      </div>
+
+      <!-- Interactive Content Tiles Grid (Digital Marketing / Social Media) -->
+      <div id="proposal-content-tiles-section" style="display: none; margin-top: 26px; background: #10284e; border: 1px solid rgba(247, 244, 239, 0.14); border-radius: 16px; padding: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+          <div>
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(247, 244, 239, 0.72);">Content Deliverables Matrix</div>
+            <h3 style="font-size: 16px; font-weight: 700; color: #f7f4ef; margin: 2px 0 0 0;">Filterable Creative Tiles</h3>
+          </div>
+          <div id="proposal-tiles-filter-bar" style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="tile-filter-btn active" data-kind="all" onclick="filterProposalContentTiles('all', this)" style="padding: 5px 12px; font-size: 11px; font-weight: 700; border-radius: 9999px; border: 1px solid rgba(247, 244, 239, 0.22); background: #8e1f3a; color: #f7f4ef; cursor: pointer;">All</button>
+            <button type="button" class="tile-filter-btn" data-kind="posts" onclick="filterProposalContentTiles('posts', this)" style="padding: 5px 12px; font-size: 11px; font-weight: 700; border-radius: 9999px; border: 1px solid rgba(247, 244, 239, 0.2); background: #0b1d3a; color: #f7f4ef; cursor: pointer;">Posts (P)</button>
+            <button type="button" class="tile-filter-btn" data-kind="reels" onclick="filterProposalContentTiles('reels', this)" style="padding: 5px 12px; font-size: 11px; font-weight: 700; border-radius: 9999px; border: 1px solid rgba(247, 244, 239, 0.2); background: #0b1d3a; color: #f7f4ef; cursor: pointer;">Reels (R)</button>
+            <button type="button" class="tile-filter-btn" data-kind="production" onclick="filterProposalContentTiles('production', this)" style="padding: 5px 12px; font-size: 11px; font-weight: 700; border-radius: 9999px; border: 1px solid rgba(247, 244, 239, 0.2); background: #0b1d3a; color: #f7f4ef; cursor: pointer;">Production (PRO)</button>
+          </div>
+        </div>
+        <div id="proposal-content-tiles-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;"></div>
       </div>
     </section>
 
@@ -1503,7 +1528,13 @@
         <!-- Left: Total Fee & Itemized -->
         <div class="pricing-card">
           <div class="price-badge-header">
-            <div class="price-badge-sub">Total Project Investment</div>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <div class="price-badge-sub" id="pricing-badge-label">Total Project Investment</div>
+              <div id="pricing-mode-toggle" style="display: none; background: #0b1d3a; border: 1px solid rgba(247, 244, 239, 0.2); border-radius: 9999px; padding: 3px; gap: 4px;">
+                <button type="button" id="btn-price-offer" onclick="setProposalPricingMode('offer')" style="padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 9999px; border: none; background: #8e1f3a; color: #f7f4ef; cursor: pointer;">Your offer</button>
+                <button type="button" id="btn-price-list" onclick="setProposalPricingMode('list')" style="padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 9999px; border: none; background: transparent; color: rgba(247, 244, 239, 0.72); cursor: pointer;">List price</button>
+              </div>
+            </div>
             <div class="price-total">
               <span class="price-currency" id="pricing-currency">AED</span>
               <span id="pricing-total-amount">2,750</span>
@@ -2493,182 +2524,147 @@
             ? p.investmentBreakdown
             : ((Array.isArray(p.line_items) && p.line_items.length > 0) ? p.line_items : []));
 
-      const serviceCategory = detectServiceCategory(candidateItems.length > 0 ? candidateItems : (p.serviceType || ''));
-      let scopesToRender = [];
-      let timelineToRender = [];
+      const serviceCategory = detectServiceCategory(p.templateId || p.serviceType || (candidateItems.length > 0 ? candidateItems : ''));
+      const isDigitalMarketingMode = (p.interactiveMode === 'digital-marketing' || p.templateId === 'digital-marketing' || serviceCategory === 'DIGITAL_MARKETING');
+      const waveBackdrop = document.getElementById('proposal-wave-backdrop');
+      if (waveBackdrop) waveBackdrop.style.display = isDigitalMarketingMode ? 'block' : 'none';
 
-      if (serviceCategory === 'VIDEO_PHOTO') {
-        scopesToRender = [
-          {
-            title: 'Pre-Production & Creative Concept',
-            description: 'Storyboarding, shot planning, shoot coordination, and schedule confirmation.'
-          },
-          {
-            title: 'On-Location Video & Photo Shoot',
-            description: 'High-resolution multi-angle camera recording, studio/field lighting, and pro audio capture.'
-          },
-          {
-            title: 'Post-Production & Video Editing',
-            description: 'Color grading, sound design, narrative cut, pacing, and visual transitions.'
-          },
-          {
-            title: 'Master Exports & High-Res Delivery',
-            description: 'Full-resolution 4K master files, optimized vertical formats (9:16 reels/social), and edited photos.'
-          }
-        ];
-        timelineToRender = [
-          {
-            phase: 'PHASE 1',
-            days: 'PHASE 1',
-            title: 'Creative Brief & Shot Planning',
-            description: 'Concept alignment and shoot scheduling'
-          },
-          {
-            phase: 'PHASE 2',
-            days: 'PHASE 2',
-            title: 'Production & Shoot Day',
-            description: 'On-site filming and photography capture'
-          },
-          {
-            phase: 'PHASE 3',
-            days: 'PHASE 3',
-            title: 'Post-Production & Assembly Cut',
-            description: 'Initial draft editing and client review'
-          },
-          {
-            phase: 'PHASE 4',
-            days: 'PHASE 4',
-            title: 'Final Color, Sound & Delivery',
-            description: 'Final revisions, audio mastering, and asset delivery'
-          }
-        ];
+      let scopesToRender = (Array.isArray(p.scopeOfWork) && p.scopeOfWork.length > 0) ? p.scopeOfWork : [];
+      let timelineToRender = (Array.isArray(p.timelinePhases) && p.timelinePhases.length > 0) ? p.timelinePhases : [];
 
-        // Update hero copy if currently using default web development headline
-        if (!p.heroHeadline || p.heroHeadline === 'Turn browsers into enquiries.') {
-          p.heroHeadline = 'Capture authority through cinematic visuals.';
-          const headlineEl = document.getElementById('proposal-hero-headline');
-          if (headlineEl) headlineEl.textContent = p.heroHeadline;
-        }
-        if (!p.heroSubheading || p.heroSubheading.includes('digital storefront')) {
-          p.heroSubheading = `High-impact commercial video shooting, photography, and precision post-production crafted exclusively for ${clientName}.`;
-          const subEl = document.getElementById('proposal-hero-subheading');
-          if (subEl) subEl.textContent = p.heroSubheading;
-        }
-        if (!p.projectObjective) {
-          p.projectObjective = `Direct, produce, and edit cinematic commercial video assets and high-resolution photography for ${clientName} to command immediate audience attention, elevate brand prestige, and fuel high-performing digital marketing campaigns.`;
-          const objEl = document.getElementById('proposal-objective-text');
-          if (objEl) objEl.textContent = p.projectObjective;
-        }
-      } else if (serviceCategory === 'WEB_DEV') {
-        scopesToRender = [
-          {
-            title: 'Custom Brand Architecture & UI/UX',
-            description: 'Bespoke, high-converting desktop & mobile interface design tailored to elevate brand prestige and drive user action.'
-          },
-          {
-            title: 'High-Performance Responsive Front-End',
-            description: 'Lightning-fast web application built with clean modern architecture, smooth animations, and zero bloat.'
-          },
-          {
-            title: 'Dynamic Product Catalog & CMS',
-            description: 'Intuitive catalog system allowing effortless inventory display, category filtering, and direct customer enquiries.'
+      if (scopesToRender.length === 0 || timelineToRender.length === 0) {
+        if (serviceCategory === 'VIDEO_PHOTO') {
+          if (scopesToRender.length === 0) {
+            scopesToRender = [
+              { title: 'Pre-Production & Creative Concept', description: 'Storyboarding, shot planning, shoot coordination, and schedule confirmation.' },
+              { title: 'On-Location Video & Photo Shoot', description: 'High-resolution multi-angle camera recording, studio/field lighting, and pro audio capture.' },
+              { title: 'Post-Production & Video Editing', description: 'Color grading, sound design, narrative cut, pacing, and visual transitions.' },
+              { title: 'Master Exports & High-Res Delivery', description: 'Full-resolution 4K master files, optimized vertical formats (9:16 reels/social), and edited photos.' }
+            ];
           }
-        ];
-        timelineToRender = [
-          {
-            phase: 'PHASE 1',
-            days: 'PHASE 1',
-            title: 'Sprint Kickoff',
-            description: 'Briefing review, asset upload, and architecture confirmation'
-          },
-          {
-            phase: 'PHASE 2',
-            days: 'PHASE 2',
-            title: 'Design Sprint',
-            description: 'Visual design mockup iteration and client design approval'
-          },
-          {
-            phase: 'PHASE 3',
-            days: 'PHASE 3',
-            title: 'Production Development',
-            description: 'Full frontend coding, catalog setup, and API configurations'
-          },
-          {
-            phase: 'PHASE 4',
-            days: 'PHASE 4',
-            title: 'QA Testing & Launch',
-            description: 'Cross-browser audit, speed testing, and domain switch'
+          if (timelineToRender.length === 0) {
+            timelineToRender = [
+              { phase: 'PHASE 1', days: 'PHASE 1', title: 'Creative Brief & Shot Planning', description: 'Concept alignment and shoot scheduling' },
+              { phase: 'PHASE 2', days: 'PHASE 2', title: 'Production & Shoot Day', description: 'On-site filming and photography capture' },
+              { phase: 'PHASE 3', days: 'PHASE 3', title: 'Post-Production & Assembly Cut', description: 'Initial draft editing and client review' },
+              { phase: 'PHASE 4', days: 'PHASE 4', title: 'Final Color, Sound & Delivery', description: 'Final revisions, audio mastering, and asset delivery' }
+            ];
           }
-        ];
-      } else {
-        // DYNAMIC_ITEMS: Render each line item from the proposal as an individual Scope card
-        if (candidateItems.length > 0) {
-          scopesToRender = candidateItems.map(it => ({
-            title: it.item || it.name || it.title || 'Service Scope Item',
-            description: it.desc || it.description || (it.qty ? `Quantity: ${it.qty} • Rate: ${it.rate || ''}` : 'Delivered according to master scope specifications.')
-          }));
+        } else if (serviceCategory === 'WEB_DEV') {
+          if (scopesToRender.length === 0) {
+            scopesToRender = [
+              { title: 'Custom Brand Architecture & UI/UX', description: 'Bespoke, high-converting desktop & mobile interface design tailored to elevate brand prestige and drive user action.' },
+              { title: 'High-Performance Responsive Front-End', description: 'Lightning-fast web application built with clean modern architecture, smooth animations, and zero bloat.' },
+              { title: 'Dynamic Product Catalog & CMS', description: 'Intuitive catalog system allowing effortless inventory display, category filtering, and direct customer enquiries.' }
+            ];
+          }
+          if (timelineToRender.length === 0) {
+            timelineToRender = [
+              { phase: 'PHASE 1', days: 'PHASE 1', title: 'Sprint Kickoff', description: 'Briefing review, asset upload, and architecture confirmation' },
+              { phase: 'PHASE 2', days: 'PHASE 2', title: 'Design Sprint', description: 'Visual design mockup iteration and client design approval' },
+              { phase: 'PHASE 3', days: 'PHASE 3', title: 'Production Development', description: 'Full frontend coding, catalog setup, and API configurations' },
+              { phase: 'PHASE 4', days: 'PHASE 4', title: 'QA Testing & Launch', description: 'Cross-browser audit, speed testing, and domain switch' }
+            ];
+          }
         } else {
-          scopesToRender = (p.scopeOfWork && p.scopeOfWork.length > 0) ? p.scopeOfWork : [
-            {
-              title: 'Custom Brand Architecture & UI/UX',
-              description: 'Bespoke, high-converting desktop & mobile interface design tailored to elevate brand prestige and drive user action.'
-            },
-            {
-              title: 'High-Performance Responsive Front-End',
-              description: 'Lightning-fast web application built with clean modern architecture, smooth animations, and zero bloat.'
-            },
-            {
-              title: 'Dynamic Product Catalog & CMS',
-              description: 'Intuitive catalog system allowing effortless inventory display, category filtering, and direct customer enquiries.'
-            }
-          ];
-        }
-        timelineToRender = [
-          {
-            phase: 'PHASE 1',
-            days: 'PHASE 1',
-            title: 'Discovery & Setup',
-            description: 'Requirements finalization, kickoff coordination, and milestone scheduling'
-          },
-          {
-            phase: 'PHASE 2',
-            days: 'PHASE 2',
-            title: 'Core Production & Development',
-            description: 'Primary service execution and milestone deliverables production'
-          },
-          {
-            phase: 'PHASE 3',
-            days: 'PHASE 3',
-            title: 'Quality Review & Client Feedback',
-            description: 'Comprehensive quality checks, client review, and necessary revisions'
-          },
-          {
-            phase: 'PHASE 4',
-            days: 'PHASE 4',
-            title: 'Final Delivery & Handover',
-            description: 'Final sign-off, asset delivery, and operational handover'
+          if (scopesToRender.length === 0) {
+            scopesToRender = candidateItems.length > 0
+              ? candidateItems.map(it => ({
+                  title: it.item || it.name || it.title || 'Service Scope Item',
+                  description: it.desc || it.description || (it.qty ? `Quantity: ${it.qty}` : 'Delivered according to master scope specifications.')
+                }))
+              : [
+                  { title: 'Strategic Setup & Architecture', description: 'Onboarding, audit, and roadmap configuration tailored for your goals.' },
+                  { title: 'Core Service Production', description: 'Dedicated creation and implementation of milestone deliverables.' }
+                ];
           }
-        ];
+          if (timelineToRender.length === 0) {
+            timelineToRender = [
+              { phase: 'PHASE 1', days: 'PHASE 1', title: 'Discovery & Setup', description: 'Requirements finalization and milestone scheduling' },
+              { phase: 'PHASE 2', days: 'PHASE 2', title: 'Core Execution', description: 'Primary service delivery and review cycle' },
+              { phase: 'PHASE 3', days: 'PHASE 3', title: 'Optimization & Handover', description: 'Quality audit, revisions, and operational handover' }
+            ];
+          }
+        }
       }
 
       // Sync updated cards and phases
       p.scopeOfWork = scopesToRender;
       p.timelinePhases = timelineToRender;
 
-      // Scope of Work
+      // Scope of Work (with interactive accordion toggle when in Digital Marketing mode)
       const scopeGrid = document.getElementById('proposal-scope-grid');
       scopeGrid.innerHTML = '';
       const defaultIcons = ['fa-cubes', 'fa-bolt', 'fa-database', 'fa-comments-dollar', 'fa-chart-line', 'fa-shield-halved'];
       scopesToRender.forEach((item, idx) => {
         const card = document.createElement('div');
         card.className = 'scope-card';
-        card.innerHTML = `
-          <div class="scope-card-icon"><i class="fa-solid ${defaultIcons[idx % defaultIcons.length]}"></i></div>
-          <h3 class="scope-card-title">${escapeHtml(item.title)}</h3>
-          <p class="scope-card-desc">${escapeHtml(item.description)}</p>
-        `;
+        if (isDigitalMarketingMode) {
+          card.style.cursor = 'pointer';
+          const expandedByDefault = idx === 0;
+          card.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+              <div class="scope-card-icon"><i class="fa-solid ${defaultIcons[idx % defaultIcons.length]}"></i></div>
+              <span style="font-size: 11px; color: rgba(247, 244, 239, 0.72);"><i class="fa-solid fa-chevron-${expandedByDefault ? 'up' : 'down'}"></i></span>
+            </div>
+            <h3 class="scope-card-title">${escapeHtml(item.title)}</h3>
+            <p class="scope-card-desc" style="display: ${expandedByDefault ? 'block' : 'none'}; margin-top: 6px;">${escapeHtml(item.description)}</p>
+          `;
+          card.addEventListener('click', () => {
+            const desc = card.querySelector('.scope-card-desc');
+            const icon = card.querySelector('.fa-chevron-down, .fa-chevron-up');
+            const open = desc && desc.style.display === 'none';
+            if (desc) desc.style.display = open ? 'block' : 'none';
+            if (icon) icon.className = `fa-solid fa-chevron-${open ? 'up' : 'down'}`;
+          });
+        } else {
+          card.innerHTML = `
+            <div class="scope-card-icon"><i class="fa-solid ${defaultIcons[idx % defaultIcons.length]}"></i></div>
+            <h3 class="scope-card-title">${escapeHtml(item.title)}</h3>
+            <p class="scope-card-desc">${escapeHtml(item.description)}</p>
+          `;
+        }
         scopeGrid.appendChild(card);
       });
+
+      // Content Tiles Matrix (Digital Marketing P1 / R1 / PRO1)
+      const tilesSection = document.getElementById('proposal-content-tiles-section');
+      const resolvedTiles = (Array.isArray(p.contentTiles) && p.contentTiles.length > 0)
+        ? p.contentTiles
+        : (isDigitalMarketingMode && window.NexusTemplates
+            ? (window.NexusTemplates.getServiceTemplateByIdOrName('digital-marketing')?.contentTiles || [])
+            : []);
+      window._proposalContentTiles = resolvedTiles;
+      window.filterProposalContentTiles = function(kind, btnEl) {
+        const bar = document.getElementById('proposal-tiles-filter-bar');
+        if (bar) {
+          bar.querySelectorAll('.tile-filter-btn').forEach(b => {
+            const active = btnEl ? (b === btnEl) : (b.dataset.kind === kind);
+            b.style.background = active ? '#8e1f3a' : '#0b1d3a';
+          });
+        }
+        const grid = document.getElementById('proposal-content-tiles-grid');
+        if (!grid) return;
+        const filtered = (kind === 'all') ? resolvedTiles : resolvedTiles.filter(t => String(t.kind || '').toLowerCase() === kind);
+        grid.innerHTML = filtered.map(tile => `
+          <div style="background: #0b1d3a; border: 1px solid rgba(247, 244, 239, 0.14); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 9999px; background: #6b1e2e; color: #f7f4ef;">${escapeHtml(tile.code)}</span>
+              <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(247, 244, 239, 0.65);">${escapeHtml(tile.kind)}</span>
+            </div>
+            <div style="font-size: 14px; font-weight: 700; color: #f7f4ef;">${escapeHtml(tile.title)}</div>
+            <div style="font-size: 12px; color: rgba(247, 244, 239, 0.78); line-height: 1.45;">${escapeHtml(tile.detail || '')}</div>
+          </div>
+        `).join('');
+      };
+      if (tilesSection) {
+        if (resolvedTiles.length > 0 && isDigitalMarketingMode) {
+          tilesSection.style.display = 'block';
+          window.filterProposalContentTiles('all');
+        } else {
+          tilesSection.style.display = 'none';
+        }
+      }
 
       // Why Work With Us
       const whyGrid = document.getElementById('proposal-why-grid');
@@ -2677,27 +2673,19 @@
         const card = document.createElement('div');
         card.className = 'why-card';
         card.innerHTML = `
-          <h3 class="why-card-title">${item.title}</h3>
-          <p class="why-card-desc">${item.description}</p>
+          <h3 class="why-card-title">${escapeHtml(item.title)}</h3>
+          <p class="why-card-desc">${escapeHtml(item.description)}</p>
         `;
         whyGrid.appendChild(card);
       });
 
-      // Timeline (Labels strictly PHASE 1, PHASE 2, PHASE 3, PHASE 4 without Figma text)
+      // Timeline
       const timelineList = document.getElementById('proposal-timeline-list');
       timelineList.innerHTML = '';
       timelineToRender.forEach((phase, idx) => {
-        const phaseLabel = `PHASE ${idx + 1}`;
-        const cleanTitle = (phase.title || '')
-          .replace(/figma\s*review/gi, '')
-          .replace(/\s*&\s*interactive\s*figma\s*review/gi, '')
-          .replace(/figma/gi, 'Design')
-          .replace(/\s{2,}/g, ' ')
-          .trim();
-        const cleanDesc = (phase.description || '')
-          .replace(/figma/gi, 'design')
-          .replace(/\s{2,}/g, ' ')
-          .trim();
+        const phaseLabel = phase.days || phase.phase || `PHASE ${idx + 1}`;
+        const cleanTitle = (phase.title || '').trim();
+        const cleanDesc = (phase.description || '').trim();
 
         const row = document.createElement('div');
         row.className = 'timeline-phase';
@@ -2824,9 +2812,35 @@
         });
       }
 
-      // Display total amount
-      const totalAmount = Number((p.totalFee !== undefined && p.totalFee !== null) ? p.totalFee : (itemsTotalCalculated > 0 ? itemsTotalCalculated : 2750));
-      document.getElementById('pricing-total-amount').textContent = totalAmount.toLocaleString(numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      // Display total amount & interactive Your offer / List price toggle
+      const offerTotalAmount = Number((p.totalFee !== undefined && p.totalFee !== null) ? p.totalFee : (itemsTotalCalculated > 0 ? itemsTotalCalculated : 2750));
+      const listMult = Number(p.listPriceMultiplier || 1.25);
+      const listTotalAmount = Math.round(offerTotalAmount * listMult);
+      const modeToggleWrap = document.getElementById('pricing-mode-toggle');
+      const totalAmount = offerTotalAmount;
+
+      window.setProposalPricingMode = function(mode) {
+        const isList = mode === 'list';
+        const activeVal = isList ? listTotalAmount : offerTotalAmount;
+        const badgeLabel = document.getElementById('pricing-badge-label');
+        const btnOffer = document.getElementById('btn-price-offer');
+        const btnList = document.getElementById('btn-price-list');
+        document.getElementById('pricing-total-amount').textContent = activeVal.toLocaleString(numberLocale, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        if (badgeLabel) badgeLabel.textContent = isList ? 'Standard A-La-Carte List Price' : 'Total Project Investment (Your Offer)';
+        if (btnOffer) {
+          btnOffer.style.background = isList ? 'transparent' : '#8e1f3a';
+          btnOffer.style.color = isList ? 'rgba(247, 244, 239, 0.72)' : '#f7f4ef';
+        }
+        if (btnList) {
+          btnList.style.background = isList ? '#8e1f3a' : 'transparent';
+          btnList.style.color = isList ? '#f7f4ef' : 'rgba(247, 244, 239, 0.72)';
+        }
+      };
+
+      if (modeToggleWrap) {
+        modeToggleWrap.style.display = isDigitalMarketingMode ? 'inline-flex' : 'none';
+      }
+      window.setProposalPricingMode('offer');
 
       // Dynamic 50% Staged Payment Calculation
       const depositAmount = totalAmount * 0.5;

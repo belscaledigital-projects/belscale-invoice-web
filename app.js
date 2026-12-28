@@ -1128,6 +1128,9 @@ function getDefaultState() {
     clientSocialAccounts: [],
     transactions: [],
     clientPortals: [],
+    serviceTemplates: (typeof window !== 'undefined' && window.NexusTemplates && typeof window.NexusTemplates.loadServiceTemplates === 'function')
+      ? window.NexusTemplates.loadServiceTemplates()
+      : [],
     settings: {
       companyLogo: '',
       logoUrl: '',
@@ -5547,21 +5550,19 @@ async function generateProposalWebAction() {
 
   const client = state.clients.find(c => c.id === p.clientId);
   const clientName = client ? (client.company || client.name) : 'Client';
-  const detectedCat = (window.NexusTemplates && window.NexusTemplates.detectServiceCategory)
-    ? window.NexusTemplates.detectServiceCategory(p.items || p.investmentBreakdown || (client && client.serviceType))
-    : null;
-  let serviceType = client ? (client.serviceType || client.packageTier) : (p.serviceType || 'Website Development');
-  if (detectedCat === 'VIDEO_PHOTO') {
-    serviceType = 'Video & Photo Production';
-  } else if (detectedCat === 'WEB_DEV') {
-    serviceType = 'Website Development';
+  const t = window.NexusTemplates;
+  let serviceType = p.templateId || p.serviceType || (client ? (client.serviceType || client.packageTier) : 'Website Development');
+  if (!p.templateId && !p.serviceType && t && t.detectServiceCategory) {
+    const detectedCat = t.detectServiceCategory(p.items || p.investmentBreakdown || (client && client.serviceType));
+    if (detectedCat === 'VIDEO_PHOTO') serviceType = 'Video & Photo Production';
+    else if (detectedCat === 'WEB_DEV') serviceType = 'Website Development';
+    else if (detectedCat === 'DIGITAL_MARKETING') serviceType = 'Digital Marketing / Social Media Management';
   }
 
-  const t = window.NexusTemplates;
   const slug = (p.slug && p.slug !== 'null') 
     ? (t ? t.generateSlug(p.slug) : p.slug) 
     : (t ? t.generateSlug(clientName) : clientName.toLowerCase().replace(/['"]/g, '').replace(/[^a-z0-9]+/g, ''));
-  const webData = t ? t.generateProposalData(client, serviceType, p) : {};
+  const webData = t ? t.generateProposalData(client || { name: clientName, company: clientName }, serviceType, p) : {};
 
   const origin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
     ? window.location.origin 
@@ -5570,7 +5571,13 @@ async function generateProposalWebAction() {
   p.slug = slug;
   p.websiteUrl = `${origin}/proposal/${slug}`;
   p.isWebCreated = true;
+  p.templateId = webData.templateId || p.templateId || '';
   p.serviceType = webData.serviceType || serviceType;
+  p.interactiveMode = webData.interactiveMode || p.interactiveMode || 'standard';
+  p.listPriceMultiplier = webData.listPriceMultiplier || p.listPriceMultiplier || 1.25;
+  p.contentTiles = (Array.isArray(webData.contentTiles) && webData.contentTiles.length > 0) ? webData.contentTiles : (p.contentTiles || []);
+  p.heroEyebrow = webData.heroEyebrow || p.heroEyebrow || 'BELSCALE DIGITAL';
+  p.objectiveSubtitle = webData.objectiveSubtitle || p.objectiveSubtitle || 'Target Strategic Outcome';
   p.heroHeadline = webData.heroHeadline || p.heroHeadline || 'Turn browsers into enquiries.';
   p.heroSubheading = webData.heroSubheading || p.heroSubheading || '';
   p.projectObjective = webData.projectObjective || p.projectObjective || '';
@@ -5714,7 +5721,7 @@ async function generateProposalWebAction() {
 }
 
 // Generate Client Portal Web Action
-async function generateClientPortalWebAction() {
+async function generateClientPortalWebAction(overrideTemplate = null) {
   const proposalId = document.getElementById('proposal-website-id').value;
   const p = state.proposals.find(item => item.id === proposalId);
   if (!p) return;
@@ -5727,17 +5734,24 @@ async function generateClientPortalWebAction() {
 
   const client = state.clients.find(c => c.id === p.clientId);
   const clientName = client ? (client.company || client.name) : 'Client';
-  const detectedCat = (window.NexusTemplates && window.NexusTemplates.detectServiceCategory)
-    ? window.NexusTemplates.detectServiceCategory(p.items || p.investmentBreakdown || (client && client.serviceType))
-    : null;
-  let serviceType = client ? (client.serviceType || client.packageTier) : (p.serviceType || 'Website Development');
-  if (detectedCat === 'VIDEO_PHOTO') {
-    serviceType = 'Video & Photo Production';
-  } else if (detectedCat === 'WEB_DEV') {
-    serviceType = 'Website Development';
+  const t = window.NexusTemplates;
+  let serviceType = '';
+  if (overrideTemplate && overrideTemplate.id) {
+    serviceType = overrideTemplate.id;
+    p.templateId = overrideTemplate.id;
+    p.serviceType = overrideTemplate.serviceType || overrideTemplate.name;
+  } else if (p.templateId || p.serviceType) {
+    serviceType = p.templateId || p.serviceType;
+  } else {
+    const detectedCat = (t && t.detectServiceCategory)
+      ? t.detectServiceCategory(p.items || p.investmentBreakdown || (client && client.serviceType))
+      : null;
+    serviceType = client ? (client.serviceType || client.packageTier) : 'Website Development';
+    if (detectedCat === 'VIDEO_PHOTO') serviceType = 'Video & Photo Production';
+    else if (detectedCat === 'WEB_DEV') serviceType = 'Website Development';
+    else if (detectedCat === 'DIGITAL_MARKETING') serviceType = 'Digital Marketing / Social Media Management';
   }
 
-  const t = window.NexusTemplates;
   const slug = (p.slug && p.slug !== 'null') 
     ? (t ? t.generateSlug(p.slug) : p.slug) 
     : (t ? t.generateSlug(clientName) : clientName.toLowerCase().replace(/['"]/g, '').replace(/[^a-z0-9]+/g, ''));
@@ -6037,7 +6051,7 @@ function handleProposalDocumentFile(file) {
   reader.readAsDataURL(file);
 }
 
-function openProposalBuilder(proposalId = null) {
+function openProposalBuilder(proposalId = null, preselectedTemplate = null) {
   setElStyle('proposals-list-panel', "display", 'none');
   setElStyle('proposal-builder-panel', "display", 'block');
   
@@ -6050,9 +6064,13 @@ function openProposalBuilder(proposalId = null) {
   const tbody = document.getElementById('proposal-builder-items-tbody');
   tbody.innerHTML = '';
 
+  const templateIdHidden = document.getElementById('builder-proposal-template-id');
+  const templateBadge = document.getElementById('proposal-builder-template-badge');
+
   clientSelect.onchange = () => {
     const isNew = !document.getElementById('builder-proposal-id').value;
-    if (isNew) {
+    const explicitTemplateId = templateIdHidden ? templateIdHidden.value.trim() : '';
+    if (isNew && !explicitTemplateId) {
       const selectedId = clientSelect.value;
       const cl = state.clients.find(c => c.id === selectedId);
       if (cl && window.NexusTemplates) {
@@ -6063,6 +6081,7 @@ function openProposalBuilder(proposalId = null) {
           tmplData.investmentBreakdown.forEach(ib => {
             createBuilderRow('proposal-builder-items-tbody', {
               name: ib.item,
+              desc: ib.description || '',
               qty: 1,
               rate: Number(ib.amount) || 0,
               tax: 0,
@@ -6085,6 +6104,16 @@ function openProposalBuilder(proposalId = null) {
     
     setElText('proposal-builder-title', `Edit Proposal ${prop.number}`);
     setElVal('builder-proposal-id', prop.id);
+    if (templateIdHidden) templateIdHidden.value = prop.templateId || '';
+    if (templateBadge) {
+      const labelName = prop.serviceType || prop.templateId || '';
+      if (labelName) {
+        templateBadge.textContent = `Template: ${labelName}`;
+        templateBadge.style.display = 'inline-block';
+      } else {
+        templateBadge.style.display = 'none';
+      }
+    }
     setElVal('builder-proposal-number', prop.number);
     setElVal('builder-proposal-client', prop.clientId);
     setElVal('builder-proposal-currency', prop.currency);
@@ -6116,12 +6145,41 @@ function openProposalBuilder(proposalId = null) {
     const expStr = addUaeDays(today, 15);
     setElVal('builder-proposal-expiry', expStr);
     
-    setElVal('builder-proposal-terms', DEFAULT_PROPOSAL_TERMS);
-    
     setElVal('proposal-builder-discount-type', 'Fixed');
     setElVal('proposal-builder-discount-value', 0);
 
-    createBuilderRow('proposal-builder-items-tbody');
+    const activeTmpl = preselectedTemplate || null;
+    if (templateIdHidden) templateIdHidden.value = activeTmpl ? activeTmpl.id : '';
+    if (templateBadge) {
+      if (activeTmpl) {
+        templateBadge.textContent = `Template: ${activeTmpl.name}`;
+        templateBadge.style.display = 'inline-block';
+      } else {
+        templateBadge.style.display = 'none';
+      }
+    }
+
+    if (activeTmpl) {
+      setElVal('builder-proposal-terms', activeTmpl.termsAndConditions || DEFAULT_PROPOSAL_TERMS);
+      const svcs = Array.isArray(activeTmpl.defaultServices) && activeTmpl.defaultServices.length > 0
+        ? activeTmpl.defaultServices
+        : [{ title: '', description: '', qty: 1, rate: 0 }];
+      svcs.forEach(s => {
+        createBuilderRow('proposal-builder-items-tbody', {
+          itemId: 'custom',
+          name: (s.title || '').replace(/\{\{clientName\}\}|\{clientName\}/g, 'Client'),
+          desc: (s.description || '').replace(/\{\{clientName\}\}|\{clientName\}/g, 'Client'),
+          qty: Number(s.qty) || 1,
+          rate: Number(s.rate) || 0,
+          tax: 0,
+          discountType: 'percent',
+          discountValue: 0
+        });
+      });
+    } else {
+      setElVal('builder-proposal-terms', DEFAULT_PROPOSAL_TERMS);
+      createBuilderRow('proposal-builder-items-tbody');
+    }
     
     currentProposalDocument = null;
   }
@@ -6296,8 +6354,13 @@ function handleProposalSubmit(isDraft = false) {
   const existingProp = propId ? state.proposals.find(p => p.id === propId) : null;
   const slug = (existingProp && existingProp.slug) ? existingProp.slug : (window.NexusTemplates ? window.NexusTemplates.generateSlug(clientName) : clientName.toLowerCase().replace(/[\s\W-]+/g, '-'));
 
-  const tmplData = (window.NexusTemplates && clientObj) 
-    ? window.NexusTemplates.generateProposalData(clientObj, clientObj.serviceType || 'Website Development', { ...(existingProp || {}), items: items }) 
+  const chosenTemplateId = (document.getElementById('builder-proposal-template-id') && document.getElementById('builder-proposal-template-id').value.trim())
+    || (existingProp && existingProp.templateId)
+    || '';
+  const requestedTemplateKey = chosenTemplateId || (existingProp && existingProp.serviceType) || (clientObj && (clientObj.serviceType || clientObj.packageTier)) || 'Website Development';
+
+  const tmplData = (window.NexusTemplates && (clientObj || chosenTemplateId))
+    ? window.NexusTemplates.generateProposalData(clientObj || { name: clientName, company: clientName }, requestedTemplateKey, { ...(existingProp || {}), templateId: chosenTemplateId, items: items, totals: proposalData.totals })
     : {};
 
   const defaultOrigin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
@@ -6309,7 +6372,21 @@ function handleProposalSubmit(isDraft = false) {
   proposalData.websiteUrl = proposalData.isWebCreated ? existingProp.websiteUrl : null;
   proposalData.isPortalCreated = Boolean(existingProp && existingProp.isPortalCreated && existingProp.clientPortalUrl);
   proposalData.clientPortalUrl = proposalData.isPortalCreated ? existingProp.clientPortalUrl : null;
+  proposalData.templateId = chosenTemplateId || tmplData.templateId || '';
   proposalData.serviceType = tmplData.serviceType || (clientObj && clientObj.serviceType) || 'Website Development';
+  if (tmplData.interactiveMode) proposalData.interactiveMode = tmplData.interactiveMode;
+  if (tmplData.listPriceMultiplier) proposalData.listPriceMultiplier = tmplData.listPriceMultiplier;
+  if (Array.isArray(tmplData.contentTiles)) proposalData.contentTiles = tmplData.contentTiles;
+  if (tmplData.heroEyebrow && !proposalData.heroEyebrow) proposalData.heroEyebrow = tmplData.heroEyebrow;
+  if (tmplData.heroHeadline && !proposalData.heroHeadline) proposalData.heroHeadline = tmplData.heroHeadline;
+  if (tmplData.heroSubheading && !proposalData.heroSubheading) proposalData.heroSubheading = tmplData.heroSubheading;
+  if (tmplData.objectiveSubtitle && !proposalData.objectiveSubtitle) proposalData.objectiveSubtitle = tmplData.objectiveSubtitle;
+  if (tmplData.projectObjective && !proposalData.projectObjective) proposalData.projectObjective = tmplData.projectObjective;
+  if (Array.isArray(tmplData.scopeOfWork) && !proposalData.scopeOfWork) proposalData.scopeOfWork = tmplData.scopeOfWork;
+  if (Array.isArray(tmplData.whyWorkWithUs) && !proposalData.whyWorkWithUs) proposalData.whyWorkWithUs = tmplData.whyWorkWithUs;
+  if (Array.isArray(tmplData.timelinePhases) && !proposalData.timelinePhases) proposalData.timelinePhases = tmplData.timelinePhases;
+  if (Array.isArray(tmplData.deliverables) && !proposalData.deliverables) proposalData.deliverables = tmplData.deliverables;
+  if (Array.isArray(tmplData.nextSteps) && !proposalData.nextSteps) proposalData.nextSteps = tmplData.nextSteps;
   proposalData.heroHeadline = (existingProp && existingProp.heroHeadline) || tmplData.heroHeadline || 'Turn browsers into enquiries.';
   proposalData.heroSubheading = (existingProp && existingProp.heroSubheading) || tmplData.heroSubheading || '';
   proposalData.projectObjective = (existingProp && existingProp.projectObjective) || tmplData.projectObjective || '';
@@ -12719,7 +12796,7 @@ function initHeaderActions() {
   });
   document.getElementById('qa-create-proposal').addEventListener('click', () => {
     switchView('proposals');
-    openProposalBuilder();
+    openServiceTemplateSelector('proposal');
   });
   document.getElementById('qa-add-client').addEventListener('click', () => {
     document.getElementById('add-client-trigger').click();
@@ -12962,9 +13039,599 @@ function createInvoiceTrigger() {
 document.getElementById('create-invoice-trigger').addEventListener('click', createInvoiceTrigger);
 
 function createProposalTrigger() {
-  openProposalBuilder();
+  if (typeof openServiceTemplateSelector === 'function') {
+    openServiceTemplateSelector('proposal');
+  } else {
+    openProposalBuilder();
+  }
 }
 document.getElementById('create-proposal-trigger').addEventListener('click', createProposalTrigger);
+
+// ==========================================
+// SERVICE-TYPE TEMPLATE SELECTOR & EDITOR
+// ==========================================
+
+let serviceSelectorMode = 'proposal'; // 'proposal' | 'portal'
+let serviceSelectorContext = {};
+let selectedServiceTemplateId = 'digital-marketing';
+let activeTemplateEditorId = 'digital-marketing';
+
+function getServiceTemplatesStore() {
+  if (typeof window !== 'undefined' && window.NexusTemplates && typeof window.NexusTemplates.loadServiceTemplates === 'function') {
+    const loaded = window.NexusTemplates.loadServiceTemplates();
+    if (typeof state !== 'undefined' && state) state.serviceTemplates = loaded;
+    return loaded;
+  }
+  return Array.isArray(state && state.serviceTemplates) ? state.serviceTemplates : [];
+}
+
+function getServiceTemplateById(templateId) {
+  const list = getServiceTemplatesStore();
+  return list.find(t => t.id === templateId) || (window.NexusTemplates ? window.NexusTemplates.getServiceTemplateByIdOrName(templateId) : list[0]);
+}
+
+function openServiceTemplateSelector(mode = 'proposal', context = {}) {
+  serviceSelectorMode = mode === 'portal' ? 'portal' : 'proposal';
+  serviceSelectorContext = context || {};
+
+  const templates = getServiceTemplatesStore().filter(t => t && (t.type === 'both' || t.type === serviceSelectorMode));
+  const titleEl = document.getElementById('service-selector-modal-title');
+  const subtitleEl = document.getElementById('service-selector-modal-subtitle');
+  const clientRow = document.getElementById('service-selector-client-row');
+  const clientSelect = document.getElementById('service-selector-client-select');
+  const useBtn = document.getElementById('btn-use-selected-template');
+
+  if (titleEl) {
+    titleEl.innerHTML = `<i class="fa-solid fa-compass-drafting" style="color: #8e1f3a; margin-right: 8px;"></i> Which type of service is this for?`;
+  }
+  if (subtitleEl) {
+    subtitleEl.textContent = serviceSelectorMode === 'portal'
+      ? 'Select a service template to configure deliverables, timeline, and checklist for your Client Project Portal.'
+      : 'Pick a BelScale Digital service template to pre-load sections, deliverables, timeline, and pricing.';
+  }
+  if (useBtn) {
+    useBtn.innerHTML = serviceSelectorMode === 'portal'
+      ? '<i class="fa-solid fa-check"></i> Use This Template for Portal'
+      : '<i class="fa-solid fa-check"></i> Use This Template';
+  }
+
+  if (clientRow && clientSelect) {
+    const needsClientPicker = serviceSelectorMode === 'portal' && !serviceSelectorContext.proposalId;
+    clientRow.style.display = needsClientPicker ? 'block' : 'none';
+    if (needsClientPicker) {
+      clientSelect.innerHTML = '<option value="" disabled selected>-- Select a Client --</option>';
+      (state.clients || []).forEach(c => {
+        const selectedAttr = (serviceSelectorContext.clientId && serviceSelectorContext.clientId === c.id) ? 'selected' : '';
+        clientSelect.innerHTML += `<option value="${c.id}" ${selectedAttr}>${escapeHtml(c.company || c.name)} (${escapeHtml(c.name)})</option>`;
+      });
+    }
+  }
+
+  const preferred = serviceSelectorContext.defaultTemplateId
+    ? getServiceTemplateById(serviceSelectorContext.defaultTemplateId)
+    : null;
+  selectedServiceTemplateId = (preferred && templates.some(t => t.id === preferred.id))
+    ? preferred.id
+    : (templates[0] ? templates[0].id : 'website-development');
+
+  renderServiceTemplateSelectorCards(templates);
+  renderServiceTemplatePreviewPane(getServiceTemplateById(selectedServiceTemplateId));
+  openModal('modal-service-template-selector');
+}
+
+function openServiceTemplateSelectorForModalPortal() {
+  const proposalId = document.getElementById('proposal-website-id')?.value || '';
+  const prop = (state.proposals || []).find(p => p.id === proposalId);
+  const client = prop ? (state.clients || []).find(c => c.id === prop.clientId) : null;
+  const preferredKey = (prop && (prop.templateId || prop.serviceType)) || (client && (client.serviceType || client.packageTier)) || 'website-development';
+  closeModal('modal-proposal-website');
+  openServiceTemplateSelector('portal', {
+    proposalId,
+    clientId: prop ? prop.clientId : null,
+    defaultTemplateId: preferredKey
+  });
+}
+
+function renderServiceTemplateSelectorCards(templatesList = null) {
+  const grid = document.getElementById('service-selector-cards-grid');
+  if (!grid) return;
+  const list = templatesList || getServiceTemplatesStore().filter(t => t && (t.type === 'both' || t.type === serviceSelectorMode));
+  grid.innerHTML = '';
+
+  list.forEach(t => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `template-service-card ${t.id === selectedServiceTemplateId ? 'active' : ''}`;
+    card.dataset.templateId = t.id;
+    card.innerHTML = `
+      <span class="template-card-eyebrow">${escapeHtml(t.category || 'Service')}</span>
+      <span class="template-card-title">${escapeHtml(t.name)}</span>
+      <span class="template-card-badge">${escapeHtml(t.badge || (t.interactiveMode === 'digital-marketing' ? 'Interactive' : 'Standard'))}</span>
+    `;
+    card.addEventListener('click', () => selectServiceTemplateCard(t.id));
+    grid.appendChild(card);
+  });
+}
+
+function selectServiceTemplateCard(templateId) {
+  selectedServiceTemplateId = templateId;
+  const grid = document.getElementById('service-selector-cards-grid');
+  if (grid) {
+    grid.querySelectorAll('.template-service-card').forEach(card => {
+      card.classList.toggle('active', card.dataset.templateId === templateId);
+    });
+  }
+  renderServiceTemplatePreviewPane(getServiceTemplateById(templateId));
+}
+
+function renderServiceTemplatePreviewPane(tmpl) {
+  const pane = document.getElementById('service-selector-preview-pane');
+  if (!pane || !tmpl) return;
+  const curr = (state.settings && state.settings.defaultCurrency) || 'AED';
+  const services = Array.isArray(tmpl.defaultServices) ? tmpl.defaultServices : [];
+  const totalSample = services.reduce((sum, s) => sum + ((Number(s.qty) || 1) * (Number(s.rate) || 0)), 0);
+  const timeline = Array.isArray(tmpl.defaultTimeline) ? tmpl.defaultTimeline : [];
+  const deliverables = Array.isArray(tmpl.defaultDeliverables) ? tmpl.defaultDeliverables : [];
+  const tiles = Array.isArray(tmpl.contentTiles) ? tmpl.contentTiles : [];
+
+  const featureTags = [];
+  if (tmpl.interactiveMode === 'digital-marketing') {
+    featureTags.push('Wave Background', 'Expandable Scope Cards', 'Your Offer / List Price Toggle');
+  } else {
+    featureTags.push('Hero Banner', 'Aim & Deliverables', `${timeline.length}-Phase Timeline`, 'Staged Payments');
+  }
+  if (tiles.length > 0) {
+    featureTags.push(`Tiles: ${tiles.map(x => x.code).slice(0, 6).join(', ')}`);
+  }
+
+  pane.innerHTML = `
+    <span class="template-preview-eyebrow">${escapeHtml(tmpl.eyebrowLabel || 'PROPOSAL TEMPLATE')}</span>
+    <h4 style="font-size: 17px; font-weight: 800; color: #f7f4ef; margin: 0 0 6px 0; line-height: 1.3;">${escapeHtml((tmpl.heroHeadlineTemplate || tmpl.name).replace(/\{\{clientName\}\}/g, 'Client'))}</h4>
+    <p style="font-size: 12.5px; color: rgba(247, 244, 239, 0.78); margin: 0 0 10px 0; line-height: 1.5;">${escapeHtml((tmpl.aimDescription || '').replace(/\{\{clientName\}\}/g, 'Client'))}</p>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;">
+      ${featureTags.map(tag => `<span style="font-size: 10px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: rgba(11, 29, 58, 0.85); border: 1px solid rgba(247, 244, 239, 0.16); color: #f7f4ef;">${escapeHtml(tag)}</span>`).join('')}
+    </div>
+
+    <div class="template-preview-section-title">Sample Services & Pricing (${formatCurr(totalSample, curr)})</div>
+    <div style="display: flex; flex-direction: column; gap: 5px;">
+      ${services.map(s => `
+        <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 5px 8px; border-radius: 6px; background: rgba(11, 29, 58, 0.6);">
+          <span style="color: #f7f4ef; font-weight: 600;">${escapeHtml(s.title || 'Blank Service Row')}</span>
+          <span style="color: rgba(247, 244, 239, 0.85); white-space: nowrap;">${formatCurr((Number(s.qty) || 1) * (Number(s.rate) || 0), curr)}</span>
+        </div>
+      `).join('')}
+    </div>
+
+    ${deliverables.length > 0 ? `
+      <div class="template-preview-section-title">Sample Deliverables</div>
+      <ul style="margin: 0; padding-left: 16px; font-size: 11.5px; color: rgba(247, 244, 239, 0.82); display: flex; flex-direction: column; gap: 3px;">
+        ${deliverables.slice(0, 4).map(d => `<li>${escapeHtml(d)}</li>`).join('')}
+      </ul>
+    ` : ''}
+
+    ${timeline.length > 0 ? `
+      <div class="template-preview-section-title">Typical Timeline</div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px;">
+        ${timeline.slice(0, 4).map(ph => `
+          <div style="padding: 6px 8px; border-radius: 6px; background: rgba(11, 29, 58, 0.65); border: 1px solid rgba(247, 244, 239, 0.08);">
+            <div style="font-size: 9.5px; font-weight: 700; color: #f7f4ef; opacity: 0.72;">${escapeHtml(ph.days || ph.phase)}</div>
+            <div style="font-size: 11px; font-weight: 600; color: #f7f4ef;">${escapeHtml(ph.title)}</div>
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+  `;
+}
+
+function editSelectedTemplateFromSelector() {
+  const targetId = selectedServiceTemplateId;
+  closeModal('modal-service-template-selector');
+  openTemplateManagerModal(targetId, false);
+}
+
+async function confirmUseSelectedServiceTemplate() {
+  const tmpl = getServiceTemplateById(selectedServiceTemplateId);
+  if (!tmpl) return;
+
+  if (serviceSelectorMode === 'portal') {
+    if (serviceSelectorContext.proposalId) {
+      closeModal('modal-service-template-selector');
+      await openProposalWebsiteModal(serviceSelectorContext.proposalId);
+      await generateClientPortalWebAction(tmpl);
+      return;
+    }
+
+    const clientId = document.getElementById('service-selector-client-select')?.value || serviceSelectorContext.clientId;
+    if (!clientId) {
+      showToast('Please select a client for the portal first.', 'error');
+      return;
+    }
+    const client = (state.clients || []).find(c => c.id === clientId);
+    if (!client) {
+      showToast('Selected client not found.', 'error');
+      return;
+    }
+    closeModal('modal-service-template-selector');
+    await createStandalonePortalWithTemplate(client, tmpl);
+    return;
+  }
+
+  closeModal('modal-service-template-selector');
+  openProposalBuilder(null, tmpl);
+}
+
+async function createStandalonePortalWithTemplate(client, tmpl) {
+  const t = window.NexusTemplates;
+  const portalData = t ? t.generatePortalData(client, tmpl.id) : null;
+  if (!portalData) return null;
+
+  const origin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file'))
+    ? window.location.origin
+    : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
+  const portalUrl = `${origin}/portal/${portalData.slug}`;
+
+  if (!Array.isArray(state.clientPortals)) state.clientPortals = [];
+  const existingIdx = state.clientPortals.findIndex(cp => cp && cp.slug === portalData.slug);
+  if (existingIdx >= 0) state.clientPortals[existingIdx] = portalData;
+  else state.clientPortals.push(portalData);
+  saveState();
+
+  const portalPayload = {
+    id: portalData.id || `cp-${portalData.slug}`,
+    client_id: client.id || null,
+    slug: portalData.slug,
+    project_title: portalData.projectTitle,
+    subtitle: portalData.subtitle || 'Active project tracking · BelScale Digital',
+    admin_password_hash: '',
+    overall_status: portalData.overallStatus || 'Not Started',
+    current_stage: portalData.currentStage || 'Project Onboarding',
+    day_progress: portalData.dayProgress || 'Day 0 of Project Sprint',
+    deliverables_list: portalData.deliverablesList || [],
+    tasks_checklist: portalData.tasksChecklist || [],
+    timeline_steps: portalData.timelineSteps || [],
+    payments: portalData.payments || [],
+    files_and_links: portalData.filesAndLinks || [],
+    kick_off_date: null,
+    updated_at: getUaeIsoString()
+  };
+
+  try {
+    await upsertToSupabaseSafe('client_portals', portalPayload, { conflictCol: 'slug' });
+  } catch (err) {
+    console.warn('[createStandalonePortalWithTemplate] Supabase upsert note:', err.message);
+  }
+
+  logActivity('portal', `Created Client Portal (${tmpl.name}) for ${client.company || client.name}: ${portalUrl}`);
+  showToast(`Client Portal (${tmpl.name}) ready for ${client.company || client.name}!`, 'success');
+  if (typeof window !== 'undefined' && typeof window.open === 'function') {
+    window.open(portalUrl, '_blank');
+  }
+  return { portalData, portalUrl };
+}
+
+function openTemplateManagerModal(templateIdToFocus = null, startNewCustom = false) {
+  const list = getServiceTemplatesStore();
+  if (startNewCustom) {
+    openModal('modal-template-editor');
+    startNewCustomTemplateInEditor();
+    return;
+  }
+  activeTemplateEditorId = (templateIdToFocus && list.some(t => t.id === templateIdToFocus))
+    ? templateIdToFocus
+    : (list[0] ? list[0].id : 'digital-marketing');
+
+  renderTemplateEditorSidebar();
+  loadTemplateIntoEditor(activeTemplateEditorId);
+  openModal('modal-template-editor');
+}
+
+function renderTemplateEditorSidebar() {
+  const sidebar = document.getElementById('template-editor-sidebar-list');
+  if (!sidebar) return;
+  const list = getServiceTemplatesStore();
+  sidebar.innerHTML = '';
+
+  list.forEach(t => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `template-editor-nav-btn ${t.id === activeTemplateEditorId ? 'active' : ''}`;
+    btn.innerHTML = `
+      <div>${escapeHtml(t.name)}</div>
+      <div style="font-size: 10px; opacity: 0.72; margin-top: 2px;">${escapeHtml(t.category || 'Service')} ${t.isDefault ? '· Preset' : '· Custom'}</div>
+    `;
+    btn.addEventListener('click', () => loadTemplateIntoEditor(t.id));
+    sidebar.appendChild(btn);
+  });
+}
+
+function loadTemplateIntoEditor(templateId) {
+  const tmpl = getServiceTemplateById(templateId);
+  if (!tmpl) return;
+  activeTemplateEditorId = tmpl.id;
+  renderTemplateEditorSidebar();
+
+  setElVal('tmpl-edit-id', tmpl.id);
+  setElVal('tmpl-edit-name', tmpl.name || '');
+  setElVal('tmpl-edit-category', tmpl.category || '');
+  setElVal('tmpl-edit-type', tmpl.type || 'both');
+  setElVal('tmpl-edit-eyebrow', tmpl.eyebrowLabel || '');
+  setElVal('tmpl-edit-headline', tmpl.heroHeadlineTemplate || '');
+  setElVal('tmpl-edit-aim-heading', tmpl.aimHeading || '');
+  setElVal('tmpl-edit-aim-desc', tmpl.aimDescription || '');
+  setElVal('tmpl-edit-terms', tmpl.termsAndConditions || '');
+
+  const svcContainer = document.getElementById('tmpl-edit-services-rows');
+  if (svcContainer) {
+    svcContainer.innerHTML = '';
+    const svcs = (Array.isArray(tmpl.defaultServices) && tmpl.defaultServices.length > 0)
+      ? tmpl.defaultServices
+      : [{ title: '', description: '', qty: 1, rate: 0 }];
+    svcs.forEach(s => addTemplateEditorServiceRow(s));
+  }
+
+  const delContainer = document.getElementById('tmpl-edit-deliverables-rows');
+  if (delContainer) {
+    delContainer.innerHTML = '';
+    const dels = Array.isArray(tmpl.defaultDeliverables) ? tmpl.defaultDeliverables : [];
+    dels.forEach(d => addTemplateEditorDeliverableRow(d));
+  }
+
+  const tilesContainer = document.getElementById('tmpl-edit-tiles-rows');
+  if (tilesContainer) {
+    tilesContainer.innerHTML = '';
+    const tiles = Array.isArray(tmpl.contentTiles) ? tmpl.contentTiles : [];
+    tiles.forEach(tl => addTemplateEditorTileRow(tl));
+  }
+
+  const tlContainer = document.getElementById('tmpl-edit-timeline-rows');
+  if (tlContainer) {
+    tlContainer.innerHTML = '';
+    const steps = Array.isArray(tmpl.defaultTimeline) ? tmpl.defaultTimeline : [];
+    steps.forEach(st => addTemplateEditorTimelineRow(st));
+  }
+
+  const resetBtn = document.getElementById('btn-tmpl-reset-default');
+  const deleteBtn = document.getElementById('btn-tmpl-delete-custom');
+  if (resetBtn) resetBtn.style.display = tmpl.isDefault ? 'inline-flex' : 'none';
+  if (deleteBtn) deleteBtn.style.display = tmpl.isDefault ? 'none' : 'inline-flex';
+}
+
+function addTemplateEditorServiceRow(data = {}) {
+  const container = document.getElementById('tmpl-edit-services-rows');
+  if (!container) return;
+  const row = document.createElement('div');
+  row.className = 'template-editor-subrow tmpl-svc-row';
+  row.style.gridTemplateColumns = '1.3fr 1.8fr 70px 100px auto';
+  row.innerHTML = `
+    <input type="text" class="form-input tmpl-svc-title" placeholder="Service title" value="${escapeHtml(data.title || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <input type="text" class="form-input tmpl-svc-desc" placeholder="Description" value="${escapeHtml(data.description || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <input type="number" class="form-input tmpl-svc-qty" min="1" step="1" value="${Number(data.qty) || 1}" title="Qty" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <input type="number" class="form-input tmpl-svc-rate" min="0" step="0.01" value="${Number(data.rate) || 0}" title="Rate" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <button type="button" class="btn btn-danger btn-icon" onclick="this.parentElement.remove()" title="Remove row" style="width: 32px; height: 32px;"><i class="fa-solid fa-trash"></i></button>
+  `;
+  container.appendChild(row);
+}
+
+function addTemplateEditorDeliverableRow(text = '') {
+  const container = document.getElementById('tmpl-edit-deliverables-rows');
+  if (!container) return;
+  const row = document.createElement('div');
+  row.className = 'template-editor-subrow tmpl-del-row';
+  row.style.gridTemplateColumns = '1fr auto';
+  row.innerHTML = `
+    <input type="text" class="form-input tmpl-del-text" placeholder="Deliverable description" value="${escapeHtml(text || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <button type="button" class="btn btn-danger btn-icon" onclick="this.parentElement.remove()" title="Remove deliverable" style="width: 32px; height: 32px;"><i class="fa-solid fa-trash"></i></button>
+  `;
+  container.appendChild(row);
+}
+
+function addTemplateEditorTileRow(tile = {}) {
+  const container = document.getElementById('tmpl-edit-tiles-rows');
+  if (!container) return;
+  const row = document.createElement('div');
+  row.className = 'template-editor-subrow tmpl-tile-row';
+  row.style.gridTemplateColumns = '75px 105px 1.1fr 1.6fr auto';
+  const kind = String(tile.kind || 'posts').toLowerCase();
+  row.innerHTML = `
+    <input type="text" class="form-input tmpl-tile-code" placeholder="P1" value="${escapeHtml(tile.code || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <select class="form-select tmpl-tile-kind" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+      <option value="posts" ${kind === 'posts' ? 'selected' : ''}>Posts</option>
+      <option value="reels" ${kind === 'reels' ? 'selected' : ''}>Reels</option>
+      <option value="production" ${kind === 'production' ? 'selected' : ''}>Production</option>
+    </select>
+    <input type="text" class="form-input tmpl-tile-title" placeholder="Tile title" value="${escapeHtml(tile.title || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <input type="text" class="form-input tmpl-tile-detail" placeholder="Tile summary" value="${escapeHtml(tile.detail || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <button type="button" class="btn btn-danger btn-icon" onclick="this.parentElement.remove()" title="Remove tile" style="width: 32px; height: 32px;"><i class="fa-solid fa-trash"></i></button>
+  `;
+  container.appendChild(row);
+}
+
+function addTemplateEditorTimelineRow(step = {}) {
+  const container = document.getElementById('tmpl-edit-timeline-rows');
+  if (!container) return;
+  const row = document.createElement('div');
+  row.className = 'template-editor-subrow tmpl-tl-row';
+  row.style.gridTemplateColumns = '110px 1.2fr 1.8fr auto';
+  row.innerHTML = `
+    <input type="text" class="form-input tmpl-tl-days" placeholder="Phase / Week" value="${escapeHtml(step.days || step.phase || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <input type="text" class="form-input tmpl-tl-title" placeholder="Step title" value="${escapeHtml(step.title || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <input type="text" class="form-input tmpl-tl-desc" placeholder="Description" value="${escapeHtml(step.description || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <button type="button" class="btn btn-danger btn-icon" onclick="this.parentElement.remove()" title="Remove step" style="width: 32px; height: 32px;"><i class="fa-solid fa-trash"></i></button>
+  `;
+  container.appendChild(row);
+}
+
+function startNewCustomTemplateInEditor() {
+  const newId = 'custom-' + Date.now().toString(36);
+  const blank = {
+    id: newId,
+    name: 'New Custom Service Template',
+    serviceType: 'New Custom Service Template',
+    category: 'Custom',
+    type: 'both',
+    eyebrowLabel: 'SERVICE PROPOSAL',
+    heroHeadlineTemplate: 'Tailored solution crafted for {{clientName}}.',
+    aimHeading: 'Project Objective',
+    aimDescription: 'Custom deliverables and timeline structured for {{clientName}}.',
+    defaultServices: [{ title: 'Core Service Retainer', description: 'Primary monthly or project deliverable', qty: 1, rate: 1000 }],
+    defaultDeliverables: ['Primary milestone deliverable package'],
+    contentTiles: [],
+    defaultTimeline: [{ phase: 'PHASE 1', days: 'Phase 1', title: 'Kickoff & Alignment', description: 'Onboarding and asset intake.' }],
+    termsAndConditions: '1. 50% upfront deposit, 50% upon delivery.',
+    isDefault: false
+  };
+  if (window.NexusTemplates && typeof window.NexusTemplates.upsertServiceTemplate === 'function') {
+    window.NexusTemplates.upsertServiceTemplate(blank);
+  }
+  activeTemplateEditorId = newId;
+  renderTemplateEditorSidebar();
+  loadTemplateIntoEditor(newId);
+  renderSettingsServiceTemplates();
+}
+
+function duplicateCurrentTemplateInEditor() {
+  const existing = getServiceTemplateById(activeTemplateEditorId);
+  if (!existing) return;
+  const copyId = 'custom-' + Date.now().toString(36);
+  const cloned = {
+    ...JSON.parse(JSON.stringify(existing)),
+    id: copyId,
+    name: `${existing.name} (Copy)`,
+    serviceType: `${existing.name} (Copy)`,
+    isDefault: false
+  };
+  if (window.NexusTemplates && typeof window.NexusTemplates.upsertServiceTemplate === 'function') {
+    window.NexusTemplates.upsertServiceTemplate(cloned);
+  }
+  activeTemplateEditorId = copyId;
+  renderTemplateEditorSidebar();
+  loadTemplateIntoEditor(copyId);
+  renderSettingsServiceTemplates();
+  showToast('Template duplicated! Edit and save your new custom preset.');
+}
+
+function saveTemplateFromEditor(event) {
+  if (event) event.preventDefault();
+  const id = document.getElementById('tmpl-edit-id').value.trim();
+  if (!id) return;
+
+  const prev = getServiceTemplateById(id) || {};
+  const name = document.getElementById('tmpl-edit-name').value.trim();
+  const category = document.getElementById('tmpl-edit-category').value.trim() || 'Custom';
+  const type = document.getElementById('tmpl-edit-type').value || 'both';
+  const eyebrowLabel = document.getElementById('tmpl-edit-eyebrow').value.trim();
+  const heroHeadlineTemplate = document.getElementById('tmpl-edit-headline').value.trim();
+  const aimHeading = document.getElementById('tmpl-edit-aim-heading').value.trim();
+  const aimDescription = document.getElementById('tmpl-edit-aim-desc').value.trim();
+  const termsAndConditions = document.getElementById('tmpl-edit-terms').value;
+
+  const defaultServices = Array.from(document.querySelectorAll('#tmpl-edit-services-rows .tmpl-svc-row')).map(row => ({
+    title: row.querySelector('.tmpl-svc-title')?.value.trim() || '',
+    description: row.querySelector('.tmpl-svc-desc')?.value.trim() || '',
+    qty: Math.max(1, Number(row.querySelector('.tmpl-svc-qty')?.value) || 1),
+    rate: Math.max(0, Number(row.querySelector('.tmpl-svc-rate')?.value) || 0)
+  })).filter(s => s.title || s.rate > 0);
+
+  const defaultDeliverables = Array.from(document.querySelectorAll('#tmpl-edit-deliverables-rows .tmpl-del-row')).map(row =>
+    row.querySelector('.tmpl-del-text')?.value.trim() || ''
+  ).filter(Boolean);
+
+  const contentTiles = Array.from(document.querySelectorAll('#tmpl-edit-tiles-rows .tmpl-tile-row')).map(row => ({
+    code: row.querySelector('.tmpl-tile-code')?.value.trim() || 'T1',
+    kind: row.querySelector('.tmpl-tile-kind')?.value || 'posts',
+    title: row.querySelector('.tmpl-tile-title')?.value.trim() || '',
+    detail: row.querySelector('.tmpl-tile-detail')?.value.trim() || ''
+  })).filter(tl => tl.title || tl.code);
+
+  const defaultTimeline = Array.from(document.querySelectorAll('#tmpl-edit-timeline-rows .tmpl-tl-row')).map((row, idx) => {
+    const daysVal = row.querySelector('.tmpl-tl-days')?.value.trim() || `Phase ${idx + 1}`;
+    return {
+      phase: daysVal.toUpperCase(),
+      days: daysVal,
+      title: row.querySelector('.tmpl-tl-title')?.value.trim() || '',
+      description: row.querySelector('.tmpl-tl-desc')?.value.trim() || ''
+    };
+  }).filter(st => st.title || st.description);
+
+  const payload = {
+    ...prev,
+    id,
+    name,
+    serviceType: prev.isDefault ? (prev.serviceType || name) : name,
+    category,
+    type,
+    eyebrowLabel,
+    heroHeadlineTemplate,
+    aimHeading,
+    aimDescription,
+    defaultServices,
+    defaultDeliverables,
+    contentTiles,
+    defaultTimeline,
+    termsAndConditions
+  };
+
+  if (window.NexusTemplates && typeof window.NexusTemplates.upsertServiceTemplate === 'function') {
+    window.NexusTemplates.upsertServiceTemplate(payload);
+  }
+
+  renderTemplateEditorSidebar();
+  renderSettingsServiceTemplates();
+  const selectorModal = document.getElementById('modal-service-template-selector');
+  if (selectorModal && selectorModal.classList.contains('active')) {
+    renderServiceTemplateSelectorCards();
+    renderServiceTemplatePreviewPane(getServiceTemplateById(selectedServiceTemplateId));
+  }
+  showToast(`Saved template "${name}"!`, 'success');
+}
+
+function resetCurrentTemplateFromEditor() {
+  if (!activeTemplateEditorId) return;
+  if (!window.NexusTemplates || typeof window.NexusTemplates.resetServiceTemplate !== 'function') return;
+  const restored = window.NexusTemplates.resetServiceTemplate(activeTemplateEditorId);
+  if (restored) {
+    loadTemplateIntoEditor(restored.id);
+    renderSettingsServiceTemplates();
+    showToast(`Restored "${restored.name}" to BelScale default.`);
+  }
+}
+
+function deleteCurrentTemplateFromEditor() {
+  if (!activeTemplateEditorId) return;
+  if (!window.NexusTemplates || typeof window.NexusTemplates.deleteServiceTemplate !== 'function') return;
+  const remaining = window.NexusTemplates.deleteServiceTemplate(activeTemplateEditorId);
+  activeTemplateEditorId = (remaining && remaining[0]) ? remaining[0].id : 'digital-marketing';
+  renderTemplateEditorSidebar();
+  loadTemplateIntoEditor(activeTemplateEditorId);
+  renderSettingsServiceTemplates();
+  showToast('Custom template removed.');
+}
+
+function renderSettingsServiceTemplates() {
+  const container = document.getElementById('settings-service-templates-list');
+  if (!container) return;
+  const list = getServiceTemplatesStore();
+  container.innerHTML = '';
+
+  list.forEach(t => {
+    const card = document.createElement('div');
+    card.style.cssText = 'background: #10284e; border: 1px solid rgba(247, 244, 239, 0.14); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;';
+    card.innerHTML = `
+      <div>
+        <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(247, 244, 239, 0.7);">${escapeHtml(t.category || 'Service')} · ${escapeHtml(t.type || 'both')}</div>
+        <div style="font-size: 14px; font-weight: 700; color: #f7f4ef; margin-top: 3px;">${escapeHtml(t.name)}</div>
+        <div style="font-size: 11.5px; color: rgba(247, 244, 239, 0.75); margin-top: 6px;">${(t.defaultServices || []).length} services · ${(t.defaultDeliverables || []).length} deliverables · ${(t.defaultTimeline || []).length} steps</div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(247, 244, 239, 0.1);">
+        <span style="font-size: 10px; padding: 2px 7px; border-radius: 9999px; background: #6b1e2e; color: #f7f4ef;">${t.isDefault ? 'Default' : 'Custom'}</span>
+        <button type="button" class="btn btn-secondary" onclick="openTemplateManagerModal('${t.id}')" style="font-size: 11.5px; padding: 5px 10px; background: #8e1f3a; border-color: #8e1f3a; color: #f7f4ef;">
+          <i class="fa-solid fa-pen-to-square"></i> Edit Template
+        </button>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
 
 // ==========================================
 // EXPENSES MANAGEMENT LOGIC
@@ -16573,6 +17240,15 @@ const mapInvoiceFromDB = (row) => {
 const mapProposalToDB = (prop, userId) => {
   const curr = prop.currency || 'AED';
   const safeTotals = { ...(prop.totals || {}), _currency: curr };
+  safeTotals._templateMeta = {
+    templateId: prop.templateId || '',
+    serviceType: prop.serviceType || '',
+    interactiveMode: prop.interactiveMode || '',
+    listPriceMultiplier: prop.listPriceMultiplier || 1.25,
+    heroEyebrow: prop.heroEyebrow || '',
+    objectiveSubtitle: prop.objectiveSubtitle || '',
+    contentTiles: Array.isArray(prop.contentTiles) ? prop.contentTiles : []
+  };
   return {
     id: prop.id,
     user_id: cleanUserIdForDB(userId),
@@ -16605,6 +17281,7 @@ const mapProposalToDB = (prop, userId) => {
 
 const mapProposalFromDB = (row) => {
   const totals = row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total_fee || row.total || 0) };
+  const tMeta = totals._templateMeta || {};
   return {
     id: row.id,
     number: row.number,
@@ -16617,6 +17294,13 @@ const mapProposalFromDB = (row) => {
     notes: row.notes || '',
     items: row.items || [],
     totals: totals,
+    templateId: row.template_id || tMeta.templateId || '',
+    serviceType: row.service_type || tMeta.serviceType || '',
+    interactiveMode: tMeta.interactiveMode || '',
+    listPriceMultiplier: tMeta.listPriceMultiplier || 1.25,
+    heroEyebrow: tMeta.heroEyebrow || '',
+    objectiveSubtitle: tMeta.objectiveSubtitle || '',
+    contentTiles: Array.isArray(tMeta.contentTiles) ? tMeta.contentTiles : [],
     websiteUrl: row.proposal_website_url || '',
     clientPortalUrl: row.client_portal_url || '',
     slug: row.slug || '',
@@ -17001,6 +17685,38 @@ const mapActivityFromDB = (row) => ({
   time: row.time || ''
 });
 
+function encodeUtf8Base64(str) {
+  return btoa(unescape(encodeURIComponent(String(str || ''))));
+}
+
+function decodeUtf8Base64(b64) {
+  try {
+    return decodeURIComponent(escape(atob(b64)));
+  } catch (e) {
+    return atob(b64);
+  }
+}
+
+function mergeServiceTemplateLists(localList, remoteList) {
+  const localArr = Array.isArray(localList) ? localList : [];
+  const remoteArr = Array.isArray(remoteList) ? remoteList : [];
+  const mergedMap = new Map();
+
+  for (const r of remoteArr) {
+    if (r && r.id) mergedMap.set(r.id, r);
+  }
+  for (const l of localArr) {
+    if (!l || !l.id) continue;
+    const existing = mergedMap.get(l.id);
+    const lTs = Date.parse(l.updatedAt || '') || 0;
+    const rTs = Date.parse((existing && existing.updatedAt) || '') || 0;
+    if (l._pendingSync === true || !existing || lTs > rTs) {
+      mergedMap.set(l.id, l);
+    }
+  }
+  return Array.from(mergedMap.values());
+}
+
 function parseSmtpSettings(templateStr) {
   let cleanTemplate = templateStr || '';
   let smtpSettings = {
@@ -17013,6 +17729,7 @@ function parseSmtpSettings(templateStr) {
     from: ''
   };
   let dashboardVisibility = null;
+  let serviceTemplates = null;
 
   const match = cleanTemplate.match(/<!--SMTP:([A-Za-z0-9+/=]+)-->/);
   if (match) {
@@ -17043,14 +17760,29 @@ function parseSmtpSettings(templateStr) {
     }
   }
 
-  return { cleanTemplate, smtpSettings, dashboardVisibility };
+  const tmplMatch = cleanTemplate.match(/<!--SVCTMPL:([A-Za-z0-9+/=]+)-->/);
+  if (tmplMatch) {
+    try {
+      const decodedTmpl = decodeUtf8Base64(tmplMatch[1]);
+      const parsedTmpl = JSON.parse(decodedTmpl);
+      if (Array.isArray(parsedTmpl)) {
+        serviceTemplates = parsedTmpl;
+      }
+      cleanTemplate = cleanTemplate.replace(/[\r\n]*<!--SVCTMPL:[A-Za-z0-9+/=]+-->/, '');
+    } catch (e) {
+      console.error('Error decoding service templates:', e);
+    }
+  }
+
+  return { cleanTemplate, smtpSettings, dashboardVisibility, serviceTemplates };
 }
 
-function injectSmtpSettings(templateStr, smtpObj, dashVisibilityObj = null) {
+function injectSmtpSettings(templateStr, smtpObj, dashVisibilityObj = null, serviceTemplatesArr = null) {
   // First strip existing metadata comments if any
   let cleanTemplate = (templateStr || '')
     .replace(/[\r\n]*<!--SMTP:[A-Za-z0-9+/=]+-->/g, '')
-    .replace(/[\r\n]*<!--DASHVIS:[A-Za-z0-9+/=]+-->/g, '');
+    .replace(/[\r\n]*<!--DASHVIS:[A-Za-z0-9+/=]+-->/g, '')
+    .replace(/[\r\n]*<!--SVCTMPL:[A-Za-z0-9+/=]+-->/g, '');
   
   if (smtpObj && smtpObj.host) {
     try {
@@ -17069,10 +17801,30 @@ function injectSmtpSettings(templateStr, smtpObj, dashVisibilityObj = null) {
       console.error('Error encoding dashboard visibility settings:', e);
     }
   }
+
+  if (Array.isArray(serviceTemplatesArr) && serviceTemplatesArr.length > 0) {
+    try {
+      const cleanArr = serviceTemplatesArr.map(t => {
+        if (!t || typeof t !== 'object') return t;
+        const copy = { ...t };
+        delete copy._pendingSync;
+        return copy;
+      });
+      const encodedTmpl = encodeUtf8Base64(JSON.stringify(cleanArr));
+      cleanTemplate += `\n<!--SVCTMPL:${encodedTmpl}-->`;
+    } catch (e) {
+      console.error('Error encoding service templates:', e);
+    }
+  }
   return cleanTemplate;
 }
 
 const mapSettingsToDB = (s, userId) => {
+  const templatesToSync = (typeof state !== 'undefined' && Array.isArray(state.serviceTemplates) && state.serviceTemplates.length > 0)
+    ? state.serviceTemplates
+    : ((typeof window !== 'undefined' && window.NexusTemplates && typeof window.NexusTemplates.loadServiceTemplates === 'function')
+        ? window.NexusTemplates.loadServiceTemplates()
+        : null);
   const payload = {
     user_id: cleanUserIdForDB(userId),
     company_name: s.companyName || '',
@@ -17088,7 +17840,7 @@ const mapSettingsToDB = (s, userId) => {
     default_currency: s.defaultCurrency || 'AED',
     email_template_invoice: s.emailTemplateInvoice || '',
     email_template_proposal: s.emailTemplateProposal || '',
-    email_template_reminder: injectSmtpSettings(s.emailTemplateReminder, s.smtp, s.dashboardVisibility || getDashboardVisibilityPrefs())
+    email_template_reminder: injectSmtpSettings(s.emailTemplateReminder, s.smtp, s.dashboardVisibility || getDashboardVisibilityPrefs(), templatesToSync)
   };
   if (s.companyLogo) {
     payload.company_logo = s.companyLogo;
@@ -17105,6 +17857,17 @@ const mapSettingsFromDB = (row) => {
   const resolvedDashVis = parsed.dashboardVisibility || getDashboardVisibilityPrefs();
   if (typeof localStorage !== 'undefined') {
     try { localStorage.setItem('dashboard_visibility_prefs', JSON.stringify(resolvedDashVis)); } catch (e) {}
+  }
+  if (parsed.serviceTemplates && typeof state !== 'undefined') {
+    const localTemplates = (window.NexusTemplates && typeof window.NexusTemplates.loadServiceTemplates === 'function')
+      ? window.NexusTemplates.loadServiceTemplates()
+      : (state.serviceTemplates || []);
+    const mergedTemplates = mergeServiceTemplateLists(localTemplates, parsed.serviceTemplates);
+    if (window.NexusTemplates && typeof window.NexusTemplates.saveServiceTemplates === 'function') {
+      window.NexusTemplates.saveServiceTemplates(mergedTemplates, { skipSaveState: true });
+    } else {
+      state.serviceTemplates = mergedTemplates;
+    }
   }
   return {
     companyLogo: logo,
@@ -17124,7 +17887,8 @@ const mapSettingsFromDB = (row) => {
     emailTemplateProposal: row.email_template_proposal || '',
     emailTemplateReminder: parsed.cleanTemplate,
     smtp: parsed.smtpSettings,
-    dashboardVisibility: resolvedDashVis
+    dashboardVisibility: resolvedDashVis,
+    serviceTemplates: parsed.serviceTemplates || null
   };
 };
 
@@ -17555,14 +18319,21 @@ async function syncStateToSupabase(options = {}) {
   const failedTables = [];
 
   try {
-    // 1. Sync Settings
+    // 1. Sync Settings (including serviceTemplates & dashboardVisibility)
     let dirtyTables = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
-    const settingsDirty = options.forceAll || dirtyTables.length === 0 || dirtyTables.includes('settings') || localStorage.getItem('nexus_settings_pending_sync') === 'true';
+    const hasPendingSvcTemplates = Array.isArray(state.serviceTemplates) && state.serviceTemplates.some(t => t && t._pendingSync === true);
+    const settingsDirty = options.forceAll || dirtyTables.length === 0 || dirtyTables.includes('settings') || dirtyTables.includes('serviceTemplates') || hasPendingSvcTemplates || localStorage.getItem('nexus_settings_pending_sync') === 'true';
     if (state.settings && settingsDirty) {
       const settingsPayload = mapSettingsToDB(state.settings, rawUserId);
       const sRes = await upsertToSupabaseSafe('settings', settingsPayload, { conflictCol: 'user_id' });
       if (sRes.ok) {
-        dirtyTables = dirtyTables.filter(t => t !== 'settings');
+        if (Array.isArray(state.serviceTemplates)) {
+          state.serviceTemplates.forEach(t => { if (t) delete t._pendingSync; });
+          if (typeof window !== 'undefined' && window.NexusTemplates && typeof window.NexusTemplates.saveServiceTemplates === 'function') {
+            window.NexusTemplates.saveServiceTemplates(state.serviceTemplates, { skipSaveState: true });
+          }
+        }
+        dirtyTables = dirtyTables.filter(t => t !== 'settings' && t !== 'serviceTemplates');
         localStorage.setItem('nexus_dirty_tables', JSON.stringify(dirtyTables));
         try { localStorage.removeItem('nexus_settings_pending_sync'); } catch (e) {}
       } else {
@@ -24802,7 +25573,43 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports.previewProposal = previewProposal;
   module.exports.convertProposalToInvoice = convertProposalToInvoice;
   module.exports.buildRepeatedInvoiceDraft = buildRepeatedInvoiceDraft;
+  module.exports.openServiceTemplateSelector = openServiceTemplateSelector;
+  module.exports.selectServiceTemplateCard = selectServiceTemplateCard;
+  module.exports.confirmUseSelectedServiceTemplate = confirmUseSelectedServiceTemplate;
+  module.exports.openTemplateManagerModal = openTemplateManagerModal;
+  module.exports.loadTemplateIntoEditor = loadTemplateIntoEditor;
+  module.exports.saveTemplateFromEditor = saveTemplateFromEditor;
+  module.exports.startNewCustomTemplateInEditor = startNewCustomTemplateInEditor;
+  module.exports.duplicateCurrentTemplateInEditor = duplicateCurrentTemplateInEditor;
+  module.exports.resetCurrentTemplateFromEditor = resetCurrentTemplateFromEditor;
+  module.exports.deleteCurrentTemplateFromEditor = deleteCurrentTemplateFromEditor;
+  module.exports.renderSettingsServiceTemplates = renderSettingsServiceTemplates;
+  module.exports.openProposalBuilder = openProposalBuilder;
+  module.exports.parseSmtpSettings = parseSmtpSettings;
+  module.exports.injectSmtpSettings = injectSmtpSettings;
+  module.exports.mergeServiceTemplateLists = mergeServiceTemplateLists;
   module.exports.resolveAuthenticatedUserId = resolveAuthenticatedUserId;
+}
+
+if (typeof window !== 'undefined') {
+  window.openServiceTemplateSelector = openServiceTemplateSelector;
+  window.openServiceTemplateSelectorForModalPortal = openServiceTemplateSelectorForModalPortal;
+  window.selectServiceTemplateCard = selectServiceTemplateCard;
+  window.confirmUseSelectedServiceTemplate = confirmUseSelectedServiceTemplate;
+  window.editSelectedTemplateFromSelector = editSelectedTemplateFromSelector;
+  window.openTemplateManagerModal = openTemplateManagerModal;
+  window.loadTemplateIntoEditor = loadTemplateIntoEditor;
+  window.saveTemplateFromEditor = saveTemplateFromEditor;
+  window.startNewCustomTemplateInEditor = startNewCustomTemplateInEditor;
+  window.duplicateCurrentTemplateInEditor = duplicateCurrentTemplateInEditor;
+  window.resetCurrentTemplateFromEditor = resetCurrentTemplateFromEditor;
+  window.deleteCurrentTemplateFromEditor = deleteCurrentTemplateFromEditor;
+  window.addTemplateEditorServiceRow = addTemplateEditorServiceRow;
+  window.addTemplateEditorDeliverableRow = addTemplateEditorDeliverableRow;
+  window.addTemplateEditorTileRow = addTemplateEditorTileRow;
+  window.addTemplateEditorTimelineRow = addTemplateEditorTimelineRow;
+  window.renderSettingsServiceTemplates = renderSettingsServiceTemplates;
+  window.createStandalonePortalWithTemplate = createStandalonePortalWithTemplate;
 }
 
 

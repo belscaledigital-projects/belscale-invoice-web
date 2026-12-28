@@ -1252,11 +1252,17 @@
                 <li class="filter-tab" data-filter="rejected">Rejected</li>
               </ul>
               
-              <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+              <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                 <div class="search-input-wrapper">
                   <i class="fa-solid fa-magnifying-glass"></i>
                   <input type="text" class="form-input" id="proposal-search" placeholder="Search proposals...">
                 </div>
+                <button type="button" class="btn btn-secondary" id="open-templates-manager-btn" onclick="openTemplateManagerModal()" title="Manage & Edit Service Templates">
+                  <i class="fa-solid fa-layer-group"></i> Templates
+                </button>
+                <button type="button" class="btn btn-secondary" id="create-portal-trigger" onclick="openServiceTemplateSelector('portal')" style="background: #6b1e2e; border-color: rgba(247, 244, 239, 0.22); color: #f7f4ef;">
+                  <i class="fa-solid fa-plus"></i> New Portal
+                </button>
                 <button class="btn btn-primary" id="create-proposal-trigger">
                   <i class="fa-solid fa-plus"></i> Create Proposal
                 </button>
@@ -1291,7 +1297,13 @@
               <button class="btn btn-secondary" id="proposal-builder-back-btn">
                 <i class="fa-solid fa-arrow-left"></i> Back to Proposals
               </button>
-              <h2 id="proposal-builder-title" style="font-size: 20px; font-weight: 700;">Create Proposal</h2>
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <h2 id="proposal-builder-title" style="font-size: 20px; font-weight: 700;">Create Proposal</h2>
+                <span id="proposal-builder-template-badge" style="display: none; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 9999px; background: #6b1e2e; color: #f7f4ef; border: 1px solid rgba(247, 244, 239, 0.2);"></span>
+                <button type="button" class="btn btn-secondary" id="proposal-builder-change-template-btn" onclick="openServiceTemplateSelector('proposal')" style="font-size: 11.5px; padding: 5px 10px;">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> Change Template
+                </button>
+              </div>
             </div>
 
             <!-- Quick Document Branding Bar -->
@@ -1320,6 +1332,7 @@
             <div class="glass-card" style="margin-bottom: 24px;">
               <form id="proposal-builder-form">
                 <input type="hidden" id="builder-proposal-id">
+                <input type="hidden" id="builder-proposal-template-id">
                 
                 <div class="form-row-3">
                   <div class="form-group">
@@ -3027,6 +3040,10 @@
                 <i class="fa-solid fa-envelope-open-text" style="width: 18px; font-size: 15px; margin-right: 8px;"></i>
                 <span>Email Templates</span>
               </button>
+              <button type="button" class="settings-tab-btn w-full text-left px-4 py-3 rounded-xl text-sm font-semibold transition-all" data-tab="service-templates" onclick="switchSettingsTab('service-templates'); if (typeof renderSettingsServiceTemplates === 'function') renderSettingsServiceTemplates();">
+                <i class="fa-solid fa-layer-group" style="width: 18px; font-size: 15px; margin-right: 8px;"></i>
+                <span>Service Templates</span>
+              </button>
               <button type="button" class="settings-tab-btn active w-full text-left px-4 py-3 rounded-xl text-sm font-semibold transition-all" data-tab="smtp" onclick="switchSettingsTab('smtp')">
                 <i class="fa-solid fa-paper-plane" style="width: 18px; font-size: 15px; margin-right: 8px;"></i>
                 <span>SMTP Settings</span>
@@ -3188,6 +3205,29 @@
                     </div>
                     <button type="submit" class="btn btn-primary" style="margin-top: 10px;">Save Notifications Templates</button>
                   </form>
+                </div>
+              </div>
+
+              <!-- Service Templates Library -->
+              <div class="settings-pane" id="settings-pane-service-templates" data-alias="service-templates">
+                <div class="glass-card" style="background: #0b1d3a; border: 1px solid rgba(247, 244, 239, 0.14);">
+                  <div class="glass-card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                      <h3 class="glass-card-title" style="color: #f7f4ef;"><i class="fa-solid fa-layer-group" style="color: #8e1f3a; margin-right: 6px;"></i> Proposal & Portal Service Templates</h3>
+                      <p style="font-size: 12.5px; color: rgba(247, 244, 239, 0.72); margin-top: 4px;">Customize pre-filled sample proposals, deliverables, timelines, and default rates used when creating new Proposals or Client Portals.</p>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                      <button type="button" class="btn btn-secondary" onclick="openTemplateManagerModal(null, true)" style="background: #6b1e2e; color: #f7f4ef; border-color: rgba(247, 244, 239, 0.2);">
+                        <i class="fa-solid fa-plus"></i> New Custom Template
+                      </button>
+                      <button type="button" class="btn btn-primary" onclick="openTemplateManagerModal()" style="background: #8e1f3a; color: #f7f4ef;">
+                        <i class="fa-solid fa-pen-to-square"></i> Edit Templates
+                      </button>
+                    </div>
+                  </div>
+                  <div id="settings-service-templates-list" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 16px;">
+                    <!-- Populated dynamically -->
+                  </div>
                 </div>
               </div>
 
@@ -4006,13 +4046,18 @@
               <i class="fa-solid fa-door-open" style="color: var(--accent);"></i>
               <span>Client Project Portal</span>
             </div>
-            <span id="portal-web-badge" class="badge" style="font-size: 11px; background: rgba(255, 255, 255, 0.08); color: #8E8E93; border: 1px solid rgba(255, 255, 255, 0.12);">NOT CREATED</span>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <button type="button" class="btn btn-secondary" onclick="openTemplateManagerModal()" style="padding: 3px 9px; font-size: 11px;">
+                <i class="fa-solid fa-layer-group"></i> Templates
+              </button>
+              <span id="portal-web-badge" class="badge" style="font-size: 11px; background: rgba(255, 255, 255, 0.08); color: #8E8E93; border: 1px solid rgba(255, 255, 255, 0.12);">NOT CREATED</span>
+            </div>
           </div>
 
           <!-- Action State: Not Generated or Ready to Generate -->
           <div id="portal-web-generate-mode" style="text-align: center; padding: 12px 0;">
-            <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 14px;">Compile this project into an interactive, real-time client tracking portal matching the Novarae Nexus design system.</p>
-            <button type="button" class="btn nexus-btn-gold" id="btn-generate-portal-web" onclick="generateClientPortalWebAction()" style="padding: 10px 20px; font-size: 13.5px;">
+            <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 14px;">Compile this project into an interactive, real-time client tracking portal matching the BelScale Digital design system.</p>
+            <button type="button" class="btn nexus-btn-gold" id="btn-generate-portal-web" onclick="openServiceTemplateSelectorForModalPortal()" style="padding: 10px 20px; font-size: 13.5px;">
               <i class="fa-solid fa-plus"></i> Create Client Portal
             </button>
           </div>
@@ -5336,6 +5381,195 @@
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 30px;">
           <button class="btn btn-secondary" onclick="closeModal('modal-enquiry-details')">Cancel</button>
           <button class="btn btn-primary" id="enquiry-details-save-status-btn"><i class="fa-solid fa-save"></i> Save Status</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SERVICE-TYPE TEMPLATE SELECTOR MODAL (PROPOSAL / PORTAL) -->
+  <div class="modal-overlay belscale-template-modal" id="modal-service-template-selector">
+    <div class="modal-wrapper" style="max-width: 960px; width: 95%;">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="service-selector-modal-title"><i class="fa-solid fa-compass-drafting" style="color: #8e1f3a; margin-right: 8px;"></i> Which type of service is this for?</h3>
+          <p id="service-selector-modal-subtitle" style="font-size: 12px; color: rgba(247, 244, 239, 0.72); margin: 4px 0 0 0;">Pick a pre-built BelScale Digital sample template or customize one before opening the builder.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('modal-service-template-selector')" style="color: #f7f4ef;">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <!-- Client Selector Row (shown when creating standalone Portal) -->
+        <div id="service-selector-client-row" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 10px; background: #10284e; border: 1px solid rgba(247, 244, 239, 0.12);">
+          <label class="form-label" for="service-selector-client-select" style="color: #f7f4ef; margin-bottom: 6px;">Select Client for Portal</label>
+          <select class="form-select" id="service-selector-client-select" style="background: #0b1d3a; color: #f7f4ef; border-color: rgba(247, 244, 239, 0.2);"></select>
+        </div>
+
+        <div class="template-selector-layout">
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(247, 244, 239, 0.72);">Service Templates</span>
+              <button type="button" class="btn btn-secondary" onclick="openTemplateManagerModal()" style="font-size: 11px; padding: 4px 10px; background: #6b1e2e; color: #f7f4ef; border-color: rgba(247, 244, 239, 0.2);">
+                <i class="fa-solid fa-sliders"></i> Manage Templates
+              </button>
+            </div>
+            <div class="template-selector-cards" id="service-selector-cards-grid">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <div class="template-preview-pane" id="service-selector-preview-pane">
+            <!-- Sample template preview rendered dynamically -->
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="background: #0b1d3a; border-top: 1px solid rgba(247, 244, 239, 0.12); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <button type="button" class="btn btn-secondary" id="btn-selector-edit-template" onclick="editSelectedTemplateFromSelector()" style="background: #6b1e2e; color: #f7f4ef; border-color: rgba(247, 244, 239, 0.22);">
+          <i class="fa-solid fa-pen-to-square"></i> Edit Template
+        </button>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-service-template-selector')" style="color: #f7f4ef;">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btn-use-selected-template" onclick="confirmUseSelectedServiceTemplate()" style="background: #8e1f3a; border-color: #8e1f3a; color: #f7f4ef; font-weight: 700;">
+            <i class="fa-solid fa-check"></i> Use This Template
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEMPLATE MANAGER & EDITOR MODAL -->
+  <div class="modal-overlay belscale-template-modal" id="modal-template-editor">
+    <div class="modal-wrapper" style="max-width: 1080px; width: 96%;">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title"><i class="fa-solid fa-layer-group" style="color: #8e1f3a; margin-right: 8px;"></i> Proposal & Portal Template Library</h3>
+          <p style="font-size: 12px; color: rgba(247, 244, 239, 0.72); margin: 4px 0 0 0;">Edit built-in service templates, duplicate presets, or create custom templates. Updates apply to new Proposals and Portals.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('modal-template-editor')" style="color: #f7f4ef;">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 20px; max-height: 75vh; overflow-y: auto;">
+        <div class="template-editor-layout">
+          <div>
+            <div style="display: flex; gap: 6px; margin-bottom: 10px;">
+              <button type="button" class="btn btn-primary" id="btn-create-custom-template" onclick="startNewCustomTemplateInEditor()" style="flex: 1; font-size: 12px; padding: 8px 10px; background: #8e1f3a; border-color: #8e1f3a; color: #f7f4ef;">
+                <i class="fa-solid fa-plus"></i> New Custom
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-duplicate-template" onclick="duplicateCurrentTemplateInEditor()" style="font-size: 12px; padding: 8px 10px; background: #6b1e2e; border-color: rgba(247, 244, 239, 0.2); color: #f7f4ef;" title="Duplicate current template">
+                <i class="fa-solid fa-copy"></i>
+              </button>
+            </div>
+            <div class="template-editor-sidebar" id="template-editor-sidebar-list">
+              <!-- Template selector items -->
+            </div>
+          </div>
+
+          <form id="template-editor-form" class="template-editor-form-card" onsubmit="saveTemplateFromEditor(event)">
+            <input type="hidden" id="tmpl-edit-id">
+            <div class="form-row-3" style="margin-bottom: 12px;">
+              <div class="form-group">
+                <label class="form-label" for="tmpl-edit-name" style="color: #f7f4ef;">Template Name</label>
+                <input type="text" class="form-input" id="tmpl-edit-name" required style="background: #0b1d3a; color: #f7f4ef;">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="tmpl-edit-category" style="color: #f7f4ef;">Service Category</label>
+                <input type="text" class="form-input" id="tmpl-edit-category" required style="background: #0b1d3a; color: #f7f4ef;">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="tmpl-edit-type" style="color: #f7f4ef;">Applies To</label>
+                <select class="form-select" id="tmpl-edit-type" style="background: #0b1d3a; color: #f7f4ef;">
+                  <option value="both">Both Proposals & Portals</option>
+                  <option value="proposal">Proposals Only</option>
+                  <option value="portal">Portals Only</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row" style="margin-bottom: 12px;">
+              <div class="form-group">
+                <label class="form-label" for="tmpl-edit-eyebrow" style="color: #f7f4ef;">Eyebrow Label</label>
+                <input type="text" class="form-input" id="tmpl-edit-eyebrow" placeholder="e.g. SOCIAL MEDIA PROPOSAL" style="background: #0b1d3a; color: #f7f4ef;">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="tmpl-edit-headline" style="color: #f7f4ef;">Hero Headline (supports {{clientName}})</label>
+                <input type="text" class="form-input" id="tmpl-edit-headline" style="background: #0b1d3a; color: #f7f4ef;">
+              </div>
+            </div>
+
+            <div class="form-row" style="margin-bottom: 12px;">
+              <div class="form-group">
+                <label class="form-label" for="tmpl-edit-aim-heading" style="color: #f7f4ef;">Aim / Objective Heading</label>
+                <input type="text" class="form-input" id="tmpl-edit-aim-heading" style="background: #0b1d3a; color: #f7f4ef;">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="tmpl-edit-aim-desc" style="color: #f7f4ef;">Aim / Objective Copy</label>
+                <textarea class="form-textarea" id="tmpl-edit-aim-desc" rows="2" style="background: #0b1d3a; color: #f7f4ef;"></textarea>
+              </div>
+            </div>
+
+            <!-- Default Services & Rates -->
+            <div style="margin-top: 14px; border-top: 1px solid rgba(247, 244, 239, 0.12); padding-top: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <label class="form-label" style="margin: 0; color: #f7f4ef;">Default Services & Rates</label>
+                <button type="button" class="btn btn-secondary" onclick="addTemplateEditorServiceRow()" style="font-size: 11px; padding: 4px 10px;">
+                  <i class="fa-solid fa-plus"></i> Add Service Row
+                </button>
+              </div>
+              <div id="tmpl-edit-services-rows"></div>
+            </div>
+
+            <!-- Deliverables -->
+            <div style="margin-top: 14px; border-top: 1px solid rgba(247, 244, 239, 0.12); padding-top: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <label class="form-label" style="margin: 0; color: #f7f4ef;">Default Deliverables (one per row)</label>
+                <button type="button" class="btn btn-secondary" onclick="addTemplateEditorDeliverableRow()" style="font-size: 11px; padding: 4px 10px;">
+                  <i class="fa-solid fa-plus"></i> Add Deliverable
+                </button>
+              </div>
+              <div id="tmpl-edit-deliverables-rows"></div>
+            </div>
+
+            <!-- Content Tiles (for Digital Marketing interactive grid) -->
+            <div style="margin-top: 14px; border-top: 1px solid rgba(247, 244, 239, 0.12); padding-top: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <label class="form-label" style="margin: 0; color: #f7f4ef;">Interactive Content Tiles (e.g. P1, R1, PRO1)</label>
+                <button type="button" class="btn btn-secondary" onclick="addTemplateEditorTileRow()" style="font-size: 11px; padding: 4px 10px;">
+                  <i class="fa-solid fa-plus"></i> Add Tile
+                </button>
+              </div>
+              <div id="tmpl-edit-tiles-rows"></div>
+            </div>
+
+            <!-- Timeline Steps -->
+            <div style="margin-top: 14px; border-top: 1px solid rgba(247, 244, 239, 0.12); padding-top: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <label class="form-label" style="margin: 0; color: #f7f4ef;">Timeline Steps</label>
+                <button type="button" class="btn btn-secondary" onclick="addTemplateEditorTimelineRow()" style="font-size: 11px; padding: 4px 10px;">
+                  <i class="fa-solid fa-plus"></i> Add Step
+                </button>
+              </div>
+              <div id="tmpl-edit-timeline-rows"></div>
+            </div>
+
+            <div class="form-group" style="margin-top: 14px;">
+              <label class="form-label" for="tmpl-edit-terms" style="color: #f7f4ef;">Terms & Conditions</label>
+              <textarea class="form-textarea" id="tmpl-edit-terms" rows="3" style="background: #0b1d3a; color: #f7f4ef;"></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 18px; flex-wrap: wrap; gap: 10px;">
+              <div style="display: flex; gap: 8px;">
+                <button type="button" class="btn btn-secondary" id="btn-tmpl-reset-default" onclick="resetCurrentTemplateFromEditor()" style="border-color: rgba(247, 244, 239, 0.25); color: #f7f4ef;">
+                  <i class="fa-solid fa-rotate-left"></i> Reset to Default
+                </button>
+                <button type="button" class="btn btn-danger" id="btn-tmpl-delete-custom" onclick="deleteCurrentTemplateFromEditor()" style="display: none;">
+                  <i class="fa-solid fa-trash"></i> Delete
+                </button>
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('modal-template-editor')" style="color: #f7f4ef;">Close</button>
+                <button type="submit" class="btn btn-primary" id="btn-tmpl-save-changes" style="background: #8e1f3a; border-color: #8e1f3a; color: #f7f4ef; font-weight: 700;">
+                  <i class="fa-solid fa-floppy-disk"></i> Save Changes
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       </div>
     </div>

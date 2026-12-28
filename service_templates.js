@@ -1,7 +1,7 @@
 /**
  * service_templates.js
- * Predefined service package templates and auto-population helpers
- * for Novarae Nexus Web Proposals and Client Portals.
+ * Predefined & customizable service-based template library
+ * for BelScale Digital Proposals and Client Project Portals.
  */
 
 (function (root, factory) {
@@ -12,600 +12,696 @@
   }
 })(typeof self !== 'undefined' ? self : this, function () {
 
-  const SERVICE_TEMPLATES = {
-    'Website Development': {
-      serviceType: 'Website Development',
-      defaultTitle: 'Website Development & Digital Storefront',
-      heroHeadline: 'Turn browsers into enquiries.',
-      heroSubheading: 'A bespoke, high-converting digital showcase website and product experience crafted exclusively for {clientName}.',
-      projectObjective: 'Design and engineer a luxury-grade, ultra-responsive digital platform for {clientName} to establish instant market authority, showcase collections with cinematic detail, and funnel high-intent visitors directly into qualified enquiries and sales.',
-      scopeOfWork: [
+  const STORAGE_KEY = 'belscale_service_templates_v1';
+  const DEFAULT_DEPLOYMENT_ORIGIN = 'https://novaraenexus-invoice-web.vercel.app';
+
+  const DEFAULT_TEMPLATE_LIST = [
+    {
+      id: 'digital-marketing',
+      name: 'Digital Marketing / Social Media Management',
+      serviceType: 'Digital Marketing / Social Media Management',
+      category: 'Digital Marketing',
+      type: 'both',
+      badge: 'Interactive · Wave + Tiles + Offer Toggle',
+      eyebrowLabel: 'SOCIAL MEDIA PROPOSAL',
+      heroHeadlineTemplate: 'Scale predictable growth & brand authority for {{clientName}}.',
+      heroSubheading: 'Interactive content production, short-form reels, feed architecture, and full-funnel social management built exclusively for {{clientName}}.',
+      aimHeading: 'Campaign Aim & Growth Objective',
+      aimDescription: 'Build a repeatable monthly social growth engine for {{clientName}} combining scroll-stopping P1/R1/PRO1 content formats, targeted paid amplification, and consistent community conversion loops.',
+      interactiveMode: 'digital-marketing',
+      listPriceMultiplier: 1.25,
+      defaultServices: [
         {
-          title: 'Custom Brand Architecture & UI/UX',
-          description: 'Tailored wireframes and high-fidelity prototypes aligned with {clientName}\'s luxury visual identity, built from zero without cookie-cutter templates.'
+          title: 'Monthly Social Strategy, Grid Curation & Copywriting',
+          description: 'Content pillars, hook scripting, bio architecture, caption copy, and hashtag strategy tailored to {{clientName}}.',
+          qty: 1,
+          rate: 900
         },
         {
-          title: 'High-Performance Responsive Front-End',
-          description: 'Sub-second page speeds, buttery 60fps animations, mobile-first responsive layouts, and cross-browser parity.'
+          title: 'Short-Form Reels & Editorial Post Production (16 Assets/mo)',
+          description: 'Motion graphics, vertical 9:16 Reels editing, carousel posts (P1/R1), and promotional assets (PRO1).',
+          qty: 1,
+          rate: 1400
         },
         {
-          title: 'Dynamic Product Catalog & CMS',
-          description: 'Intuitive headless content management system allowing effortless additions of new inventory, lookbooks, and editorial content.'
-        },
-        {
-          title: 'Conversion Funnel & WhatsApp/CRM Sync',
-          description: 'Direct 1-click WhatsApp enquiry capture, interactive contact portals, and automated lead synchronization.'
-        },
-        {
-          title: 'Technical SEO & Speed Optimization',
-          description: 'Structured metadata, OpenGraph cards, Core Web Vitals optimization, and Google Search Console indexing ready on day one.'
-        },
-        {
-          title: 'Security, Hosting & Continuous Backup',
-          description: 'Enterprise SSL encryption, global Edge CDN distribution, automated daily backups, and 99.9% uptime architecture.'
+          title: 'Paid Ad Management & Monthly Analytics Reporting',
+          description: 'Meta/IG campaign setup, pixel & CAPI event tracking, retargeting loops, and executive monthly scorecard.',
+          qty: 1,
+          rate: 500
         }
+      ],
+      contentTiles: [
+        { code: 'P1', kind: 'posts', title: 'Authority Carousel', detail: 'High-save educational breakdown & problem-solution swipe post' },
+        { code: 'P2', kind: 'posts', title: 'Brand Proof Graphic', detail: 'Client transformation, testimonial, and trust-building static frame' },
+        { code: 'R1', kind: 'reels', title: 'Hook-Driven Short Reel', detail: '15–30s fast-paced vertical reel with kinetic captions & trending audio' },
+        { code: 'R2', kind: 'reels', title: 'Behind-the-Scenes Story Reel', detail: 'Founder / craftsmanship spotlight crafted for organic shareability' },
+        { code: 'PRO1', kind: 'production', title: 'Hero Product Showcase Cut', detail: 'Studio-graded 4K promotional spotlight for paid ad prospecting' },
+        { code: 'PRO2', kind: 'production', title: 'Offer & Conversion Motion Ad', detail: 'Direct-response promotional creative driving WhatsApp & web leads' }
+      ],
+      defaultDeliverables: [
+        '16 curated monthly feed posts & short-form Reels (P1, R1, PRO1 matrix)',
+        'Complete profile, bio, and story highlight optimization',
+        'Meta Business Portfolio & Conversions API (CAPI) tracking setup',
+        'Interactive monthly content calendar with 1-click approvals',
+        'Monthly ROI, reach, engagement, and lead attribution report'
+      ],
+      defaultTimeline: [
+        { phase: 'WEEK 1', days: 'Week 1', title: 'Audit, Content Pillars & Scripting', description: 'Brand onboarding, account audit, pixel verification, and monthly script approvals.' },
+        { phase: 'WEEK 2', days: 'Week 2', title: 'Batch Production & Post-Editing', description: 'Filming/editing P1 posts, R1 reels, and PRO1 hero creatives.' },
+        { phase: 'WEEK 3', days: 'Week 3', title: 'Calendar Launch & Paid Campaigns', description: 'Scheduled daily publishing, story hooks, and Meta/IG traffic activation.' },
+        { phase: 'WEEK 4', days: 'Week 4', title: 'Optimization & Monthly Cycle Review', description: 'Creative winner scaling, audience tuning, and next-month cycle kickoff.' }
       ],
       whyWorkWithUs: [
-        {
-          title: 'Custom Builds, Zero Bloat',
-          description: 'We do not sell pre-made templates. Every line of code and visual component is sculpted specifically for {clientName}\'s unique market position.'
-        },
-        {
-          title: 'Rapid 21-Day Turnaround',
-          description: 'Our agile sprint methodology eliminates corporate stagnation, moving from discovery to live deployment in exactly 21 business days.'
-        },
-        {
-          title: 'Direct Partner Access',
-          description: 'You communicate directly with senior developers and creative leads—no junior account managers or lost-in-translation briefs.'
-        },
-        {
-          title: 'Engineered for High Conversion',
-          description: 'A beautiful site that does not generate revenue is useless. We optimize every pixel to guide users toward enquiry and purchase.'
-        }
-      ],
-      timelinePhases: [
-        {
-          phase: 'PHASE 1',
-          days: 'PHASE 1',
-          title: 'Sprint Kickoff',
-          description: 'Briefing review, asset upload, and architecture confirmation.'
-        },
-        {
-          phase: 'PHASE 2',
-          days: 'PHASE 2',
-          title: 'Design Sprint',
-          description: 'Visual design mockup iteration and client design approval.'
-        },
-        {
-          phase: 'PHASE 3',
-          days: 'PHASE 3',
-          title: 'Production Development',
-          description: 'Full frontend coding, catalog setup, and API configurations.'
-        },
-        {
-          phase: 'PHASE 4',
-          days: 'PHASE 4',
-          title: 'QA Testing & Launch',
-          description: 'Cross-browser audit, speed testing, and domain switch.'
-        }
-      ],
-      investmentBreakdown: [
-        { item: 'Bespoke UI/UX Strategy & Visual Design', amount: 950, is_discount: false, is_free: false },
-        { item: 'Full-Stack Web Development & CMS Setup', amount: 1500, is_discount: false, is_free: false },
-        { item: 'On-Page SEO & Core Web Vitals Optimization', amount: 300, is_discount: false, is_free: false },
-        { item: 'High-Performance Cloud Edge Hosting (12 Months)', amount: 0, is_discount: false, is_free: true }
-      ],
-      totalFee: 2750,
-      currency: 'AED',
-      paymentTerms: [
-        { label: '50% Initial Deposit', amount: 1375, timing: 'Upon project kickoff and contract signing to reserve production sprint' },
-        { label: '50% Final Milestone', amount: 1375, timing: 'Upon final client sign-off and approval prior to live domain handover' }
-      ],
-      deliverables: [
-        'Complete responsive custom website source files',
-        'Headless CMS credentials and administration access',
-        'Automated WhatsApp enquiry & lead capture system',
-        'Custom domain setup & Cloudflare Edge SSL configuration',
-        '1-hour recorded video training session for client team',
-        '30 days of post-launch priority bug fix warranty'
+        { title: 'Interactive Creative Engine', description: 'Every P1 post, R1 reel, and PRO1 campaign ad is engineered around measurable retention and qualified DM/web enquiries.' },
+        { title: 'Hands-Off Monthly Cadence', description: 'Approve your monthly cycle once—we handle scripting, cutting, scheduling, and ad optimization end-to-end.' },
+        { title: 'Transparent Offer Pricing', description: 'Clear bundled retainer pricing vs. individual a-la-carte production list rates.' },
+        { title: 'Direct Creative Partner Access', description: 'Fast turnaround via dedicated WhatsApp & Portal workspace with zero agency bottleneck.' }
       ],
       nextSteps: [
-        'Approve and electronically sign this proposal using the action buttons below',
-        'Submit the 50% initial commitment deposit via bank transfer or card',
-        'Complete the 10-minute digital onboarding questionnaire',
-        'Kickoff call scheduled with your dedicated lead engineer within 24 hours'
+        'Review sections & toggle between List Price vs. Your Bundled Offer below',
+        'Accept and confirm this proposal via Email or WhatsApp',
+        'Share Meta Business Manager & Instagram access during Week 1 kickoff',
+        'Approve the first P1/R1/PRO1 content batch within 5 business days'
       ],
+      termsAndConditions: '1. Monthly retainer initiates upon 50% onboarding deposit.\n2. Client provides timely feedback on monthly P1/R1/PRO1 batch within 48 hours.\n3. Ad spend budget is billed directly by Meta/Google to client payment method.\n4. 15-day notice required for scope adjustments prior to next monthly cycle.',
       portal: {
-        subtitle: 'Premium showcase website · Awaiting kickoff',
+        subtitle: 'Social media growth & content engine · Monthly cycle',
+        overallStatus: 'Not Started',
+        currentStage: 'Week 1: Audit & Content Pillars',
+        dayProgress: 'Cycle Day 0 of 30 Days',
+        deliverablesList: [
+          { id: 'del-1', name: 'Social Audit & CAPI Tracking Setup', details: 'Bio optimization, highlights, pixel/CAPI verification', status: 'PENDING', note: 'Week 1 onboarding' },
+          { id: 'del-2', name: 'Content Matrix (P1/R1/PRO1 Script Deck)', details: 'Monthly hooks, visual direction, and post calendar map', status: 'PENDING', note: 'Week 1 deliverable' },
+          { id: 'del-3', name: 'Edited Asset Batch (16 Deliverables)', details: 'Curated carousel graphics, Reels cuts, and motion promo ads', status: 'PENDING', note: 'Week 2 production' },
+          { id: 'del-4', name: 'Publishing & Paid Ad Launch', details: 'Scheduled posts + Meta/IG acquisition campaign activation', status: 'PENDING', note: 'Week 3 launch' },
+          { id: 'del-5', name: 'Monthly Growth Scorecard', details: 'Reach, engagement, CPL, and next-cycle scaling plan', status: 'PENDING', note: 'Week 4 review' }
+        ],
+        tasksChecklist: [
+          { id: 'task-1', title: 'Instagram/TikTok Access & Brand Kit Upload', subtext: 'Grant partner access and upload raw logos/brand media', completed: false },
+          { id: 'task-2', title: 'Approve Monthly Content Pillars & Hooks', subtext: 'Sign off on P1/R1/PRO1 topic slate for this cycle', completed: false },
+          { id: 'task-3', title: 'Production Batch Delivery & Review', subtext: 'Review edited Reels & feed assets inside Google Drive', completed: false },
+          { id: 'task-4', title: 'Go-Live Scheduling & Ad Optimization', subtext: 'Live publishing cadence and weekly performance tuning', completed: false }
+        ],
+        timelineSteps: [
+          { days: 'WEEK 1', title: 'Audit & Strategy Alignment', description: 'Access setup, audience research, and P1/R1/PRO1 scripting.' },
+          { days: 'WEEK 2', title: 'Batch Content Production', description: 'Editing, graphic carousels, captions, and approval round.' },
+          { days: 'WEEK 3', title: 'Publishing & Campaign Launch', description: 'Scheduled rollout and paid traffic activation.' },
+          { days: 'WEEK 4', title: 'Analytics & Cycle Optimization', description: 'Monthly scorecard and next sprint prep.' }
+        ]
+      }
+    },
+
+    {
+      id: 'website-development',
+      name: 'Website Development',
+      serviceType: 'Website Development',
+      category: 'Website Development',
+      type: 'both',
+      badge: 'Hero · Tech Stack · 4-Phase Sprint',
+      eyebrowLabel: 'WEBSITE DEVELOPMENT PROPOSAL',
+      heroHeadlineTemplate: 'Turn browsers into enquiries for {{clientName}}.',
+      heroSubheading: 'A bespoke, high-converting digital platform and responsive web experience crafted exclusively for {{clientName}}.',
+      aimHeading: 'Project Objective & Technical Architecture',
+      aimDescription: 'Design and engineer a fast, mobile-first website and conversion funnel for {{clientName}} featuring custom UI/UX, clean tech stack, CMS manageability, and direct WhatsApp/CRM lead capture.',
+      interactiveMode: 'standard',
+      defaultServices: [
+        { title: 'Bespoke UI/UX Strategy & Visual Design', description: 'Custom wireframes, responsive breakpoints, and brand-matched interface system.', qty: 1, rate: 950 },
+        { title: 'Full-Stack Web Development & CMS Setup', description: 'Production frontend engineering, interactive pages, dynamic catalog, and CMS.', qty: 1, rate: 1500 },
+        { title: 'On-Page SEO & Core Web Vitals Optimization', description: 'Metadata, schema, speed tuning, SSL security, and domain handover.', qty: 1, rate: 300 }
+      ],
+      contentTiles: [],
+      defaultDeliverables: [
+        'Complete responsive custom website source code & production deployment',
+        'Admin/CMS access to update pages, services, and media effortlessly',
+        'Automated WhatsApp enquiry & lead form integration',
+        'SSL certificate, DNS routing & Core Web Vitals speed tuning',
+        '30 days of post-launch priority support warranty'
+      ],
+      defaultTimeline: [
+        { phase: 'PHASE 1', days: 'PHASE 1', title: 'Sprint Kickoff & Wireframing', description: 'Brief review, asset collection, sitemap, and architecture confirmation.' },
+        { phase: 'PHASE 2', days: 'PHASE 2', title: 'UI/UX Design Sprint', description: 'High-fidelity desktop & mobile mockups and visual approval.' },
+        { phase: 'PHASE 3', days: 'PHASE 3', title: 'Production Development', description: 'Full coding, interactive pages, CMS setup, and lead integrations.' },
+        { phase: 'PHASE 4', days: 'PHASE 4', title: 'QA Testing & Live Launch', description: 'Cross-device QA, speed audit, and live domain switch.' }
+      ],
+      whyWorkWithUs: [
+        { title: 'Custom Builds, Zero Bloat', description: 'Tailored code and visuals sculpted specifically for {{clientName}} without heavy theme bloat.' },
+        { title: 'Rapid 21-Day Turnaround', description: 'Focused sprint cadence from discovery kickoff to live production launch.' },
+        { title: 'Engineered for Conversion', description: 'Clear visual hierarchy, WhatsApp CTAs, and fast load times that convert visitors into leads.' },
+        { title: 'Direct Developer Access', description: 'Collaborate directly with the build team throughout every sprint milestone.' }
+      ],
+      nextSteps: [
+        'Approve and confirm this proposal to lock your development sprint',
+        'Submit the 50% initial commitment deposit',
+        'Complete the onboarding questionnaire & share domain/brand assets',
+        'Sprint kickoff call scheduled within 24 hours'
+      ],
+      termsAndConditions: '1. 50% initial deposit required to commence Sprint Phase 1.\n2. Remaining 50% due upon staging sign-off prior to live domain transfer.\n3. Includes up to 2 revision rounds during UI/UX Design Sprint.\n4. Hosting/domain third-party fees are billed separately at cost unless specified.',
+      portal: {
+        subtitle: 'Custom website & conversion storefront · 4-phase sprint',
         overallStatus: 'Not Started',
         currentStage: 'Sprint Onboarding & Asset Collection',
         dayProgress: 'Day 0 of 21 Business Days',
         deliverablesList: [
-          { id: 'del-1', name: 'Brand & Asset Onboarding', details: 'High-res logos, typography, product media, and copy collection', status: 'PENDING', note: 'Pending kickoff questionnaire' },
-          { id: 'del-2', name: 'UI/UX Visual Prototypes', details: 'Interactive desktop & mobile layout mockups', status: 'PENDING', note: 'Scheduled for Sprint Phase 2' },
-          { id: 'del-3', name: 'Core Responsive Engine', details: 'Frontend engineering with dynamic catalog and lightning load speed', status: 'PENDING', note: 'Awaiting visual sign-off' },
-          { id: 'del-4', name: 'CMS & Dynamic Inventory Setup', details: 'Product upload system and editable marketing sections', status: 'PENDING', note: 'Sprint Phase 3' },
-          { id: 'del-5', name: 'WhatsApp & Lead Integration', details: '1-click checkout and enquiry capture routing', status: 'PENDING', note: 'Sprint Phase 3' },
-          { id: 'del-6', name: 'Live Deployment & Domain Handover', details: 'DNS routing, SSL security, speed audits, and live launch', status: 'PENDING', note: 'Final milestone' }
+          { id: 'del-1', name: 'Brand & Asset Onboarding', details: 'Logos, copy, product imagery, and domain registrar access', status: 'PENDING', note: 'Phase 1' },
+          { id: 'del-2', name: 'UI/UX Visual Prototypes', details: 'Interactive desktop & mobile layout mockups', status: 'PENDING', note: 'Phase 2' },
+          { id: 'del-3', name: 'Core Responsive Build & CMS', details: 'Frontend engineering, pages, and content management setup', status: 'PENDING', note: 'Phase 3' },
+          { id: 'del-4', name: 'WhatsApp & Lead Routing Integration', details: 'Form webhooks, instant WhatsApp CTA, and email alerts', status: 'PENDING', note: 'Phase 3' },
+          { id: 'del-5', name: 'QA Audit & Domain Launch', details: 'Speed tuning, SSL setup, and production go-live', status: 'PENDING', note: 'Phase 4' }
+        ],
+        tasksChecklist: [
+          { id: 'task-1', title: 'Upload Brand Assets & Copy Deck', subtext: 'Share logo files, brand colors, and page text', completed: false },
+          { id: 'task-2', title: 'Approve Homepage & Mobile Wireframes', subtext: 'Review interactive prototype layout before coding', completed: false },
+          { id: 'task-3', title: 'Staging Environment Walkthrough', subtext: 'Test interactive pages, speed, and forms on staging link', completed: false },
+          { id: 'task-4', title: 'DNS Pointing & Production Go-Live', subtext: 'Live domain launch with active SSL security', completed: false }
         ],
         timelineSteps: [
-          { days: 'PHASE 1', title: 'Sprint Kickoff & Asset Collection', description: 'Briefing review, asset upload, and architecture confirmation' },
-          { days: 'PHASE 2', title: 'Design Sprint', description: 'Visual design mockup iteration and client design approval' },
-          { days: 'PHASE 3', title: 'Production Development & System Integrations', description: 'Full frontend coding, catalog setup, and API configurations' },
-          { days: 'PHASE 4', title: 'QA Testing, Final Walkthrough & Live Launch', description: 'Cross-browser audit, speed testing, and domain switch' }
-        ],
-        payments: [
-          { description: 'Initial 50% Upfront Commitment Deposit', amount: 1375, is_paid: false },
-          { description: 'Final 50% Milestone & Live Handover', amount: 1375, is_paid: false }
-        ],
-        filesAndLinks: [
-          { title: 'Google Drive Production Folder', file_type: 'drive', url: 'https://drive.google.com' },
-          { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
-          { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
+          { days: 'PHASE 1', title: 'Sprint Kickoff & Asset Collection', description: 'Briefing review, asset upload, and architecture confirmation.' },
+          { days: 'PHASE 2', title: 'Design Sprint', description: 'Visual design mockup iteration and client design approval.' },
+          { days: 'PHASE 3', title: 'Production Development & Integrations', description: 'Full frontend coding, CMS setup, and lead forms.' },
+          { days: 'PHASE 4', title: 'QA Testing & Live Launch', description: 'Cross-browser audit, speed testing, and domain switch.' }
         ]
       }
     },
 
-    'Digital Marketing Package': {
-      serviceType: 'Digital Marketing Package',
-      defaultTitle: 'Omnichannel Digital Marketing & Lead Acquisition',
-      heroHeadline: 'Scale predictable customer acquisition.',
-      heroSubheading: 'Full-funnel digital marketing, Meta & Google performance advertising, and high-converting creative engines for {clientName}.',
-      projectObjective: 'Deploy targeted performance marketing campaigns, optimize ROAS across Meta and Google Search, establish tracking pipelines, and scale {clientName}\'s inbound client pipeline month-over-month.',
-      scopeOfWork: [
-        {
-          title: 'Audience Research & Competitor Benchmarking',
-          description: 'Granular analysis of {clientName}\'s ideal customer profile, demographic segments, and high-intent competitor keywords.'
-        },
-        {
-          title: 'Meta & Google Ads Campaign Architecture',
-          description: 'Multi-stage funnel campaigns (Cold prospecting, Mid-funnel consideration, and Dynamic retargeting).'
-        },
-        {
-          title: 'High-Converting Creative Ad Production',
-          description: 'Design of scroll-stopping static graphics, dynamic reels/shorts hooks, and persuasive copywriting.'
-        },
-        {
-          title: 'Advanced Pixel, CAPI & GA4 Tracking',
-          description: 'First-party conversion tracking implementation to preserve attribution accuracy despite iOS privacy updates.'
-        },
-        {
-          title: 'Continuous Budget & Bid Optimization',
-          description: 'Daily bid tweaking, negative keyword management, A/B audience testing, and aggressive CPA reduction.'
-        },
-        {
-          title: 'Live Executive Reporting Dashboard',
-          description: '24/7 transparent looker studio dashboard showing spend, click-through rates, qualified leads, and ROAS.'
-        }
+    {
+      id: 'branding-design',
+      name: 'Branding & Creative Design',
+      serviceType: 'Branding & Creative Design',
+      category: 'Branding & Design',
+      type: 'both',
+      badge: 'Identity · Guidelines · Revision Rounds',
+      eyebrowLabel: 'BRANDING & CREATIVE PROPOSAL',
+      heroHeadlineTemplate: 'Build an unmistakable visual identity for {{clientName}}.',
+      heroSubheading: 'Comprehensive logo architecture, brand typography, color science, and commercial collateral crafted for {{clientName}}.',
+      aimHeading: 'Brand Identity Objective',
+      aimDescription: 'Create a timeless, high-authority brand system for {{clientName}} spanning master vector logos, brand guidelines, packaging/collateral mockups, and structured revision rounds.',
+      interactiveMode: 'standard',
+      defaultServices: [
+        { title: 'Brand Positioning & Visual Direction Moodboards', description: 'Competitive audit, archetype definition, and curated aesthetic directions.', qty: 1, rate: 850 },
+        { title: 'Master Logo Suite & Vector Design (3 Concepts + Revisions)', description: 'Primary logo, secondary lockup, monogram mark, and 2 refinement rounds.', qty: 1, rate: 1200 },
+        { title: 'Brand Guidelines Bible & Collateral Starter Kit', description: 'Color palette (HEX/CMYK), typography hierarchy, business cards & social kit.', qty: 1, rate: 500 }
+      ],
+      contentTiles: [],
+      defaultDeliverables: [
+        'Master vector logo files (SVG, AI, EPS, PNG, PDF)',
+        'Comprehensive Brand Guidelines PDF manual (typography, colors, spacing)',
+        '2 structured revision rounds included on chosen direction',
+        'Print-ready stationery & social media avatar/banner kit',
+        '100% full commercial ownership rights upon final settlement'
+      ],
+      defaultTimeline: [
+        { phase: 'PHASE 1', days: 'Days 1–3', title: 'Brand Discovery & Moodboards', description: 'Questionnaire synthesis and visual direction alignment.' },
+        { phase: 'PHASE 2', days: 'Days 4–8', title: 'Logo Concept Presentation', description: 'Three distinct identity routes shown in real-world mockups.' },
+        { phase: 'PHASE 3', days: 'Days 9–12', title: 'Revision Rounds & Brand Bible', description: 'Refinements, palette lock, typography pairing, and guidelines PDF.' },
+        { phase: 'PHASE 4', days: 'Days 13–15', title: 'Master Vector Export & Handover', description: 'Final asset archive delivery across all print and digital formats.' }
       ],
       whyWorkWithUs: [
-        {
-          title: 'Data-Driven, Not Guesswork',
-          description: 'Every dirham of ad spend is tracked against concrete revenue outcomes and lower cost-per-acquisition.'
-        },
-        {
-          title: 'Creative + Technical Synergy',
-          description: 'We don\'t just configure ad managers—we write the hooks, design the creative assets, and build the landing funnels.'
-        },
-        {
-          title: 'Direct Strategic Slack/WhatsApp Access',
-          description: 'Real-time communication with your growth strategist for lightning-quick campaign approvals.'
-        },
-        {
-          title: 'No Long-Term Lock-Ins',
-          description: 'We earn our retainer every single month through measurable performance and clear ROI.'
-        }
-      ],
-      timelinePhases: [
-        {
-          phase: 'Phase 1',
-          title: 'Ad Account Audit & Tracking Setup',
-          days: 'Days 1–5',
-          description: 'Business Manager access, CAPI server-side tracking, custom conversions, and negative audience lists.'
-        },
-        {
-          phase: 'Phase 2',
-          title: 'Creative Strategy & Ad Batch 1',
-          days: 'Days 6–10',
-          description: 'Scripting hooks, designing 12 ad variations (video & static), and copy approval.'
-        },
-        {
-          phase: 'Phase 3',
-          title: 'Campaign Launch & Exploration',
-          days: 'Days 11–20',
-          description: 'Initial campaign deployment, algorithmic learning phase, and winning angle isolation.'
-        },
-        {
-          phase: 'Phase 4',
-          title: 'Scale Phase & Retargeting Loops',
-          days: 'Days 21–30',
-          description: 'Scaling budget on top performers, retargeting warm audiences, and monthly executive review.'
-        }
-      ],
-      investmentBreakdown: [
-        { item: 'Growth Strategy & Channel Funnel Setup', amount: 1200, is_discount: false, is_free: false },
-        { item: 'Creative Ad Asset Batch (12 Custom Designs/Videos)', amount: 1100, is_discount: false, is_free: false },
-        { item: 'Full CAPI & GA4 Server Tracking Integration', amount: 500, is_discount: false, is_free: false },
-        { item: 'Real-Time ROI Executive Dashboard Setup', amount: 0, is_discount: false, is_free: true }
-      ],
-      totalFee: 2800,
-      currency: 'AED',
-      paymentTerms: [
-        { label: '50% Onboarding & Setup Fee', amount: 1400, timing: 'Upon contract signing to initiate tracking & creative sprint' },
-        { label: '50% Monthly Retainer Balance', amount: 1400, timing: 'Upon campaign launch and live spend initiation' }
-      ],
-      deliverables: [
-        'Full Meta Ads & Google Ads campaign buildout',
-        '12 high-performing ad creative assets & copywriting variations',
-        'Meta Conversions API (CAPI) & Google Tag Manager setup',
-        'Live Looker Studio executive metrics dashboard',
-        'Bi-weekly video strategy updates and optimization reports',
-        'Dedicated WhatsApp VIP communication channel'
+        { title: 'Timeless Visual Craft', description: 'Designed from scratch with balanced geometry—never generic stock icons.' },
+        { title: 'Clear Revision Structure', description: 'Two dedicated refinement rounds ensure complete confidence before final export.' },
+        { title: 'Print & Digital Ready', description: 'Tested to scale crisply from 16px favicons up to large-format signage.' },
+        { title: 'Complete Ownership Transfer', description: 'Every vector source file and guideline belongs 100% to {{clientName}}.' }
       ],
       nextSteps: [
-        'Sign the digital proposal to confirm marketing engagement',
-        'Provide partner access to Meta Business Portfolio & Google Ads',
-        'Onboarding intake call with head of paid acquisition',
-        'First creative batch delivered for review in 5 business days'
+        'Approve this proposal to reserve design sprint capacity',
+        'Submit the 50% initial brand exploration deposit',
+        'Complete the 15-minute creative personality brief',
+        'Review initial logo concepts within 5 business days'
       ],
+      termsAndConditions: '1. Includes 3 initial logo directions and 2 structured revision rounds on selected concept.\n2. Final vector source files release upon receipt of remaining 50% balance.\n3. Font license purchases (if paid typefaces selected) are billed at cost with client approval.',
       portal: {
-        subtitle: 'Performance marketing sprint · Growth engine setup',
-        overallStatus: 'Not Started',
-        currentStage: 'Tracking Audit & Strategic Onboarding',
-        dayProgress: 'Day 0 of 30 Calendar Days',
-        deliverablesList: [
-          { id: 'del-1', name: 'Ad Account & CAPI Tracking Audit', details: 'Verification of pixels, events, catalog syncing, and GTM', status: 'PENDING', note: 'Pending partner permissions' },
-          { id: 'del-2', name: 'Campaign Blueprint & Audience Matrix', details: 'Cold prospecting, Lookalikes, and dynamic retargeting structure', status: 'PENDING', note: 'Sprint Phase 1' },
-          { id: 'del-3', name: 'Ad Creative Batch 1 (12 Assets)', details: 'High-converting video hooks, carousels, and single image ads', status: 'PENDING', note: 'Creative production' },
-          { id: 'del-4', name: 'Landing Page & WhatsApp Route Test', details: 'Verifying end-to-end friction-free conversion paths', status: 'PENDING', note: 'Pre-launch QA' },
-          { id: 'del-5', name: 'Live Campaign Deployment', details: 'Enabling campaigns and monitoring learning phase', status: 'PENDING', note: 'Sprint Phase 3' },
-          { id: 'del-6', name: 'Looker Studio Live Dashboard', details: '24/7 transparent ROAS, spend, and lead monitoring', status: 'PENDING', note: 'Final setup' }
-        ],
-        timelineSteps: [
-          { days: 'Days 1–5', title: 'Technical Audit & Pixel Setup', description: 'Business Manager verification, CAPI setup, and custom events' },
-          { days: 'Days 6–10', title: 'Creative Batch Production', description: 'Copywriting, design production, and client creative sign-off' },
-          { days: 'Days 11–20', title: 'Campaign Launch & Learning Phase', description: 'Targeting exploration and cost-per-lead optimization' },
-          { days: 'Days 21–30', title: 'Scaling & Optimization', description: 'Budget reallocation to winning ad sets and monthly reporting' }
-        ],
-        payments: [
-          { description: 'Initial 50% Strategy & Creative Deposit', amount: 1400, is_paid: false },
-          { description: 'Final 50% Campaign Launch & Management Balance', amount: 1400, is_paid: false }
-        ],
-        filesAndLinks: [
-          { title: 'Google Drive Production Folder', file_type: 'drive', url: 'https://drive.google.com' },
-          { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
-          { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
-        ]
-      }
-    },
-
-    'Social Media Growth': {
-      serviceType: 'Social Media Growth',
-      defaultTitle: 'Social Media Strategy & Content Production',
-      heroHeadline: 'Command attention across modern feeds.',
-      heroSubheading: 'Curated editorial design, short-form video reels, and engaged community cultivation for {clientName}.',
-      projectObjective: 'Transform {clientName}\'s digital presence with high-aesthetic visuals, viral short-form reels, consistent publishing, and strategic engagement to turn passive followers into active brand advocates.',
-      scopeOfWork: [
-        { title: 'Aesthetic Brand Grid Overhaul', description: 'Bespoke feed layout, story highlight badges, and unified color science.' },
-        { title: 'Short-Form Reels / TikTok Production', description: 'Trending audio curation, script hooks, motion typography, and video editing.' },
-        { title: 'Content Calendar & Direct Scheduling', description: '16 high-impact monthly posts scheduled across optimal engagement hours.' },
-        { title: 'Story Strategies & Interactive Polls', description: 'Daily conversational stories driving DM conversations and product clicks.' },
-        { title: 'Targeted Community Outreach', description: 'Engaging relevant industry niches, influencer interactions, and hashtag research.' },
-        { title: 'Monthly Insights & Sentiment Review', description: 'Transparent reporting on reach, viral impressions, and link taps.' }
-      ],
-      whyWorkWithUs: [
-        { title: 'Trend-Native Producers', description: 'We live on the algorithms. Every piece of content is engineered for maximum retention.' },
-        { title: 'High-End Aesthetic Standards', description: 'No cheap Canva templates. Everything is crafted in professional editing suites.' },
-        { title: 'Seamless Hands-Off Workflow', description: 'You approve the monthly calendar once; we handle the shooting, editing, and posting.' },
-        { title: 'Direct Audience Conversion', description: 'Focus on follower quality and direct messages that turn into real sales.' }
-      ],
-      timelinePhases: [
-        { phase: 'Phase 1', title: 'Brand Audit & Visual Direction', days: 'Days 1–4', description: 'Moodboards, bio optimization, and content pillars definition.' },
-        { phase: 'Phase 2', title: 'Content Production & Editing', days: 'Days 5–12', description: 'Batch editing 16 posts & reels, caption crafting, and hashtags.' },
-        { phase: 'Phase 3', title: 'Calendar Approval & Scheduling', days: 'Days 13–15', description: 'Client review session, revisions, and automated scheduling.' },
-        { phase: 'Phase 4', title: 'Live Distribution & Engagement', days: 'Days 16–30', description: 'Active community management and weekly performance check-ins.' }
-      ],
-      investmentBreakdown: [
-        { item: 'Social Brand Architecture & Bio Optimization', amount: 800, is_discount: false, is_free: false },
-        { item: '16x Short-Form Reels & Curated Feed Posts', amount: 1400, is_discount: false, is_free: false },
-        { item: 'Daily Stories & Community Outreach Sprint', amount: 300, is_discount: false, is_free: false },
-        { item: 'Hashtag & Audio Trend Vault Access', amount: 0, is_discount: false, is_free: true }
-      ],
-      totalFee: 2500,
-      currency: 'AED',
-      paymentTerms: [
-        { label: '50% Monthly Initiation Fee', amount: 1250, timing: 'Upon contract signing to begin visual direction and batch editing' },
-        { label: '50% Content Distribution Balance', amount: 1250, timing: 'Upon calendar approval before first post launch' }
-      ],
-      deliverables: [
-        'Complete Instagram/TikTok profile makeover',
-        '16 high-production short-form reels & static carousel posts',
-        '30 days of custom interactive story templates',
-        'Full caption library with strategic call-to-actions',
-        'Detailed monthly analytics & audience demographic breakdown'
-      ],
-      nextSteps: [
-        'Approve the proposal using email or WhatsApp actions',
-        'Submit raw brand photos/videos via Google Drive link',
-        'Content strategy kickoff call with your creative director',
-        'Review the draft content calendar in 5 days'
-      ],
-      portal: {
-        subtitle: 'Content engine & aesthetic curation · Active sprint',
-        overallStatus: 'Not Started',
-        currentStage: 'Visual Direction & Asset Ingestion',
-        dayProgress: 'Day 0 of 30 Calendar Days',
-        deliverablesList: [
-          { id: 'del-1', name: 'Profile Bio & Highlights Refresh', details: 'Optimized search handles, bio copy, and custom highlight covers', status: 'PENDING', note: 'Sprint Phase 1' },
-          { id: 'del-2', name: 'Content Pillars & Moodboard', details: 'Strategic visual pillars and color science approval', status: 'PENDING', note: 'Sprint Phase 1' },
-          { id: 'del-3', name: 'Reels & Carousels Batch (16 Assets)', details: 'Edited videos, audio licensing, and graphic carousels', status: 'PENDING', note: 'Sprint Phase 2' },
-          { id: 'del-4', name: 'Monthly Scheduling & Publishing', details: 'Queued across optimal engagement time slots', status: 'PENDING', note: 'Sprint Phase 3' },
-          { id: 'del-5', name: 'Community Engagement & Monitoring', details: 'Niche outreach and direct message tracking', status: 'PENDING', note: 'Sprint Phase 4' }
-        ],
-        timelineSteps: [
-          { days: 'Days 1–4', title: 'Brand Audit & Visual Strategy', description: 'Visual direction and moodboard approval' },
-          { days: 'Days 5–12', title: 'Batch Content Editing', description: 'Reels cutting, graphic design, and caption copy' },
-          { days: 'Days 13–15', title: 'Client Review & Feedback', description: 'Single-round revisions and scheduling' },
-          { days: 'Days 16–30', title: 'Publishing & Engagement', description: 'Daily distribution and reach analysis' }
-        ],
-        payments: [
-          { description: 'Initial 50% Production Deposit', amount: 1250, is_paid: false },
-          { description: 'Final 50% Distribution Balance', amount: 1250, is_paid: false }
-        ],
-        filesAndLinks: [
-          { title: 'Google Drive Production Folder', file_type: 'drive', url: 'https://drive.google.com' },
-          { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
-          { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
-        ]
-      }
-    },
-
-    'Branding & Creative': {
-      serviceType: 'Branding & Creative',
-      defaultTitle: 'Luxury Brand Identity & Design System',
-      heroHeadline: 'Build an enduring visual legacy.',
-      heroSubheading: 'Comprehensive brand identity, luxury typography systems, and vector assets crafted exclusively for {clientName}.',
-      projectObjective: 'Develop a timeless, commanding visual identity system for {clientName} that elevates perceived value, builds instant prestige, and provides a cohesive design foundation across digital and physical touchpoints.',
-      scopeOfWork: [
-        { title: 'Brand Strategy & Competitive Positioning', description: 'Defining brand archetype, tone of voice, and visual market gap.' },
-        { title: 'Primary, Secondary & Iconographic Logos', description: 'Versatile vector master logo suite in all production formats (SVG, EPS, PNG, PDF).' },
-        { title: 'Luxury Typography & Color Harmonies', description: 'Curated font hierarchy, licensed web font pairing, and color palettes.' },
-        { title: 'Brand Guidelines Style Bible', description: 'Comprehensive 30+ page PDF manual detailing clear space, rules, and usage.' },
-        { title: 'Digital & Print Collateral Suite', description: 'Business cards, letterheads, invoice templates, and social avatar kits.' },
-        { title: 'Packaging & Merchandising Concepts', description: 'Photorealistic 3D mockups of bags, tags, and packaging.' }
-      ],
-      whyWorkWithUs: [
-        { title: 'Couture Design Philosophy', description: 'We treat brand design like haute couture—refined, intentional, and timeless.' },
-        { title: 'Full Vector Ownership', description: 'You receive 100% intellectual property ownership and commercial master files.' },
-        { title: 'Strategic Commercial Utility', description: 'Every mark is engineered to reproduce flawlessly from billboard scale down to a 16px favicon.' },
-        { title: 'Collaborative Iteration Sprints', description: 'Multiple design concepts presented in real-world mockups for confident selection.' }
-      ],
-      timelinePhases: [
-        { phase: 'Phase 1', title: 'Brand Discovery & Moodboards', days: 'Days 1–3', description: 'Brand questionnaire, aesthetic alignment, and visual direction approval.' },
-        { phase: 'Phase 2', title: 'Identity Concept Exploration', days: 'Days 4–8', description: 'Development of 3 distinctive logo directions with typography.' },
-        { phase: 'Phase 3', title: 'Refinement & Style Manual', days: 'Days 9–12', description: 'Selected direction refinement, color palette finalization, and guideline creation.' },
-        { phase: 'Phase 4', title: 'Asset Master Kit & Handover', days: 'Days 13–15', description: 'Complete vector packaging, font licensing setup, and print-ready collateral.' }
-      ],
-      investmentBreakdown: [
-        { item: 'Brand Strategy & Visual Positioning', amount: 850, is_discount: false, is_free: false },
-        { item: 'Master Identity Suite & Vector Marks', amount: 1200, is_discount: false, is_free: false },
-        { item: '30+ Page Brand Guidelines & Collateral Kit', amount: 500, is_discount: false, is_free: false },
-        { item: '3D Photorealistic Packaging Mockup Pack', amount: 0, is_discount: false, is_free: true }
-      ],
-      totalFee: 2550,
-      currency: 'AED',
-      paymentTerms: [
-        { label: '50% Initial Commitment Deposit', amount: 1275, timing: 'Upon contract signing to begin visual exploration and concepts' },
-        { label: '50% Master File Handover Balance', amount: 1275, timing: 'Upon final brand guide approval prior to vector asset package release' }
-      ],
-      deliverables: [
-        'Master vector logo suite (Primary, Secondary, Monogram, Favicon)',
-        'Comprehensive 30+ page PDF Brand Style Bible',
-        'Curated typography hierarchy & webfont package',
-        'Print-ready stationery templates & social media profile kit',
-        'Commercial ownership certificate & copyright transfer'
-      ],
-      nextSteps: [
-        'Confirm engagement by signing proposal electronically',
-        'Submit the 50% commitment deposit',
-        'Complete the 15-minute brand personality questionnaire',
-        'Receive the initial 3 visual concept boards within 5 business days'
-      ],
-      portal: {
-        subtitle: 'Comprehensive brand identity · Design exploration',
+        subtitle: 'Brand identity system & collateral kit · Design sprint',
         overallStatus: 'Not Started',
         currentStage: 'Brand Discovery & Moodboard Alignment',
         dayProgress: 'Day 0 of 15 Business Days',
         deliverablesList: [
-          { id: 'del-1', name: 'Brand Moodboards & Archetype', details: 'Aesthetic moodboard curation and visual direction approval', status: 'PENDING', note: 'Sprint Phase 1' },
-          { id: 'del-2', name: 'Initial 3 Design Concepts', details: 'Logo concepts in vector form with typography mockups', status: 'PENDING', note: 'Sprint Phase 2' },
-          { id: 'del-3', name: 'Identity Refinement & Palette', details: 'Color codes (HEX, CMYK, Pantone) and typography pairing', status: 'PENDING', note: 'Sprint Phase 3' },
-          { id: 'del-4', name: 'Brand Guidelines Style Bible', details: '30+ page PDF manual detailing dos and don\'ts', status: 'PENDING', note: 'Sprint Phase 3' },
-          { id: 'del-5', name: 'Collateral Kit & Vector Handover', details: 'Business cards, letterheads, social kit, and master SVG/EPS package', status: 'PENDING', note: 'Final release' }
+          { id: 'del-1', name: 'Discovery Brief & Moodboards', details: 'Aesthetic benchmarks and color/typography direction', status: 'PENDING', note: 'Phase 1' },
+          { id: 'del-2', name: '3 Distinct Logo Concepts', details: 'Presented with real-world signage & digital mockups', status: 'PENDING', note: 'Phase 2' },
+          { id: 'del-3', name: 'Refinement Rounds (Up to 2 Rounds)', details: 'Precision vector adjustments on selected concept', status: 'PENDING', note: 'Phase 3' },
+          { id: 'del-4', name: 'Brand Guidelines & Master Zip Archive', details: 'Style bible PDF + SVG/EPS/PNG/AI source deliverables', status: 'PENDING', note: 'Final handover' }
+        ],
+        tasksChecklist: [
+          { id: 'task-1', title: 'Complete Brand Discovery Questionnaire', subtext: 'Share target audience, inspirations, and preferences', completed: false },
+          { id: 'task-2', title: 'Select Direction From Concept Presentation', subtext: 'Choose lead concept to advance to refinement rounds', completed: false },
+          { id: 'task-3', title: 'Approve Final Typography & Brand Bible', subtext: 'Sign off on color codes and usage rules', completed: false },
+          { id: 'task-4', title: 'Download Master Vector & Collateral Pack', subtext: 'Full archive unlocked on final milestone completion', completed: false }
         ],
         timelineSteps: [
-          { days: 'Days 1–3', title: 'Brand Discovery & Moodboards', description: 'Questionnaire review and aesthetic alignment' },
-          { days: 'Days 4–8', title: 'Concept Exploration', description: 'Presentation of 3 unique visual identity routes' },
-          { days: 'Days 9–12', title: 'Design Refinement & Guidelines', description: 'Full style bible creation and typography finalization' },
-          { days: 'Days 13–15', title: 'Master File Export & Handover', description: 'Complete vector archive and commercial license release' }
-        ],
-        payments: [
-          { description: 'Initial 50% Concept Exploration Deposit', amount: 1275, is_paid: false },
-          { description: 'Final 50% Master File Release Balance', amount: 1275, is_paid: false }
-        ],
-        filesAndLinks: [
-          { title: 'Google Drive Production Folder', file_type: 'drive', url: 'https://drive.google.com' },
-          { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
-          { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
+          { days: 'Days 1–3', title: 'Discovery & Moodboards', description: 'Brand personality alignment and visual research.' },
+          { days: 'Days 4–8', title: 'Identity Concept Exploration', description: 'Presentation of 3 tailored logo concepts.' },
+          { days: 'Days 9–12', title: 'Refinements & Style Manual', description: 'Revisions and comprehensive brand book layout.' },
+          { days: 'Days 13–15', title: 'Master Vector Handover', description: 'Delivery of all print and digital vector files.' }
         ]
       }
     },
 
-    'Video & Photo Production': {
+    {
+      id: 'video-production',
+      name: 'Video Production & Reels Package',
       serviceType: 'Video & Photo Production',
-      defaultTitle: 'Commercial Video & Photo Production',
-      heroHeadline: 'Capture authority through cinematic visuals.',
-      heroSubheading: 'High-impact commercial video shooting, photography, and precision post-production crafted exclusively for {clientName}.',
-      projectObjective: 'Direct, produce, and edit cinematic commercial video assets and high-resolution photography for {clientName} to command immediate audience attention, elevate brand prestige, and fuel high-performing digital marketing campaigns.',
-      scopeOfWork: [
-        {
-          title: 'Pre-Production & Creative Concept',
-          description: 'Storyboarding, shot planning, shoot coordination, and schedule confirmation.'
-        },
-        {
-          title: 'On-Location Video & Photo Shoot',
-          description: 'High-resolution multi-angle camera recording, studio/field lighting, and pro audio capture.'
-        },
-        {
-          title: 'Post-Production & Video Editing',
-          description: 'Color grading, sound design, narrative cut, pacing, and visual transitions.'
-        },
-        {
-          title: 'Master Exports & High-Res Delivery',
-          description: 'Full-resolution 4K master files, optimized vertical formats (9:16 reels/social), and edited photos.'
-        }
+      category: 'Video Production',
+      type: 'both',
+      badge: 'Shoot Scope · Editing Specs · Delivery',
+      eyebrowLabel: 'VIDEO & REELS PRODUCTION PROPOSAL',
+      heroHeadlineTemplate: 'Capture authority with cinema-grade visuals for {{clientName}}.',
+      heroSubheading: 'Full pre-production scripting, multi-angle 4K filming, vertical Reels cutting, and precision color & sound design for {{clientName}}.',
+      aimHeading: 'Production Objective & Shoot Scope',
+      aimDescription: 'Direct, film, and edit high-retention commercial video assets and vertical 9:16 Reels for {{clientName}} to elevate brand prestige and fuel social & paid media conversion.',
+      interactiveMode: 'standard',
+      defaultServices: [
+        { title: 'Pre-Production Creative Scripting & Shot List', description: 'Concept storyboard, hook scripts, location checklist, and shoot scheduling.', qty: 1, rate: 800 },
+        { title: 'On-Location 4K Shoot Day (Cinema Cam + Lighting + Pro Audio)', description: 'Half/full day production crew, gimbal/tripod rigs, and studio wireless audio.', qty: 1, rate: 1500 },
+        { title: 'Post-Production Editing, Monthly Reels Pack & Color Grade', description: 'Dynamic pacing cuts, sound design, animated subtitles, and 9:16 + 16:9 exports.', qty: 1, rate: 950 }
+      ],
+      contentTiles: [],
+      defaultDeliverables: [
+        '8–12 edited vertical 9:16 Reels / Shorts ready for Instagram, TikTok & YouTube',
+        '1 hero widescreen 16:9 brand showcase commercial cut (4K)',
+        'Cinema LUT color grading, licensed music & SFX audio mix',
+        'Motion-tracked dynamic captions & custom thumbnail frames',
+        '2 rounds of post-production editing revisions'
+      ],
+      defaultTimeline: [
+        { phase: 'PHASE 1', days: 'PHASE 1', title: 'Creative Brief & Shot Planning', description: 'Hook scripting, storyboard approval, and shoot calendar lock.' },
+        { phase: 'PHASE 2', days: 'PHASE 2', title: 'On-Location Production Shoot', description: '4K filming, studio lighting setup, and crisp audio recording.' },
+        { phase: 'PHASE 3', days: 'PHASE 3', title: 'Assembly Editing & Subtitle Cut', description: 'Narrative assembly, dynamic hooks, and initial draft delivery.' },
+        { phase: 'PHASE 4', days: 'PHASE 4', title: 'Color Grade, Sound Mix & Master Exports', description: 'Final polish, client revisions, and multi-format cloud delivery.' }
       ],
       whyWorkWithUs: [
-        {
-          title: 'Cinema-Grade Equipment',
-          description: 'Shot on high-dynamic-range cinema cameras with dedicated lighting and studio audio gear.'
-        },
-        {
-          title: 'Commercial Pacing & Retention',
-          description: 'Every cut is timed to maintain viewer engagement and drive audience action.'
-        },
-        {
-          title: 'Multi-Format Deliverables',
-          description: 'One shoot produces widescreen commercial cuts, vertical social reels, and high-res stills.'
-        },
-        {
-          title: 'Fast-Track Post-Production',
-          description: 'Direct delivery of rough cuts and fast revision turnarounds without communication lag.'
-        }
-      ],
-      timelinePhases: [
-        {
-          phase: 'PHASE 1',
-          days: 'PHASE 1',
-          title: 'Creative Brief & Shot Planning',
-          description: 'Concept alignment and shoot scheduling'
-        },
-        {
-          phase: 'PHASE 2',
-          days: 'PHASE 2',
-          title: 'Production & Shoot Day',
-          description: 'On-site filming and photography capture'
-        },
-        {
-          phase: 'PHASE 3',
-          days: 'PHASE 3',
-          title: 'Post-Production & Assembly Cut',
-          description: 'Initial draft editing and client review'
-        },
-        {
-          phase: 'PHASE 4',
-          days: 'PHASE 4',
-          title: 'Final Color, Sound & Delivery',
-          description: 'Final revisions, audio mastering, and asset delivery'
-        }
-      ],
-      investmentBreakdown: [
-        { item: 'Pre-Production & Creative Concept Planning', amount: 800, is_discount: false, is_free: false },
-        { item: 'On-Location 4K Video & Photo Production Shoot', amount: 1500, is_discount: false, is_free: false },
-        { item: 'Post-Production Editing, Color Grading & Sound Mix', amount: 950, is_discount: false, is_free: false },
-        { item: 'Social Cutdown Package (9:16 Vertical Reels)', amount: 0, is_discount: false, is_free: true }
-      ],
-      totalFee: 3250,
-      currency: 'AED',
-      paymentTerms: [
-        { label: '50% Initial Production Deposit', amount: 1625, timing: 'Upon contract signing to lock crew, equipment, and shoot date' },
-        { label: '50% Final Master Delivery', amount: 1625, timing: 'Upon client approval prior to release of full-resolution 4K master files' }
-      ],
-      deliverables: [
-        'Full 4K commercial video cut in 16:9 widescreen format',
-        'Optimized 9:16 vertical short-form reels for social media',
-        'High-resolution commercial photography batch (color graded)',
-        'Full commercial usage rights and master raw media archive',
-        'Two rounds of client revisions on initial draft cut'
+        { title: 'Cinema-Grade Hardware', description: 'Shot on 4K high-dynamic-range cinema cameras with pro studio audio.' },
+        { title: 'Retention-Edited Pacing', description: 'First 3 seconds engineered to hook attention cleanly on social feeds.' },
+        { title: 'Multi-Format Efficiency', description: 'One coordinated shoot yields widescreen commercial cuts and vertical Reels.' },
+        { title: 'Rapid Post Turnaround', description: 'Structured review links with frame-accurate revision turnaround.' }
       ],
       nextSteps: [
-        'Approve and electronically sign this proposal to lock shoot calendar',
+        'Approve this proposal to reserve crew and shoot date',
         'Submit the 50% initial production deposit',
-        'Creative alignment & moodboard review with your director',
-        'Shoot day execution on scheduled location'
+        'Align on hooks and shot list during pre-production call',
+        'Execute shoot day and receive first cuts within 5 business days'
       ],
+      termsAndConditions: '1. 50% deposit required to lock crew, gear, and shoot schedule.\n2. Rescheduling requires 72 hours advance notice prior to shoot day.\n3. Includes 2 consolidated revision rounds per deliverable cut.\n4. Raw unedited camera footage archive available separately upon request.',
       portal: {
-        subtitle: 'Commercial video & photo production · Active production',
+        subtitle: 'Commercial video & Reels production · Active shoot schedule',
         overallStatus: 'Not Started',
-        currentStage: 'Pre-Production & Creative Planning',
+        currentStage: 'Pre-Production & Shot Planning',
         dayProgress: 'Day 0 of 21 Business Days',
         deliverablesList: [
-          { id: 'del-1', name: 'Pre-Production & Creative Concept', details: 'Storyboarding, shot planning, shoot coordination, and schedule confirmation', status: 'PENDING', note: 'Sprint Phase 1' },
-          { id: 'del-2', name: 'On-Location Video & Photo Shoot', details: 'High-resolution multi-angle camera recording, studio/field lighting, and pro audio capture', status: 'PENDING', note: 'Sprint Phase 2' },
-          { id: 'del-3', name: 'Post-Production & Video Editing', details: 'Color grading, sound design, narrative cut, pacing, and visual transitions', status: 'PENDING', note: 'Sprint Phase 3' },
-          { id: 'del-4', name: 'Master Exports & High-Res Delivery', details: 'Full-resolution 4K master files, optimized vertical formats (9:16 reels/social), and edited photos', status: 'PENDING', note: 'Final milestone' }
+          { id: 'del-1', name: 'Script Deck & Shot List', details: 'Storyboard, hook lines, wardrobe/location checklist', status: 'PENDING', note: 'Phase 1' },
+          { id: 'del-2', name: 'Principal Shoot Day Execution', details: 'Multi-angle 4K filming, lighting, and studio audio', status: 'PENDING', note: 'Phase 2' },
+          { id: 'del-3', name: 'Vertical Reels Pack & Hero Cut V1', details: 'Rough cuts with music, motion typography & captions', status: 'PENDING', note: 'Phase 3' },
+          { id: 'del-4', name: 'Final Color-Graded 4K Exports', details: 'Approved 9:16 Reels + 16:9 master files uploaded to Drive', status: 'PENDING', note: 'Final delivery' }
         ],
         tasksChecklist: [
-          { id: 'task-1', title: 'Creative Brief & Concept Confirmation', subtext: 'Moodboard review, shot checklist, and talent coordination', completed: true },
-          { id: 'task-2', title: 'Location Scouting & Gear Prep', subtext: 'Cinema camera packages, lighting rigs, and audio field test', completed: false },
-          { id: 'task-3', title: 'On-Location Principal Shoot', subtext: 'Production shoot day, 4K multi-cam capture and commercial photo batch', completed: false },
-          { id: 'task-4', title: 'Rough Assembly & Narrative Cut', subtext: 'Syncing multi-track audio, selecting best takes, and pacing review', completed: false },
-          { id: 'task-5', title: 'Color Grading, Sound Design & Music Mix', subtext: 'Cinematic color LUTs, sound effects mastering, and licensed track mix', completed: false },
-          { id: 'task-6', title: 'Master 4K & Vertical Cut Exports', subtext: 'Delivery of 16:9 widescreen master, 9:16 reels, and high-res photos', completed: false }
+          { id: 'task-1', title: 'Confirm Shoot Date & Location Access', subtext: 'Lock calendar slot and location permissions', completed: false },
+          { id: 'task-2', title: 'Approve Hook Scripts & Shot Checklist', subtext: 'Sign off on key talking points and B-roll scenes', completed: false },
+          { id: 'task-3', title: 'Review First Edit Drafts', subtext: 'Provide timecoded notes for V2 polish pass', completed: false },
+          { id: 'task-4', title: 'Download Approved Master Reels & Hero Video', subtext: 'All formats ready for publishing and ads', completed: false }
         ],
         timelineSteps: [
-          { days: 'PHASE 1', title: 'Creative Brief & Shot Planning', description: 'Concept alignment and shoot scheduling' },
-          { days: 'PHASE 2', title: 'Production & Shoot Day', description: 'On-site filming and photography capture' },
-          { days: 'PHASE 3', title: 'Post-Production & Assembly Cut', description: 'Initial draft editing and client review' },
-          { days: 'PHASE 4', title: 'Final Color, Sound & Delivery', description: 'Final revisions, audio mastering, and asset delivery' }
+          { days: 'PHASE 1', title: 'Creative Brief & Shot Planning', description: 'Concept alignment and shoot scheduling.' },
+          { days: 'PHASE 2', title: 'Production & Shoot Day', description: 'On-site filming and photography capture.' },
+          { days: 'PHASE 3', title: 'Post-Production & Draft Cuts', description: 'Assembly editing, captions, and client feedback.' },
+          { days: 'PHASE 4', title: 'Final Color, Audio & Delivery', description: 'Master exports uploaded in 9:16 and 16:9 formats.' }
+        ]
+      }
+    },
+
+    {
+      id: 'seo-growth',
+      name: 'SEO & Google Growth',
+      serviceType: 'SEO & Google Growth',
+      category: 'SEO & Growth',
+      type: 'both',
+      badge: 'Audit · Technical SEO · Monthly Retainer',
+      eyebrowLabel: 'SEO & GOOGLE GROWTH PROPOSAL',
+      heroHeadlineTemplate: 'Capture high-intent search demand for {{clientName}}.',
+      heroSubheading: 'Full technical SEO architecture, high-intent keyword authority, Google Business optimization, and transparent ranking growth for {{clientName}}.',
+      aimHeading: 'Search Growth Objective',
+      aimDescription: 'Audit, resolve technical bottlenecks, and rank {{clientName}} at the top of Google Search & Maps for commercial buyer keywords that drive compounding organic enquiries month-over-month.',
+      interactiveMode: 'standard',
+      defaultServices: [
+        { title: 'Comprehensive Technical SEO & Speed Audit', description: 'Crawl diagnostics, indexation fixes, schema markup, and Core Web Vitals tuning.', qty: 1, rate: 750 },
+        { title: 'On-Page Keyword Optimization & Content Architecture', description: 'Landing page optimization, service silos, meta hierarchy, and search-intent content.', qty: 1, rate: 950 },
+        { title: 'Local SEO, Authority Link Building & Monthly Reporting', description: 'Google Business Profile optimization, quality backlinks, and live rank tracker.', qty: 1, rate: 600 }
+      ],
+      contentTiles: [],
+      defaultDeliverables: [
+        'Full 40-point Technical SEO, Indexing & Speed Remediation Report',
+        'Commercial Buyer Keyword Map & Competitor Gap Blueprint',
+        'Optimized title tags, H1-H3 hierarchy, internal linking & JSON-LD Schema',
+        'Google Business Profile & local citation optimization',
+        'Monthly organic traffic, keyword rank & enquiry conversion report'
+      ],
+      defaultTimeline: [
+        { phase: 'PHASE 1', days: 'Days 1–7', title: 'Technical Audit & Keyword Blueprint', description: 'Search Console, GA4 audit, crawl cleanup, and high-intent keyword mapping.' },
+        { phase: 'PHASE 2', days: 'Days 8–15', title: 'On-Page & Schema Implementation', description: 'Meta optimization, Core Web Vitals fixes, and structured JSON-LD data.' },
+        { phase: 'PHASE 3', days: 'Days 16–24', title: 'Content Silos & Local Authority', description: 'Service landing page expansion, local listings, and clean backlinks.' },
+        { phase: 'PHASE 4', days: 'Days 25–30', title: 'Rank Tracking & Growth Reporting', description: 'Monthly executive scorecard covering impressions, clicks, and calls.' }
+      ],
+      whyWorkWithUs: [
+        { title: 'Commercial-Intent Focus', description: 'We target buyer keywords that generate leads and phone calls, not empty vanity traffic.' },
+        { title: 'White-Hat Technical Precision', description: 'Clean code structure, schema markup, and editorial quality built for long-term updates.' },
+        { title: 'Transparent Live Metrics', description: 'Full visibility inside Google Search Console, GA4, and monthly ranking reports.' },
+        { title: 'Compounding Organic ROI', description: 'Unlike ads that stop the day spend pauses, SEO equity compounds every month.' }
+      ],
+      nextSteps: [
+        'Confirm this SEO proposal to initiate Week 1 technical crawl',
+        'Grant collaborator access to CMS, Google Search Console & GA4',
+        'Review prioritized keyword targets during kickoff call',
+        'Receive Technical Audit & Phase 2 action log in Week 1'
+      ],
+      termsAndConditions: '1. Monthly retainer initiates upon deposit confirmation.\n2. CMS, Search Console, and Google Business Profile access required prior to Phase 2.\n3. Organic search growth compounds over 60–120 days; monthly reporting tracks milestones transparently.',
+      portal: {
+        subtitle: 'Technical SEO & Google visibility sprint · Monthly growth',
+        overallStatus: 'Not Started',
+        currentStage: 'Technical Audit & Search Console Setup',
+        dayProgress: 'Cycle Day 0 of 30 Days',
+        deliverablesList: [
+          { id: 'del-1', name: '40-Point Technical SEO & Crawl Audit', details: 'Broken link fixes, sitemap, robots, and CWV speed audit', status: 'PENDING', note: 'Days 1–7' },
+          { id: 'del-2', name: 'High-Intent Keyword & Competitor Map', details: 'Priority commercial keyword blueprint for core services', status: 'PENDING', note: 'Days 1–7' },
+          { id: 'del-3', name: 'On-Page Optimization & JSON-LD Schema', details: 'Meta tags, headings, internal links, and rich snippets', status: 'PENDING', note: 'Days 8–15' },
+          { id: 'del-4', name: 'Google Business Profile & Authority Signals', details: 'Map pack optimization and high-trust local citations', status: 'PENDING', note: 'Days 16–24' },
+          { id: 'del-5', name: 'Monthly Rank & Organic Conversion Report', details: 'Impressions, top-10 keyword moves, and organic leads', status: 'PENDING', note: 'End of cycle' }
         ],
-        payments: [
-          { description: 'Initial 50% Production Deposit', amount: 1625, is_paid: false },
-          { description: 'Final 50% Master Delivery Balance', amount: 1625, is_paid: false }
+        tasksChecklist: [
+          { id: 'task-1', title: 'Share Search Console, GA4 & CMS Access', subtext: 'Add team collaborator permissions for audit implementation', completed: false },
+          { id: 'task-2', title: 'Approve Priority Commercial Keywords', subtext: 'Confirm target city + service keywords to rank', completed: false },
+          { id: 'task-3', title: 'Verify Technical & On-Page Updates Live', subtext: 'Confirm schema & speed improvements deployed cleanly', completed: false },
+          { id: 'task-4', title: 'Review Monthly Search Growth Report', subtext: 'Inspect organic click growth and next sprint targets', completed: false }
         ],
-        filesAndLinks: [
-          { title: 'Google Drive Production Footage Folder', file_type: 'drive', url: 'https://drive.google.com' },
-          { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
-          { title: 'Raw Asset Upload & Brief Portal', file_type: 'submission', url: 'https://drive.google.com' }
+        timelineSteps: [
+          { days: 'Days 1–7', title: 'Technical Audit & Keyword Map', description: 'Search Console, crawl diagnostics, and target keyword blueprint.' },
+          { days: 'Days 8–15', title: 'On-Page & Schema Deployment', description: 'Metadata, internal links, and speed optimizations.' },
+          { days: 'Days 16–24', title: 'Content & Local Authority', description: 'SEO copy pages and Google Maps ranking signals.' },
+          { days: 'Days 25–30', title: 'Executive SEO Report', description: 'Rank movements, organic traffic, and next cycle strategy.' }
+        ]
+      }
+    },
+
+    {
+      id: 'custom-blank',
+      name: 'Custom / Blank',
+      serviceType: 'Custom Service',
+      category: 'Custom',
+      type: 'both',
+      badge: 'Clean Slate · Fully Editable',
+      eyebrowLabel: 'PROJECT PROPOSAL',
+      heroHeadlineTemplate: 'Tailored solution crafted for {{clientName}}.',
+      heroSubheading: 'Custom scope, deliverables, and transparent pricing prepared exclusively for {{clientName}}.',
+      aimHeading: 'Project Objective',
+      aimDescription: 'Deliver a custom engagement tailored precisely to {{clientName}}\'s business goals and milestones.',
+      interactiveMode: 'standard',
+      defaultServices: [
+        { title: '', description: '', qty: 1, rate: 0 }
+      ],
+      contentTiles: [],
+      defaultDeliverables: [
+        'Custom deliverables defined per agreed scope of work'
+      ],
+      defaultTimeline: [
+        { phase: 'PHASE 1', days: 'Phase 1', title: 'Project Kickoff', description: 'Initial alignment and scope confirmation.' },
+        { phase: 'PHASE 2', days: 'Phase 2', title: 'Execution & Review', description: 'Core implementation and milestone delivery.' },
+        { phase: 'PHASE 3', days: 'Phase 3', title: 'Final Handover', description: 'Sign-off and final delivery.' }
+      ],
+      whyWorkWithUs: [
+        { title: 'Tailored Execution', description: 'Scoped around your exact timeline and business objectives.' },
+        { title: 'Transparent Milestones', description: 'Clear deliverables and upfront commercial clarity.' }
+      ],
+      nextSteps: [
+        'Review custom scope & pricing',
+        'Confirm engagement to initiate Phase 1'
+      ],
+      termsAndConditions: '1. 50% upon acceptance, 50% upon completion.\n2. Quotation valid for 15 days from date of issue.\n3. Additional out-of-scope requests quoted separately.',
+      portal: {
+        subtitle: 'Custom project portal · Active workspace',
+        overallStatus: 'Not Started',
+        currentStage: 'Project Kickoff',
+        dayProgress: 'Day 0 of Project Sprint',
+        deliverablesList: [
+          { id: 'del-1', name: 'Project Kickoff & Scope Alignment', details: 'Initial briefing and requirements confirmation', status: 'PENDING', note: 'Phase 1' },
+          { id: 'del-2', name: 'Core Deliverable Milestone', details: 'Primary execution deliverables per custom scope', status: 'PENDING', note: 'Phase 2' }
+        ],
+        tasksChecklist: [
+          { id: 'task-1', title: 'Initial Onboarding & Assets', subtext: 'Confirm requirements and share starter assets', completed: false },
+          { id: 'task-2', title: 'Final Sign-off & Handover', subtext: 'Approve completed deliverables', completed: false }
+        ],
+        timelineSteps: [
+          { days: 'Phase 1', title: 'Kickoff', description: 'Requirements alignment and setup.' },
+          { days: 'Phase 2', title: 'Execution', description: 'Core work and client review.' },
+          { days: 'Phase 3', title: 'Handover', description: 'Final approval and delivery.' }
         ]
       }
     }
-  };
+  ];
 
-  const DEFAULT_DEPLOYMENT_ORIGIN = 'https://novaraenexus-invoice-web.vercel.app';
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
 
-  function getDeploymentOrigin() {
-    if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) {
-      return window.location.origin;
+  function sanitizeTemplateRecord(raw, existingDefault = null) {
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    const fallback = existingDefault || DEFAULT_TEMPLATE_LIST[DEFAULT_TEMPLATE_LIST.length - 1];
+    const id = String(src.id || fallback.id || ('tmpl-' + Date.now())).trim();
+    const name = String(src.name || src.serviceType || fallback.name || 'Custom Template').trim();
+    const defaultServicesRaw = Array.isArray(src.defaultServices) ? src.defaultServices : (Array.isArray(fallback.defaultServices) ? fallback.defaultServices : []);
+    const defaultServices = defaultServicesRaw.map(s => ({
+      title: String((s && (s.title || s.name || s.item)) || '').trim(),
+      description: String((s && (s.description || s.desc)) || '').trim(),
+      qty: Math.max(1, Number(s && s.qty) || 1),
+      rate: Math.max(0, Number(s && (s.rate !== undefined ? s.rate : s.amount)) || 0),
+      is_free: Boolean(s && s.is_free)
+    }));
+
+    const contentTilesRaw = Array.isArray(src.contentTiles) ? src.contentTiles : (Array.isArray(fallback.contentTiles) ? fallback.contentTiles : []);
+    const contentTiles = contentTilesRaw.map((t, idx) => ({
+      code: String((t && t.code) || `T${idx + 1}`).trim(),
+      kind: String((t && t.kind) || 'posts').trim().toLowerCase(),
+      title: String((t && t.title) || '').trim(),
+      detail: String((t && (t.detail || t.description)) || '').trim()
+    })).filter(t => t.title || t.code);
+
+    const timelineRaw = Array.isArray(src.defaultTimeline)
+      ? src.defaultTimeline
+      : (Array.isArray(src.timelinePhases) ? src.timelinePhases : (Array.isArray(fallback.defaultTimeline) ? fallback.defaultTimeline : []));
+    const defaultTimeline = timelineRaw.map((ph, idx) => ({
+      phase: String((ph && (ph.phase || ph.days)) || `PHASE ${idx + 1}`).trim(),
+      days: String((ph && (ph.days || ph.phase)) || `Phase ${idx + 1}`).trim(),
+      title: String((ph && ph.title) || '').trim(),
+      description: String((ph && ph.description) || '').trim()
+    })).filter(ph => ph.title || ph.description);
+
+    const defaultDeliverables = (Array.isArray(src.defaultDeliverables)
+      ? src.defaultDeliverables
+      : (Array.isArray(src.deliverables) ? src.deliverables : (fallback.defaultDeliverables || []))
+    ).map(d => String(d || '').trim()).filter(Boolean);
+
+    const portalBase = deepClone(fallback.portal || {});
+    const portalIn = (src.portal && typeof src.portal === 'object') ? src.portal : {};
+    const mergedPortal = {
+      ...portalBase,
+      ...portalIn,
+      timelineSteps: Array.isArray(portalIn.timelineSteps) && portalIn.timelineSteps.length > 0
+        ? portalIn.timelineSteps
+        : (defaultTimeline.length > 0
+            ? defaultTimeline.map(ph => ({ days: ph.days || ph.phase, title: ph.title, description: ph.description }))
+            : (portalBase.timelineSteps || [])),
+      deliverablesList: Array.isArray(portalIn.deliverablesList) && portalIn.deliverablesList.length > 0
+        ? portalIn.deliverablesList
+        : (defaultDeliverables.length > 0
+            ? defaultDeliverables.map((d, idx) => ({
+                id: `del-${idx + 1}`,
+                name: d,
+                details: 'Scheduled milestone deliverable',
+                status: 'PENDING',
+                note: (defaultTimeline[idx] && (defaultTimeline[idx].days || defaultTimeline[idx].phase)) || 'Active Sprint'
+              }))
+            : (portalBase.deliverablesList || []))
+    };
+
+    const allowedTypes = new Set(['proposal', 'portal', 'both']);
+    const tType = allowedTypes.has(src.type) ? src.type : (fallback.type || 'both');
+
+    return {
+      id,
+      name,
+      serviceType: String(src.serviceType || name),
+      category: String(src.category || fallback.category || 'Custom').trim(),
+      type: tType,
+      badge: String(src.badge || fallback.badge || 'Custom Template').trim(),
+      eyebrowLabel: String(src.eyebrowLabel || fallback.eyebrowLabel || 'PROPOSAL').trim(),
+      heroHeadlineTemplate: String(src.heroHeadlineTemplate || src.heroHeadline || fallback.heroHeadlineTemplate || '').trim(),
+      heroSubheading: String(src.heroSubheading || fallback.heroSubheading || '').trim(),
+      aimHeading: String(src.aimHeading || src.objectiveSubtitle || fallback.aimHeading || 'Project Objective').trim(),
+      aimDescription: String(src.aimDescription || src.projectObjective || fallback.aimDescription || '').trim(),
+      interactiveMode: src.interactiveMode || fallback.interactiveMode || (id === 'digital-marketing' ? 'digital-marketing' : 'standard'),
+      listPriceMultiplier: Number(src.listPriceMultiplier || fallback.listPriceMultiplier || 1.25),
+      defaultServices,
+      defaultDeliverables,
+      contentTiles,
+      defaultTimeline,
+      whyWorkWithUs: Array.isArray(src.whyWorkWithUs) ? src.whyWorkWithUs : deepClone(fallback.whyWorkWithUs || []),
+      nextSteps: Array.isArray(src.nextSteps) ? src.nextSteps : deepClone(fallback.nextSteps || []),
+      termsAndConditions: String(src.termsAndConditions !== undefined ? src.termsAndConditions : (fallback.termsAndConditions || '')),
+      portal: mergedPortal,
+      isDefault: Boolean(DEFAULT_TEMPLATE_LIST.some(d => d.id === id)),
+      updatedAt: src.updatedAt || null
+    };
+  }
+
+  function getDefaultServiceTemplates() {
+    return DEFAULT_TEMPLATE_LIST.map(d => sanitizeTemplateRecord(deepClone(d), d));
+  }
+
+  function loadServiceTemplates() {
+    const defaults = getDefaultServiceTemplates();
+    const defaultById = new Map(defaults.map(d => [d.id, d]));
+
+    let stored = null;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) stored = parsed;
+        }
+      } catch (e) {}
     }
-    if (typeof process !== 'undefined' && process.env) {
-      if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+
+    if (!stored && typeof window !== 'undefined' && window.state && Array.isArray(window.state.serviceTemplates) && window.state.serviceTemplates.length > 0) {
+      stored = window.state.serviceTemplates;
     }
-    return DEFAULT_DEPLOYMENT_ORIGIN;
+
+    if (!stored) {
+      if (typeof localStorage !== 'undefined') {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(defaults)); } catch (e) {}
+      }
+      return defaults;
+    }
+
+    const result = [];
+    const seenIds = new Set();
+    for (const item of stored) {
+      if (!item || !item.id) continue;
+      const clean = sanitizeTemplateRecord(item, defaultById.get(item.id) || null);
+      if (!seenIds.has(clean.id)) {
+        seenIds.add(clean.id);
+        result.push(clean);
+      }
+    }
+
+    // Ensure any newly introduced built-in defaults exist without clobbering edits
+    for (const def of defaults) {
+      if (!seenIds.has(def.id)) {
+        seenIds.add(def.id);
+        result.push(def);
+      }
+    }
+    return result;
   }
 
-  function generateSlug(text) {
-    if (!text) return 'client';
-    return text.toString().toLowerCase()
-      .trim()
-      .replace(/['"]/g, '')
-      .replace(/[^a-z0-9]+/g, '') || 'client';
+  function saveServiceTemplates(templatesList, options = {}) {
+    const defaults = getDefaultServiceTemplates();
+    const defaultById = new Map(defaults.map(d => [d.id, d]));
+    const cleanList = (Array.isArray(templatesList) ? templatesList : []).map(t =>
+      sanitizeTemplateRecord(t, defaultById.get(t && t.id) || null)
+    );
+
+    if (typeof localStorage !== 'undefined') {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanList)); } catch (e) {}
+    }
+
+    if (typeof window !== 'undefined' && window.state && typeof window.state === 'object') {
+      window.state.serviceTemplates = cleanList;
+      if (!options.skipSaveState && typeof window.saveState === 'function') {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('nexus_settings_pending_sync', 'true');
+          }
+          window.saveState({ skipCloudPush: Boolean(options.skipCloudPush) });
+        } catch (e) {}
+      }
+    }
+    return cleanList;
   }
 
-  function generateProposalUrl(clientOrSlug, origin = null) {
-    const slug = typeof clientOrSlug === 'object' 
-      ? generateSlug((clientOrSlug && (clientOrSlug.company || clientOrSlug.name)) || 'client') 
-      : generateSlug(clientOrSlug);
-    const baseOrigin = origin || getDeploymentOrigin();
-    return `${baseOrigin}/proposal/${slug}`;
+  function upsertServiceTemplate(templateObj, options = {}) {
+    const current = loadServiceTemplates();
+    const defaults = getDefaultServiceTemplates();
+    const defaultMatch = defaults.find(d => d.id === templateObj.id) || null;
+    const updated = sanitizeTemplateRecord({
+      ...templateObj,
+      updatedAt: new Date().toISOString(),
+      _pendingSync: true
+    }, defaultMatch);
+    updated._pendingSync = true;
+
+    const idx = current.findIndex(t => t.id === updated.id);
+    if (idx >= 0) {
+      current[idx] = updated;
+    } else {
+      current.push(updated);
+    }
+    saveServiceTemplates(current, options);
+    return updated;
   }
 
-  function generatePortalUrl(clientOrSlug, origin = null) {
-    const slug = typeof clientOrSlug === 'object' 
-      ? generateSlug((clientOrSlug && (clientOrSlug.company || clientOrSlug.name)) || 'client') 
-      : generateSlug(clientOrSlug);
-    const baseOrigin = origin || getDeploymentOrigin();
-    return `${baseOrigin}/portal/${slug}`;
+  function resetServiceTemplate(templateId, options = {}) {
+    const defaults = getDefaultServiceTemplates();
+    const def = defaults.find(d => d.id === templateId);
+    const current = loadServiceTemplates();
+    if (def) {
+      const idx = current.findIndex(t => t.id === templateId);
+      const restored = { ...deepClone(def), updatedAt: new Date().toISOString(), _pendingSync: true };
+      if (idx >= 0) current[idx] = restored;
+      else current.push(restored);
+      saveServiceTemplates(current, options);
+      return restored;
+    }
+    // If custom template deleted/reset
+    const next = current.filter(t => t.id !== templateId);
+    saveServiceTemplates(next, options);
+    return null;
+  }
+
+  function deleteServiceTemplate(templateId, options = {}) {
+    const current = loadServiceTemplates();
+    const target = current.find(t => t.id === templateId);
+    if (!target || target.isDefault) return current;
+    const next = current.filter(t => t.id !== templateId);
+    return saveServiceTemplates(next, options);
+  }
+
+  function getServiceTemplateByIdOrName(idOrName) {
+    const list = loadServiceTemplates();
+    if (!idOrName) return list[0];
+    const query = String(idOrName).trim().toLowerCase();
+
+    const exact = list.find(t =>
+      t.id.toLowerCase() === query ||
+      t.name.toLowerCase() === query ||
+      t.serviceType.toLowerCase() === query ||
+      t.category.toLowerCase() === query
+    );
+    if (exact) return exact;
+
+    if (query.includes('social') || query.includes('marketing') || query.includes('growth package') || query.includes('ad') || query === 'digital_marketing') {
+      return list.find(t => t.id === 'digital-marketing') || list[0];
+    }
+    if (query.includes('seo') || query.includes('google') || query.includes('search')) {
+      return list.find(t => t.id === 'seo-growth') || list[0];
+    }
+    if (query.includes('video') || query.includes('photo') || query.includes('reel') || query.includes('shoot') || query === 'video_photo') {
+      return list.find(t => t.id === 'video-production') || list[0];
+    }
+    if (query.includes('brand') || query.includes('identity') || query.includes('logo') || query.includes('creative')) {
+      return list.find(t => t.id === 'branding-design') || list[0];
+    }
+    if (query.includes('blank') || query.includes('custom')) {
+      return list.find(t => t.id === 'custom-blank') || list[0];
+    }
+    if (query.includes('web') || query.includes('storefront') || query === 'web_dev') {
+      return list.find(t => t.id === 'website-development') || list[0];
+    }
+    return list.find(t => t.id === 'website-development') || list[0];
   }
 
   function detectServiceCategory(itemsOrType) {
@@ -625,68 +721,130 @@
 
     if (!text.trim()) return 'WEB_DEV';
 
-    const videoPhotoKeywords = ['video', 'shoot', 'film', 'edit', 'camera', 'photo', 'reel'];
-    const hasVideoPhoto = videoPhotoKeywords.some(kw => text.includes(kw));
-
-    const webDevKeywords = ['web', 'website', 'ui/ux', 'frontend', 'cms', 'domain'];
-    const hasWebDev = webDevKeywords.some(kw => text.includes(kw));
-
-    if (hasVideoPhoto) return 'VIDEO_PHOTO';
-    if (hasWebDev) return 'WEB_DEV';
+    if (text.includes('digital-marketing') || text.includes('social media') || text.includes('p1') || text.includes('r1') || text.includes('pro1') || text.includes('digital marketing') || text.includes('reels & editorial') || text.includes('paid ad')) {
+      return 'DIGITAL_MARKETING';
+    }
+    if (['seo', 'search console', 'backlink', 'on-page', 'google business'].some(kw => text.includes(kw))) {
+      return 'SEO_GROWTH';
+    }
+    if (['video', 'shoot', 'film', 'camera', 'photo', 'reel'].some(kw => text.includes(kw))) {
+      return 'VIDEO_PHOTO';
+    }
+    if (['brand', 'identity', 'logo', 'style bible', 'guidelines'].some(kw => text.includes(kw))) {
+      return 'BRANDING';
+    }
+    if (['web', 'website', 'ui/ux', 'frontend', 'cms', 'domain', 'storefront'].some(kw => text.includes(kw))) {
+      return 'WEB_DEV';
+    }
     return 'DYNAMIC_ITEMS';
   }
 
   function normalizeServiceType(rawType, candidateItems = null) {
+    if (rawType) {
+      const matched = getServiceTemplateByIdOrName(rawType);
+      if (matched && String(rawType).toLowerCase() !== 'none') return matched.serviceType;
+    }
     if (candidateItems && Array.isArray(candidateItems) && candidateItems.length > 0) {
       const cat = detectServiceCategory(candidateItems);
+      if (cat === 'DIGITAL_MARKETING') return 'Digital Marketing / Social Media Management';
+      if (cat === 'SEO_GROWTH') return 'SEO & Google Growth';
       if (cat === 'VIDEO_PHOTO') return 'Video & Photo Production';
+      if (cat === 'BRANDING') return 'Branding & Creative Design';
       if (cat === 'WEB_DEV') return 'Website Development';
     }
-    if (!rawType) return 'Website Development';
-    const cat = detectServiceCategory(rawType);
-    if (cat === 'VIDEO_PHOTO') return 'Video & Photo Production';
-    const s = String(rawType).toLowerCase();
-    if (s.includes('growth') || s.includes('marketing') || s.includes('ad')) return 'Digital Marketing Package';
-    if (s.includes('social') || s.includes('media') || s.includes('instagram')) return 'Social Media Growth';
-    if (s.includes('brand') || s.includes('identity') || s.includes('logo') || s.includes('premium')) return 'Branding & Creative';
     return 'Website Development';
   }
 
   function interpolate(obj, clientName) {
+    const safeName = clientName || 'Valued Client';
     if (typeof obj === 'string') {
-      return obj.replace(/{clientName}/g, clientName || 'Client');
+      return obj
+        .replace(/\{\{clientName\}\}/g, safeName)
+        .replace(/\{clientName\}/g, safeName);
     }
     if (Array.isArray(obj)) {
-      return obj.map(item => interpolate(item, clientName));
+      return obj.map(item => interpolate(item, safeName));
     }
     if (obj && typeof obj === 'object') {
       const res = {};
       for (const k of Object.keys(obj)) {
-        res[k] = interpolate(obj[k], clientName);
+        res[k] = interpolate(obj[k], safeName);
       }
       return res;
     }
     return obj;
   }
 
+  function buildScopeCardsFromTemplate(tmpl, clientName, candidateItems, cat) {
+    const base = interpolate(tmpl, clientName);
+    if (Array.isArray(base.defaultServices) && base.defaultServices.length > 0 && base.id !== 'custom-blank') {
+      const mapped = base.defaultServices.filter(s => s.title).map(s => ({
+        title: s.title,
+        description: s.description || 'Included scope deliverable.'
+      }));
+      if (mapped.length > 0) return mapped;
+    }
+    if (cat === 'DYNAMIC_ITEMS' && Array.isArray(candidateItems) && candidateItems.length > 0) {
+      return candidateItems.map(it => ({
+        title: it.name || it.item || it.title || 'Service Scope Item',
+        description: it.desc || it.description || 'Delivered according to master scope specifications.'
+      }));
+    }
+    return [];
+  }
+
+  function getDeploymentOrigin() {
+    if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) {
+      return window.location.origin;
+    }
+    if (typeof process !== 'undefined' && process.env && process.env.VERCEL_URL) {
+      return `https://${process.env.VERCEL_URL}`;
+    }
+    return DEFAULT_DEPLOYMENT_ORIGIN;
+  }
+
+  function generateSlug(text) {
+    if (!text) return 'client';
+    return text.toString().toLowerCase()
+      .trim()
+      .replace(/['"]/g, '')
+      .replace(/[^a-z0-9]+/g, '') || 'client';
+  }
+
+  function generateProposalUrl(clientOrSlug, origin = null) {
+    const slug = typeof clientOrSlug === 'object'
+      ? generateSlug((clientOrSlug && (clientOrSlug.company || clientOrSlug.name)) || 'client')
+      : generateSlug(clientOrSlug);
+    const baseOrigin = origin || getDeploymentOrigin();
+    return `${baseOrigin}/proposal/${slug}`;
+  }
+
+  function generatePortalUrl(clientOrSlug, origin = null) {
+    const slug = typeof clientOrSlug === 'object'
+      ? generateSlug((clientOrSlug && (clientOrSlug.company || clientOrSlug.name)) || 'client')
+      : generateSlug(clientOrSlug);
+    const baseOrigin = origin || getDeploymentOrigin();
+    return `${baseOrigin}/portal/${slug}`;
+  }
+
   function generateProposalData(client, requestedServiceType, existingProposal = null) {
     const candidateItems = (existingProposal && (existingProposal.items || existingProposal.investmentBreakdown)) || (client && (client.items || client.investmentBreakdown)) || null;
-    const cat = detectServiceCategory(candidateItems || requestedServiceType || (client && client.serviceType));
+    const explicitKey = (existingProposal && (existingProposal.templateId || existingProposal.serviceType)) || requestedServiceType || (client && client.serviceType) || (client && client.packageTier);
+    const cat = detectServiceCategory(explicitKey || candidateItems);
 
-    let serviceKey = 'Website Development';
-    if (cat === 'VIDEO_PHOTO') {
-      serviceKey = 'Video & Photo Production';
-    } else if (cat === 'WEB_DEV') {
-      serviceKey = 'Website Development';
+    let tmpl = null;
+    if (explicitKey && String(explicitKey).toLowerCase() !== 'none') {
+      tmpl = getServiceTemplateByIdOrName(explicitKey);
+    } else if (candidateItems && candidateItems.length > 0) {
+      tmpl = getServiceTemplateByIdOrName(cat);
     } else {
-      serviceKey = normalizeServiceType(requestedServiceType || (client && client.serviceType) || (client && client.packageTier), candidateItems);
+      tmpl = getServiceTemplateByIdOrName('website-development');
     }
 
-    const tmpl = SERVICE_TEMPLATES[serviceKey] || SERVICE_TEMPLATES['Website Development'];
     const clientName = (client && (client.company || client.name)) ? (client.company || client.name).trim() : 'Valued Client';
     const slug = generateSlug(clientName);
-
     const base = interpolate(tmpl, clientName);
+
     const today = new Date().toISOString().substring(0, 10);
     const exp = new Date();
     exp.setDate(exp.getDate() + 15);
@@ -694,20 +852,23 @@
     const propId = existingProposal ? existingProposal.id : (client && client.id ? 'prop-' + client.id : 'prop-' + Date.now());
     const number = existingProposal && existingProposal.number ? existingProposal.number : ('PROP-' + Math.floor(100 + Math.random() * 900));
 
-    let scopeCards = base.scopeOfWork;
-    if (cat === 'DYNAMIC_ITEMS' && candidateItems && Array.isArray(candidateItems) && candidateItems.length > 0) {
-      scopeCards = candidateItems.map(it => ({
-        title: it.name || it.item || it.title || 'Service Scope Item',
-        description: it.desc || it.description || (it.qty ? `Quantity: ${it.qty} • Rate: ${it.rate || ''}` : 'Delivered according to master scope specifications.')
-      }));
+    let scopeCards = buildScopeCardsFromTemplate(base, clientName, candidateItems, cat);
+    if (existingProposal && Array.isArray(existingProposal.scopeOfWork) && existingProposal.scopeOfWork.length > 0) {
+      scopeCards = existingProposal.scopeOfWork;
     }
 
-    let breakdown = base.investmentBreakdown;
-    let total = base.totalFee || 2750;
+    let breakdown = (base.defaultServices || []).filter(s => s.title || s.rate > 0).map(s => ({
+      item: s.title || 'Service Item',
+      description: s.description || '',
+      amount: (Number(s.qty) || 1) * (Number(s.rate) || 0),
+      is_discount: false,
+      is_free: Boolean(s.is_free || ((Number(s.qty) || 1) * (Number(s.rate) || 0) === 0))
+    }));
+    let total = breakdown.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
 
     if (candidateItems && Array.isArray(candidateItems) && candidateItems.length > 0) {
       breakdown = candidateItems.map(it => {
-        const title = it.description || it.name || it.item || it.title || it.desc || 'Service Item';
+        const title = it.name || it.description || it.item || it.title || it.desc || 'Service Item';
         const cost = (it.total !== undefined && it.total !== null)
           ? Number(it.total)
           : ((it.estimatedCost !== undefined && it.estimatedCost !== null)
@@ -717,6 +878,7 @@
                   : ((Number(it.qty) || 1) * (Number(it.rate) || Number(it.price) || 0))));
         return {
           item: title,
+          description: it.desc || it.description || '',
           amount: cost,
           is_discount: false,
           is_free: cost === 0
@@ -739,39 +901,39 @@
     const depositAmount = total * 0.5;
     const finalAmount = total - depositAmount;
     const paymentTerms = [
-      {
-        label: (base.paymentTerms && base.paymentTerms[0] && base.paymentTerms[0].label) ? base.paymentTerms[0].label : '50% Initial Production Deposit',
-        amount: depositAmount,
-        timing: (base.paymentTerms && base.paymentTerms[0] && base.paymentTerms[0].timing) ? base.paymentTerms[0].timing : 'Upon contract signing to lock schedule and initiate production sprint'
-      },
-      {
-        label: (base.paymentTerms && base.paymentTerms[1] && base.paymentTerms[1].label) ? base.paymentTerms[1].label : '50% Final Master Delivery',
-        amount: finalAmount,
-        timing: (base.paymentTerms && base.paymentTerms[1] && base.paymentTerms[1].timing) ? base.paymentTerms[1].timing : 'Upon final client approval prior to release of master deliverables'
-      }
+      { label: '50% Initial Production Deposit', amount: depositAmount, timing: 'Upon contract signing to lock schedule and initiate sprint' },
+      { label: '50% Final Milestone', amount: finalAmount, timing: 'Upon final client approval prior to master handover' }
     ];
 
     return {
       id: propId,
       clientId: client ? client.id : null,
-      clientName: clientName,
-      number: number,
+      clientName,
+      number,
       date: existingProposal && existingProposal.date ? existingProposal.date : today,
       expiryDate: existingProposal && existingProposal.expiryDate ? existingProposal.expiryDate : exp.toISOString().substring(0, 10),
-      currency: base.currency || 'AED',
-      serviceType: serviceKey,
-      slug: slug,
-      heroHeadline: base.heroHeadline,
-      heroSubheading: base.heroSubheading,
-      projectObjective: base.projectObjective,
+      currency: (existingProposal && existingProposal.currency) || 'AED',
+      templateId: base.id,
+      serviceType: base.serviceType || base.name,
+      category: base.category,
+      interactiveMode: base.interactiveMode || 'standard',
+      listPriceMultiplier: base.listPriceMultiplier || 1.25,
+      contentTiles: base.contentTiles || [],
+      slug,
+      heroEyebrow: (existingProposal && existingProposal.heroEyebrow) || base.eyebrowLabel,
+      heroHeadline: (existingProposal && existingProposal.heroHeadline) || base.heroHeadlineTemplate,
+      heroSubheading: (existingProposal && existingProposal.heroSubheading) || base.heroSubheading,
+      objectiveSubtitle: (existingProposal && existingProposal.objectiveSubtitle) || base.aimHeading,
+      projectObjective: (existingProposal && existingProposal.projectObjective) || base.aimDescription,
       scopeOfWork: scopeCards,
-      whyWorkWithUs: base.whyWorkWithUs,
-      timelinePhases: base.timelinePhases,
+      whyWorkWithUs: base.whyWorkWithUs || [],
+      timelinePhases: (existingProposal && existingProposal.timelinePhases) || base.defaultTimeline || [],
       investmentBreakdown: breakdown,
       totalFee: total,
-      paymentTerms: paymentTerms,
-      deliverables: base.deliverables,
-      nextSteps: base.nextSteps,
+      paymentTerms,
+      deliverables: (existingProposal && existingProposal.deliverables) || base.defaultDeliverables || [],
+      nextSteps: (existingProposal && existingProposal.nextSteps) || base.nextSteps || [],
+      terms: (existingProposal && existingProposal.terms) || base.termsAndConditions || '',
       contactEmail: 'belscaledigital@gmail.com',
       contactPhone: '+971 54 271 3775',
       status: (existingProposal && existingProposal.status) ? existingProposal.status.toLowerCase() : 'draft',
@@ -783,66 +945,106 @@
 
   function generatePortalData(client, requestedServiceType, existingProposal = null) {
     const candidateItems = (existingProposal && (existingProposal.items || existingProposal.investmentBreakdown)) || (client && (client.items || client.investmentBreakdown)) || null;
-    const cat = detectServiceCategory(candidateItems || requestedServiceType || (client && client.serviceType));
+    const explicitKey = (existingProposal && (existingProposal.templateId || existingProposal.serviceType)) || requestedServiceType || (client && client.serviceType) || (client && client.packageTier);
+    const cat = detectServiceCategory(explicitKey || candidateItems);
 
-    let serviceKey = 'Website Development';
-    if (cat === 'VIDEO_PHOTO') {
-      serviceKey = 'Video & Photo Production';
-    } else if (cat === 'WEB_DEV') {
-      serviceKey = 'Website Development';
+    let tmpl = null;
+    if (explicitKey && String(explicitKey).toLowerCase() !== 'none') {
+      tmpl = getServiceTemplateByIdOrName(explicitKey);
+    } else if (candidateItems && candidateItems.length > 0) {
+      tmpl = getServiceTemplateByIdOrName(cat);
     } else {
-      serviceKey = normalizeServiceType(requestedServiceType || (client && client.serviceType) || (client && client.packageTier), candidateItems);
+      tmpl = getServiceTemplateByIdOrName('website-development');
     }
 
-    const tmpl = SERVICE_TEMPLATES[serviceKey] || SERVICE_TEMPLATES['Website Development'];
     const clientName = (client && (client.company || client.name)) ? (client.company || client.name).trim() : 'Valued Client';
     const slug = generateSlug(clientName);
-
     const base = interpolate(tmpl, clientName);
     const p = base.portal || {};
 
+    const totalFee = (existingProposal && existingProposal.totals && existingProposal.totals.total)
+      || (existingProposal && existingProposal.totalFee)
+      || (base.defaultServices || []).reduce((s, it) => s + (Number(it.qty) || 1) * (Number(it.rate) || 0), 0)
+      || 2750;
+    const half = totalFee * 0.5;
+
     const portalId = 'portal-' + (client && client.id ? client.id : Date.now());
-    const projectTitle = `${clientName} — ${serviceKey}`;
+    const serviceLabel = base.serviceType || base.name;
+    const projectTitle = `${clientName} — ${serviceLabel}`;
 
     return {
       id: portalId,
       clientId: client ? client.id : null,
-      clientName: clientName,
-      slug: slug,
-      projectTitle: projectTitle,
-      subtitle: p.subtitle || `${serviceKey} project showcase · Awaiting kickoff`,
+      clientName,
+      slug,
+      templateId: base.id,
+      serviceType: serviceLabel,
+      projectTitle,
+      subtitle: p.subtitle || `${serviceLabel} · Active tracking`,
       adminPasswordHash: '',
       overallStatus: p.overallStatus || 'Not Started',
       currentStage: p.currentStage || 'Project Onboarding',
-      dayProgress: p.dayProgress || 'Day 0 of 21 Business Days',
-      kickoff_date: (p.overallStatus === 'In Progress') ? ((typeof getUaeIsoString === 'function') ? getUaeIsoString() : new Date().toISOString()) : null,
-      kickoffDate: (p.overallStatus === 'In Progress') ? ((typeof getUaeIsoString === 'function') ? getUaeIsoString() : new Date().toISOString()) : null,
+      dayProgress: p.dayProgress || 'Day 0 of Project Sprint',
+      kickoff_date: null,
+      kickoffDate: null,
       deliverablesList: p.deliverablesList || [],
-      tasksChecklist: (p.tasksChecklist && p.tasksChecklist.length > 0) ? p.tasksChecklist : [
-        { id: 'task-1', title: 'Custom Website Design & Wireframes', subtext: 'High-fidelity desktop and mobile layouts', completed: true },
-        { id: 'task-2', title: 'Product Catalog & Dynamic Inventory Schema', subtext: 'E-commerce and product architecture setup', completed: true },
-        { id: 'task-3', title: 'Advanced Product Filtering & Search Engine', subtext: 'Instant facet filters, category sorting and search bar', completed: false },
-        { id: 'task-4', title: 'WhatsApp Direct Checkout & Order Routing', subtext: '1-click ordering mechanism and enquiry webhook capture', completed: false },
-        { id: 'task-5', title: 'Basic On-Page SEO & Meta Tags', subtext: 'Keyword tags, OpenGraph sharing cards and sitemap generation', completed: false },
-        { id: 'task-6', title: 'Testing, Cloud Edge Deployment & SSL Handover', subtext: 'Cross-browser audit, Core Web Vitals optimization and DNS point', completed: false }
+      tasksChecklist: (Array.isArray(p.tasksChecklist) && p.tasksChecklist.length > 0) ? p.tasksChecklist : [
+        { id: 'task-1', title: 'Kickoff & Onboarding', subtext: 'Confirm goals and upload starter assets', completed: false }
       ],
-      timelineSteps: p.timelineSteps || [],
-      payments: p.payments || [],
-      filesAndLinks: p.filesAndLinks || [],
+      timelineSteps: (Array.isArray(p.timelineSteps) && p.timelineSteps.length > 0)
+        ? p.timelineSteps
+        : (base.defaultTimeline || []).map(ph => ({ days: ph.days || ph.phase, title: ph.title, description: ph.description })),
+      payments: (Array.isArray(p.payments) && p.payments.length > 0)
+        ? p.payments
+        : [
+            { description: 'Initial 50% Upfront Deposit', amount: half, is_paid: false },
+            { description: 'Final 50% Milestone Balance', amount: totalFee - half, is_paid: false }
+          ],
+      filesAndLinks: (Array.isArray(p.filesAndLinks) && p.filesAndLinks.length > 0)
+        ? p.filesAndLinks
+        : [
+            { title: 'Google Drive Production Folder', file_type: 'drive', url: 'https://drive.google.com' },
+            { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
+            { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
+          ],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
   }
 
+  // Dynamic map proxy for backwards compatibility with callers reading NexusTemplates.SERVICE_TEMPLATES
+  function buildServiceTemplatesMap() {
+    const map = {};
+    const list = loadServiceTemplates();
+    list.forEach(t => {
+      map[t.serviceType] = t;
+      map[t.id] = t;
+      map[t.name] = t;
+    });
+    return map;
+  }
+
   return {
-    SERVICE_TEMPLATES,
+    STORAGE_KEY,
+    DEFAULT_TEMPLATE_LIST,
+    get SERVICE_TEMPLATES() {
+      return buildServiceTemplatesMap();
+    },
     DEFAULT_DEPLOYMENT_ORIGIN,
     getDeploymentOrigin,
+    getDefaultServiceTemplates,
+    loadServiceTemplates,
+    saveServiceTemplates,
+    upsertServiceTemplate,
+    resetServiceTemplate,
+    deleteServiceTemplate,
+    getServiceTemplateByIdOrName,
     generateSlug,
     generateProposalUrl,
     generatePortalUrl,
     detectServiceCategory,
     normalizeServiceType,
+    interpolateTemplate: interpolate,
     generateProposalData,
     generatePortalData
   };
