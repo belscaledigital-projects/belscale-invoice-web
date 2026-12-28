@@ -15,6 +15,57 @@
   const STORAGE_KEY = 'belscale_service_templates_v1';
   const DEFAULT_DEPLOYMENT_ORIGIN = 'https://novaraenexus-invoice-web.vercel.app';
 
+  function buildVideo1DefaultContentTiles() {
+    const tiles = [];
+    const groups = [
+      {
+        name: 'Business license assistance company',
+        posts: 10,
+        talkingReels: 3,
+        proReels: 1
+      },
+      {
+        name: 'Visa assistance company',
+        posts: 8,
+        talkingReels: 3,
+        proReels: 1
+      }
+    ];
+    groups.forEach(g => {
+      for (let i = 1; i <= g.posts; i++) {
+        tiles.push({
+          group: g.name,
+          code: `P${i}`,
+          kind: 'posts',
+          kindLabel: 'Post',
+          title: `Designed Post P${i}`,
+          detail: `Custom carousel or static post #${i} created for your ${g.name.toLowerCase()}.`
+        });
+      }
+      for (let i = 1; i <= g.talkingReels; i++) {
+        tiles.push({
+          group: g.name,
+          code: `R${i}`,
+          kind: 'reels',
+          kindLabel: 'Talking-face reel',
+          title: `Talking-Face Reel R${i}`,
+          detail: `Short camera-facing reel #${i} scripted and edited for your ${g.name.toLowerCase()}.`
+        });
+      }
+      for (let i = 1; i <= g.proReels; i++) {
+        tiles.push({
+          group: g.name,
+          code: `PRO${i}`,
+          kind: 'production',
+          kindLabel: 'Professional reel',
+          title: `Professional Cameraman Reel PRO${i}`,
+          detail: `Studio-lit 4K flagship reel filmed by a professional cameraman for your ${g.name.toLowerCase()}.`
+        });
+      }
+    });
+    return tiles;
+  }
+
   const DEFAULT_TEMPLATE_LIST = [
     {
       id: 'digital-marketing',
@@ -22,91 +73,136 @@
       serviceType: 'Digital Marketing / Social Media Management',
       category: 'Digital Marketing',
       type: 'both',
-      badge: 'Interactive · Wave + Tiles + Offer Toggle',
+      badge: 'Interactive · Wave + 26 Tiles + Offer Toggle',
       eyebrowLabel: 'SOCIAL MEDIA PROPOSAL',
-      heroHeadlineTemplate: 'Scale predictable growth & brand authority for {{clientName}}.',
-      heroSubheading: 'Interactive content production, short-form reels, feed architecture, and full-funnel social management built exclusively for {{clientName}}.',
-      aimHeading: 'Campaign Aim & Growth Objective',
-      aimDescription: 'Build a repeatable monthly social growth engine for {{clientName}} combining scroll-stopping P1/R1/PRO1 content formats, targeted paid amplification, and consistent community conversion loops.',
+      heroHeadlineTemplate: 'A clear, consistent presence for {{clientName}}.',
+      businessScope: 'business license assistance and visa assistance companies',
+      heroSubheading: 'Content, advertising, account management and reporting for your {{businessScope}}, handled by one team in one monthly package.',
+      aimHeading: 'Help people find you, trust you and get in touch.',
+      aimDescription: 'Someone looking for help with a business license or a visa wants to know who they are dealing with and what to do next. The work below is built to answer both: regular content that explains your services, ads that put it in front of the right people, and reporting that shows what is working.',
+      investmentNote: 'Advertising spend is paid separately and is not part of this total.',
+      ctaHeadline: 'Ready when you are.',
+      ctaSubtext: 'To go ahead, message us on WhatsApp or Gmail. We will then arrange the kickoff.',
+      footerTagline: 'Built to scale, Designed to Lead',
       interactiveMode: 'digital-marketing',
-      listPriceMultiplier: 1.25,
+      listPriceMultiplier: 1.1536,
       defaultServices: [
         {
-          title: 'Monthly Social Strategy, Grid Curation & Copywriting',
-          description: 'Content pillars, hook scripting, bio architecture, caption copy, and hashtag strategy tailored to {{clientName}}.',
+          title: 'Posts',
+          description: '18 designed posts a month: 10 for your business license assistance company and 8 for your visa assistance company.',
+          whatsCovered: 'Custom branded graphics and carousels covering setup steps, pricing transparency, visa eligibility, FAQs, and trust proof — 10 posts for Business License Assistance and 8 posts for Visa Assistance.',
+          pricingLabel: '18 posts (10 business license, 8 visa)',
           qty: 1,
-          rate: 900
+          rate: 900,
+          listRate: 1080
         },
         {
-          title: 'Short-Form Reels & Editorial Post Production (16 Assets/mo)',
-          description: 'Motion graphics, vertical 9:16 Reels editing, carousel posts (P1/R1), and promotional assets (PRO1).',
+          title: 'Talking-face reels',
+          description: '6 short videos of a person speaking to camera: 3 for each company.',
+          whatsCovered: 'Hook writing, clear bullet scripts, kinetic subtitles, tight jump-cut editing, and sound leveling — 3 reels per company every month.',
+          pricingLabel: '6 talking-face reels (3 business license, 3 visa)',
           qty: 1,
-          rate: 1400
+          rate: 750,
+          listRate: 900
         },
         {
-          title: 'Paid Ad Management & Monthly Analytics Reporting',
-          description: 'Meta/IG campaign setup, pixel & CAPI event tracking, retargeting loops, and executive monthly scorecard.',
+          title: 'Professional reels',
+          description: '2 reels a month filmed by a professional cameraman: 1 for each company.',
+          whatsCovered: 'Dedicated cameraman shoot with pro lighting, wireless audio, cinema framing, color grade, and polished delivery — 1 flagship reel per company every month.',
+          pricingLabel: '2 professional reels (1 business license, 1 visa)',
           qty: 1,
-          rate: 500
+          rate: 500,
+          listRate: 600
+        },
+        {
+          title: 'Account management',
+          description: 'We look after your Facebook, Instagram and TikTok accounts.',
+          whatsCovered: 'Consistent publishing schedule, captions, hashtags, bio and highlight structure, and day-to-day channel upkeep across Facebook, Instagram, and TikTok.',
+          pricingLabel: 'Facebook, Instagram and TikTok accounts',
+          qty: 1,
+          rate: 200,
+          listRate: 200
+        },
+        {
+          title: 'Ad management',
+          description: 'Unlimited ad management for your paid campaigns.',
+          whatsCovered: 'Unlimited active ad sets, audience segmentation, WhatsApp/lead-form setup, creative testing, and ongoing optimization (ad spend paid directly to platforms).',
+          pricingLabel: 'Ad management (unlimited)',
+          qty: 1,
+          rate: 350,
+          listRate: 350
+        },
+        {
+          title: 'Competitor research',
+          description: 'A look at what others offering business license and visa assistance are doing online.',
+          whatsCovered: 'Ongoing audit of top competitors’ content hooks, ad library creatives, messaging angles, and positioning so your brands stay ahead.',
+          pricingLabel: 'Competitor research',
+          qty: 1,
+          rate: 100,
+          listRate: 100
+        },
+        {
+          title: 'Bi-weekly report',
+          description: 'A progress update every two weeks, included at no charge.',
+          whatsCovered: 'Plain-English update every 14 days covering reach, top-performing posts/reels, paid lead metrics, and next sprint adjustments.',
+          pricingLabel: 'Bi-weekly report',
+          qty: 1,
+          rate: 0,
+          listRate: 0,
+          is_free: true
         }
       ],
-      contentTiles: [
-        { code: 'P1', kind: 'posts', title: 'Authority Carousel', detail: 'High-save educational breakdown & problem-solution swipe post' },
-        { code: 'P2', kind: 'posts', title: 'Brand Proof Graphic', detail: 'Client transformation, testimonial, and trust-building static frame' },
-        { code: 'R1', kind: 'reels', title: 'Hook-Driven Short Reel', detail: '15–30s fast-paced vertical reel with kinetic captions & trending audio' },
-        { code: 'R2', kind: 'reels', title: 'Behind-the-Scenes Story Reel', detail: 'Founder / craftsmanship spotlight crafted for organic shareability' },
-        { code: 'PRO1', kind: 'production', title: 'Hero Product Showcase Cut', detail: 'Studio-graded 4K promotional spotlight for paid ad prospecting' },
-        { code: 'PRO2', kind: 'production', title: 'Offer & Conversion Motion Ad', detail: 'Direct-response promotional creative driving WhatsApp & web leads' }
-      ],
+      contentTiles: buildVideo1DefaultContentTiles(),
       defaultDeliverables: [
-        '16 curated monthly feed posts & short-form Reels (P1, R1, PRO1 matrix)',
-        'Complete profile, bio, and story highlight optimization',
-        'Meta Business Portfolio & Conversions API (CAPI) tracking setup',
-        'Interactive monthly content calendar with 1-click approvals',
-        'Monthly ROI, reach, engagement, and lead attribution report'
+        '18 designed feed posts a month (10 business license, 8 visa)',
+        '6 talking-face reels a month (3 business license, 3 visa)',
+        '2 professional cameraman reels a month (1 per company)',
+        'Full Facebook, Instagram & TikTok management + unlimited ad management',
+        'Competitor research & bi-weekly performance reports (included free)'
       ],
       defaultTimeline: [
-        { phase: 'WEEK 1', days: 'Week 1', title: 'Audit, Content Pillars & Scripting', description: 'Brand onboarding, account audit, pixel verification, and monthly script approvals.' },
-        { phase: 'WEEK 2', days: 'Week 2', title: 'Batch Production & Post-Editing', description: 'Filming/editing P1 posts, R1 reels, and PRO1 hero creatives.' },
-        { phase: 'WEEK 3', days: 'Week 3', title: 'Calendar Launch & Paid Campaigns', description: 'Scheduled daily publishing, story hooks, and Meta/IG traffic activation.' },
-        { phase: 'WEEK 4', days: 'Week 4', title: 'Optimization & Monthly Cycle Review', description: 'Creative winner scaling, audience tuning, and next-month cycle kickoff.' }
+        { phase: 'STEP 1', days: '01', title: 'Kickoff', description: 'You share the services of both companies, brand assets and account access. We agree what matters most to you.' },
+        { phase: 'STEP 2', days: '02', title: 'Plan', description: "We review competitors and set out the topics for the month's posts and reels." },
+        { phase: 'STEP 3', days: '03', title: 'Create', description: 'Posts are designed and reels are filmed and edited. You review them before they go out.' },
+        { phase: 'STEP 4', days: '04', title: 'Publish and promote', description: 'Approved content goes to Facebook, Instagram and TikTok, and ads are run and adjusted.' },
+        { phase: 'STEP 5', days: '05', title: 'Report', description: 'Every two weeks you get an update, and the next round of work follows from it.' }
       ],
       whyWorkWithUs: [
-        { title: 'Interactive Creative Engine', description: 'Every P1 post, R1 reel, and PRO1 campaign ad is engineered around measurable retention and qualified DM/web enquiries.' },
-        { title: 'Hands-Off Monthly Cadence', description: 'Approve your monthly cycle once—we handle scripting, cutting, scheduling, and ad optimization end-to-end.' },
-        { title: 'Transparent Offer Pricing', description: 'Clear bundled retainer pricing vs. individual a-la-carte production list rates.' },
-        { title: 'Direct Creative Partner Access', description: 'Fast turnaround via dedicated WhatsApp & Portal workspace with zero agency bottleneck.' }
+        { title: 'One Team, Full Package', description: 'Content, filming, paid ads, account management, and bi-weekly reporting handled together for {{clientName}}.' },
+        { title: 'Transparent Bundled Pricing', description: 'Clear side-by-side comparison between standard list rates and your monthly bundled offer.' },
+        { title: 'Interactive Monthly Map', description: 'Inspect every P, R, and PRO deliverable in your 26-piece monthly package before launch.' },
+        { title: 'Bi-Weekly Accountability', description: 'Progress updates every two weeks keep creative and ad performance tightly aligned.' }
       ],
       nextSteps: [
-        'Review sections & toggle between List Price vs. Your Bundled Offer below',
-        'Accept and confirm this proposal via Email or WhatsApp',
-        'Share Meta Business Manager & Instagram access during Week 1 kickoff',
-        'Approve the first P1/R1/PRO1 content batch within 5 business days'
+        'Review each service card and inspect your monthly content breakdown',
+        'Toggle between Your offer and List price in the Investment section',
+        'Message us on WhatsApp or Gmail to confirm and book kickoff',
+        'Share brand assets and account access to begin Month 1 planning'
       ],
-      termsAndConditions: '1. Monthly retainer initiates upon 50% onboarding deposit.\n2. Client provides timely feedback on monthly P1/R1/PRO1 batch within 48 hours.\n3. Ad spend budget is billed directly by Meta/Google to client payment method.\n4. 15-day notice required for scope adjustments prior to next monthly cycle.',
+      termsAndConditions: '1. Monthly package fee covers all listed deliverables; advertising spend is paid separately.\n2. Client reviews posts and reels prior to publishing.\n3. Bi-weekly progress updates are included at no extra cost.\n4. 15-day notice required prior to the next monthly cycle for adjustments.',
       portal: {
-        subtitle: 'Social media growth & content engine · Monthly cycle',
+        subtitle: 'Social media monthly package · Content, filming & paid ads',
         overallStatus: 'Not Started',
-        currentStage: 'Week 1: Audit & Content Pillars',
+        currentStage: 'Step 1: Kickoff & Asset Collection',
         dayProgress: 'Cycle Day 0 of 30 Days',
         deliverablesList: [
-          { id: 'del-1', name: 'Social Audit & CAPI Tracking Setup', details: 'Bio optimization, highlights, pixel/CAPI verification', status: 'PENDING', note: 'Week 1 onboarding' },
-          { id: 'del-2', name: 'Content Matrix (P1/R1/PRO1 Script Deck)', details: 'Monthly hooks, visual direction, and post calendar map', status: 'PENDING', note: 'Week 1 deliverable' },
-          { id: 'del-3', name: 'Edited Asset Batch (16 Deliverables)', details: 'Curated carousel graphics, Reels cuts, and motion promo ads', status: 'PENDING', note: 'Week 2 production' },
-          { id: 'del-4', name: 'Publishing & Paid Ad Launch', details: 'Scheduled posts + Meta/IG acquisition campaign activation', status: 'PENDING', note: 'Week 3 launch' },
-          { id: 'del-5', name: 'Monthly Growth Scorecard', details: 'Reach, engagement, CPL, and next-cycle scaling plan', status: 'PENDING', note: 'Week 4 review' }
+          { id: 'del-1', name: 'Kickoff & Competitor Plan', details: 'Brand assets, Facebook/IG/TikTok access & monthly topic plan', status: 'PENDING', note: 'Step 1–2' },
+          { id: 'del-2', name: '18 Designed Posts (10 + 8)', details: 'Branded monthly feed assets across both business verticals', status: 'PENDING', note: 'Step 3' },
+          { id: 'del-3', name: '6 Talking-Face + 2 Pro Reels', details: 'Scripted short-form reels & cameraman flagship videos', status: 'PENDING', note: 'Step 3' },
+          { id: 'del-4', name: 'Publishing & Unlimited Ad Management', details: 'Cross-platform scheduling & continuous paid campaign tuning', status: 'PENDING', note: 'Step 4' },
+          { id: 'del-5', name: 'Bi-Weekly Reports (Included)', details: '14-day progress updates & next-round optimization', status: 'PENDING', note: 'Step 5' }
         ],
         tasksChecklist: [
-          { id: 'task-1', title: 'Instagram/TikTok Access & Brand Kit Upload', subtext: 'Grant partner access and upload raw logos/brand media', completed: false },
-          { id: 'task-2', title: 'Approve Monthly Content Pillars & Hooks', subtext: 'Sign off on P1/R1/PRO1 topic slate for this cycle', completed: false },
-          { id: 'task-3', title: 'Production Batch Delivery & Review', subtext: 'Review edited Reels & feed assets inside Google Drive', completed: false },
-          { id: 'task-4', title: 'Go-Live Scheduling & Ad Optimization', subtext: 'Live publishing cadence and weekly performance tuning', completed: false }
+          { id: 'task-1', title: 'Share Brand Assets & Social Account Access', subtext: 'Facebook, Instagram & TikTok access + brand guidelines', completed: false },
+          { id: 'task-2', title: 'Approve Monthly Content & Reel Topics', subtext: 'Sign off on competitor-backed content plan', completed: false },
+          { id: 'task-3', title: 'Review & Approve Posts and Edited Reels', subtext: 'Preview all 26 monthly pieces before publishing', completed: false },
+          { id: 'task-4', title: 'Review Bi-Weekly Report & Campaign Adjustments', subtext: 'Track growth and enquiry trends every two weeks', completed: false }
         ],
         timelineSteps: [
-          { days: 'WEEK 1', title: 'Audit & Strategy Alignment', description: 'Access setup, audience research, and P1/R1/PRO1 scripting.' },
-          { days: 'WEEK 2', title: 'Batch Content Production', description: 'Editing, graphic carousels, captions, and approval round.' },
-          { days: 'WEEK 3', title: 'Publishing & Campaign Launch', description: 'Scheduled rollout and paid traffic activation.' },
-          { days: 'WEEK 4', title: 'Analytics & Cycle Optimization', description: 'Monthly scorecard and next sprint prep.' }
+          { days: 'STEP 1', title: 'Kickoff', description: 'Share services, brand assets, and account access.' },
+          { days: 'STEP 2', title: 'Plan', description: 'Review competitors and finalize monthly topics.' },
+          { days: 'STEP 3', title: 'Create', description: 'Design posts, film/edit reels, and complete client review.' },
+          { days: 'STEP 4', title: 'Publish & Report', description: 'Publish across platforms, manage ads, and send bi-weekly reports.' }
         ]
       }
     },
@@ -463,18 +559,29 @@
     const id = String(src.id || fallback.id || ('tmpl-' + Date.now())).trim();
     const name = String(src.name || src.serviceType || fallback.name || 'Custom Template').trim();
     const defaultServicesRaw = Array.isArray(src.defaultServices) ? src.defaultServices : (Array.isArray(fallback.defaultServices) ? fallback.defaultServices : []);
-    const defaultServices = defaultServicesRaw.map(s => ({
-      title: String((s && (s.title || s.name || s.item)) || '').trim(),
-      description: String((s && (s.description || s.desc)) || '').trim(),
-      qty: Math.max(1, Number(s && s.qty) || 1),
-      rate: Math.max(0, Number(s && (s.rate !== undefined ? s.rate : s.amount)) || 0),
-      is_free: Boolean(s && s.is_free)
-    }));
+    const defaultServices = defaultServicesRaw.map(s => {
+      const rateVal = Math.max(0, Number(s && (s.rate !== undefined ? s.rate : s.amount)) || 0);
+      const listRateVal = (s && s.listRate !== undefined && s.listRate !== null)
+        ? Math.max(0, Number(s.listRate) || 0)
+        : rateVal;
+      return {
+        title: String((s && (s.title || s.name || s.item)) || '').trim(),
+        description: String((s && (s.description || s.desc)) || '').trim(),
+        whatsCovered: String((s && s.whatsCovered) || '').trim(),
+        pricingLabel: String((s && s.pricingLabel) || '').trim(),
+        qty: Math.max(1, Number(s && s.qty) || 1),
+        rate: rateVal,
+        listRate: listRateVal,
+        is_free: Boolean((s && s.is_free) || rateVal === 0)
+      };
+    });
 
     const contentTilesRaw = Array.isArray(src.contentTiles) ? src.contentTiles : (Array.isArray(fallback.contentTiles) ? fallback.contentTiles : []);
     const contentTiles = contentTilesRaw.map((t, idx) => ({
+      group: String((t && t.group) || '').trim(),
       code: String((t && t.code) || `T${idx + 1}`).trim(),
       kind: String((t && t.kind) || 'posts').trim().toLowerCase(),
+      kindLabel: String((t && t.kindLabel) || '').trim(),
       title: String((t && t.title) || '').trim(),
       detail: String((t && (t.detail || t.description)) || '').trim()
     })).filter(t => t.title || t.code);
@@ -529,9 +636,14 @@
       badge: String(src.badge || fallback.badge || 'Custom Template').trim(),
       eyebrowLabel: String(src.eyebrowLabel || fallback.eyebrowLabel || 'PROPOSAL').trim(),
       heroHeadlineTemplate: String(src.heroHeadlineTemplate || src.heroHeadline || fallback.heroHeadlineTemplate || '').trim(),
+      businessScope: String(src.businessScope !== undefined ? src.businessScope : (fallback.businessScope || '')).trim(),
       heroSubheading: String(src.heroSubheading || fallback.heroSubheading || '').trim(),
       aimHeading: String(src.aimHeading || src.objectiveSubtitle || fallback.aimHeading || 'Project Objective').trim(),
       aimDescription: String(src.aimDescription || src.projectObjective || fallback.aimDescription || '').trim(),
+      investmentNote: String(src.investmentNote !== undefined ? src.investmentNote : (fallback.investmentNote || '')).trim(),
+      ctaHeadline: String(src.ctaHeadline !== undefined ? src.ctaHeadline : (fallback.ctaHeadline || '')).trim(),
+      ctaSubtext: String(src.ctaSubtext !== undefined ? src.ctaSubtext : (fallback.ctaSubtext || '')).trim(),
+      footerTagline: String(src.footerTagline !== undefined ? src.footerTagline : (fallback.footerTagline || 'Built to scale, Designed to Lead')).trim(),
       interactiveMode: src.interactiveMode || fallback.interactiveMode || (id === 'digital-marketing' ? 'digital-marketing' : 'standard'),
       listPriceMultiplier: Number(src.listPriceMultiplier || fallback.listPriceMultiplier || 1.25),
       defaultServices,
@@ -579,13 +691,28 @@
 
     const result = [];
     const seenIds = new Set();
+    let migratedLegacyPreset = false;
     for (const item of stored) {
       if (!item || !item.id) continue;
-      const clean = sanitizeTemplateRecord(item, defaultById.get(item.id) || null);
+      let clean = sanitizeTemplateRecord(item, defaultById.get(item.id) || null);
+      if (
+        clean.id === 'digital-marketing' &&
+        !clean.updatedAt &&
+        Array.isArray(clean.defaultServices) &&
+        clean.defaultServices.length === 3 &&
+        clean.defaultServices[0] &&
+        clean.defaultServices[0].title === 'Monthly Social Strategy, Grid Curation & Copywriting'
+      ) {
+        clean = defaultById.get('digital-marketing');
+        migratedLegacyPreset = true;
+      }
       if (!seenIds.has(clean.id)) {
         seenIds.add(clean.id);
         result.push(clean);
       }
+    }
+    if (migratedLegacyPreset && typeof localStorage !== 'undefined') {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(result)); } catch (e) {}
     }
 
     // Ensure any newly introduced built-in defaults exist without clobbering edits
@@ -755,20 +882,25 @@
     return 'Website Development';
   }
 
-  function interpolate(obj, clientName) {
+  function interpolate(obj, clientName, extraTokens = null) {
     const safeName = clientName || 'Valued Client';
+    const scopeVal = (extraTokens && extraTokens.businessScope) || 'your business verticals';
+    const piecesVal = (extraTokens && extraTokens.totalPieces !== undefined) ? String(extraTokens.totalPieces) : '26';
     if (typeof obj === 'string') {
       return obj
         .replace(/\{\{clientName\}\}/g, safeName)
-        .replace(/\{clientName\}/g, safeName);
+        .replace(/\{clientName\}/g, safeName)
+        .replace(/\{\{businessScope\}\}/g, scopeVal)
+        .replace(/\{businessScope\}/g, scopeVal)
+        .replace(/\{\{totalPieces\}\}/g, piecesVal);
     }
     if (Array.isArray(obj)) {
-      return obj.map(item => interpolate(item, safeName));
+      return obj.map(item => interpolate(item, safeName, extraTokens));
     }
     if (obj && typeof obj === 'object') {
       const res = {};
       for (const k of Object.keys(obj)) {
-        res[k] = interpolate(obj[k], safeName);
+        res[k] = interpolate(obj[k], safeName, extraTokens);
       }
       return res;
     }
@@ -776,18 +908,25 @@
   }
 
   function buildScopeCardsFromTemplate(tmpl, clientName, candidateItems, cat) {
-    const base = interpolate(tmpl, clientName);
+    const base = interpolate(tmpl, clientName, {
+      businessScope: tmpl && tmpl.businessScope,
+      totalPieces: Array.isArray(tmpl && tmpl.contentTiles) ? tmpl.contentTiles.length : 26
+    });
     if (Array.isArray(base.defaultServices) && base.defaultServices.length > 0 && base.id !== 'custom-blank') {
       const mapped = base.defaultServices.filter(s => s.title).map(s => ({
         title: s.title,
-        description: s.description || 'Included scope deliverable.'
+        description: s.description || 'Included scope deliverable.',
+        whatsCovered: s.whatsCovered || s.description || '',
+        pricingLabel: s.pricingLabel || s.title,
+        listRate: s.listRate !== undefined ? Number(s.listRate) : Number(s.rate || 0),
+        is_free: Boolean(s.is_free || Number(s.rate || 0) === 0)
       }));
       if (mapped.length > 0) return mapped;
     }
     if (cat === 'DYNAMIC_ITEMS' && Array.isArray(candidateItems) && candidateItems.length > 0) {
       return candidateItems.map(it => ({
         title: it.name || it.item || it.title || 'Service Scope Item',
-        description: it.desc || it.description || 'Delivered according to master scope specifications.'
+        description: it.desc || it.description || (it.qty ? `Quantity: ${it.qty}` : 'Delivered according to master scope specifications.')
       }));
     }
     return [];
@@ -843,7 +982,11 @@
 
     const clientName = (client && (client.company || client.name)) ? (client.company || client.name).trim() : 'Valued Client';
     const slug = generateSlug(clientName);
-    const base = interpolate(tmpl, clientName);
+    const totalPiecesCount = Array.isArray(tmpl && tmpl.contentTiles) ? tmpl.contentTiles.length : 26;
+    const base = interpolate(tmpl, clientName, {
+      businessScope: tmpl && tmpl.businessScope,
+      totalPieces: totalPiecesCount
+    });
 
     const today = new Date().toISOString().substring(0, 10);
     const exp = new Date();
@@ -854,21 +997,33 @@
 
     let scopeCards = buildScopeCardsFromTemplate(base, clientName, candidateItems, cat);
     if (existingProposal && Array.isArray(existingProposal.scopeOfWork) && existingProposal.scopeOfWork.length > 0) {
-      scopeCards = existingProposal.scopeOfWork;
+      scopeCards = existingProposal.scopeOfWork.map((sc, idx) => {
+        const tmplMatch = (base.defaultServices || []).find(s => String(s.title || '').toLowerCase() === String(sc.title || '').toLowerCase()) || (base.defaultServices || [])[idx];
+        return {
+          ...sc,
+          whatsCovered: sc.whatsCovered || (tmplMatch && tmplMatch.whatsCovered) || sc.description || ''
+        };
+      });
     }
 
-    let breakdown = (base.defaultServices || []).filter(s => s.title || s.rate > 0).map(s => ({
-      item: s.title || 'Service Item',
-      description: s.description || '',
-      amount: (Number(s.qty) || 1) * (Number(s.rate) || 0),
-      is_discount: false,
-      is_free: Boolean(s.is_free || ((Number(s.qty) || 1) * (Number(s.rate) || 0) === 0))
-    }));
+    let breakdown = (base.defaultServices || []).filter(s => s.title || s.rate > 0 || s.is_free).map(s => {
+      const offerAmt = (Number(s.qty) || 1) * (Number(s.rate) || 0);
+      const listAmt = s.listRate !== undefined ? ((Number(s.qty) || 1) * Number(s.listRate)) : offerAmt;
+      return {
+        item: s.pricingLabel || s.title || 'Service Item',
+        title: s.title || 'Service Item',
+        description: s.description || '',
+        amount: offerAmt,
+        listAmount: listAmt,
+        is_discount: false,
+        is_free: Boolean(s.is_free || offerAmt === 0)
+      };
+    });
     let total = breakdown.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
 
     if (candidateItems && Array.isArray(candidateItems) && candidateItems.length > 0) {
-      breakdown = candidateItems.map(it => {
-        const title = it.name || it.description || it.item || it.title || it.desc || 'Service Item';
+      breakdown = candidateItems.map((it, idx) => {
+        const rawTitle = it.name || it.description || it.item || it.title || it.desc || 'Service Item';
         const cost = (it.total !== undefined && it.total !== null)
           ? Number(it.total)
           : ((it.estimatedCost !== undefined && it.estimatedCost !== null)
@@ -876,12 +1031,32 @@
               : ((it.amount !== undefined && it.amount !== null)
                   ? Number(it.amount)
                   : ((Number(it.qty) || 1) * (Number(it.rate) || Number(it.price) || 0))));
+        const matchedSvc = (base.defaultServices || []).find(s =>
+          String(s.title || '').toLowerCase() === String(rawTitle).toLowerCase() ||
+          String(s.pricingLabel || '').toLowerCase() === String(rawTitle).toLowerCase()
+        ) || ((candidateItems.length === (base.defaultServices || []).length && (base.defaultServices || [])[idx]) ? base.defaultServices[idx] : null);
+        const qty = Number(it.qty) || 1;
+        const rateNum = Number(it.rate ?? it.price) || 0;
+        const baseAmt = qty * rateNum;
+        let listAmount = (it.listAmount !== undefined && it.listAmount !== null)
+          ? Number(it.listAmount)
+          : ((it.listRate !== undefined && it.listRate !== null)
+              ? qty * Number(it.listRate)
+              : ((Number(it.discountAmount || 0) > 0 && baseAmt > cost)
+                  ? baseAmt
+                  : (matchedSvc && matchedSvc.listRate !== undefined && Number(matchedSvc.rate) === cost ? qty * Number(matchedSvc.listRate) : cost)));
+        if (listAmount < cost) listAmount = cost;
+        const displayLabel = (matchedSvc && matchedSvc.pricingLabel && String(rawTitle).toLowerCase() === String(matchedSvc.title || '').toLowerCase())
+          ? matchedSvc.pricingLabel
+          : rawTitle;
         return {
-          item: title,
+          item: displayLabel,
+          title: rawTitle,
           description: it.desc || it.description || '',
           amount: cost,
+          listAmount,
           is_discount: false,
-          is_free: cost === 0
+          is_free: Boolean(it.is_free || cost === 0)
         };
       });
       const itemsSum = breakdown.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
@@ -917,7 +1092,12 @@
       serviceType: base.serviceType || base.name,
       category: base.category,
       interactiveMode: base.interactiveMode || 'standard',
-      listPriceMultiplier: base.listPriceMultiplier || 1.25,
+      businessScope: (existingProposal && existingProposal.businessScope) || base.businessScope || '',
+      investmentNote: (existingProposal && existingProposal.investmentNote) || base.investmentNote || '',
+      ctaHeadline: (existingProposal && existingProposal.ctaHeadline) || base.ctaHeadline || '',
+      ctaSubtext: (existingProposal && existingProposal.ctaSubtext) || base.ctaSubtext || '',
+      footerTagline: (existingProposal && existingProposal.footerTagline) || base.footerTagline || 'Built to scale, Designed to Lead',
+      listPriceMultiplier: base.listPriceMultiplier || 1.1536,
       contentTiles: base.contentTiles || [],
       slug,
       heroEyebrow: (existingProposal && existingProposal.heroEyebrow) || base.eyebrowLabel,

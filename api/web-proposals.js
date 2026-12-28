@@ -132,14 +132,25 @@ module.exports = async (req, res) => {
         } else {
           p.paymentTerms = p.payment_terms || p.paymentTerms;
         }
+        const tMeta = (p.totals && typeof p.totals === 'object' && p.totals._templateMeta) ? p.totals._templateMeta : {};
+        p.templateId = p.template_id || p.templateId || tMeta.templateId || '';
+        p.serviceType = p.service_type || p.serviceType || tMeta.serviceType || '';
+        p.interactiveMode = p.interactive_mode || p.interactiveMode || tMeta.interactiveMode || '';
+        p.listPriceMultiplier = tMeta.listPriceMultiplier || p.listPriceMultiplier || 1.1536;
+        p.businessScope = tMeta.businessScope || p.businessScope || '';
+        p.investmentNote = tMeta.investmentNote || p.investmentNote || '';
+        p.footerTagline = tMeta.footerTagline || p.footerTagline || 'Built to scale, Designed to Lead';
+        p.heroEyebrow = p.hero_eyebrow || p.heroEyebrow || tMeta.heroEyebrow || p.heroEyebrow;
+        p.objectiveSubtitle = p.objective_subtitle || p.objectiveSubtitle || tMeta.objectiveSubtitle || p.objectiveSubtitle;
+        p.contentTiles = (Array.isArray(tMeta.contentTiles) && tMeta.contentTiles.length > 0) ? tMeta.contentTiles : (p.contentTiles || []);
         p.deliverables = p.deliverables || p.deliverables;
         p.nextSteps = p.next_steps || p.nextSteps;
         p.contactEmail = p.contact_email || p.contactEmail;
         p.contactPhone = p.contact_phone || p.contactPhone;
         p.clientName = p.client_name || p.clientName || queryTerm.toUpperCase();
         p.date = p.date || p.proposal_date;
-        p.ctaHeadline = p.cta_headline || p.ctaHeadline;
-        p.ctaSubtext = p.cta_subtext || p.ctaSubtext;
+        p.ctaHeadline = p.cta_headline || p.ctaHeadline || tMeta.ctaHeadline;
+        p.ctaSubtext = p.cta_subtext || p.ctaSubtext || tMeta.ctaSubtext;
         p.whatsappTemplate = p.whatsapp_template || p.whatsappTemplate;
         p.footerDisclaimer = p.footer_disclaimer || p.footerDisclaimer;
         delete p.admin_password_hash;

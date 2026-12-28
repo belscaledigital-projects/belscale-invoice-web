@@ -5741,7 +5741,12 @@ async function generateProposalWebAction(overrideTemplate = null) {
   p.templateId = webData.templateId || p.templateId || '';
   p.serviceType = webData.serviceType || serviceType;
   p.interactiveMode = webData.interactiveMode || p.interactiveMode || 'standard';
-  p.listPriceMultiplier = webData.listPriceMultiplier || p.listPriceMultiplier || 1.25;
+  p.businessScope = webData.businessScope || p.businessScope || '';
+  p.investmentNote = webData.investmentNote || p.investmentNote || '';
+  p.ctaHeadline = webData.ctaHeadline || p.ctaHeadline || '';
+  p.ctaSubtext = webData.ctaSubtext || p.ctaSubtext || '';
+  p.footerTagline = webData.footerTagline || p.footerTagline || 'Built to scale, Designed to Lead';
+  p.listPriceMultiplier = webData.listPriceMultiplier || p.listPriceMultiplier || 1.1536;
   p.contentTiles = (Array.isArray(webData.contentTiles) && webData.contentTiles.length > 0) ? webData.contentTiles : (p.contentTiles || []);
   p.heroEyebrow = webData.heroEyebrow || p.heroEyebrow || 'BELSCALE DIGITAL';
   p.objectiveSubtitle = webData.objectiveSubtitle || p.objectiveSubtitle || 'Target Strategic Outcome';
@@ -5755,7 +5760,9 @@ async function generateProposalWebAction(overrideTemplate = null) {
   const totalFee = p.totals?.total || webData.totalFee || p.totalFee || 2750;
   p.totalFee = totalFee;
 
-  if (Array.isArray(p.items) && p.items.length > 0) {
+  if (Array.isArray(webData.investmentBreakdown) && webData.investmentBreakdown.length > 0) {
+    p.investmentBreakdown = webData.investmentBreakdown;
+  } else if (Array.isArray(p.items) && p.items.length > 0) {
     p.investmentBreakdown = p.items.map(it => {
       const title = it.description || it.name || it.item || it.title || it.desc || 'Service Item';
       const cost = (it.total !== undefined && it.total !== null)
@@ -5765,9 +5772,11 @@ async function generateProposalWebAction(overrideTemplate = null) {
             : ((it.amount !== undefined && it.amount !== null)
                 ? Number(it.amount)
                 : ((Number(it.qty) || 1) * (Number(it.rate) || Number(it.price) || 0))));
+      const baseCost = (Number(it.qty) || 1) * (Number(it.rate) || Number(it.price) || 0);
       return {
         item: title,
         amount: cost,
+        listAmount: (Number(it.discountAmount || 0) > 0 && baseCost > cost) ? baseCost : cost,
         is_discount: false,
         is_free: cost === 0
       };
@@ -6786,6 +6795,11 @@ function handleProposalSubmit(isDraft = false) {
   proposalData.serviceType = tmplData.serviceType || (clientObj && clientObj.serviceType) || 'Website Development';
   if (tmplData.interactiveMode) proposalData.interactiveMode = tmplData.interactiveMode;
   if (tmplData.listPriceMultiplier) proposalData.listPriceMultiplier = tmplData.listPriceMultiplier;
+  if (tmplData.businessScope && !proposalData.businessScope) proposalData.businessScope = tmplData.businessScope;
+  if (tmplData.investmentNote && !proposalData.investmentNote) proposalData.investmentNote = tmplData.investmentNote;
+  if (tmplData.ctaHeadline && !proposalData.ctaHeadline) proposalData.ctaHeadline = tmplData.ctaHeadline;
+  if (tmplData.ctaSubtext && !proposalData.ctaSubtext) proposalData.ctaSubtext = tmplData.ctaSubtext;
+  if (tmplData.footerTagline && !proposalData.footerTagline) proposalData.footerTagline = tmplData.footerTagline;
   if (Array.isArray(tmplData.contentTiles)) proposalData.contentTiles = tmplData.contentTiles;
   if (tmplData.heroEyebrow && !proposalData.heroEyebrow) proposalData.heroEyebrow = tmplData.heroEyebrow;
   if (tmplData.heroHeadline && !proposalData.heroHeadline) proposalData.heroHeadline = tmplData.heroHeadline;
@@ -13616,7 +13630,12 @@ function renderServiceTemplatePreviewPane(tmpl) {
     featureTags.push('Hero Banner', 'Aim & Deliverables', `${timeline.length}-Phase Timeline`, 'Staged Payments');
   }
   if (tiles.length > 0) {
-    featureTags.push(`Tiles: ${tiles.map(x => x.code).slice(0, 6).join(', ')}`);
+    const sampleCodes = ['posts', 'reels', 'production']
+      .map(kind => tiles.find(x => String(x.kind || '').toLowerCase() === kind))
+      .filter(Boolean)
+      .map(x => x.code);
+    const displayCodes = sampleCodes.length > 0 ? sampleCodes : tiles.map(x => x.code).slice(0, 6);
+    featureTags.push(`Tiles (${tiles.length}): ${displayCodes.join(', ')}`);
   }
 
   pane.innerHTML = `
@@ -13820,8 +13839,13 @@ function loadTemplateIntoEditor(templateId) {
   setElVal('tmpl-edit-type', tmpl.type || 'both');
   setElVal('tmpl-edit-eyebrow', tmpl.eyebrowLabel || '');
   setElVal('tmpl-edit-headline', tmpl.heroHeadlineTemplate || '');
+  setElVal('tmpl-edit-business-scope', tmpl.businessScope || '');
+  setElVal('tmpl-edit-subheading', tmpl.heroSubheading || '');
   setElVal('tmpl-edit-aim-heading', tmpl.aimHeading || '');
   setElVal('tmpl-edit-aim-desc', tmpl.aimDescription || '');
+  setElVal('tmpl-edit-cta-headline', tmpl.ctaHeadline || '');
+  setElVal('tmpl-edit-cta-subtext', tmpl.ctaSubtext || '');
+  setElVal('tmpl-edit-investment-note', tmpl.investmentNote || '');
   setElVal('tmpl-edit-terms', tmpl.termsAndConditions || '');
 
   const svcContainer = document.getElementById('tmpl-edit-services-rows');
@@ -13865,12 +13889,14 @@ function addTemplateEditorServiceRow(data = {}) {
   if (!container) return;
   const row = document.createElement('div');
   row.className = 'template-editor-subrow tmpl-svc-row';
-  row.style.gridTemplateColumns = '1.3fr 1.8fr 70px 100px auto';
+  row.style.gridTemplateColumns = '1.1fr 1.6fr 1.2fr 60px 90px 90px auto';
   row.innerHTML = `
     <input type="text" class="form-input tmpl-svc-title" placeholder="Service title" value="${escapeHtml(data.title || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
-    <input type="text" class="form-input tmpl-svc-desc" placeholder="Description" value="${escapeHtml(data.description || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <input type="text" class="form-input tmpl-svc-desc" placeholder="Short summary" value="${escapeHtml(data.description || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <input type="text" class="form-input tmpl-svc-covered" placeholder="What's covered details" value="${escapeHtml(data.whatsCovered || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
     <input type="number" class="form-input tmpl-svc-qty" min="1" step="1" value="${Number(data.qty) || 1}" title="Qty" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
-    <input type="number" class="form-input tmpl-svc-rate" min="0" step="0.01" value="${Number(data.rate) || 0}" title="Rate" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <input type="number" class="form-input tmpl-svc-rate" min="0" step="0.01" value="${Number(data.rate) || 0}" title="Offer Rate" placeholder="Offer" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <input type="number" class="form-input tmpl-svc-list-rate" min="0" step="0.01" value="${Number(data.listRate !== undefined ? data.listRate : data.rate) || 0}" title="List Price (crossed out)" placeholder="List" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
     <button type="button" class="btn btn-danger btn-icon" onclick="this.parentElement.remove()" title="Remove row" style="width: 32px; height: 32px;"><i class="fa-solid fa-trash"></i></button>
   `;
   container.appendChild(row);
@@ -13894,14 +13920,15 @@ function addTemplateEditorTileRow(tile = {}) {
   if (!container) return;
   const row = document.createElement('div');
   row.className = 'template-editor-subrow tmpl-tile-row';
-  row.style.gridTemplateColumns = '75px 105px 1.1fr 1.6fr auto';
+  row.style.gridTemplateColumns = '1.1fr 68px 100px 1fr 1.4fr auto';
   const kind = String(tile.kind || 'posts').toLowerCase();
   row.innerHTML = `
+    <input type="text" class="form-input tmpl-tile-group" placeholder="Company / Group" value="${escapeHtml(tile.group || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
     <input type="text" class="form-input tmpl-tile-code" placeholder="P1" value="${escapeHtml(tile.code || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
     <select class="form-select tmpl-tile-kind" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
       <option value="posts" ${kind === 'posts' ? 'selected' : ''}>Posts</option>
-      <option value="reels" ${kind === 'reels' ? 'selected' : ''}>Reels</option>
-      <option value="production" ${kind === 'production' ? 'selected' : ''}>Production</option>
+      <option value="reels" ${kind === 'reels' ? 'selected' : ''}>Talking-face</option>
+      <option value="production" ${kind === 'production' ? 'selected' : ''}>Pro reel</option>
     </select>
     <input type="text" class="form-input tmpl-tile-title" placeholder="Tile title" value="${escapeHtml(tile.title || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
     <input type="text" class="form-input tmpl-tile-detail" placeholder="Tile summary" value="${escapeHtml(tile.detail || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
@@ -13985,27 +14012,57 @@ function saveTemplateFromEditor(event) {
   const type = document.getElementById('tmpl-edit-type').value || 'both';
   const eyebrowLabel = document.getElementById('tmpl-edit-eyebrow').value.trim();
   const heroHeadlineTemplate = document.getElementById('tmpl-edit-headline').value.trim();
+  const businessScopeEl = document.getElementById('tmpl-edit-business-scope');
+  const heroSubheadingEl = document.getElementById('tmpl-edit-subheading');
+  const businessScope = businessScopeEl ? (businessScopeEl.value.trim() || prev.businessScope || '') : (prev.businessScope || '');
+  const heroSubheading = heroSubheadingEl ? (heroSubheadingEl.value.trim() || prev.heroSubheading || '') : (prev.heroSubheading || '');
   const aimHeading = document.getElementById('tmpl-edit-aim-heading').value.trim();
   const aimDescription = document.getElementById('tmpl-edit-aim-desc').value.trim();
+  const ctaHeadlineEl = document.getElementById('tmpl-edit-cta-headline');
+  const ctaSubtextEl = document.getElementById('tmpl-edit-cta-subtext');
+  const investmentNoteEl = document.getElementById('tmpl-edit-investment-note');
+  const ctaHeadline = ctaHeadlineEl ? (ctaHeadlineEl.value.trim() || prev.ctaHeadline || '') : (prev.ctaHeadline || '');
+  const ctaSubtext = ctaSubtextEl ? (ctaSubtextEl.value.trim() || prev.ctaSubtext || '') : (prev.ctaSubtext || '');
+  const investmentNote = investmentNoteEl ? (investmentNoteEl.value.trim() || prev.investmentNote || '') : (prev.investmentNote || '');
   const termsAndConditions = document.getElementById('tmpl-edit-terms').value;
 
-  const defaultServices = Array.from(document.querySelectorAll('#tmpl-edit-services-rows .tmpl-svc-row')).map(row => ({
-    title: row.querySelector('.tmpl-svc-title')?.value.trim() || '',
-    description: row.querySelector('.tmpl-svc-desc')?.value.trim() || '',
-    qty: Math.max(1, Number(row.querySelector('.tmpl-svc-qty')?.value) || 1),
-    rate: Math.max(0, Number(row.querySelector('.tmpl-svc-rate')?.value) || 0)
-  })).filter(s => s.title || s.rate > 0);
+  const prevServices = Array.isArray(prev.defaultServices) ? prev.defaultServices : [];
+  const defaultServices = Array.from(document.querySelectorAll('#tmpl-edit-services-rows .tmpl-svc-row')).map((row, idx) => {
+    const prevSvc = prevServices[idx] || {};
+    const rateVal = Math.max(0, Number(row.querySelector('.tmpl-svc-rate')?.value) || 0);
+    const coveredEl = row.querySelector('.tmpl-svc-covered');
+    const listRateEl = row.querySelector('.tmpl-svc-list-rate');
+    return {
+      ...prevSvc,
+      title: row.querySelector('.tmpl-svc-title')?.value.trim() || '',
+      description: row.querySelector('.tmpl-svc-desc')?.value.trim() || '',
+      whatsCovered: coveredEl ? coveredEl.value.trim() : (prevSvc.whatsCovered || ''),
+      qty: Math.max(1, Number(row.querySelector('.tmpl-svc-qty')?.value) || 1),
+      rate: rateVal,
+      listRate: listRateEl ? Math.max(0, Number(listRateEl.value) || 0) : (prevSvc.listRate !== undefined ? prevSvc.listRate : rateVal),
+      is_free: rateVal === 0
+    };
+  }).filter(s => s.title || s.rate > 0 || s.is_free);
 
   const defaultDeliverables = Array.from(document.querySelectorAll('#tmpl-edit-deliverables-rows .tmpl-del-row')).map(row =>
     row.querySelector('.tmpl-del-text')?.value.trim() || ''
   ).filter(Boolean);
 
-  const contentTiles = Array.from(document.querySelectorAll('#tmpl-edit-tiles-rows .tmpl-tile-row')).map(row => ({
-    code: row.querySelector('.tmpl-tile-code')?.value.trim() || 'T1',
-    kind: row.querySelector('.tmpl-tile-kind')?.value || 'posts',
-    title: row.querySelector('.tmpl-tile-title')?.value.trim() || '',
-    detail: row.querySelector('.tmpl-tile-detail')?.value.trim() || ''
-  })).filter(tl => tl.title || tl.code);
+  const prevTiles = Array.isArray(prev.contentTiles) ? prev.contentTiles : [];
+  const contentTiles = Array.from(document.querySelectorAll('#tmpl-edit-tiles-rows .tmpl-tile-row')).map((row, idx) => {
+    const prevTile = prevTiles[idx] || {};
+    const groupEl = row.querySelector('.tmpl-tile-group');
+    const kindVal = row.querySelector('.tmpl-tile-kind')?.value || 'posts';
+    return {
+      ...prevTile,
+      group: groupEl ? groupEl.value.trim() : (prevTile.group || ''),
+      code: row.querySelector('.tmpl-tile-code')?.value.trim() || 'T1',
+      kind: kindVal,
+      kindLabel: kindVal === 'reels' ? 'Talking-face reel' : (kindVal === 'production' ? 'Professional reel' : 'Post'),
+      title: row.querySelector('.tmpl-tile-title')?.value.trim() || '',
+      detail: row.querySelector('.tmpl-tile-detail')?.value.trim() || ''
+    };
+  }).filter(tl => tl.title || tl.code);
 
   const defaultTimeline = Array.from(document.querySelectorAll('#tmpl-edit-timeline-rows .tmpl-tl-row')).map((row, idx) => {
     const daysVal = row.querySelector('.tmpl-tl-days')?.value.trim() || `Phase ${idx + 1}`;
@@ -14026,8 +14083,13 @@ function saveTemplateFromEditor(event) {
     type,
     eyebrowLabel,
     heroHeadlineTemplate,
+    businessScope,
+    heroSubheading,
     aimHeading,
     aimDescription,
+    ctaHeadline,
+    ctaSubtext,
+    investmentNote,
     defaultServices,
     defaultDeliverables,
     contentTiles,
@@ -17717,7 +17779,12 @@ const mapProposalToDB = (prop, userId) => {
     templateId: prop.templateId || '',
     serviceType: prop.serviceType || '',
     interactiveMode: prop.interactiveMode || '',
-    listPriceMultiplier: prop.listPriceMultiplier || 1.25,
+    businessScope: prop.businessScope || '',
+    investmentNote: prop.investmentNote || '',
+    ctaHeadline: prop.ctaHeadline || '',
+    ctaSubtext: prop.ctaSubtext || '',
+    footerTagline: prop.footerTagline || '',
+    listPriceMultiplier: prop.listPriceMultiplier || 1.1536,
     heroEyebrow: prop.heroEyebrow || '',
     objectiveSubtitle: prop.objectiveSubtitle || '',
     contentTiles: Array.isArray(prop.contentTiles) ? prop.contentTiles : []
@@ -17773,7 +17840,12 @@ const mapProposalFromDB = (row) => {
     templateId: row.template_id || tMeta.templateId || '',
     serviceType: row.service_type || tMeta.serviceType || '',
     interactiveMode: tMeta.interactiveMode || '',
-    listPriceMultiplier: tMeta.listPriceMultiplier || 1.25,
+    businessScope: tMeta.businessScope || '',
+    investmentNote: tMeta.investmentNote || '',
+    ctaHeadline: tMeta.ctaHeadline || row.cta_headline || '',
+    ctaSubtext: tMeta.ctaSubtext || row.cta_subtext || '',
+    footerTagline: tMeta.footerTagline || '',
+    listPriceMultiplier: tMeta.listPriceMultiplier || 1.1536,
     heroEyebrow: tMeta.heroEyebrow || '',
     objectiveSubtitle: tMeta.objectiveSubtitle || '',
     contentTiles: Array.isArray(tMeta.contentTiles) ? tMeta.contentTiles : [],
