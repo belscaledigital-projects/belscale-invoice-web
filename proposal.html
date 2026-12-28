@@ -2776,13 +2776,25 @@
       if (actualLineItems.length > 0) {
         actualLineItems.forEach(item => {
           const itemDesc = item.description || item.name || item.item || item.title || item.desc || 'Service Item';
+          const qty = Math.max(0, Number(item.qty) || 1);
+          const rate = Math.max(0, Number(item.rate ?? item.price) || 0);
+          const base = qty * rate;
+          const dType = String(item.discountType || item.discount_type || '').toLowerCase();
+          const dVal = Math.max(0, Number(item.discountValue ?? item.discount_value ?? item.discount ?? 0) || 0);
+          const discAmt = (dType === 'amount' || dType === 'fixed' || dType === 'flat')
+            ? Math.min(dVal, base)
+            : base * (Math.min(dVal, 100) / 100);
+          const taxable = Math.max(0, base - discAmt);
+          const taxAmt = taxable * ((Math.max(0, Number(item.tax) || 0)) / 100);
+          const computedItemTotal = taxable + taxAmt;
+
           const itemCost = (item.total !== undefined && item.total !== null)
             ? Number(item.total)
             : ((item.estimatedCost !== undefined && item.estimatedCost !== null)
                 ? Number(item.estimatedCost)
                 : ((item.amount !== undefined && item.amount !== null)
                     ? Number(item.amount)
-                    : ((Number(item.qty) || 1) * (Number(item.rate) || Number(item.price) || 0))));
+                    : computedItemTotal));
 
           itemsTotalCalculated += itemCost;
           const isFree = Boolean(item.is_free || (itemCost === 0 && !item.is_discount));

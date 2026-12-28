@@ -4042,6 +4042,79 @@ function validateItemSkuInput() {
 // INVOICES & PROPOSALS SHARED DYNAMIC ROWS HELPERS
 // ==========================================
 
+function normalizeLineDiscountType(rawType) {
+  const t = String(rawType || '').trim().toLowerCase();
+  return (t === 'amount' || t === 'fixed' || t === 'flat') ? 'amount' : 'percent';
+}
+
+function getBuilderDiscountCurrencyLabel(currency) {
+  const curr = String(currency || (typeof state !== 'undefined' && state.settings && state.settings.defaultCurrency) || 'AED').trim().toUpperCase();
+  if (curr === 'INR') return '₹';
+  if (curr === 'USD') return '$';
+  if (curr === 'EUR') return '€';
+  if (curr === 'GBP') return '£';
+  return curr || 'AED';
+}
+
+function computeLineItemMetrics(item) {
+  const qty = Math.max(0, Number(item && item.qty !== undefined ? item.qty : 0) || 0);
+  const rate = Math.max(0, Number((item && (item.rate !== undefined ? item.rate : item.price)) || 0) || 0);
+  const tax = Math.max(0, Number(item && item.tax !== undefined ? item.tax : 0) || 0);
+  const baseAmount = qty * rate;
+
+  const discountType = normalizeLineDiscountType(item && (item.discountType !== undefined ? item.discountType : item.discount_type));
+  const rawDiscVal = item && item.discountValue !== undefined
+    ? item.discountValue
+    : (item && item.discount_value !== undefined ? item.discount_value : (item ? item.discount : 0));
+  const rawValue = Math.max(0, Number(rawDiscVal) || 0);
+
+  let discountValue = rawValue;
+  let discountAmount = 0;
+  if (discountType === 'amount') {
+    discountAmount = Math.min(rawValue, baseAmount);
+  } else {
+    discountValue = Math.min(rawValue, 100);
+    discountAmount = baseAmount * (discountValue / 100);
+  }
+
+  const taxableAmount = Math.max(0, baseAmount - discountAmount);
+  const taxAmount = taxableAmount * (tax / 100);
+  const total = taxableAmount + taxAmount;
+
+  return {
+    qty,
+    rate,
+    tax,
+    baseAmount,
+    discountType,
+    discountValue,
+    discountAmount,
+    taxableAmount,
+    taxAmount,
+    total
+  };
+}
+
+function formatLineItemDiscountLabel(item, currency) {
+  const m = computeLineItemMetrics(item);
+  if (m.discountAmount <= 0 && m.discountValue <= 0) return '-';
+  if (m.discountType === 'amount') {
+    return `-${formatCurr(m.discountAmount, currency)}`;
+  }
+  return `${m.discountValue}%`;
+}
+
+function updateBuilderDiscountCurrencyLabels(tbodyId) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  const isInvoice = tbodyId === 'builder-items-tbody';
+  const currEl = document.getElementById(isInvoice ? 'builder-invoice-currency' : 'builder-proposal-currency');
+  const currencyLabel = getBuilderDiscountCurrencyLabel(currEl ? currEl.value : null);
+  tbody.querySelectorAll('.builder-item-discount-type option[value="amount"]').forEach(opt => {
+    opt.textContent = currencyLabel;
+  });
+}
+
 function createBuilderRow(tbodyId, rowData = null) {
   const tbody = document.getElementById(tbodyId);
   const rowId = 'row-' + Date.now() + Math.random().toString(36).substr(2, 4);
@@ -4067,6 +4140,14 @@ function createBuilderRow(tbodyId, rowData = null) {
     serviceName = rowData.name || '';
     serviceDesc = rowData.desc || rowData.description || '';
   }
+
+  const isInvoiceBuilder = tbodyId === 'builder-items-tbody';
+  const activeCurrencyEl = document.getElementById(isInvoiceBuilder ? 'builder-invoice-currency' : 'builder-proposal-currency');
+  const discountCurrencyLabel = getBuilderDiscountCurrencyLabel(activeCurrencyEl ? activeCurrencyEl.value : null);
+  const rowDiscountType = normalizeLineDiscountType(rowData && (rowData.discountType !== undefined ? rowData.discountType : rowData.discount_type));
+  const rowDiscountValue = rowData
+    ? (rowData.discountValue !== undefined ? rowData.discountValue : (rowData.discount_value !== undefined ? rowData.discount_value : (rowData.discount ?? 0)))
+    : 0;
   
   tr.innerHTML = `
     <div class="builder-item-row-1">
@@ -4100,8 +4181,14 @@ function createBuilderRow(tbodyId, rowData = null) {
         <input type="number" class="form-input builder-item-tax" min="0" max="100" step="0.01" value="${rowData ? rowData.tax : state.settings.defaultTaxRate}">
       </div>
       <div class="form-group">
-        <label class="form-label-sm">Discount (%)</label>
-        <input type="number" class="form-input builder-item-discount" min="0" max="100" step="0.1" value="${rowData ? rowData.discount : '0'}">
+        <label class="form-label-sm">Discount</label>
+        <div class="builder-discount-input-group">
+          <select class="form-select builder-item-discount-type" aria-label="Discount type">
+            <option value="percent" ${rowDiscountType === 'percent' ? 'selected' : ''}>%</option>
+            <option value="amount" ${rowDiscountType === 'amount' ? 'selected' : ''}>${discountCurrencyLabel}</option>
+          </select>
+          <input type="number" class="form-input builder-item-discount" min="0" ${rowDiscountType === 'percent' ? 'max="100"' : ''} step="0.01" value="${rowDiscountValue}">
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label-sm">Total</label>
@@ -4128,6 +4215,7 @@ function createBuilderRow(tbodyId, rowData = null) {
   const qtyInput = tr.querySelector('.builder-item-qty');
   const rateInput = tr.querySelector('.builder-item-rate');
   const taxInput = tr.querySelector('.builder-item-tax');
+  const discTypeSelect = tr.querySelector('.builder-item-discount-type');
   const discInput = tr.querySelector('.builder-item-discount');
   const toggleSection = tr.querySelector('.builder-item-toggle-section');
   const nameInput = tr.querySelector('.builder-item-custom-name');
@@ -4158,6 +4246,17 @@ function createBuilderRow(tbodyId, rowData = null) {
     }
     calculateBuilderTotals(tbodyId);
   });
+
+  if (discTypeSelect) {
+    discTypeSelect.addEventListener('change', () => {
+      if (discTypeSelect.value === 'percent') {
+        discInput.setAttribute('max', '100');
+      } else {
+        discInput.removeAttribute('max');
+      }
+      calculateBuilderTotals(tbodyId);
+    });
+  }
   
   [qtyInput, rateInput, taxInput, discInput].forEach(inp => {
     inp.addEventListener('input', () => calculateBuilderTotals(tbodyId));
@@ -4185,19 +4284,23 @@ function calculateBuilderTotals(tbodyId) {
     const qty = Number(tr.querySelector('.builder-item-qty').value) || 0;
     const rate = Number(tr.querySelector('.builder-item-rate').value) || 0;
     const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
-    const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
+    const discTypeEl = tr.querySelector('.builder-item-discount-type');
+    const discountType = discTypeEl ? normalizeLineDiscountType(discTypeEl.value) : 'percent';
+    const discountValue = Number(tr.querySelector('.builder-item-discount').value) || 0;
+
+    const metrics = computeLineItemMetrics({
+      qty,
+      rate,
+      tax,
+      discountType,
+      discountValue
+    });
     
-    const baseTotal = qty * rate;
-    const discAmount = baseTotal * (discount / 100);
-    const taxedBase = baseTotal - discAmount;
-    const taxAmount = taxedBase * (tax / 100);
-    const rowTotal = taxedBase + taxAmount;
+    tr.querySelector('.builder-item-row-total').textContent = formatCurr(metrics.total, currency);
     
-    tr.querySelector('.builder-item-row-total').textContent = formatCurr(rowTotal, currency);
-    
-    subtotal += baseTotal;
-    totalDiscount += discAmount;
-    totalTax += taxAmount;
+    subtotal += metrics.baseAmount;
+    totalDiscount += metrics.discountAmount;
+    totalTax += metrics.taxAmount;
   });
 
   const discountTypeEl = document.getElementById(isInvoice ? 'builder-invoice-discount-type' : 'proposal-builder-discount-type');
@@ -4631,7 +4734,9 @@ function handleInvoiceSubmit(isDraft = false) {
     const qty = Number(tr.querySelector('.builder-item-qty').value) || 0;
     const rate = Number(tr.querySelector('.builder-item-rate').value) || 0;
     const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
-    const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
+    const discTypeEl = tr.querySelector('.builder-item-discount-type');
+    const discountType = discTypeEl ? normalizeLineDiscountType(discTypeEl.value) : 'percent';
+    const discountValue = Math.max(0, Number(tr.querySelector('.builder-item-discount').value) || 0);
     
     const nameInput = tr.querySelector('.builder-item-custom-name');
     const descInput = tr.querySelector('.builder-item-custom-desc');
@@ -4669,23 +4774,31 @@ function handleInvoiceSubmit(isDraft = false) {
       }
     }
     
-    const rowBase = qty * rate;
-    const rowDisc = rowBase * (discount / 100);
-    const rowTax = (rowBase - rowDisc) * (tax / 100);
+    const metrics = computeLineItemMetrics({
+      qty,
+      rate,
+      tax,
+      discountType,
+      discountValue
+    });
     
-    subtotal += rowBase;
-    discountAmount += rowDisc;
-    taxAmount += rowTax;
+    subtotal += metrics.baseAmount;
+    discountAmount += metrics.discountAmount;
+    taxAmount += metrics.taxAmount;
     
     items.push({
       itemId: itemId,
       name: name,
       desc: desc,
       isCustom: isCustom,
-      qty: qty,
-      rate: rate,
-      tax: tax,
-      discount: discount
+      qty: metrics.qty,
+      rate: metrics.rate,
+      tax: metrics.tax,
+      discountType: metrics.discountType,
+      discountValue: metrics.discountValue,
+      discountAmount: metrics.discountAmount,
+      discount: metrics.discountType === 'percent' ? metrics.discountValue : 0,
+      total: metrics.total
     });
   }
   
@@ -4845,11 +4958,23 @@ function buildRepeatedInvoiceDraft(orig) {
   const termDays = computeInvoiceTermDays(orig.date, orig.dueDate, 30);
   const freshDueDate = addUaeDays(today, termDays);
 
-  const clonedItems = JSON.parse(JSON.stringify(orig.items || [])).map(it => ({
-    ...it,
-    desc: it.desc || it.description || '',
-    description: it.description || it.desc || ''
-  }));
+  const clonedItems = JSON.parse(JSON.stringify(orig.items || [])).map(it => {
+    const m = typeof computeLineItemMetrics === 'function' ? computeLineItemMetrics(it) : null;
+    return m ? {
+      ...it,
+      desc: it.desc || it.description || '',
+      description: it.description || it.desc || '',
+      discountType: m.discountType,
+      discountValue: m.discountValue,
+      discountAmount: m.discountAmount,
+      discount: m.discountType === 'percent' ? m.discountValue : 0,
+      total: m.total
+    } : {
+      ...it,
+      desc: it.desc || it.description || '',
+      description: it.description || it.desc || ''
+    };
+  });
   const origTotals = JSON.parse(JSON.stringify(orig.totals || {}));
   origTotals.amountPaid = 0;
 
@@ -6042,7 +6167,9 @@ function handleProposalSubmit(isDraft = false) {
     const qty = Number(tr.querySelector('.builder-item-qty').value) || 0;
     const rate = Number(tr.querySelector('.builder-item-rate').value) || 0;
     const tax = Number(tr.querySelector('.builder-item-tax').value) || 0;
-    const discount = Number(tr.querySelector('.builder-item-discount').value) || 0;
+    const discTypeEl = tr.querySelector('.builder-item-discount-type');
+    const discountType = discTypeEl ? normalizeLineDiscountType(discTypeEl.value) : 'percent';
+    const discountValue = Math.max(0, Number(tr.querySelector('.builder-item-discount').value) || 0);
     
     const nameInput = tr.querySelector('.builder-item-custom-name');
     const descInput = tr.querySelector('.builder-item-custom-desc');
@@ -6080,23 +6207,31 @@ function handleProposalSubmit(isDraft = false) {
       }
     }
     
-    const rowBase = qty * rate;
-    const rowDisc = rowBase * (discount / 100);
-    const rowTax = (rowBase - rowDisc) * (tax / 100);
+    const metrics = computeLineItemMetrics({
+      qty,
+      rate,
+      tax,
+      discountType,
+      discountValue
+    });
     
-    subtotal += rowBase;
-    discountAmount += rowDisc;
-    taxAmount += rowTax;
+    subtotal += metrics.baseAmount;
+    discountAmount += metrics.discountAmount;
+    taxAmount += metrics.taxAmount;
     
     items.push({
       itemId: itemId,
       name: name,
       desc: desc,
       isCustom: isCustom,
-      qty: qty,
-      rate: rate,
-      tax: tax,
-      discount: discount
+      qty: metrics.qty,
+      rate: metrics.rate,
+      tax: metrics.tax,
+      discountType: metrics.discountType,
+      discountValue: metrics.discountValue,
+      discountAmount: metrics.discountAmount,
+      discount: metrics.discountType === 'percent' ? metrics.discountValue : 0,
+      total: metrics.total
     });
   }
   
@@ -6232,7 +6367,19 @@ function convertProposalToInvoice(proposalId) {
   const numVal = state.settings.nextInvoiceNumber || 1001;
   const num = prefix + numVal;
   
-  // Clone totals & items structure
+  // Clone totals & items structure, preserving fixed/percent discount metadata
+  const clonedItems = JSON.parse(JSON.stringify(prop.items || [])).map(it => {
+    const m = computeLineItemMetrics(it);
+    return {
+      ...it,
+      discountType: m.discountType,
+      discountValue: m.discountValue,
+      discountAmount: m.discountAmount,
+      discount: m.discountType === 'percent' ? m.discountValue : 0,
+      total: m.total
+    };
+  });
+
   const inv = {
     id: makeId('inv'),
     number: num,
@@ -6242,7 +6389,7 @@ function convertProposalToInvoice(proposalId) {
     currency: prop.currency,
     status: 'Unpaid',
     notes: prop.terms || '',
-    items: JSON.parse(JSON.stringify(prop.items)),
+    items: clonedItems,
     totals: JSON.parse(JSON.stringify(prop.totals))
   };
   
@@ -8789,10 +8936,8 @@ function previewInvoice(invoiceId, showModal = true) {
   // Compile items table rows
   let rowsHtml = '';
   inv.items.forEach((item, index) => {
-    const base = item.qty * item.rate;
-    const disc = base * (item.discount / 100);
-    const rowTax = (base - disc) * (item.tax / 100);
-    const rowTotal = base - disc + rowTax;
+    const metrics = computeLineItemMetrics(item);
+    const discDisplay = formatLineItemDiscountLabel(item, inv.currency);
     
     rowsHtml += `
       <tr>
@@ -8801,11 +8946,11 @@ function previewInvoice(invoiceId, showModal = true) {
           <div style="font-weight: 600;">${item.name}</div>
           ${item.desc || item.description ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${item.desc || item.description}</div>` : ''}
         </td>
-        <td class="right" style="padding: 7px 10px;">${item.qty}</td>
-        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${formatCurr(item.rate, inv.currency)}</span></td>
-        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${item.discount > 0 ? `${item.discount}%` : '-'}</span></td>
-        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${item.tax > 0 ? `${item.tax}%` : '-'}</span></td>
-        <td class="right" style="font-weight: 600; padding: 7px 10px;"><span dir="ltr">${formatCurr(rowTotal, inv.currency)}</span></td>
+        <td class="right" style="padding: 7px 10px;">${metrics.qty}</td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${formatCurr(metrics.rate, inv.currency)}</span></td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${discDisplay}</span></td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${metrics.tax > 0 ? `${metrics.tax}%` : '-'}</span></td>
+        <td class="right" style="font-weight: 600; padding: 7px 10px;"><span dir="ltr">${formatCurr(metrics.total, inv.currency)}</span></td>
       </tr>
     `;
   });
@@ -8977,10 +9122,8 @@ function previewProposal(proposalId, showModal = true) {
   
   let rowsHtml = '';
   prop.items.forEach((item, index) => {
-    const base = item.qty * item.rate;
-    const disc = base * (item.discount / 100);
-    const rowTax = (base - disc) * (item.tax / 100);
-    const rowTotal = base - disc + rowTax;
+    const metrics = computeLineItemMetrics(item);
+    const discDisplay = formatLineItemDiscountLabel(item, prop.currency);
     
     rowsHtml += `
       <tr>
@@ -8989,11 +9132,11 @@ function previewProposal(proposalId, showModal = true) {
           <div style="font-weight: 600;">${item.name}</div>
           ${item.desc || item.description ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${item.desc || item.description}</div>` : ''}
         </td>
-        <td class="right" style="padding: 7px 10px;">${item.qty}</td>
-        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${formatCurr(item.rate, prop.currency)}</span></td>
-        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${item.discount > 0 ? `${item.discount}%` : '-'}</span></td>
-        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${item.tax > 0 ? `${item.tax}%` : '-'}</span></td>
-        <td class="right" style="font-weight: 600; padding: 7px 10px;"><span dir="ltr">${formatCurr(rowTotal, prop.currency)}</span></td>
+        <td class="right" style="padding: 7px 10px;">${metrics.qty}</td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${formatCurr(metrics.rate, prop.currency)}</span></td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${discDisplay}</span></td>
+        <td class="right" style="padding: 7px 10px;"><span dir="ltr">${metrics.tax > 0 ? `${metrics.tax}%` : '-'}</span></td>
+        <td class="right" style="font-weight: 600; padding: 7px 10px;"><span dir="ltr">${formatCurr(metrics.total, prop.currency)}</span></td>
       </tr>
     `;
   });
@@ -11310,6 +11453,7 @@ function initForms() {
   
   // Invoice currency change listener
   document.getElementById('builder-invoice-currency').addEventListener('change', () => {
+    updateBuilderDiscountCurrencyLabels('builder-items-tbody');
     calculateBuilderTotals('builder-items-tbody');
   });
   
@@ -11337,6 +11481,7 @@ function initForms() {
   
   // Proposal currency change listener
   document.getElementById('builder-proposal-currency').addEventListener('change', () => {
+    updateBuilderDiscountCurrencyLabels('proposal-builder-items-tbody');
     calculateBuilderTotals('proposal-builder-items-tbody');
   });
 
@@ -22332,18 +22477,17 @@ function createAgreementFromProposal(proposalId) {
   const newNum = `${prefix}${nextNum}`;
 
   const services = (prop.items || []).map(i => {
-    const basePrice = Number(i.amount || (i.price * (i.qty || 1)) || 0);
-    const disc = Number(i.discount || 0);
-    const lineNet = disc > 0 ? basePrice - (basePrice * (disc / 100)) : basePrice;
+    const metrics = computeLineItemMetrics(i);
+    const agrDiscType = metrics.discountType === 'amount' ? 'fixed' : 'percentage';
     return {
       name: i.name || i.description || 'Service Line',
-      description: i.description || '',
-      price: basePrice,
-      discount_type: 'percentage',
-      discountType: 'percentage',
-      discount_value: disc,
-      discountValue: disc,
-      total: lineNet
+      description: i.description || i.desc || '',
+      price: metrics.baseAmount,
+      discount_type: agrDiscType,
+      discountType: agrDiscType,
+      discount_value: metrics.discountValue,
+      discountValue: metrics.discountValue,
+      total: metrics.taxableAmount
     };
   });
 
@@ -24646,6 +24790,18 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports.fetchReimbursements = fetchReimbursements;
   module.exports.renderReimbursementsView = renderReimbursementsView;
   module.exports.markReimbursementPaidQuick = markReimbursementPaidQuick;
+  module.exports.normalizeLineDiscountType = normalizeLineDiscountType;
+  module.exports.getBuilderDiscountCurrencyLabel = getBuilderDiscountCurrencyLabel;
+  module.exports.computeLineItemMetrics = computeLineItemMetrics;
+  module.exports.formatLineItemDiscountLabel = formatLineItemDiscountLabel;
+  module.exports.createBuilderRow = createBuilderRow;
+  module.exports.calculateBuilderTotals = calculateBuilderTotals;
+  module.exports.handleInvoiceSubmit = handleInvoiceSubmit;
+  module.exports.handleProposalSubmit = handleProposalSubmit;
+  module.exports.previewInvoice = previewInvoice;
+  module.exports.previewProposal = previewProposal;
+  module.exports.convertProposalToInvoice = convertProposalToInvoice;
+  module.exports.buildRepeatedInvoiceDraft = buildRepeatedInvoiceDraft;
   module.exports.resolveAuthenticatedUserId = resolveAuthenticatedUserId;
 }
 
