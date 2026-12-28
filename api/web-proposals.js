@@ -55,6 +55,16 @@ module.exports = async (req, res) => {
     return res.status(200).end();
   }
 
+  function isProposalLinkDeactivated(p) {
+    if (!p || typeof p !== 'object') return false;
+    if (p.is_active === false || String(p.web_status || p.webStatus || '').toLowerCase() === 'deactivated') return true;
+    const totals = (p.totals && typeof p.totals === 'object') ? p.totals : null;
+    if (totals && (totals._webIsActive === false || String(totals._webStatus || '').toLowerCase() === 'deactivated')) {
+      return true;
+    }
+    return false;
+  }
+
   // 1. GET: Fetch proposal by slug or id
   if (req.method === 'GET') {
     const { slug, id } = req.query || {};
@@ -69,6 +79,18 @@ module.exports = async (req, res) => {
       const rows = await supabaseRestFetch(`/rest/v1/proposals?or=(slug.eq.${encodeURIComponent(queryTerm)},id.eq.${encodeURIComponent(queryTerm)})&limit=1`);
       if (Array.isArray(rows) && rows.length > 0) {
         const p = rows[0];
+        if (isProposalLinkDeactivated(p)) {
+          return res.status(200).json({
+            success: true,
+            inactive: true,
+            is_active: false,
+            status: 'deactivated',
+            slug: p.slug || queryTerm,
+            companyName: p.company_name || p.companyName || 'BelScale Digital',
+            companyLogo: p.company_logo || p.companyLogo || null
+          });
+        }
+        p.is_active = true;
         p.heroEyebrow = p.hero_eyebrow || p.heroEyebrow;
         p.heroHeadline = p.hero_headline || p.heroHeadline;
         p.heroSubheading = p.hero_subheading || p.heroSubheading;
@@ -185,12 +207,58 @@ module.exports = async (req, res) => {
         if (updates.ctaSubtext || updates.cta_subtext) patchData.cta_subtext = updates.ctaSubtext || updates.ctaSubtext;
         if (updates.whatsappTemplate || updates.whatsapp_template) patchData.whatsapp_template = updates.whatsappTemplate || updates.whatsapp_template;
         if (updates.footerDisclaimer || updates.footer_disclaimer) patchData.footer_disclaimer = updates.footerDisclaimer || updates.footer_disclaimer;
+
+        const hasActiveToggle = updates.is_active !== undefined || updates.webActive !== undefined || updates.webStatus !== undefined || (updates.totals && updates.totals._webIsActive !== undefined);
+        if (hasActiveToggle) {
+          const activeFlag = updates.is_active !== undefined
+            ? Boolean(updates.is_active)
+            : (updates.webActive !== undefined
+              ? Boolean(updates.webActive)
+              : (updates.totals && updates.totals._webIsActive !== undefined
+                ? Boolean(updates.totals._webIsActive)
+                : String(updates.webStatus || '').toLowerCase() !== 'deactivated'));
+
+          let baseTotals = (updates.totals && typeof updates.totals === 'object') ? { ...updates.totals } : null;
+          if (!baseTotals) {
+            try {
+              const existingRows = await supabaseRestFetch(`/rest/v1/proposals?slug=eq.${encodeURIComponent(slug)}&select=totals&limit=1`);
+              baseTotals = (Array.isArray(existingRows) && existingRows[0] && existingRows[0].totals && typeof existingRows[0].totals === 'object')
+                ? { ...existingRows[0].totals }
+                : {};
+            } catch (err) {
+              baseTotals = {};
+            }
+          }
+          baseTotals._webIsActive = activeFlag;
+          baseTotals._webStatus = activeFlag ? 'live' : 'deactivated';
+          patchData.totals = baseTotals;
+          patchData.is_active = activeFlag;
+        } else if (updates.totals && typeof updates.totals === 'object') {
+          patchData.totals = updates.totals;
+        }
       }
-      await supabaseRestFetch(`/rest/v1/proposals?slug=eq.${encodeURIComponent(slug)}`, {
-        method: 'PATCH',
-        body: JSON.stringify(patchData)
-      });
-      return res.status(200).json({ success: true, message: 'Proposal updated successfully', proposal: { ...updates, ...patchData } });
+      if (patchData.status === 'live' || patchData.status === 'deactivated') {
+        delete patchData.status;
+      }
+      const patchPayload = { ...patchData };
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          await supabaseRestFetch(`/rest/v1/proposals?slug=eq.${encodeURIComponent(slug)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(patchPayload)
+          });
+          break;
+        } catch (fetchErr) {
+          const msg = fetchErr.message || '';
+          const match = msg.match(/Could not find the '([^']+)' column/);
+          if (match && match[1] && Object.prototype.hasOwnProperty.call(patchPayload, match[1])) {
+            delete patchPayload[match[1]];
+          } else {
+            throw fetchErr;
+          }
+        }
+      }
+      return res.status(200).json({ success: true, message: 'Proposal updated successfully', proposal: { ...updates, ...patchPayload } });
     } catch (e) {
       return res.status(200).json({ success: true, message: 'Proposal updated locally', proposal: updates, localOnly: true });
     }

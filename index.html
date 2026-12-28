@@ -4016,12 +4016,15 @@
           
           <!-- View State: Once Generated -->
           <div id="proposal-website-view-mode" style="display: none;">
-            <div class="nexus-web-link-box">
+            <div class="nexus-web-link-box" id="proposal-website-link-box">
               <i class="fa-solid fa-link" style="color: var(--accent); font-size: 12px;"></i>
               <span id="proposal-website-status" class="nexus-web-link-url">https://novaraenexus-invoice-web.vercel.app/proposal/client</span>
             </div>
+            <div id="proposal-web-paused-note" style="display: none; font-size: 12px; color: #FBBF24; margin: 6px 0 8px; padding: 6px 10px; border-radius: 6px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25);">
+              <i class="fa-solid fa-pause-circle" style="margin-right: 5px;"></i> Link is temporarily offline.
+            </div>
             <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
-              <button type="button" class="btn btn-secondary" onclick="copyWebProposalLink()" style="padding: 7px 12px; font-size: 13px;">
+              <button type="button" class="btn btn-secondary" id="btn-copy-proposal-website" onclick="copyWebProposalLink()" style="padding: 7px 12px; font-size: 13px;">
                 <i class="fa-solid fa-copy"></i> Copy Link
               </button>
               <button type="button" class="btn btn-primary" id="btn-open-proposal-website" style="padding: 7px 14px; font-size: 13px;">
@@ -4032,6 +4035,9 @@
               </button>
               <button type="button" class="btn btn-secondary" id="btn-edit-proposal-website" style="padding: 7px 12px; font-size: 13px;">
                 <i class="fa-solid fa-pen"></i> Edit URL
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-toggle-proposal-web-active" onclick="toggleProposalWebActiveStatus()" title="Temporarily deactivate link" style="padding: 7px 12px; font-size: 13px; color: #F59E0B; border-color: rgba(245, 158, 11, 0.35);">
+                <i class="fa-solid fa-power-off"></i> Deactivate
               </button>
             </div>
           </div>
@@ -4074,12 +4080,15 @@
           
           <!-- View State: Once Generated -->
           <div id="proposal-portal-view-mode" style="display: none;">
-            <div class="nexus-web-link-box">
+            <div class="nexus-web-link-box" id="proposal-portal-link-box">
               <i class="fa-solid fa-link" style="color: var(--accent); font-size: 12px;"></i>
               <span id="proposal-portal-status" class="nexus-web-link-url">https://novaraenexus-invoice-web.vercel.app/portal/client</span>
             </div>
+            <div id="proposal-portal-paused-note" style="display: none; font-size: 12px; color: #FBBF24; margin: 6px 0 8px; padding: 6px 10px; border-radius: 6px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25);">
+              <i class="fa-solid fa-pause-circle" style="margin-right: 5px;"></i> Link is temporarily offline.
+            </div>
             <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
-              <button type="button" class="btn btn-secondary" onclick="copyClientPortalLink()" style="padding: 7px 12px; font-size: 13px;">
+              <button type="button" class="btn btn-secondary" id="btn-copy-proposal-portal" onclick="copyClientPortalLink()" style="padding: 7px 12px; font-size: 13px;">
                 <i class="fa-solid fa-copy"></i> Copy Link
               </button>
               <button type="button" class="btn btn-primary" id="btn-open-proposal-portal" style="padding: 7px 14px; font-size: 13px;">
@@ -4090,6 +4099,9 @@
               </button>
               <button type="button" class="btn btn-secondary" id="btn-edit-proposal-portal" style="padding: 7px 12px; font-size: 13px;">
                 <i class="fa-solid fa-pen"></i> Edit URL
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-toggle-proposal-portal-active" onclick="togglePortalWebActiveStatus()" title="Temporarily deactivate link" style="padding: 7px 12px; font-size: 13px; color: #F59E0B; border-color: rgba(245, 158, 11, 0.35);">
+                <i class="fa-solid fa-power-off"></i> Deactivate
               </button>
             </div>
           </div>

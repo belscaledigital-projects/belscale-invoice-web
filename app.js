@@ -5256,6 +5256,167 @@ function renderProposals() {
   });
 }
 
+function isProposalWebActive(p) {
+  if (!p || typeof p !== 'object') return true;
+  if (p.is_active === false || p.webActive === false) return false;
+  if (String(p.webStatus || '').toLowerCase() === 'deactivated') return false;
+  if (p.totals && typeof p.totals === 'object') {
+    if (p.totals._webIsActive === false) return false;
+    if (String(p.totals._webStatus || '').toLowerCase() === 'deactivated') return false;
+  }
+  return true;
+}
+
+function extractPortalActiveFlag(portalRecord, fallbackProposal = null) {
+  if (portalRecord && typeof portalRecord === 'object') {
+    if (portalRecord.is_active === false) return false;
+    if (String(portalRecord.status || '').toLowerCase() === 'deactivated') return false;
+    const files = Array.isArray(portalRecord.files_and_links) ? portalRecord.files_and_links : [];
+    const meta = files.find(f => f && f.file_type === '_portal_meta');
+    if (meta) {
+      if (meta.is_active === false || String(meta.status || '').toLowerCase() === 'deactivated') return false;
+      if (meta.is_active === true || String(meta.status || '').toLowerCase() === 'live') return true;
+    }
+    if (portalRecord.is_active === true) return true;
+  }
+  if (fallbackProposal && typeof fallbackProposal === 'object') {
+    if (fallbackProposal.portalIsActive === false || fallbackProposal.portal_is_active === false) return false;
+    if (String(fallbackProposal.portalStatus || '').toLowerCase() === 'deactivated') return false;
+    if (fallbackProposal.totals && typeof fallbackProposal.totals === 'object') {
+      if (fallbackProposal.totals._portalIsActive === false) return false;
+      if (String(fallbackProposal.totals._portalStatus || '').toLowerCase() === 'deactivated') return false;
+    }
+  }
+  return true;
+}
+
+function mergePortalMetaFilesAndLinks(existingFiles, isActive) {
+  const cleanFiles = Array.isArray(existingFiles)
+    ? existingFiles.filter(f => f && f.file_type !== '_portal_meta')
+    : [];
+  cleanFiles.push({
+    file_type: '_portal_meta',
+    is_active: Boolean(isActive),
+    status: isActive ? 'live' : 'deactivated',
+    updated_at: new Date().toISOString()
+  });
+  return cleanFiles;
+}
+
+function applyWebProposalLinkActiveUI(p, active) {
+  const propBadge = document.getElementById('proposal-web-badge');
+  const btnOpenWeb = document.getElementById('btn-open-proposal-website');
+  const btnCopyWeb = document.getElementById('btn-copy-proposal-website');
+  const pausedNote = document.getElementById('proposal-web-paused-note');
+  const linkBox = document.getElementById('proposal-website-link-box');
+  const btnToggle = document.getElementById('btn-toggle-proposal-web-active');
+  const isActive = Boolean(active);
+
+  if (propBadge) {
+    if (isActive) {
+      propBadge.className = 'badge badge-accepted';
+      propBadge.textContent = 'LIVE WEB';
+      propBadge.style.background = 'rgba(16, 185, 129, 0.15)';
+      propBadge.style.color = '#34D399';
+      propBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
+    } else {
+      propBadge.className = 'badge';
+      propBadge.textContent = 'PAUSED';
+      propBadge.style.background = 'rgba(245, 158, 11, 0.15)';
+      propBadge.style.color = '#FBBF24';
+      propBadge.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+    }
+  }
+  if (pausedNote) {
+    pausedNote.style.display = isActive ? 'none' : 'block';
+  }
+  if (linkBox) {
+    linkBox.style.opacity = isActive ? '1' : '0.6';
+  }
+  [btnCopyWeb, btnOpenWeb].forEach(btnEl => {
+    if (!btnEl) return;
+    btnEl.disabled = !isActive;
+    btnEl.style.opacity = isActive ? '1' : '0.45';
+    btnEl.style.pointerEvents = isActive ? 'auto' : 'none';
+    btnEl.title = isActive ? '' : 'Link is temporarily offline.';
+  });
+  if (btnOpenWeb) {
+    btnOpenWeb.onclick = isActive && p && p.websiteUrl ? () => window.open(p.websiteUrl, '_blank') : null;
+  }
+  if (btnToggle) {
+    if (isActive) {
+      btnToggle.innerHTML = '<i class="fa-solid fa-power-off"></i> Deactivate';
+      btnToggle.title = 'Temporarily deactivate link';
+      btnToggle.style.color = '#F59E0B';
+      btnToggle.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+      btnToggle.style.background = '';
+    } else {
+      btnToggle.innerHTML = '<i class="fa-solid fa-play"></i> Reactivate';
+      btnToggle.title = 'Reactivate this web proposal link';
+      btnToggle.style.color = '#34D399';
+      btnToggle.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+      btnToggle.style.background = 'rgba(16, 185, 129, 0.1)';
+    }
+  }
+}
+
+function applyClientPortalLinkActiveUI(p, active) {
+  const portBadge = document.getElementById('portal-web-badge');
+  const btnOpenPort = document.getElementById('btn-open-proposal-portal');
+  const btnCopyPort = document.getElementById('btn-copy-proposal-portal');
+  const pausedNote = document.getElementById('proposal-portal-paused-note');
+  const linkBox = document.getElementById('proposal-portal-link-box');
+  const btnToggle = document.getElementById('btn-toggle-proposal-portal-active');
+  const isActive = Boolean(active);
+
+  if (portBadge) {
+    if (isActive) {
+      portBadge.className = 'badge badge-accepted';
+      portBadge.textContent = 'LIVE PORTAL';
+      portBadge.style.background = 'rgba(16, 185, 129, 0.15)';
+      portBadge.style.color = '#34D399';
+      portBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
+    } else {
+      portBadge.className = 'badge';
+      portBadge.textContent = 'PAUSED';
+      portBadge.style.background = 'rgba(245, 158, 11, 0.15)';
+      portBadge.style.color = '#FBBF24';
+      portBadge.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+    }
+  }
+  if (pausedNote) {
+    pausedNote.style.display = isActive ? 'none' : 'block';
+  }
+  if (linkBox) {
+    linkBox.style.opacity = isActive ? '1' : '0.6';
+  }
+  [btnCopyPort, btnOpenPort].forEach(btnEl => {
+    if (!btnEl) return;
+    btnEl.disabled = !isActive;
+    btnEl.style.opacity = isActive ? '1' : '0.45';
+    btnEl.style.pointerEvents = isActive ? 'auto' : 'none';
+    btnEl.title = isActive ? '' : 'Link is temporarily offline.';
+  });
+  if (btnOpenPort) {
+    btnOpenPort.onclick = isActive && p && p.clientPortalUrl ? () => window.open(p.clientPortalUrl, '_blank') : null;
+  }
+  if (btnToggle) {
+    if (isActive) {
+      btnToggle.innerHTML = '<i class="fa-solid fa-power-off"></i> Deactivate';
+      btnToggle.title = 'Temporarily deactivate link';
+      btnToggle.style.color = '#F59E0B';
+      btnToggle.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+      btnToggle.style.background = '';
+    } else {
+      btnToggle.innerHTML = '<i class="fa-solid fa-play"></i> Reactivate';
+      btnToggle.title = 'Reactivate this client portal link';
+      btnToggle.style.color = '#34D399';
+      btnToggle.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+      btnToggle.style.background = 'rgba(16, 185, 129, 0.1)';
+    }
+  }
+}
+
 async function openProposalWebsiteModal(proposalId) {
   const p = state.proposals.find(p => p.id === proposalId);
   if (!p) return;
@@ -5346,12 +5507,23 @@ async function openProposalWebsiteModal(proposalId) {
     const sb = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
     if (sb) {
       const [proposalRes, portalRes] = await Promise.all([
-        p.id ? sb.from('proposals').select('id, slug, proposal_website_url').eq('id', p.id).maybeSingle() : Promise.resolve({ data: null }),
-        p.clientId ? sb.from('client_portals').select('id, slug, client_id, project_title').eq('client_id', p.clientId).maybeSingle() : Promise.resolve({ data: null })
+        p.id ? sb.from('proposals').select('id, slug, proposal_website_url, totals').eq('id', p.id).maybeSingle() : Promise.resolve({ data: null }),
+        p.clientId ? sb.from('client_portals').select('id, slug, client_id, project_title, files_and_links').eq('client_id', p.clientId).maybeSingle() : Promise.resolve({ data: null })
       ]);
 
       if (proposalRes?.data) {
         if (proposalRes.data.slug) p.slug = proposalRes.data.slug;
+        if (proposalRes.data.totals && typeof proposalRes.data.totals === 'object') {
+          p.totals = { ...(p.totals || {}), ...proposalRes.data.totals };
+          if (proposalRes.data.totals._webIsActive !== undefined) {
+            p.is_active = Boolean(proposalRes.data.totals._webIsActive);
+            p.webStatus = proposalRes.data.totals._webStatus || (p.is_active ? 'live' : 'deactivated');
+          }
+          if (proposalRes.data.totals._portalIsActive !== undefined) {
+            p.portalIsActive = Boolean(proposalRes.data.totals._portalIsActive);
+            p.portalStatus = proposalRes.data.totals._portalStatus || (p.portalIsActive ? 'live' : 'deactivated');
+          }
+        }
         if (proposalRes.data.proposal_website_url && proposalRes.data.proposal_website_url.trim() !== '') {
           hasWeb = true;
           p.websiteUrl = proposalRes.data.proposal_website_url;
@@ -5367,7 +5539,7 @@ async function openProposalWebsiteModal(proposalId) {
         portalRecord = portalRes.data;
       } else if (cleanSlug) {
         // Also check by slug
-        const slugRes = await sb.from('client_portals').select('id, slug, client_id, project_title').eq('slug', cleanSlug).maybeSingle();
+        const slugRes = await sb.from('client_portals').select('id, slug, client_id, project_title, files_and_links').eq('slug', cleanSlug).maybeSingle();
         if (slugRes?.data) {
           portalRecord = slugRes.data;
         }
@@ -5389,7 +5561,7 @@ async function openProposalWebsiteModal(proposalId) {
           ? `or=(${portalQueryParts.join(',')})` 
           : portalQueryParts[0];
 
-        const portRes = await supabaseFetch(`/rest/v1/client_portals?${portalQuery}&select=id,slug,client_id,project_title&limit=1`);
+        const portRes = await supabaseFetch(`/rest/v1/client_portals?${portalQuery}&select=id,slug,client_id,project_title,files_and_links&limit=1`);
         if (portRes && portRes.ok) {
           const portRows = await portRes.json();
           if (Array.isArray(portRows) && portRows.length > 0) {
@@ -5405,6 +5577,10 @@ async function openProposalWebsiteModal(proposalId) {
   if (portalRecord && portalRecord.slug) {
     hasPortal = true;
     p.isPortalCreated = true;
+    p.portalSlug = portalRecord.slug;
+    p.portalFilesAndLinks = Array.isArray(portalRecord.files_and_links) ? portalRecord.files_and_links : (p.portalFilesAndLinks || []);
+    p.portalIsActive = extractPortalActiveFlag(portalRecord, p);
+    p.portalStatus = p.portalIsActive ? 'live' : 'deactivated';
     p.clientPortalUrl = `${origin}/portal/${portalRecord.slug}`;
   } else {
     hasPortal = false;
@@ -5420,6 +5596,8 @@ async function openProposalWebsiteModal(proposalId) {
     p.clientPortalUrl = `${origin}/portal/${cleanSlug}`;
   }
 
+  const webActive = isProposalWebActive(p);
+  const portalActive = extractPortalActiveFlag(portalRecord, p);
   saveState();
 
   // 1. Render Web Proposal Card state
@@ -5432,16 +5610,7 @@ async function openProposalWebsiteModal(proposalId) {
       propInput.value = p.websiteUrl;
       propInput.placeholder = defaultPropUrl;
     }
-    if (propBadge) {
-      propBadge.className = 'badge badge-accepted';
-      propBadge.textContent = 'LIVE WEB';
-      propBadge.style.background = 'rgba(16, 185, 129, 0.15)';
-      propBadge.style.color = '#34D399';
-      propBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
-    }
-    if (btnOpenWeb) {
-      btnOpenWeb.onclick = () => window.open(p.websiteUrl, '_blank');
-    }
+    applyWebProposalLinkActiveUI(p, webActive);
   } else {
     if (propGenMode) propGenMode.style.display = 'block';
     if (propViewMode) propViewMode.style.display = 'none';
@@ -5473,16 +5642,7 @@ async function openProposalWebsiteModal(proposalId) {
       portInput.value = p.clientPortalUrl;
       portInput.placeholder = defaultPortUrl;
     }
-    if (portBadge) {
-      portBadge.className = 'badge badge-accepted';
-      portBadge.textContent = 'LIVE PORTAL';
-      portBadge.style.background = 'rgba(16, 185, 129, 0.15)';
-      portBadge.style.color = '#34D399';
-      portBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
-    }
-    if (btnOpenPort) {
-      btnOpenPort.onclick = () => window.open(p.clientPortalUrl, '_blank');
-    }
+    applyClientPortalLinkActiveUI(p, portalActive);
   } else {
     if (portGenMode) portGenMode.style.display = 'block';
     if (portViewMode) portViewMode.style.display = 'none';
@@ -5664,6 +5824,11 @@ async function generateProposalWebAction(overrideTemplate = null) {
     console.warn('Supabase sync notice:', err.message);
   }
 
+  const keepWebActive = p.isWebCreated ? isProposalWebActive(p) : true;
+  p.is_active = keepWebActive;
+  p.webStatus = keepWebActive ? 'live' : 'deactivated';
+  p.totals = { ...(p.totals || {}), _webIsActive: keepWebActive, _webStatus: p.webStatus };
+
   // 2. Sync to API
   try {
     const authHeaders = (typeof getApiRequestHeaders === 'function')
@@ -5689,7 +5854,9 @@ async function generateProposalWebAction(overrideTemplate = null) {
           deliverables: p.deliverables,
           next_steps: p.nextSteps,
           total_fee: p.totalFee,
-          currency: p.currency
+          currency: p.currency,
+          is_active: keepWebActive,
+          totals: p.totals
         }
       })
     });
@@ -5700,24 +5867,14 @@ async function generateProposalWebAction(overrideTemplate = null) {
   // Transition UI to Active Live State
   const propGenMode = document.getElementById('proposal-web-generate-mode');
   const propViewMode = document.getElementById('proposal-website-view-mode');
-  const propBadge = document.getElementById('proposal-web-badge');
   const propStatus = document.getElementById('proposal-website-status');
   const propInput = document.getElementById('proposal-website-url');
-  const btnOpenWeb = document.getElementById('btn-open-proposal-website');
 
   if (propGenMode) propGenMode.style.display = 'none';
   if (propViewMode) propViewMode.style.display = 'block';
   if (propStatus) propStatus.textContent = p.websiteUrl;
   if (propInput) propInput.value = p.websiteUrl;
-  if (btnOpenWeb) btnOpenWeb.onclick = () => window.open(p.websiteUrl, '_blank');
-
-  if (propBadge) {
-    propBadge.className = 'badge badge-accepted';
-    propBadge.textContent = 'LIVE WEB';
-    propBadge.style.background = 'rgba(16, 185, 129, 0.15)';
-    propBadge.style.color = '#34D399';
-    propBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
-  }
+  applyWebProposalLinkActiveUI(p, keepWebActive);
 
   if (btn) {
     btn.disabled = false;
@@ -5773,9 +5930,18 @@ async function generateClientPortalWebAction(overrideTemplate = null) {
     ? window.location.origin 
     : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
 
+  const keepPortalActive = p.isPortalCreated ? extractPortalActiveFlag(null, p) : true;
   p.clientPortalUrl = `${origin}/portal/${slug}`;
   p.isPortalCreated = true;
-  
+  p.portalSlug = portalData.slug || slug;
+  p.portalIsActive = keepPortalActive;
+  p.portalStatus = keepPortalActive ? 'live' : 'deactivated';
+  p.totals = { ...(p.totals || {}), _portalIsActive: keepPortalActive, _portalStatus: p.portalStatus };
+  const mergedPortalFiles = mergePortalMetaFilesAndLinks(portalData.filesAndLinks || [], keepPortalActive);
+  portalData.is_active = keepPortalActive;
+  portalData.filesAndLinks = mergedPortalFiles;
+  p.portalFilesAndLinks = mergedPortalFiles;
+
   if (!state.clientPortals) state.clientPortals = [];
   const existingIdx = state.clientPortals.findIndex(cp => cp.slug === portalData.slug);
   if (existingIdx >= 0) {
@@ -5791,7 +5957,8 @@ async function generateClientPortalWebAction(overrideTemplate = null) {
     await supabaseFetch(`/rest/v1/proposals?id=eq.${p.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ 
-        client_portal_url: p.clientPortalUrl
+        client_portal_url: p.clientPortalUrl,
+        totals: p.totals
       })
     });
   } catch (err) {
@@ -5813,7 +5980,7 @@ async function generateClientPortalWebAction(overrideTemplate = null) {
     tasks_checklist: portalData.tasksChecklist || [],
     timeline_steps: portalData.timelineSteps || [],
     payments: portalData.payments || [],
-    files_and_links: portalData.filesAndLinks || [],
+    files_and_links: mergedPortalFiles,
     kick_off_date: (portalData.overallStatus === 'In Progress') ? getUaeIsoString() : null,
     updated_at: getUaeIsoString()
   };
@@ -5882,7 +6049,8 @@ async function generateClientPortalWebAction(overrideTemplate = null) {
           tasks_checklist: portalPayload.tasks_checklist,
           timeline_steps: portalPayload.timeline_steps,
           payments: portalPayload.payments,
-          files_and_links: portalPayload.files_and_links
+          files_and_links: portalPayload.files_and_links,
+          is_active: keepPortalActive
         }
       })
     });
@@ -5893,24 +6061,14 @@ async function generateClientPortalWebAction(overrideTemplate = null) {
   // Transition UI to Active Live State
   const portGenMode = document.getElementById('portal-web-generate-mode');
   const portViewMode = document.getElementById('proposal-portal-view-mode');
-  const portBadge = document.getElementById('portal-web-badge');
   const portStatus = document.getElementById('proposal-portal-status');
   const portInput = document.getElementById('proposal-portal-url');
-  const btnOpenPort = document.getElementById('btn-open-proposal-portal');
 
   if (portGenMode) portGenMode.style.display = 'none';
   if (portViewMode) portViewMode.style.display = 'block';
   if (portStatus) portStatus.textContent = p.clientPortalUrl;
   if (portInput) portInput.value = p.clientPortalUrl;
-  if (btnOpenPort) btnOpenPort.onclick = () => window.open(p.clientPortalUrl, '_blank');
-
-  if (portBadge) {
-    portBadge.className = 'badge badge-accepted';
-    portBadge.textContent = 'LIVE PORTAL';
-    portBadge.style.background = 'rgba(16, 185, 129, 0.15)';
-    portBadge.style.color = '#34D399';
-    portBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
-  }
+  applyClientPortalLinkActiveUI(p, keepPortalActive);
 
   if (btn) {
     btn.disabled = false;
@@ -5922,7 +6080,224 @@ async function generateClientPortalWebAction(overrideTemplate = null) {
   renderProposals();
 }
 
+async function toggleProposalWebActiveStatus() {
+  const proposalIdEl = document.getElementById('proposal-website-id');
+  const proposalId = proposalIdEl ? proposalIdEl.value : '';
+  const p = state.proposals.find(item => item.id === proposalId);
+  if (!p) return false;
+
+  const currentlyActive = isProposalWebActive(p);
+  if (currentlyActive) {
+    const confirmed = window.confirm('Temporarily deactivate this link? It will be hidden from clients, but all data and the URL will be kept so you can reactivate it anytime.');
+    if (!confirmed) return false;
+  }
+
+  const nextActive = !currentlyActive;
+  const btnToggle = document.getElementById('btn-toggle-proposal-web-active');
+  if (btnToggle) {
+    btnToggle.disabled = true;
+    btnToggle.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${nextActive ? 'Reactivating...' : 'Pausing...'}`;
+  }
+
+  p.is_active = nextActive;
+  p.webStatus = nextActive ? 'live' : 'deactivated';
+  p.totals = { ...(p.totals || {}), _webIsActive: nextActive, _webStatus: p.webStatus };
+  p._pendingSync = true;
+  p.updated_at = getUaeIsoString();
+  saveState();
+
+  const client = state.clients.find(c => c.id === p.clientId);
+  const clientName = client ? (client.company || client.name) : 'Client';
+  const fallbackSlug = (p.websiteUrl && p.websiteUrl.includes('/proposal/'))
+    ? p.websiteUrl.split('/proposal/').pop().split('?')[0].split('#')[0]
+    : '';
+  const cleanSlug = (p.slug && p.slug !== 'null')
+    ? p.slug
+    : (fallbackSlug || (window.NexusTemplates ? window.NexusTemplates.generateSlug(clientName) : 'client'));
+
+  let dbSaved = false;
+  try {
+    let sbRes = await supabaseFetch(`/rest/v1/proposals?id=eq.${encodeURIComponent(p.id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        totals: p.totals,
+        is_active: nextActive,
+        updated_at: getUaeIsoString()
+      })
+    });
+    if (!sbRes || !sbRes.ok) {
+      sbRes = await supabaseFetch(`/rest/v1/proposals?id=eq.${encodeURIComponent(p.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          totals: p.totals,
+          updated_at: getUaeIsoString()
+        })
+      });
+    }
+    if (sbRes && sbRes.ok) dbSaved = true;
+  } catch (err) {
+    console.warn('Supabase proposal pause toggle notice:', err.message || err);
+  }
+
+  try {
+    const authHeaders = (typeof getApiRequestHeaders === 'function')
+      ? getApiRequestHeaders()
+      : { 'Content-Type': 'application/json' };
+    const apiRes = await fetch('/api/web-proposals', {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: JSON.stringify({
+        slug: cleanSlug,
+        updates: {
+          is_active: nextActive,
+          webStatus: p.webStatus,
+          totals: p.totals
+        }
+      })
+    });
+    if (apiRes && apiRes.ok) dbSaved = true;
+  } catch (err) {
+    console.warn('API proposal pause toggle notice:', err.message || err);
+  }
+
+  if (dbSaved) {
+    delete p._pendingSync;
+    saveState();
+  }
+
+  if (btnToggle) btnToggle.disabled = false;
+  applyWebProposalLinkActiveUI(p, nextActive);
+  showToast(nextActive ? 'Web Proposal link reactivated!' : 'Web Proposal link paused (temporarily deactivated).');
+  logActivity('proposal', `${nextActive ? 'Reactivated' : 'Temporarily deactivated'} Web Proposal link for ${p.number || clientName}`);
+  if (typeof renderProposals === 'function') renderProposals();
+  return true;
+}
+
+async function togglePortalWebActiveStatus() {
+  const proposalIdEl = document.getElementById('proposal-website-id');
+  const proposalId = proposalIdEl ? proposalIdEl.value : '';
+  const p = state.proposals.find(item => item.id === proposalId);
+  if (!p) return false;
+
+  const client = state.clients.find(c => c.id === p.clientId);
+  const clientName = client ? (client.company || client.name) : 'Client';
+  const fallbackSlug = (p.clientPortalUrl && p.clientPortalUrl.includes('/portal/'))
+    ? p.clientPortalUrl.split('/portal/').pop().split('?')[0].split('#')[0]
+    : '';
+  const portalSlug = p.portalSlug || fallbackSlug || (p.slug && p.slug !== 'null' ? p.slug : (window.NexusTemplates ? window.NexusTemplates.generateSlug(clientName) : 'client'));
+
+  const localPortal = (state.clientPortals || []).find(cp => cp && cp.slug === portalSlug) || null;
+  const currentlyActive = extractPortalActiveFlag(localPortal, p);
+  if (currentlyActive) {
+    const confirmed = window.confirm('Temporarily deactivate this link? It will be hidden from clients, but all data and the URL will be kept so you can reactivate it anytime.');
+    if (!confirmed) return false;
+  }
+
+  const nextActive = !currentlyActive;
+  const btnToggle = document.getElementById('btn-toggle-proposal-portal-active');
+  if (btnToggle) {
+    btnToggle.disabled = true;
+    btnToggle.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${nextActive ? 'Reactivating...' : 'Pausing...'}`;
+  }
+
+  p.portalSlug = portalSlug;
+  p.portalIsActive = nextActive;
+  p.portalStatus = nextActive ? 'live' : 'deactivated';
+  p.totals = { ...(p.totals || {}), _portalIsActive: nextActive, _portalStatus: p.portalStatus };
+
+  let existingFiles = Array.isArray(p.portalFilesAndLinks)
+    ? p.portalFilesAndLinks
+    : (localPortal && Array.isArray(localPortal.filesAndLinks) ? localPortal.filesAndLinks : null);
+
+  if (!existingFiles) {
+    try {
+      const fetchExisting = await supabaseFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(portalSlug)}&select=files_and_links&limit=1`);
+      if (fetchExisting && fetchExisting.ok) {
+        const rows = await fetchExisting.json();
+        if (Array.isArray(rows) && rows[0] && Array.isArray(rows[0].files_and_links)) {
+          existingFiles = rows[0].files_and_links;
+        }
+      }
+    } catch (e) {}
+  }
+
+  const updatedFiles = mergePortalMetaFilesAndLinks(existingFiles || [], nextActive);
+  p.portalFilesAndLinks = updatedFiles;
+  if (localPortal) {
+    localPortal.is_active = nextActive;
+    localPortal.portalStatus = p.portalStatus;
+    localPortal.filesAndLinks = updatedFiles;
+  }
+  saveState();
+
+  try {
+    await supabaseFetch(`/rest/v1/proposals?id=eq.${encodeURIComponent(p.id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        totals: p.totals,
+        updated_at: getUaeIsoString()
+      })
+    });
+  } catch (err) {
+    console.warn('Supabase proposal portal-meta sync notice:', err.message || err);
+  }
+
+  try {
+    let sbRes = await supabaseFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(portalSlug)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        files_and_links: updatedFiles,
+        is_active: nextActive,
+        updated_at: getUaeIsoString()
+      })
+    });
+    if (!sbRes || !sbRes.ok) {
+      await supabaseFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(portalSlug)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          files_and_links: updatedFiles,
+          updated_at: getUaeIsoString()
+        })
+      });
+    }
+  } catch (err) {
+    console.warn('Supabase client_portals pause toggle notice:', err.message || err);
+  }
+
+  try {
+    const authHeaders = (typeof getApiRequestHeaders === 'function')
+      ? getApiRequestHeaders()
+      : { 'Content-Type': 'application/json' };
+    await fetch('/api/client-portals', {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: JSON.stringify({
+        slug: portalSlug,
+        updates: {
+          is_active: nextActive,
+          portalStatus: p.portalStatus,
+          files_and_links: updatedFiles
+        }
+      })
+    });
+  } catch (err) {
+    console.warn('API client_portals pause toggle notice:', err.message || err);
+  }
+
+  if (btnToggle) btnToggle.disabled = false;
+  applyClientPortalLinkActiveUI(p, nextActive);
+  showToast(nextActive ? 'Client Portal link reactivated!' : 'Client Portal link paused (temporarily deactivated).');
+  logActivity('client', `${nextActive ? 'Reactivated' : 'Temporarily deactivated'} Client Portal link for ${clientName}`);
+  if (typeof renderProposals === 'function') renderProposals();
+  return true;
+}
+
 function copyWebProposalLink() {
+  const btn = document.getElementById('btn-copy-proposal-website');
+  if (btn && btn.disabled) {
+    showToast('Link is temporarily offline. Reactivate it to copy.', 'error');
+    return;
+  }
   const el = document.getElementById('proposal-website-status');
   const url = el ? el.textContent.trim() : '';
   if (!url) return;
@@ -5934,6 +6309,11 @@ function copyWebProposalLink() {
 }
 
 function copyClientPortalLink() {
+  const btn = document.getElementById('btn-copy-proposal-portal');
+  if (btn && btn.disabled) {
+    showToast('Link is temporarily offline. Reactivate it to copy.', 'error');
+    return;
+  }
   const el = document.getElementById('proposal-portal-status');
   const url = el ? el.textContent.trim() : '';
   if (!url) return;
@@ -17323,7 +17703,16 @@ const mapInvoiceFromDB = (row) => {
 
 const mapProposalToDB = (prop, userId) => {
   const curr = prop.currency || 'AED';
-  const safeTotals = { ...(prop.totals || {}), _currency: curr };
+  const webActive = isProposalWebActive(prop);
+  const portalActive = extractPortalActiveFlag(null, prop);
+  const safeTotals = {
+    ...(prop.totals || {}),
+    _currency: curr,
+    _webIsActive: webActive,
+    _webStatus: webActive ? 'live' : 'deactivated',
+    _portalIsActive: portalActive,
+    _portalStatus: portalActive ? 'live' : 'deactivated'
+  };
   safeTotals._templateMeta = {
     templateId: prop.templateId || '',
     serviceType: prop.serviceType || '',
@@ -17349,6 +17738,7 @@ const mapProposalToDB = (prop, userId) => {
     proposal_website_url: prop.websiteUrl || null,
     client_portal_url: prop.clientPortalUrl || null,
     slug: prop.slug || null,
+    is_active: webActive,
     hero_headline: prop.heroHeadline || prop.hero_headline || null,
     hero_subheading: prop.heroSubheading || prop.hero_subheading || null,
     project_objective: prop.projectObjective || prop.project_objective || null,
@@ -17366,6 +17756,8 @@ const mapProposalToDB = (prop, userId) => {
 const mapProposalFromDB = (row) => {
   const totals = row.totals || { subtotal: 0, discountAmount: 0, taxAmount: 0, total: Number(row.total_fee || row.total || 0) };
   const tMeta = totals._templateMeta || {};
+  const webActive = (row.is_active === false || totals._webIsActive === false || String(totals._webStatus || '').toLowerCase() === 'deactivated') ? false : true;
+  const portalActive = (totals._portalIsActive === false || String(totals._portalStatus || '').toLowerCase() === 'deactivated') ? false : true;
   return {
     id: row.id,
     number: row.number,
@@ -17388,6 +17780,10 @@ const mapProposalFromDB = (row) => {
     websiteUrl: row.proposal_website_url || '',
     clientPortalUrl: row.client_portal_url || '',
     slug: row.slug || '',
+    is_active: webActive,
+    webStatus: webActive ? 'live' : 'deactivated',
+    portalIsActive: portalActive,
+    portalStatus: portalActive ? 'live' : 'deactivated',
     heroHeadline: row.hero_headline || '',
     heroSubheading: row.hero_subheading || '',
     projectObjective: row.project_objective || '',
@@ -18228,7 +18624,7 @@ const OPTIONAL_COLS_FALLBACK = {
   settings: ['company_logo'],
   clients: ['client_name', 'service_type', 'package_tier'],
   invoices: ['currency', 'agreement_id'],
-  proposals: ['currency', 'slug', 'hero_headline', 'hero_subheading', 'project_objective', 'scope_of_work', 'why_work_with_us', 'timeline_phases', 'investment_breakdown', 'total_fee', 'payment_terms', 'deliverables', 'next_steps'],
+  proposals: ['currency', 'slug', 'is_active', 'hero_headline', 'hero_subheading', 'project_objective', 'scope_of_work', 'why_work_with_us', 'timeline_phases', 'investment_breakdown', 'total_fee', 'payment_terms', 'deliverables', 'next_steps'],
   agreements: ['client_phone', 'client_address', 'package_type', 'package_name', 'package_description', 'contract_duration', 'currency', 'payment_terms', 'deliverables', 'client_requirements', 'signer_email', 'client_signature', 'client_signature_data', 'client_signed_name', 'client_signed_at', 'provider_name', 'provider_signed_name', 'provider_designation', 'provider_signature_data', 'provider_signed_at', 'subtotal_amount', 'discount_type', 'discount_value', 'discount_total'],
   expenses: ['user_email', 'currency', 'category', 'payment_source', 'is_reimbursable', 'paid_by', 'reimbursement_status', 'reimbursement_due_date', 'reimbursed_at', 'reimbursement_notes', 'updated_at'],
   personal_reimbursements: ['currency', 'updated_at', 'receipt_url', 'settled_date', 'target_due_date', 'payment_source', 'paid_by', 'category'],
@@ -25676,6 +26072,17 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports.injectSmtpSettings = injectSmtpSettings;
   module.exports.mergeServiceTemplateLists = mergeServiceTemplateLists;
   module.exports.resolveAuthenticatedUserId = resolveAuthenticatedUserId;
+  module.exports.openProposalWebsiteModal = openProposalWebsiteModal;
+  module.exports.isProposalWebActive = isProposalWebActive;
+  module.exports.extractPortalActiveFlag = extractPortalActiveFlag;
+  module.exports.mergePortalMetaFilesAndLinks = mergePortalMetaFilesAndLinks;
+  module.exports.applyWebProposalLinkActiveUI = applyWebProposalLinkActiveUI;
+  module.exports.applyClientPortalLinkActiveUI = applyClientPortalLinkActiveUI;
+  module.exports.toggleProposalWebActiveStatus = toggleProposalWebActiveStatus;
+  module.exports.togglePortalWebActiveStatus = togglePortalWebActiveStatus;
+  module.exports.copyWebProposalLink = copyWebProposalLink;
+  module.exports.copyClientPortalLink = copyClientPortalLink;
+  module.exports.generateClientPortalWebAction = generateClientPortalWebAction;
 }
 
 if (typeof window !== 'undefined') {
@@ -25698,6 +26105,13 @@ if (typeof window !== 'undefined') {
   window.addTemplateEditorTimelineRow = addTemplateEditorTimelineRow;
   window.renderSettingsServiceTemplates = renderSettingsServiceTemplates;
   window.createStandalonePortalWithTemplate = createStandalonePortalWithTemplate;
+  window.openProposalWebsiteModal = openProposalWebsiteModal;
+  window.toggleProposalWebActiveStatus = toggleProposalWebActiveStatus;
+  window.togglePortalWebActiveStatus = togglePortalWebActiveStatus;
+  window.copyWebProposalLink = copyWebProposalLink;
+  window.copyClientPortalLink = copyClientPortalLink;
+  window.isProposalWebActive = isProposalWebActive;
+  window.extractPortalActiveFlag = extractPortalActiveFlag;
 }
 
 

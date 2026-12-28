@@ -2266,6 +2266,55 @@
       };
     }
 
+    function isPortalLinkDeactivated(data) {
+      if (!data || typeof data !== 'object') return false;
+      if (data.inactive === true || data.is_active === false || data.portalIsActive === false) return true;
+      const pStatus = String(data.portalStatus || data.portal_status || '').toLowerCase();
+      if (pStatus === 'deactivated' || String(data.status || '').toLowerCase() === 'deactivated') return true;
+      if (data.totals && typeof data.totals === 'object') {
+        if (data.totals._portalIsActive === false || String(data.totals._portalStatus || '').toLowerCase() === 'deactivated') return true;
+      }
+      const files = Array.isArray(data.files_and_links)
+        ? data.files_and_links
+        : (Array.isArray(data.filesAndLinks) ? data.filesAndLinks : []);
+      const meta = files.find(f => f && f.file_type === '_portal_meta');
+      if (meta && (meta.is_active === false || String(meta.status || '').toLowerCase() === 'deactivated')) return true;
+      return false;
+    }
+
+    function renderDeactivatedPortalPage(info = null) {
+      const branding = getActivePortalBranding(info || {});
+      const companyLabel = branding.companyName || 'BelScale Digital';
+      document.title = `${companyLabel} — Portal Temporarily Inactive`;
+      const container = document.querySelector('.portal-container');
+      if (container) {
+        const logoHtml = branding.companyLogo
+          ? `<img src="${branding.companyLogo}" alt="${escapeHtml(companyLabel)} Logo" style="max-height: 44px; max-width: 190px; object-fit: contain; background: transparent;">`
+          : `<span style="color: #f7f4ef; font-family: var(--font-heading); font-weight: 800; letter-spacing: 0.14em; font-size: 16px;">${escapeHtml(companyLabel.toUpperCase())}</span>`;
+        container.innerHTML = `
+          <header class="brand-nav" style="margin-bottom: 36px;">
+            <a href="/" class="brand-logo">${logoHtml}</a>
+          </header>
+          <section style="min-height: 62vh; display: flex; align-items: center; justify-content: center; padding: 24px 0 48px;">
+            <div style="max-width: 540px; width: 100%; background: var(--bg-surface, #10284e); border: 1px solid rgba(247, 244, 239, 0.14); border-top: 3px solid var(--brand-red, #8e1f3a); border-radius: 16px; padding: 40px 32px; text-align: center; box-shadow: 0 24px 60px rgba(4, 10, 24, 0.55);">
+              <div style="width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 20px; background: rgba(142, 31, 58, 0.18); border: 1px solid rgba(142, 31, 58, 0.45); display: flex; align-items: center; justify-content: center; color: #f7f4ef; font-size: 24px;">
+                <i class="fa-solid fa-pause"></i>
+              </div>
+              <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(107, 30, 46, 0.35); border: 1px solid rgba(247, 244, 239, 0.16); color: #f7f4ef; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 14px;">
+                Temporarily Inactive
+              </div>
+              <h1 style="font-family: var(--font-heading); font-size: 24px; font-weight: 700; color: #f7f4ef; margin: 0 0 12px; line-height: 1.3;">Client Portal Offline</h1>
+              <p style="font-size: 15px; line-height: 1.65; color: rgba(247, 244, 239, 0.8); margin: 0;">
+                This link is temporarily inactive. Please contact ${escapeHtml(companyLabel)} for an updated link.
+              </p>
+            </div>
+          </section>
+        `;
+      }
+      const loader = document.getElementById('nexus-page-loader');
+      if (loader) loader.classList.add('hidden');
+    }
+
     async function loadPortal() {
       const slug = getSlugFromUrl();
       const loader = document.getElementById('nexus-page-loader');
@@ -2285,6 +2334,10 @@
             if (error) {
               console.warn('Supabase query notice:', error);
             } else if (data) {
+              if (isPortalLinkDeactivated(data)) {
+                renderDeactivatedPortalPage(data);
+                return;
+              }
               console.log('Hydrating portal from Supabase database record:', data.slug);
               window.__portalDbColumns = new Set(Object.keys(data));
               currentPortal = mapDbPortalToFrontend(data, associatedItems);
@@ -2301,6 +2354,10 @@
           const res = await fetch(`/api/client-portals?slug=${encodeURIComponent(slug)}`);
           if (res.ok) {
             const data = await res.json();
+            if (isPortalLinkDeactivated(data) || (data && data.portal && isPortalLinkDeactivated(data.portal))) {
+              renderDeactivatedPortalPage(data);
+              return;
+            }
             if (data && data.portal && !data.isFallback) {
               console.log('Hydrating portal from serverless API:', slug);
               currentPortal = mapDbPortalToFrontend(data.portal, associatedItems);
@@ -2320,8 +2377,23 @@
             if (state.clientPortals && state.clientPortals.length > 0) {
               const found = state.clientPortals.find(cp => cp.slug && cp.slug.toLowerCase() === slug.toLowerCase());
               if (found) {
+                if (isPortalLinkDeactivated(found)) {
+                  renderDeactivatedPortalPage(found);
+                  return;
+                }
                 currentPortal = mapDbPortalToFrontend(found, associatedItems);
                 renderPortal();
+                return;
+              }
+            }
+            if (state.proposals && state.proposals.length > 0) {
+              const linkedProp = state.proposals.find(pr =>
+                (pr.portalSlug && pr.portalSlug.toLowerCase() === slug.toLowerCase()) ||
+                (pr.slug && pr.slug.toLowerCase() === slug.toLowerCase()) ||
+                (pr.clientPortalUrl && pr.clientPortalUrl.toLowerCase().includes(`/portal/${slug.toLowerCase()}`))
+              );
+              if (linkedProp && isPortalLinkDeactivated(linkedProp)) {
+                renderDeactivatedPortalPage(linkedProp);
                 return;
               }
             }
@@ -2928,7 +3000,7 @@
       // Render Files & Shared Assets (3 cards)
       const filesContainer = document.getElementById('portal-files-grid');
       filesContainer.innerHTML = '';
-      const rawFiles = p.filesAndLinks || p.files_and_links || [];
+      const rawFiles = (p.filesAndLinks || p.files_and_links || []).filter(f => f && f.file_type !== '_portal_meta');
 
       const driveItem = rawFiles.find(f => 
         (f.title && f.title.toLowerCase().includes('drive') && !f.title.toLowerCase().includes('submission')) ||
@@ -3456,7 +3528,7 @@
       renderPortalPaymentsEditor(p.payments || []);
 
       // Tab 6: Assets & CTA
-      const rawFiles = p.filesAndLinks || p.files_and_links || [];
+      const rawFiles = (p.filesAndLinks || p.files_and_links || []).filter(f => f && f.file_type !== '_portal_meta');
       const driveItem = rawFiles.find(f => 
         (f.title && f.title.toLowerCase().includes('drive') && !f.title.toLowerCase().includes('submission')) ||
         f.title === 'Google Drive Production Folder'
