@@ -84,13 +84,14 @@
     }
 
     /* Header Nav */
-    header.brand-nav {
+    header.brand-nav,
+    header.dual-logo-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 12px;
-      padding: 14px 24px;
+      gap: 20px;
+      padding: 16px 24px;
       background: rgba(16, 40, 78, 0.88);
       backdrop-filter: blur(12px);
       border: 1px solid var(--border-subtle);
@@ -99,22 +100,6 @@
       position: sticky;
       top: 20px;
       z-index: 100;
-    }
-
-    @media (max-width: 640px) {
-      header.brand-nav {
-        border-radius: 18px;
-        padding: 12px 16px;
-        gap: 10px;
-      }
-      header.brand-nav .brand-logo img,
-      header.brand-nav #dm-header-client-logo-wrap img.client {
-        max-height: 32px !important;
-        max-width: 125px !important;
-      }
-      body.dm-proposal-mode header.brand-nav {
-        padding: 18px 0 0 0;
-      }
     }
 
     .brand-logo {
@@ -128,16 +113,62 @@
       font-weight: 700;
       letter-spacing: 0.16em;
       background: transparent;
+      flex-shrink: 0;
     }
 
     .brand-logo img {
-      max-height: 38px;
-      max-width: 170px;
+      height: 44px;
       width: auto;
-      height: auto;
+      max-width: 190px;
       object-fit: contain;
       display: block;
       background: transparent;
+    }
+
+    .client-brand {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+
+    .client-brand.soft-pill {
+      padding: 8px 16px;
+      border-radius: 12px;
+      background: rgba(247, 244, 239, 0.95);
+      box-shadow: 0 4px 16px rgba(4, 10, 24, 0.25);
+    }
+
+    .client-brand img.client,
+    #dm-header-client-logo-wrap img.client {
+      height: 56px;
+      width: auto;
+      max-width: 220px;
+      object-fit: contain;
+      background: transparent;
+      display: block;
+    }
+
+    @media (max-width: 600px) {
+      header.brand-nav,
+      header.dual-logo-header {
+        border-radius: 18px;
+        padding: 12px 16px;
+        gap: 12px;
+      }
+      .brand-logo img {
+        height: 36px;
+        max-width: 140px;
+      }
+      .client-brand img.client,
+      #dm-header-client-logo-wrap img.client {
+        height: 40px;
+        max-width: 140px;
+      }
+      body.dm-proposal-mode header.brand-nav,
+      body.dm-proposal-mode header.dual-logo-header {
+        padding: 18px 0 10px 0;
+      }
     }
 
     .brand-glyph {
@@ -839,32 +870,37 @@
       opacity: 1;
     }
 
-    /* Admin Gate Button */
+    /* Admin Gate Button (Docked Bottom-Right Corner) */
     .admin-unlock-btn {
-      width: 36px;
-      height: 36px;
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 998;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
-      background: rgba(247, 244, 239, 0.06);
+      background: rgba(16, 40, 78, 0.92);
+      backdrop-filter: blur(10px);
       border: 1px solid var(--border-subtle);
       color: var(--text-muted);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 8px 24px rgba(4, 12, 28, 0.55);
       transition: all 0.2s ease;
-      font-size: 14px;
+      font-size: 15px;
     }
 
     .admin-unlock-btn:hover {
       color: #f7f4ef;
       border-color: var(--brand-red);
       background: var(--brand-burgundy);
+      transform: translateY(-1px);
     }
 
     .admin-unlock-btn.unlocked {
-      background: var(--brand-red);
-      border-color: rgba(247, 244, 239, 0.28);
-      color: #f7f4ef;
+      display: none;
     }
 
     /* Admin Auth & Edit Modals */
@@ -1370,14 +1406,19 @@
     body.dm-proposal-mode #glow{display:block;position:fixed;left:0;top:0;width:520px;height:520px;margin:-260px;border-radius:50%;pointer-events:none;z-index:0;background:radial-gradient(circle,#8e1f3a40,transparent 65%);opacity:0;transition:opacity .4s}
     body.dm-proposal-mode #bar{display:block;position:fixed;top:0;left:0;height:3px;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,var(--red),var(--cream));z-index:9}
     body.dm-proposal-mode .proposal-container{max-width:1040px;margin:auto;padding:0 22px 0 22px;position:relative;z-index:1}
-    body.dm-proposal-mode header.brand-nav{
+    body.dm-proposal-mode header.brand-nav,
+    body.dm-proposal-mode header.dual-logo-header{
       position:relative;top:0;z-index:1;max-width:1040px;margin:auto;
-      display:flex;justify-content:space-between;align-items:center;gap:14px;
-      padding:24px 0 0 0;margin-bottom:0;background:transparent;backdrop-filter:none;border:0;border-radius:0;
+      display:flex;justify-content:space-between;align-items:center;gap:20px;
+      padding:24px 0 12px 0;margin-bottom:0;background:transparent;backdrop-filter:none;border:0;border-radius:0;
     }
     body.dm-proposal-mode .us,body.dm-proposal-mode header .us{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.14em;font-size:13px;color:var(--cream);text-decoration:none}
-    body.dm-proposal-mode .us img,body.dm-proposal-mode header .us img{width:auto;height:40px;max-width:170px;object-fit:contain;background:transparent;display:block}
-    body.dm-proposal-mode header .client{height:54px;width:auto;object-fit:contain;display:block}
+    body.dm-proposal-mode .us img,body.dm-proposal-mode header .us img{width:auto;height:44px;max-width:190px;object-fit:contain;background:transparent;display:block}
+    body.dm-proposal-mode header .client{height:56px;width:auto;max-width:220px;object-fit:contain;display:block}
+    @media (max-width: 600px) {
+      body.dm-proposal-mode .us img,body.dm-proposal-mode header .us img{height:36px;max-width:140px}
+      body.dm-proposal-mode header .client{height:40px;max-width:140px}
+    }
     #dm-proposal-sections section,#dm-proposal-sections footer{position:relative;z-index:1;padding-left:0;padding-right:0}
     #dm-proposal-sections section{padding-top:96px}
     #dm-proposal-sections .hero{min-height:88vh;display:flex;flex-direction:column;justify-content:center;padding-top:40px}
@@ -1495,15 +1536,12 @@
   <div class="proposal-container">
     
     <!-- Top Navigation Header -->
-    <header class="brand-nav">
+    <header class="brand-nav dual-logo-header">
       <a href="/" class="brand-logo us" id="proposal-brand-logo-link">
         <span id="proposal-brand-text">BELSCALE DIGITAL</span>
       </a>
-      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-        <div id="dm-header-client-logo-wrap" style="display: none; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #f7f4ef;"></div>
-        <button class="admin-unlock-btn" id="btn-admin-gate" title="Admin Proposal Controls" onclick="openAdminGate()">
-          <i class="fa-solid fa-lock" id="admin-gate-icon"></i>
-        </button>
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <div id="dm-header-client-logo-wrap" class="client-brand" style="display: none;"></div>
         <div class="client-badge-pill" id="proposal-status-pill" style="display: none; background: var(--brand-red); border-color: rgba(247, 244, 239, 0.25); color: #f7f4ef;">
           <i class="fa-solid fa-tag"></i>
           <span id="badge-proposal-status">DRAFT</span>
@@ -1800,9 +1838,18 @@
             </div>
           </div>
 
-          <div class="edit-form-group">
-            <label class="edit-label">Hero Eyebrow / Tagline</label>
-            <input type="text" class="edit-input" id="edit-hero-eyebrow" placeholder="BELSCALE DIGITAL">
+          <div class="form-grid-2">
+            <div class="edit-form-group">
+              <label class="edit-label">Hero Eyebrow / Tagline</label>
+              <input type="text" class="edit-input" id="edit-hero-eyebrow" placeholder="BELSCALE DIGITAL">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">Client Logo Backdrop</label>
+              <select class="edit-select" id="edit-client-logo-backdrop">
+                <option value="transparent">None (Transparent)</option>
+                <option value="soft-pill">Soft White Pill</option>
+              </select>
+            </div>
           </div>
 
           <div class="edit-form-group">
@@ -2025,7 +2072,11 @@
     </div>
   </div>
 
-  <!-- FLOATING ADMIN PANEL -->
+  <!-- FLOATING ADMIN GATE & BAR (Bottom-Right Corner) -->
+  <button class="admin-unlock-btn" id="btn-admin-gate" title="Admin Proposal Controls" onclick="openAdminGate()">
+    <i class="fa-solid fa-lock" id="admin-gate-icon"></i>
+  </button>
+
   <div class="floating-admin-bar" id="floating-admin-panel">
     <div class="admin-badge-pill">
       <i class="fa-solid fa-shield-halved"></i>
@@ -2227,6 +2278,7 @@
         heroEyebrow: data.hero_eyebrow || data.heroEyebrow || tMeta.heroEyebrow || 'BELSCALE DIGITAL',
         clientLogo: String(data.client_logo || data.clientLogo || tMeta.clientLogo || '').trim(),
         client_logo: String(data.client_logo || data.clientLogo || tMeta.clientLogo || '').trim(),
+        clientLogoBackdrop: data.client_logo_backdrop || data.clientLogoBackdrop || tMeta.clientLogoBackdrop || 'transparent',
         heroHeadline: data.hero_headline || data.heroHeadline || 'Turn browsers into enquiries.',
         heroSubheading: data.hero_subheading || data.heroSubheading || `A bespoke, high-converting digital storefront crafted exclusively for ${clientName}.`,
         objectiveSubtitle: data.objective_subtitle || data.objectiveSubtitle || tMeta.objectiveSubtitle || 'Target Strategic Outcome',
@@ -2964,7 +3016,7 @@
       const brandLogoLink = document.getElementById('proposal-brand-logo-link') || document.querySelector('.brand-logo');
       if (brandLogoLink) {
         if (branding.companyLogo) {
-          brandLogoLink.innerHTML = `<img src="${branding.companyLogo}" alt="${escapeHtml(branding.companyName)}" style="max-height: 38px; max-width: 170px; object-fit: contain; background: transparent; display: block;"><span>${escapeHtml(branding.companyName.toUpperCase())}</span>`;
+          brandLogoLink.innerHTML = `<img src="${branding.companyLogo}" alt="${escapeHtml(branding.companyName)}"><span>${escapeHtml(branding.companyName.toUpperCase())}</span>`;
         } else {
           brandLogoLink.innerHTML = `<span>${escapeHtml(branding.companyName.toUpperCase())}</span>`;
         }
@@ -3681,13 +3733,16 @@
       }
 
       const clientLogo = resolveProposalClientLogo(p);
+      const clientLogoBackdrop = p.clientLogoBackdrop || (p.totals && p.totals._templateMeta && p.totals._templateMeta.clientLogoBackdrop) || 'transparent';
       if (!isDigitalMarketingMode || !dmRoot) {
         if (dmRoot) dmRoot.style.display = 'none';
         if (stdRoot) stdRoot.style.display = 'block';
         if (clientLogoWrap) {
+          clientLogoWrap.classList.add('client-brand');
+          clientLogoWrap.classList.toggle('soft-pill', clientLogoBackdrop === 'soft-pill' && Boolean(clientLogo));
           if (clientLogo) {
             clientLogoWrap.style.display = 'inline-flex';
-            clientLogoWrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientName)}" style="height: 44px; max-height: 54px; width: auto; max-width: 170px; object-fit: contain; background: transparent; display: block;">`;
+            clientLogoWrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientName)}">`;
           } else {
             clientLogoWrap.style.display = 'none';
             clientLogoWrap.innerHTML = '';
@@ -3715,9 +3770,11 @@
 
       // Dynamic client logo on right if uploaded; omit <img> cleanly otherwise
       if (clientLogoWrap) {
+        clientLogoWrap.classList.add('client-brand');
+        clientLogoWrap.classList.toggle('soft-pill', clientLogoBackdrop === 'soft-pill' && Boolean(clientLogo));
         if (clientLogo) {
           clientLogoWrap.style.display = 'inline-flex';
-          clientLogoWrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientName)}" style="height: 54px; max-height: 54px; width: auto; max-width: 180px; object-fit: contain; background: transparent; display: block;">`;
+          clientLogoWrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientName)}">`;
         } else {
           clientLogoWrap.style.display = 'inline-flex';
           clientLogoWrap.innerHTML = `<span style="color: var(--soft); font-size: 13px; font-weight: 600;">${escapeHtml(clientName)}</span>`;
@@ -4317,6 +4374,8 @@
       document.getElementById('edit-proposal-date').value = p.date || '';
       document.getElementById('edit-proposal-status').value = (p.status || 'draft').toLowerCase();
       document.getElementById('edit-hero-eyebrow').value = p.heroEyebrow || 'BELSCALE DIGITAL';
+      const backdropSel = document.getElementById('edit-client-logo-backdrop');
+      if (backdropSel) backdropSel.value = p.clientLogoBackdrop || 'transparent';
       document.getElementById('edit-hero-headline').value = p.heroHeadline || '';
       document.getElementById('edit-hero-subheading').value = p.heroSubheading || '';
       document.getElementById('edit-objective-subtitle').value = p.objectiveSubtitle || 'Target Strategic Outcome';
@@ -4371,6 +4430,8 @@
       p.date = document.getElementById('edit-proposal-date').value.trim() || p.date;
       p.status = document.getElementById('edit-proposal-status').value;
       p.heroEyebrow = document.getElementById('edit-hero-eyebrow').value.trim() || 'BELSCALE DIGITAL';
+      const backdropEl = document.getElementById('edit-client-logo-backdrop');
+      p.clientLogoBackdrop = backdropEl ? (backdropEl.value || 'transparent') : (p.clientLogoBackdrop || 'transparent');
       p.heroHeadline = document.getElementById('edit-hero-headline').value.trim() || p.heroHeadline;
       p.heroSubheading = document.getElementById('edit-hero-subheading').value.trim() || p.heroSubheading;
       p.objectiveSubtitle = document.getElementById('edit-objective-subtitle').value.trim() || 'Target Strategic Outcome';
@@ -4461,6 +4522,7 @@
         ...baseTotalsObj,
         _templateMeta: {
           ...baseTemplateMeta,
+          clientLogoBackdrop: p.clientLogoBackdrop || 'transparent',
           monthContent: p.monthContent,
           contentTiles: p.contentTiles
         }
@@ -4565,6 +4627,8 @@
               monthContent: p.monthContent,
               content_tiles: p.contentTiles,
               contentTiles: p.contentTiles,
+              client_logo_backdrop: p.clientLogoBackdrop || 'transparent',
+              clientLogoBackdrop: p.clientLogoBackdrop || 'transparent',
               totals: p.totals
             }
           })

@@ -18120,6 +18120,7 @@ const mapProposalToDB = (prop, userId) => {
     heroEyebrow: prop.heroEyebrow || '',
     objectiveSubtitle: prop.objectiveSubtitle || '',
     clientLogo: prop.clientLogo || prop.client_logo || '',
+    clientLogoBackdrop: prop.clientLogoBackdrop || 'transparent',
     contentTiles: Array.isArray(prop.contentTiles) ? prop.contentTiles : [],
     monthContent: (prop.monthContent && typeof prop.monthContent === 'object') ? prop.monthContent : null
   };
@@ -18183,6 +18184,7 @@ const mapProposalFromDB = (row) => {
     heroEyebrow: tMeta.heroEyebrow || '',
     objectiveSubtitle: tMeta.objectiveSubtitle || '',
     clientLogo: row.client_logo || row.clientLogo || tMeta.clientLogo || '',
+    clientLogoBackdrop: row.client_logo_backdrop || tMeta.clientLogoBackdrop || 'transparent',
     contentTiles: Array.isArray(tMeta.contentTiles) ? tMeta.contentTiles : [],
     monthContent: row.month_content || tMeta.monthContent || null,
     websiteUrl: row.proposal_website_url || '',
