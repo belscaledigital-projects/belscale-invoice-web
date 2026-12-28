@@ -153,6 +153,7 @@ module.exports = async (req, res) => {
         }
         p.client_logo = p.clientLogo;
         p.contentTiles = (Array.isArray(tMeta.contentTiles) && tMeta.contentTiles.length > 0) ? tMeta.contentTiles : (p.contentTiles || []);
+        p.monthContent = p.month_content || p.monthContent || tMeta.monthContent || null;
         p.deliverables = p.deliverables || p.deliverables;
         p.nextSteps = p.next_steps || p.nextSteps;
         p.contactEmail = p.contact_email || p.contactEmail;
@@ -231,7 +232,8 @@ module.exports = async (req, res) => {
 
         const hasActiveToggle = updates.is_active !== undefined || updates.webActive !== undefined || updates.webStatus !== undefined || (updates.totals && updates.totals._webIsActive !== undefined);
         const hasClientLogoUpdate = updates.client_logo !== undefined || updates.clientLogo !== undefined;
-        if (hasActiveToggle || hasClientLogoUpdate) {
+        const hasMonthContentUpdate = updates.month_content !== undefined || updates.monthContent !== undefined || updates.content_tiles !== undefined || updates.contentTiles !== undefined;
+        if (hasActiveToggle || hasClientLogoUpdate || hasMonthContentUpdate) {
           let baseTotals = (updates.totals && typeof updates.totals === 'object') ? { ...updates.totals } : null;
           if (!baseTotals) {
             try {
@@ -255,12 +257,19 @@ module.exports = async (req, res) => {
             baseTotals._webStatus = activeFlag ? 'live' : 'deactivated';
             patchData.is_active = activeFlag;
           }
+          const nextMeta = (baseTotals._templateMeta && typeof baseTotals._templateMeta === 'object') ? { ...baseTotals._templateMeta } : {};
           if (hasClientLogoUpdate) {
-            const nextLogo = String(updates.client_logo ?? updates.clientLogo ?? '').trim();
-            baseTotals._templateMeta = {
-              ...(baseTotals._templateMeta && typeof baseTotals._templateMeta === 'object' ? baseTotals._templateMeta : {}),
-              clientLogo: nextLogo
-            };
+            nextMeta.clientLogo = String(updates.client_logo ?? updates.clientLogo ?? '').trim();
+          }
+          if (updates.month_content !== undefined || updates.monthContent !== undefined) {
+            nextMeta.monthContent = updates.month_content ?? updates.monthContent ?? null;
+          }
+          if (updates.content_tiles !== undefined || updates.contentTiles !== undefined) {
+            const nextTiles = updates.content_tiles ?? updates.contentTiles;
+            nextMeta.contentTiles = Array.isArray(nextTiles) ? nextTiles : [];
+          }
+          if (hasClientLogoUpdate || hasMonthContentUpdate) {
+            baseTotals._templateMeta = nextMeta;
           }
           patchData.totals = baseTotals;
         } else if (updates.totals && typeof updates.totals === 'object') {

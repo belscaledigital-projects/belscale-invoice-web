@@ -6010,7 +6010,9 @@ async function generateProposalWebAction(overrideTemplate = null) {
   p.ctaSubtext = webData.ctaSubtext || p.ctaSubtext || '';
   p.footerTagline = webData.footerTagline || p.footerTagline || 'Built to scale, Designed to Lead';
   p.listPriceMultiplier = webData.listPriceMultiplier || p.listPriceMultiplier || 1.1536;
-  p.contentTiles = (Array.isArray(webData.contentTiles) && webData.contentTiles.length > 0) ? webData.contentTiles : (p.contentTiles || []);
+  if (overrideTemplate || (!p.monthContent && (!Array.isArray(p.contentTiles) || p.contentTiles.length === 0))) {
+    p.contentTiles = (Array.isArray(webData.contentTiles) && webData.contentTiles.length > 0) ? webData.contentTiles : (p.contentTiles || []);
+  }
   p.heroEyebrow = webData.heroEyebrow || p.heroEyebrow || 'BELSCALE DIGITAL';
   p.objectiveSubtitle = webData.objectiveSubtitle || p.objectiveSubtitle || 'Target Strategic Outcome';
   p.heroHeadline = webData.heroHeadline || p.heroHeadline || 'Turn browsers into enquiries.';
@@ -18118,7 +18120,8 @@ const mapProposalToDB = (prop, userId) => {
     heroEyebrow: prop.heroEyebrow || '',
     objectiveSubtitle: prop.objectiveSubtitle || '',
     clientLogo: prop.clientLogo || prop.client_logo || '',
-    contentTiles: Array.isArray(prop.contentTiles) ? prop.contentTiles : []
+    contentTiles: Array.isArray(prop.contentTiles) ? prop.contentTiles : [],
+    monthContent: (prop.monthContent && typeof prop.monthContent === 'object') ? prop.monthContent : null
   };
   return {
     id: prop.id,
@@ -18181,6 +18184,7 @@ const mapProposalFromDB = (row) => {
     objectiveSubtitle: tMeta.objectiveSubtitle || '',
     clientLogo: row.client_logo || row.clientLogo || tMeta.clientLogo || '',
     contentTiles: Array.isArray(tMeta.contentTiles) ? tMeta.contentTiles : [],
+    monthContent: row.month_content || tMeta.monthContent || null,
     websiteUrl: row.proposal_website_url || '',
     clientPortalUrl: row.client_portal_url || '',
     slug: row.slug || '',

@@ -1759,6 +1759,9 @@
         <button class="admin-modal-tab-btn admin-tab-btn" onclick="switchProposalTab('scope', this)">
           <i class="fa-solid fa-list-check"></i> Scope of Work
         </button>
+        <button class="admin-modal-tab-btn admin-tab-btn" id="tab-btn-month-content" onclick="switchProposalTab('month-content', this)">
+          <i class="fa-solid fa-table-cells"></i> Month in Content
+        </button>
         <button class="admin-modal-tab-btn admin-tab-btn" onclick="switchProposalTab('why-timeline', this)">
           <i class="fa-solid fa-timeline"></i> Why Us & Timeline
         </button>
@@ -1846,6 +1849,57 @@
           <button type="button" class="btn-add-repeater" onclick="addScopeItemRow()">
             <i class="fa-solid fa-plus"></i> Add Scope Module
           </button>
+        </div>
+
+        <!-- Tab 2b: Month in Content -->
+        <div class="admin-tab-pane" id="tab-pane-month-content">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+            <p style="font-size: 12.5px; color: var(--text-muted); margin: 0;">Configure content groups, monthly post/reel counts, and tile click descriptions.</p>
+            <span id="edit-mc-total-badge" style="font-size: 11.5px; font-weight: 700; padding: 4px 12px; border-radius: 999px; background: rgba(142, 31, 58, 0.28); border: 1px solid rgba(247, 244, 239, 0.2); color: #f7f4ef;">Total: <strong id="edit-mc-total-preview">0</strong> pieces / month</span>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="edit-form-group">
+              <label class="edit-label">Section Eyebrow</label>
+              <input type="text" class="edit-input" id="edit-mc-eyebrow" placeholder="YOUR MONTH IN CONTENT">
+            </div>
+            <div class="edit-form-group">
+              <label class="edit-label">Section Heading (Optional Override)</label>
+              <input type="text" class="edit-input" id="edit-mc-heading" placeholder="{{totalPieces}} pieces, every month.">
+              <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">Leave blank or use <code>{{totalPieces}}</code> to auto-calculate from groups.</span>
+            </div>
+          </div>
+
+          <div class="edit-form-group">
+            <label class="edit-label">Section Subtitle / Filter Instruction</label>
+            <input type="text" class="edit-input" id="edit-mc-subtitle" placeholder="Filter by type, then select any tile.">
+          </div>
+
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #f7f4ef; margin: 18px 0 10px;">
+            <i class="fa-solid fa-layer-group" style="color: var(--brand-red); margin-right: 6px;"></i> Content Groups / Companies
+          </h4>
+          <div class="admin-list-group" id="editor-mc-groups-list">
+            <!-- Dynamic content groups -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addMonthContentGroupRow()" style="margin-bottom: 22px;">
+            <i class="fa-solid fa-plus"></i> Add Group
+          </button>
+
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #f7f4ef; margin-bottom: 12px;">
+            <i class="fa-solid fa-comment-dots" style="color: var(--brand-red); margin-right: 6px;"></i> Default Tile Descriptions (Optional Overrides)
+          </h4>
+          <div class="edit-form-group">
+            <label class="edit-label">Post Tile Description (P1, P2...)</label>
+            <input type="text" class="edit-input" id="edit-mc-desc-post" placeholder="A designed post about your services, with its own caption.">
+          </div>
+          <div class="edit-form-group">
+            <label class="edit-label">Talking-Face Reel Description (R1, R2...)</label>
+            <input type="text" class="edit-input" id="edit-mc-desc-talk" placeholder="A person speaking to camera, covering one topic in a short video.">
+          </div>
+          <div class="edit-form-group" style="margin-bottom: 0;">
+            <label class="edit-label">Professional Reel Description (PRO1, PRO2...)</label>
+            <input type="text" class="edit-input" id="edit-mc-desc-pro" placeholder="Filmed by a professional cameraman, then edited into a finished reel.">
+          </div>
         </div>
 
         <!-- Tab 3: Why Us & Timeline -->
@@ -2163,6 +2217,11 @@
         contentTiles: (Array.isArray(data.contentTiles) && data.contentTiles.length > 0)
           ? data.contentTiles
           : (Array.isArray(tMeta.contentTiles) ? tMeta.contentTiles : []),
+        monthContent: (data.month_content && typeof data.month_content === 'object')
+          ? data.month_content
+          : ((data.monthContent && typeof data.monthContent === 'object')
+              ? data.monthContent
+              : ((tMeta.monthContent && typeof tMeta.monthContent === 'object') ? tMeta.monthContent : null)),
         date: data.date || data.proposal_date || (window.NovaraeTimezone ? window.NovaraeTimezone.formatUaeDate(new Date()) : new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dubai', month: 'short', day: 'numeric', year: 'numeric' })),
         status: (data.status || 'draft').toLowerCase(),
         heroEyebrow: data.hero_eyebrow || data.heroEyebrow || tMeta.heroEyebrow || 'BELSCALE DIGITAL',
@@ -2417,6 +2476,225 @@
       container.appendChild(card);
     }
 
+    const DEFAULT_MONTH_CONTENT_DESCRIPTIONS = {
+      post: 'A designed post about your services, with its own caption.',
+      talk: 'A person speaking to camera, covering one topic in a short video.',
+      pro: 'Filmed by a professional cameraman, then edited into a finished reel.'
+    };
+
+    function buildContentTilesFromMonthContent(mc) {
+      if (!mc || !Array.isArray(mc.groups)) return [];
+      const descs = {
+        ...DEFAULT_MONTH_CONTENT_DESCRIPTIONS,
+        ...(mc.descriptions && typeof mc.descriptions === 'object' ? mc.descriptions : {})
+      };
+      const out = [];
+      mc.groups.forEach(g => {
+        if (!g) return;
+        const gName = String(g.name || 'Monthly Deliverables').trim() || 'Monthly Deliverables';
+        const posts = Math.max(0, parseInt(g.posts, 10) || 0);
+        const talkingReels = Math.max(0, parseInt(g.talkingReels, 10) || 0);
+        const proReels = Math.max(0, parseInt(g.proReels, 10) || 0);
+
+        for (let i = 1; i <= posts; i++) {
+          out.push({
+            group: gName,
+            code: `P${i}`,
+            kind: 'posts',
+            kindLabel: 'Post',
+            title: `Designed Post P${i}`,
+            detail: descs.post || DEFAULT_MONTH_CONTENT_DESCRIPTIONS.post
+          });
+        }
+        for (let i = 1; i <= talkingReels; i++) {
+          out.push({
+            group: gName,
+            code: `R${i}`,
+            kind: 'reels',
+            kindLabel: 'Talking-face reel',
+            title: `Talking-Face Reel R${i}`,
+            detail: descs.talk || DEFAULT_MONTH_CONTENT_DESCRIPTIONS.talk
+          });
+        }
+        for (let i = 1; i <= proReels; i++) {
+          out.push({
+            group: gName,
+            code: `PRO${i}`,
+            kind: 'production',
+            kindLabel: 'Professional reel',
+            title: `Professional Reel PRO${i}`,
+            detail: descs.pro || DEFAULT_MONTH_CONTENT_DESCRIPTIONS.pro
+          });
+        }
+      });
+      return out;
+    }
+
+    function deriveMonthContentFromProposal(p, fallbackTiles = []) {
+      const existingMc = (p && p.monthContent && typeof p.monthContent === 'object')
+        ? p.monthContent
+        : (p && p.totals && p.totals._templateMeta && typeof p.totals._templateMeta.monthContent === 'object'
+            ? p.totals._templateMeta.monthContent
+            : null);
+
+      const descs = {
+        ...DEFAULT_MONTH_CONTENT_DESCRIPTIONS,
+        ...(existingMc && existingMc.descriptions ? existingMc.descriptions : {})
+      };
+
+      if (existingMc && Array.isArray(existingMc.groups)) {
+        return {
+          eyebrow: existingMc.eyebrow !== undefined ? String(existingMc.eyebrow) : 'YOUR MONTH IN CONTENT',
+          heading: existingMc.heading !== undefined ? String(existingMc.heading) : '',
+          subtitle: existingMc.subtitle !== undefined ? String(existingMc.subtitle) : 'Filter by type, then select any tile.',
+          groups: existingMc.groups.map(g => ({
+            name: String((g && g.name) || 'Monthly Deliverables'),
+            posts: Math.max(0, parseInt(g && g.posts, 10) || 0),
+            talkingReels: Math.max(0, parseInt(g && g.talkingReels, 10) || 0),
+            proReels: Math.max(0, parseInt(g && g.proReels, 10) || 0)
+          })),
+          descriptions: descs
+        };
+      }
+
+      const sourceTiles = (p && Array.isArray(p.contentTiles) && p.contentTiles.length > 0)
+        ? p.contentTiles
+        : (Array.isArray(fallbackTiles) && fallbackTiles.length > 0
+            ? fallbackTiles
+            : ((window.NexusTemplates && window.NexusTemplates.getServiceTemplateByIdOrName)
+                ? (window.NexusTemplates.getServiceTemplateByIdOrName('digital-marketing')?.contentTiles || [])
+                : []));
+
+      const grpMap = new Map();
+      sourceTiles.forEach(tl => {
+        const gName = (tl && tl.group && String(tl.group).trim()) ? String(tl.group).trim() : 'Monthly Deliverables';
+        if (!grpMap.has(gName)) {
+          grpMap.set(gName, { name: gName, posts: 0, talkingReels: 0, proReels: 0 });
+        }
+        const entry = grpMap.get(gName);
+        const k = normalizeDmTileFilterKey(tl && tl.kind);
+        if (k === 'talk') entry.talkingReels += 1;
+        else if (k === 'pro') entry.proReels += 1;
+        else entry.posts += 1;
+      });
+
+      const groups = grpMap.size > 0
+        ? Array.from(grpMap.values())
+        : [{ name: 'Monthly Deliverables', posts: 0, talkingReels: 0, proReels: 0 }];
+
+      return {
+        eyebrow: 'YOUR MONTH IN CONTENT',
+        heading: '',
+        subtitle: 'Filter by type, then select any tile.',
+        groups,
+        descriptions: descs
+      };
+    }
+
+    function updateMonthContentTotalPreview() {
+      const container = document.getElementById('editor-mc-groups-list');
+      if (!container) return;
+      let total = 0;
+      container.querySelectorAll('.admin-repeater-card').forEach(card => {
+        const pVal = Math.max(0, parseInt(card.querySelector('.mc-group-posts')?.value, 10) || 0);
+        const rVal = Math.max(0, parseInt(card.querySelector('.mc-group-reels')?.value, 10) || 0);
+        const proVal = Math.max(0, parseInt(card.querySelector('.mc-group-pro')?.value, 10) || 0);
+        const sub = pVal + rVal + proVal;
+        total += sub;
+        const subEl = card.querySelector('.mc-group-subtotal');
+        if (subEl) subEl.textContent = `${sub} piece${sub === 1 ? '' : 's'}`;
+      });
+      const previewEl = document.getElementById('edit-mc-total-preview');
+      if (previewEl) previewEl.textContent = String(total);
+    }
+
+    function renderMonthContentEditor(mc) {
+      const config = mc || deriveMonthContentFromProposal(currentProposal);
+      const eyebrowEl = document.getElementById('edit-mc-eyebrow');
+      const headingEl = document.getElementById('edit-mc-heading');
+      const subtitleEl = document.getElementById('edit-mc-subtitle');
+      const descPostEl = document.getElementById('edit-mc-desc-post');
+      const descTalkEl = document.getElementById('edit-mc-desc-talk');
+      const descProEl = document.getElementById('edit-mc-desc-pro');
+
+      if (eyebrowEl) eyebrowEl.value = config.eyebrow || 'YOUR MONTH IN CONTENT';
+      if (headingEl) headingEl.value = config.heading || '';
+      if (subtitleEl) subtitleEl.value = config.subtitle || 'Filter by type, then select any tile.';
+      if (descPostEl) descPostEl.value = (config.descriptions && config.descriptions.post) || DEFAULT_MONTH_CONTENT_DESCRIPTIONS.post;
+      if (descTalkEl) descTalkEl.value = (config.descriptions && config.descriptions.talk) || DEFAULT_MONTH_CONTENT_DESCRIPTIONS.talk;
+      if (descProEl) descProEl.value = (config.descriptions && config.descriptions.pro) || DEFAULT_MONTH_CONTENT_DESCRIPTIONS.pro;
+
+      const listEl = document.getElementById('editor-mc-groups-list');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      (config.groups || []).forEach(g => addMonthContentGroupRow(g.name, g.posts, g.talkingReels, g.proReels));
+      updateMonthContentTotalPreview();
+    }
+
+    function addMonthContentGroupRow(name = '', posts = 0, talkingReels = 0, proReels = 0) {
+      const listEl = document.getElementById('editor-mc-groups-list');
+      if (!listEl) return;
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card';
+      const pCount = Math.max(0, parseInt(posts, 10) || 0);
+      const rCount = Math.max(0, parseInt(talkingReels, 10) || 0);
+      const proCount = Math.max(0, parseInt(proReels, 10) || 0);
+      const sub = pCount + rCount + proCount;
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <span>Content Group · <strong class="mc-group-subtotal">${sub} piece${sub === 1 ? '' : 's'}</strong></span>
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove(); updateMonthContentTotalPreview();" title="Remove Group">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+        <div class="edit-form-group">
+          <label class="edit-label">Group / Company Title</label>
+          <input type="text" class="edit-input mc-group-name" value="${escapeHtml(name)}" placeholder="e.g. Business license assistance company">
+        </div>
+        <div class="form-grid-3">
+          <div class="edit-form-group" style="margin-bottom: 0;">
+            <label class="edit-label">Posts (P1..)</label>
+            <input type="number" min="0" class="edit-input mc-group-posts" value="${pCount}" oninput="updateMonthContentTotalPreview()">
+          </div>
+          <div class="edit-form-group" style="margin-bottom: 0;">
+            <label class="edit-label">Talking Reels (R1..)</label>
+            <input type="number" min="0" class="edit-input mc-group-reels" value="${rCount}" oninput="updateMonthContentTotalPreview()">
+          </div>
+          <div class="edit-form-group" style="margin-bottom: 0;">
+            <label class="edit-label">Pro Reels (PRO1..)</label>
+            <input type="number" min="0" class="edit-input mc-group-pro" value="${proCount}" oninput="updateMonthContentTotalPreview()">
+          </div>
+        </div>
+      `;
+      listEl.appendChild(card);
+      updateMonthContentTotalPreview();
+    }
+
+    function collectMonthContentFromEditor() {
+      const eyebrow = (document.getElementById('edit-mc-eyebrow')?.value || '').trim() || 'YOUR MONTH IN CONTENT';
+      const heading = (document.getElementById('edit-mc-heading')?.value || '').trim();
+      const subtitle = (document.getElementById('edit-mc-subtitle')?.value || '').trim() || 'Filter by type, then select any tile.';
+      const postDesc = (document.getElementById('edit-mc-desc-post')?.value || '').trim() || DEFAULT_MONTH_CONTENT_DESCRIPTIONS.post;
+      const talkDesc = (document.getElementById('edit-mc-desc-talk')?.value || '').trim() || DEFAULT_MONTH_CONTENT_DESCRIPTIONS.talk;
+      const proDesc = (document.getElementById('edit-mc-desc-pro')?.value || '').trim() || DEFAULT_MONTH_CONTENT_DESCRIPTIONS.pro;
+
+      const cards = document.querySelectorAll('#editor-mc-groups-list .admin-repeater-card');
+      const groups = Array.from(cards).map((card, idx) => ({
+        name: (card.querySelector('.mc-group-name')?.value || '').trim() || `Group ${idx + 1}`,
+        posts: Math.max(0, parseInt(card.querySelector('.mc-group-posts')?.value, 10) || 0),
+        talkingReels: Math.max(0, parseInt(card.querySelector('.mc-group-reels')?.value, 10) || 0),
+        proReels: Math.max(0, parseInt(card.querySelector('.mc-group-pro')?.value, 10) || 0)
+      }));
+
+      return {
+        eyebrow,
+        heading,
+        subtitle,
+        groups,
+        descriptions: { post: postDesc, talk: talkDesc, pro: proDesc }
+      };
+    }
+
     function renderWhyEditor(whyList) {
       const container = document.getElementById('editor-why-list');
       container.innerHTML = '';
@@ -2445,6 +2723,7 @@
       `;
       container.appendChild(card);
     }
+
 
     function renderTimelineEditor(timelinePhases) {
       const container = document.getElementById('editor-timeline-list');
@@ -2485,6 +2764,7 @@
       container.appendChild(card);
     }
 
+
     function renderBreakdownEditor(breakdown) {
       const container = document.getElementById('editor-breakdown-list');
       container.innerHTML = '';
@@ -2524,6 +2804,7 @@
       container.appendChild(card);
     }
 
+
     function renderPaymentTermsEditor(terms) {
       const container = document.getElementById('editor-payment-terms-list');
       container.innerHTML = '';
@@ -2559,6 +2840,7 @@
       container.appendChild(card);
     }
 
+
     function renderDeliverablesEditor(deliverables) {
       const container = document.getElementById('editor-deliverables-list');
       container.innerHTML = '';
@@ -2583,6 +2865,7 @@
       container.appendChild(card);
     }
 
+
     function renderNextStepsEditor(nextSteps) {
       const container = document.getElementById('editor-nextsteps-list');
       container.innerHTML = '';
@@ -2606,6 +2889,7 @@
       `;
       container.appendChild(card);
     }
+
 
     function getActiveProposalBranding(p) {
       let companyName = 'BelScale Digital';
@@ -2852,11 +3136,13 @@
 
       // Content Tiles Matrix (Digital Marketing P1 / R1 / PRO1)
       const tilesSection = document.getElementById('proposal-content-tiles-section');
-      const resolvedTiles = (Array.isArray(p.contentTiles) && p.contentTiles.length > 0)
-        ? p.contentTiles
-        : (isDigitalMarketingMode && window.NexusTemplates
-            ? (window.NexusTemplates.getServiceTemplateByIdOrName('digital-marketing')?.contentTiles || [])
-            : []);
+      const resolvedTiles = (p.monthContent && Array.isArray(p.monthContent.groups))
+        ? buildContentTilesFromMonthContent(p.monthContent)
+        : ((Array.isArray(p.contentTiles) && p.contentTiles.length > 0)
+            ? p.contentTiles
+            : (isDigitalMarketingMode && window.NexusTemplates
+                ? (window.NexusTemplates.getServiceTemplateByIdOrName('digital-marketing')?.contentTiles || [])
+                : []));
       window._proposalContentTiles = resolvedTiles;
       window.filterProposalContentTiles = function(kind, btnEl) {
         const bar = document.getElementById('proposal-tiles-filter-bar');
@@ -3505,12 +3791,17 @@
         : Math.round(computedOfferTotal * fallbackMult);
       const savingsAmt = Math.max(0, computedListTotal - computedOfferTotal);
 
-      // Resolve tiles + filter counts + grouped structure
+      // Resolve tiles + filter counts + grouped structure + editable Month in Content labels
+      const mcConfig = deriveMonthContentFromProposal(p, resolvedTiles);
       const tiles = (Array.isArray(resolvedTiles) && resolvedTiles.length > 0) ? resolvedTiles : [];
       const postCount = tiles.filter(t => normalizeDmTileFilterKey(t.kind) === 'post').length;
       const reelCount = tiles.filter(t => normalizeDmTileFilterKey(t.kind) === 'talk').length;
       const proCount = tiles.filter(t => normalizeDmTileFilterKey(t.kind) === 'pro').length;
       const totalPieces = tiles.length;
+      const mcEyebrow = (mcConfig.eyebrow && mcConfig.eyebrow.trim()) ? mcConfig.eyebrow.trim() : 'Your month in content';
+      const mcRawHeading = (mcConfig.heading && mcConfig.heading.trim()) ? mcConfig.heading.trim() : '{{totalPieces}} pieces, every month.';
+      const mcHeading = mcRawHeading.replace(/\{\{totalPieces\}\}|\{totalPieces\}/g, String(totalPieces));
+      const mcSubtitle = (mcConfig.subtitle && mcConfig.subtitle.trim()) ? mcConfig.subtitle.trim() : 'Filter by type, then select any tile.';
 
       const groupMap = new Map();
       tiles.forEach((tile, idx) => {
@@ -3626,10 +3917,10 @@
 
         ${totalPieces > 0 ? `
         <section id="dm-month">
-          <div class="eye">Your month in content</div>
-          <h2>${totalPieces} pieces, every month.</h2>
+          <div class="eye">${escapeHtml(mcEyebrow)}</div>
+          <h2>${escapeHtml(mcHeading)}</h2>
           <p class="lead">
-            ${groupBreakdownLines.map(line => `${escapeHtml(line)}<br>`).join('')}Filter by type, then select any tile.
+            ${groupBreakdownLines.map(line => `${escapeHtml(line)}<br>`).join('')}${escapeHtml(mcSubtitle)}
           </p>
           <div class="chips" id="chips">${chipsHtml}</div>
           <div id="tiles">${tilesHtml}</div>
@@ -3702,10 +3993,14 @@
           const gName = (tile.group && String(tile.group).trim()) ? String(tile.group).trim() : 'Monthly Deliverables';
           const nKind = normalizeDmTileFilterKey(tile.kind);
           const kindLabel = tile.kindLabel || (nKind === 'talk' ? 'Talking-face reel' : (nKind === 'pro' ? 'Professional reel' : 'Post'));
+          const mcDescs = (mcConfig && mcConfig.descriptions) || DEFAULT_MONTH_CONTENT_DESCRIPTIONS;
           const detailFallback = nKind === 'talk'
             ? 'A person speaking to camera, covering one topic in a short video.'
             : (nKind === 'pro' ? 'Filmed by a professional cameraman, then edited into a finished reel.' : 'A designed post about your services, with its own caption.');
-          infoEl.innerHTML = `<b>${escapeHtml(gName)}: ${escapeHtml(kindLabel)} ${escapeHtml(tile.code)}${tile.title ? ` — ${escapeHtml(tile.title)}` : ''}</b>${escapeHtml(tile.detail || detailFallback)}`;
+          const chosenDetail = (p.monthContent && mcDescs[nKind])
+            ? mcDescs[nKind]
+            : (tile.detail || mcDescs[nKind] || detailFallback);
+          infoEl.innerHTML = `<b>${escapeHtml(gName)}: ${escapeHtml(kindLabel)} ${escapeHtml(tile.code)}${tile.title ? ` — ${escapeHtml(tile.title)}` : ''}</b>${escapeHtml(chosenDetail)}`;
         }
       };
 
@@ -4040,6 +4335,9 @@
       // Tab 2: Scope
       renderScopeEditor(p.scopeOfWork || []);
 
+      // Tab 2b: Month in Content
+      renderMonthContentEditor(deriveMonthContentFromProposal(p));
+
       // Tab 3: Why Us & Timeline
       renderWhyEditor(p.whyWorkWithUs || []);
       renderTimelineEditor(p.timelinePhases || []);
@@ -4151,6 +4449,23 @@
       p.whatsappTemplate = document.getElementById('edit-whatsapp-template').value.trim() || p.whatsappTemplate;
       p.footerDisclaimer = document.getElementById('edit-footer-disclaimer').value.trim() || p.footerDisclaimer;
 
+      // Tab 2b: Month in Content
+      const nextMonthContent = collectMonthContentFromEditor();
+      p.monthContent = nextMonthContent;
+      p.contentTiles = buildContentTilesFromMonthContent(nextMonthContent);
+      const baseTotalsObj = (p.totals && typeof p.totals === 'object') ? { ...p.totals } : {};
+      const baseTemplateMeta = (baseTotalsObj._templateMeta && typeof baseTotalsObj._templateMeta === 'object')
+        ? { ...baseTotalsObj._templateMeta }
+        : {};
+      p.totals = {
+        ...baseTotalsObj,
+        _templateMeta: {
+          ...baseTemplateMeta,
+          monthContent: p.monthContent,
+          contentTiles: p.contentTiles
+        }
+      };
+
       // 1. Direct Supabase save (strictly awaited single source of truth)
       if (window.supabaseClient) {
         try {
@@ -4178,6 +4493,7 @@
               contact_phone: p.contactPhone,
               whatsapp_template: p.whatsappTemplate,
               footer_disclaimer: p.footerDisclaimer,
+              totals: p.totals,
               updated_at: (window.NovaraeTimezone ? window.NovaraeTimezone.getUaeIsoString() : new Date().toISOString())
             })
             .eq('slug', p.slug);
@@ -4244,7 +4560,12 @@
               contact_email: p.contactEmail,
               contact_phone: p.contactPhone,
               whatsapp_template: p.whatsappTemplate,
-              footer_disclaimer: p.footerDisclaimer
+              footer_disclaimer: p.footerDisclaimer,
+              month_content: p.monthContent,
+              monthContent: p.monthContent,
+              content_tiles: p.contentTiles,
+              contentTiles: p.contentTiles,
+              totals: p.totals
             }
           })
         });
