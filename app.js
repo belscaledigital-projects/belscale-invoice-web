@@ -1545,24 +1545,71 @@ function deduplicateLedger(items) {
   });
 }
 
+function isPersonalReimbursementRecord(item) {
+  if (!item || typeof item !== 'object') return false;
+  const source = String(item.paymentSource || item.payment_source || '').toUpperCase();
+  const status = String(item.reimbursementStatus || item.reimbursement_status || '').toUpperCase();
+  return Boolean(
+    item.isReimbursable ||
+    item.is_reimbursable ||
+    source === 'PERSONAL_ACCOUNT' ||
+    source === 'PERSONAL CARD' ||
+    source === 'CASH' ||
+    status === 'PENDING' ||
+    status === 'REIMBURSED'
+  );
+}
+
 function deduplicateExpenses(items) {
   if (!Array.isArray(items)) return [];
-  const seenIds = new Set();
-  const seenFingerprints = new Set();
-  return items.filter(item => {
-    if (!item) return false;
-    if (item.id) {
-      if (seenIds.has(item.id)) return false;
-      seenIds.add(item.id);
-    }
+  const result = [];
+  const idIndexMap = new Map();
+  const fpIndexMap = new Map();
+
+  const shouldPreferIncoming = (incoming, existing) => {
+    if (!existing) return true;
+    if (incoming._pendingSync === true && existing._pendingSync !== true) return true;
+    if (existing._pendingSync === true && incoming._pendingSync !== true) return false;
+    const inTs = Number(incoming._localUpdatedAt || 0) || Date.parse(incoming.updated_at || incoming.updatedAt || '') || 0;
+    const exTs = Number(existing._localUpdatedAt || 0) || Date.parse(existing.updated_at || existing.updatedAt || '') || 0;
+    if (inTs !== exTs) return inTs > exTs;
+    // Never downgrade a personal reimbursement record with a stripped business-expense row
+    if (isPersonalReimbursementRecord(incoming) && !isPersonalReimbursementRecord(existing)) return true;
+    return false;
+  };
+
+  for (const item of items) {
+    if (!item) continue;
+    const id = item.id || '';
     const name = (item.name || item.description || '').trim().toLowerCase();
     const amt = Math.round((Number(item.amount) || 0) * 100) / 100;
     const date = item.datePaid || item.dueDate || item.date || item.created_at || '';
     const fingerprint = `${name}:${amt}:${date}`;
-    if (seenFingerprints.has(fingerprint)) return false;
-    seenFingerprints.add(fingerprint);
-    return true;
-  });
+
+    if (id && idIndexMap.has(id)) {
+      const existingIdx = idIndexMap.get(id);
+      if (shouldPreferIncoming(item, result[existingIdx])) {
+        result[existingIdx] = item;
+        if (name) fpIndexMap.set(fingerprint, existingIdx);
+      }
+      continue;
+    }
+
+    if (name && fpIndexMap.has(fingerprint)) {
+      const existingIdx = fpIndexMap.get(fingerprint);
+      if (shouldPreferIncoming(item, result[existingIdx])) {
+        result[existingIdx] = item;
+        if (id) idIndexMap.set(id, existingIdx);
+      }
+      continue;
+    }
+
+    const idx = result.length;
+    result.push(item);
+    if (id) idIndexMap.set(id, idx);
+    if (name) fpIndexMap.set(fingerprint, idx);
+  }
+  return result;
 }
 
 function deduplicatePendingExpenses(items) {
@@ -12010,8 +12057,9 @@ function initForms() {
               const existingExp = state.expenses[hIdx];
               const datePaidVal = document.getElementById('modal-expense-date-paid')?.value || existingExp.datePaid || dueDate;
               const methodVal = document.getElementById('modal-expense-method')?.value || existingExp.paymentMethod || 'Credit Card';
-
-              state.expenses[hIdx] = {
+              const nowIso = new Date().toISOString();
+              const isStillReimb = isPersonalReimbursementRecord({ paymentSource: source, isReimbursable });
+              const updatedExp = {
                 ...existingExp,
                 name,
                 description: name,
@@ -12028,47 +12076,74 @@ function initForms() {
                 isReimbursable: Boolean(isReimbursable),
                 paidBy,
                 reimbursementDueDate: targetRepayDate,
+                targetDueDate: targetRepayDate,
                 reimbursementNotes: reimbursementNotes || existingExp.reimbursementNotes,
-                reimbursementStatus: (isReimbursable && source !== 'BUSINESS_ACCOUNT') ? (existingExp.reimbursementStatus || 'PENDING') : 'NOT_APPLICABLE'
+                reimbursementStatus: (isReimbursable && source !== 'BUSINESS_ACCOUNT') ? (existingExp.reimbursementStatus && existingExp.reimbursementStatus !== 'NOT_APPLICABLE' ? existingExp.reimbursementStatus : 'PENDING') : 'NOT_APPLICABLE',
+                updated_at: nowIso,
+                _localUpdatedAt: Date.now(),
+                _pendingSync: true
               };
 
-              if (currentUser) {
-                try {
-                  const expPayload = mapExpenseToDB(state.expenses[hIdx], currentUser.id);
-                  await supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(id)}`, {
-                    method: 'PATCH',
-                    body: JSON.stringify(expPayload)
-                  });
-                } catch (expErr) {
-                  console.warn('[expenseForm] expenses update note:', expErr.message);
+              state.expenses[hIdx] = updatedExp;
+              if (!Array.isArray(state.personalReimbursements)) state.personalReimbursements = [];
+              if (isStillReimb) {
+                state.personalReimbursements = deduplicateExpenses([
+                  { ...updatedExp },
+                  ...state.personalReimbursements.filter(c => c && c.id !== id)
+                ]);
+              } else {
+                state.personalReimbursements = state.personalReimbursements.filter(c => c && c.id !== id);
+              }
+
+              saveState({ skipCloudPush: true });
+
+              const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
+              const effectiveUid = cleanUserIdForDB((currentUser && currentUser.id) || (session && session.user && session.user.id));
+              let expOk = true;
+              let reimbOk = true;
+              let syncErrMsg = '';
+
+              if (effectiveUid) {
+                const expRes = await upsertToSupabaseSafe('expenses', mapExpenseToDB(updatedExp, effectiveUid), { conflictCol: 'id' });
+                if (!expRes.ok) {
+                  expOk = false;
+                  syncErrMsg = expRes.error;
+                  console.warn('[expenseForm] expenses update error:', expRes.error);
                 }
               }
 
-              // Also update in personal_reimbursements if it exists there
-              try {
-                const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
-                const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com').toString().trim().toLowerCase();
-                const reimbPayload = {
-                  user_email: userEmail,
-                  description: name,
-                  amount: amount,
-                  currency: currency,
-                  category: category.toUpperCase(),
-                  paid_by: paidBy || 'Company Funds',
-                  payment_source: source,
-                  target_due_date: targetRepayDate,
-                  settled_date: datePaidVal,
-                  status: (isReimbursable && source !== 'BUSINESS_ACCOUNT') ? 'UNPAID' : 'PAID',
-                  receipt_url: expenseReceiptBase64 || existingExp.receiptImage || null
-                };
-                await supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(id)}`, {
-                  method: 'PATCH',
-                  body: JSON.stringify(reimbPayload)
-                });
-              } catch (rErr) {}
+              if (isStillReimb || state.personalReimbursements.some(c => c && c.id === id)) {
+                const reimbRes = await upsertToSupabaseSafe('personal_reimbursements', mapReimbursementToDB(updatedExp), { conflictCol: 'id' });
+                if (!reimbRes.ok) {
+                  reimbOk = false;
+                  if (!syncErrMsg) syncErrMsg = reimbRes.error;
+                  console.warn('[expenseForm] personal_reimbursements update error:', reimbRes.error);
+                }
+              }
+
+              if (expOk && reimbOk) {
+                delete state.expenses[hIdx]._pendingSync;
+                delete state.expenses[hIdx]._syncError;
+                const rIdx = state.personalReimbursements.findIndex(c => c && c.id === id);
+                if (rIdx !== -1) {
+                  delete state.personalReimbursements[rIdx]._pendingSync;
+                  delete state.personalReimbursements[rIdx]._syncError;
+                }
+                try { localStorage.setItem('nexus_billing_state', JSON.stringify(state)); } catch (e) {}
+                showToast('Expense record updated');
+              } else {
+                state.expenses[hIdx]._pendingSync = true;
+                state.expenses[hIdx]._syncError = syncErrMsg;
+                const rIdx = state.personalReimbursements.findIndex(c => c && c.id === id);
+                if (rIdx !== -1) {
+                  state.personalReimbursements[rIdx]._pendingSync = true;
+                  state.personalReimbursements[rIdx]._syncError = syncErrMsg;
+                }
+                saveState({ skipCloudPush: true });
+                showToast(`Updated locally, remote sync error: ${syncErrMsg}`, 'error');
+              }
 
               logActivity('expense', `Updated expense record: ${name}`);
-              showToast('Expense record updated');
             }
           }
 
@@ -12264,7 +12339,7 @@ function initForms() {
 
   const reimburseExpenseForm = document.getElementById('modal-reimburse-expense-form');
   if (reimburseExpenseForm) {
-    reimburseExpenseForm.addEventListener('submit', (e) => {
+    reimburseExpenseForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const expId = document.getElementById('modal-reimburse-expense-id').value;
       const method = document.getElementById('modal-reimburse-method').value;
@@ -12272,24 +12347,36 @@ function initForms() {
       const ref = document.getElementById('modal-reimburse-ref').value.trim();
       const notes = document.getElementById('modal-reimburse-notes').value.trim();
 
-      const item = state.expenses.find(i => i.id === expId);
+      const expItem = (state.expenses || []).find(i => i && i.id === expId);
+      const reimbItem = (state.personalReimbursements || []).find(i => i && i.id === expId);
+      const item = expItem || reimbItem;
       if (!item) {
         showToast('Expense record not found.', 'error');
         return;
       }
 
-      item.reimbursementStatus = 'REIMBURSED';
-      item.reimbursedAt = date || (typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10));
-      
+      const settledDate = date || (typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10));
       let noteParts = [`Reimbursed via ${method}`];
       if (ref) noteParts.push(`Ref: ${ref}`);
       if (notes) noteParts.push(notes);
-      item.reimbursementNotes = noteParts.join(' • ');
+      const noteText = noteParts.join(' • ');
+      const nowIso = new Date().toISOString();
+      const nowTs = Date.now();
+
+      [expItem, reimbItem].forEach(target => {
+        if (!target) return;
+        target.reimbursementStatus = 'REIMBURSED';
+        target.status = 'PAID';
+        target.reimbursedAt = settledDate;
+        target.reimbursementNotes = noteText;
+        target.updated_at = nowIso;
+        target._localUpdatedAt = nowTs;
+        target._pendingSync = true;
+      });
 
       logActivity('expense', `Reimbursed ${formatCurr(item.amount)} to ${item.paidBy || 'Staff'} for: ${item.name}`);
-      showToast(`Reimbursement settled for ${item.paidBy || item.name}!`);
 
-      saveState();
+      saveState({ skipCloudPush: true });
       closeModal('modal-reimburse-expense');
       renderExpenses();
       renderReimbursementsView();
@@ -12297,39 +12384,44 @@ function initForms() {
         renderDashboard();
       }
 
-      // Direct Supabase update for immediate cross-device sync
-      if (currentUser) {
-        (async () => {
-          const reimbUpdate = {
-            status: 'PAID',
-            settled_date: item.reimbursedAt,
-            updated_at: new Date().toISOString()
-          };
-          if (window.supabaseClient) {
-            try { await window.supabaseClient.from('personal_reimbursements').update(reimbUpdate).eq('id', expId); } catch(e){}
-          }
-          supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(expId)}`, {
-            method: 'PATCH',
-            headers: { 'Prefer': 'return=representation' },
-            body: JSON.stringify(reimbUpdate)
-          }).catch(() => {});
+      // Await merge-safe Supabase upserts so settlement persists across reloads & sync cycles
+      const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
+      const effectiveUid = cleanUserIdForDB((currentUser && currentUser.id) || (session && session.user && session.user.id));
+      let syncOk = true;
+      let syncErr = '';
 
-          try {
-            await supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(expId)}`, {
-              method: 'PATCH',
-              headers: { 'Prefer': 'return=representation' },
-              body: JSON.stringify({
-                reimbursement_status: 'REIMBURSED',
-                reimbursed_at: item.reimbursedAt,
-                reimbursement_notes: item.reimbursementNotes
-              })
-            });
-            console.log('[reimburseExpenseForm] Direct Supabase PATCH succeeded for id:', expId);
-          } catch (syncErr) {
-            console.warn('[reimburseExpenseForm] Direct PATCH failed, falling back to background sync:', syncErr);
-            pushCloudSyncSilent();
+      if (currentUser || session) {
+        const reimbRes = await upsertToSupabaseSafe('personal_reimbursements', mapReimbursementToDB(item), { conflictCol: 'id' });
+        if (!reimbRes.ok) {
+          syncOk = false;
+          syncErr = reimbRes.error || 'Failed to settle personal reimbursement';
+          console.warn('[reimburseExpenseForm] personal_reimbursements upsert error:', syncErr);
+        }
+
+        if (effectiveUid) {
+          const expRes = await upsertToSupabaseSafe('expenses', mapExpenseToDB(item, effectiveUid), { conflictCol: 'id' });
+          if (!expRes.ok && syncOk) {
+            console.warn('[reimburseExpenseForm] expenses upsert note:', expRes.error);
           }
-        })();
+        }
+      }
+
+      if (syncOk) {
+        [expItem, reimbItem].forEach(target => {
+          if (!target) return;
+          delete target._pendingSync;
+          delete target._syncError;
+        });
+        try { localStorage.setItem('nexus_billing_state', JSON.stringify(state)); } catch (e) {}
+        showToast(`Reimbursement settled for ${item.paidBy || item.name}!`);
+      } else {
+        [expItem, reimbItem].forEach(target => {
+          if (!target) return;
+          target._pendingSync = true;
+          target._syncError = syncErr;
+        });
+        saveState({ skipCloudPush: true });
+        showToast(`Settled locally, remote sync error: ${syncErr}`, 'error');
       }
     });
   }
@@ -13031,9 +13123,14 @@ async function handleAddExpense(formData) {
       ? formData.id
       : ((typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('exp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9)));
 
-    // Form constructed local record
+    const nowIso = new Date().toISOString();
+    const nowTs = Date.now();
+    const isPersonalClaimRecord = isReimbursable || sourceVal === 'PERSONAL_ACCOUNT' || sourceVal === 'PERSONAL CARD' || sourceVal === 'CASH';
+
+    // Form constructed local record tagged with _pendingSync until cloud upsert confirms
     let confirmedRecord = {
       id: newId,
+      user_email: userEmail,
       name: expenseName,
       description: expenseName,
       title: expenseName,
@@ -13046,127 +13143,132 @@ async function handleAddExpense(formData) {
       date: datePaidVal,
       frequency: frequencyVal,
       receiptImage: receiptImg,
-      isReimbursable: isReimbursable,
+      isReimbursable: isPersonalClaimRecord,
       paidBy: paidByVal,
       reimbursementDueDate: targetDueDateVal,
       targetDueDate: targetDueDateVal,
-      reimbursementStatus: isReimbursable ? (formData.reimbursementStatus || 'PENDING') : 'NOT_APPLICABLE',
+      reimbursementStatus: isPersonalClaimRecord ? (formData.reimbursementStatus || 'PENDING') : 'NOT_APPLICABLE',
       reimbursementNotes: reimbNotesVal,
-      status: (!isReimbursable || formData.reimbursementStatus === 'REIMBURSED' || formData.status === 'PAID') ? 'PAID' : 'UNPAID',
-      createdAt: new Date().toISOString()
+      status: (!isPersonalClaimRecord || formData.reimbursementStatus === 'REIMBURSED' || formData.status === 'PAID') ? 'PAID' : 'UNPAID',
+      createdAt: nowIso,
+      updated_at: nowIso,
+      _localUpdatedAt: nowTs,
+      _pendingSync: true
     };
 
-    const client = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
-
-    // 1. Dual-persist to personal_reimbursements (has RLS enabled with user_email, no FK constraint, and Realtime enabled)
-    const reimbPayload = {
-      user_email: userEmail,
-      description: expenseName,
-      amount: amountVal,
-      currency: currVal,
-      category: catVal.toUpperCase(),
-      paid_by: paidByVal,
-      payment_source: sourceVal,
-      target_due_date: targetDueDateVal,
-      settled_date: (!isReimbursable || formData.reimbursementStatus === 'REIMBURSED' || formData.status === 'PAID') ? datePaidVal : null,
-      status: (!isReimbursable || formData.reimbursementStatus === 'REIMBURSED' || formData.status === 'PAID') ? 'PAID' : 'UNPAID',
-      receipt_url: receiptImg
-    };
-
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(newId)) {
-      reimbPayload.id = newId;
-    }
-
-    try {
-      if (client) {
-        const { data, error } = await client
-          .from('personal_reimbursements')
-          .upsert([reimbPayload], { onConflict: 'id' })
-          .select();
-        if (!error && data && data.length > 0) {
-          confirmedRecord.id = data[0].id;
-        } else if (error) {
-          console.warn('[handleAddExpense] personal_reimbursements upsert note:', error.message);
-        }
-      } else {
-        const res = await supabaseFetch('/rest/v1/personal_reimbursements?on_conflict=id', {
-          method: 'POST',
-          headers: { 'Prefer': 'return=representation,resolution=merge-duplicates' },
-          body: JSON.stringify(reimbPayload)
-        });
-        if (res && res.ok) {
-          const resData = await res.json();
-          if (Array.isArray(resData) && resData.length > 0) {
-            confirmedRecord.id = resData[0].id;
-          }
-        }
-      }
-    } catch (rErr) {
-      console.warn('[handleAddExpense] personal_reimbursements save note:', rErr.message);
-    }
-
-    // 2. Persist to expenses table if effectiveUserId is available
-    if (effectiveUserId) {
-      try {
-        const expPayload = {
-          id: String(confirmedRecord.id),
-          user_id: effectiveUserId,
-          user_email: userEmail,
-          name: expenseName,
-          amount: amountVal,
-          currency: currVal,
-          frequency: frequencyVal,
-          payment_method: methodVal,
-          date_paid: datePaidVal,
-          receipt_image: receiptImg || '',
-          staff_id: formData.staffId || null,
-          reference: formData.reference || ''
-        };
-
-        if (client) {
-          const { error: expError } = await client
-            .from('expenses')
-            .upsert([expPayload], { onConflict: 'id' });
-          if (expError) {
-            console.warn('[handleAddExpense] expenses upsert note:', expError.message);
-          }
-        } else {
-          await supabaseFetch('/rest/v1/expenses?on_conflict=id', {
-            method: 'POST',
-            headers: { 'Prefer': 'resolution=merge-duplicates' },
-            body: JSON.stringify(expPayload)
-          });
-        }
-      } catch (expErr) {
-        console.warn('[handleAddExpense] expenses table save note:', expErr.message);
-      }
-    }
-
-    // 3. Commit confirmed record to state
-    if (!state.expenses) state.expenses = [];
-    state.expenses = [
+    // 1. Save locally FIRST with _pendingSync: true so background sync never wipes it before cloud confirms
+    if (!Array.isArray(state.expenses)) state.expenses = [];
+    state.expenses = deduplicateExpenses([
       confirmedRecord,
-      ...state.expenses.filter(e => e.id !== confirmedRecord.id)
-    ];
+      ...state.expenses.filter(e => e && e.id !== confirmedRecord.id)
+    ]);
 
-    if (isReimbursable || sourceVal === 'PERSONAL_ACCOUNT' || sourceVal === 'CASH') {
-      if (!state.personalReimbursements) state.personalReimbursements = [];
-      state.personalReimbursements = [
-        confirmedRecord,
-        ...state.personalReimbursements.filter(c => c.id !== confirmedRecord.id)
-      ];
+    if (isPersonalClaimRecord) {
+      if (!Array.isArray(state.personalReimbursements)) state.personalReimbursements = [];
+      state.personalReimbursements = deduplicateExpenses([
+        { ...confirmedRecord },
+        ...state.personalReimbursements.filter(c => c && c.id !== confirmedRecord.id)
+      ]);
     }
 
-    // 4. Update transactions if business account payment
-    if (!isReimbursable && typeof reconcileSystemTransactions === 'function') {
+    if (!isPersonalClaimRecord && typeof reconcileSystemTransactions === 'function') {
       try { reconcileSystemTransactions(); } catch(e){}
     }
 
-    // 5. Persist locally, close modal and update UI
-    saveState();
+    saveState({ skipCloudPush: true });
+    const postSaveTs = confirmedRecord._localUpdatedAt || nowTs;
     closeModal('modal-expense');
     logActivity('expense', `Logged expense: ${confirmedRecord.name} (${formatCurr(confirmedRecord.amount)})`);
-    showToast('Expense successfully saved & synced!', 'success');
+    renderExpenses();
+    renderReimbursementsView();
+    if (currentView === 'dashboard') renderDashboard();
+
+    // 2. Await merge-safe Supabase persistence with schema fallback & explicit error surfacing
+    let reimbSyncOk = !isPersonalClaimRecord;
+    let expSyncOk = !effectiveUserId;
+    let syncErrorMsg = '';
+    let isNetworkErr = false;
+
+    if (isPersonalClaimRecord && (session || currentUser)) {
+      const reimbRes = await upsertToSupabaseSafe(
+        'personal_reimbursements',
+        mapReimbursementToDB(confirmedRecord, userEmail),
+        { conflictCol: 'id' }
+      );
+      if (reimbRes.ok) {
+        reimbSyncOk = true;
+        if (Array.isArray(reimbRes.data) && reimbRes.data.length > 0 && reimbRes.data[0].id && reimbRes.data[0].id !== confirmedRecord.id) {
+          const oldId = confirmedRecord.id;
+          confirmedRecord.id = reimbRes.data[0].id;
+          state.expenses = state.expenses.map(e => (e && e.id === oldId) ? { ...e, id: confirmedRecord.id } : e);
+          state.personalReimbursements = state.personalReimbursements.map(c => (c && c.id === oldId) ? { ...c, id: confirmedRecord.id } : c);
+        }
+      } else {
+        reimbSyncOk = false;
+        syncErrorMsg = reimbRes.error || 'Failed to save personal reimbursement';
+        isNetworkErr = Boolean(reimbRes.isNetworkError);
+        console.warn('[handleAddExpense] personal_reimbursements upsert failed:', syncErrorMsg);
+      }
+    }
+
+    if (effectiveUserId && (session || currentUser)) {
+      const expRes = await upsertToSupabaseSafe(
+        'expenses',
+        mapExpenseToDB(confirmedRecord, effectiveUserId),
+        { conflictCol: 'id' }
+      );
+      if (expRes.ok) {
+        expSyncOk = true;
+      } else {
+        expSyncOk = false;
+        if (!syncErrorMsg) {
+          syncErrorMsg = expRes.error || 'Failed to save expense record';
+          isNetworkErr = Boolean(expRes.isNetworkError);
+        }
+        console.warn('[handleAddExpense] expenses upsert failed:', expRes.error);
+      }
+    }
+
+    // 3. Only clear _pendingSync when required remote persistence confirms success
+    const requiredRemoteConfirmed = isPersonalClaimRecord ? reimbSyncOk : expSyncOk;
+    if (requiredRemoteConfirmed && (session || currentUser)) {
+      const markSynced = (arr) => {
+        if (!Array.isArray(arr)) return;
+        const target = arr.find(x => x && x.id === confirmedRecord.id);
+        if (target && (target._localUpdatedAt || 0) <= postSaveTs) {
+          delete target._pendingSync;
+          delete target._syncError;
+        }
+      };
+      if (reimbSyncOk && expSyncOk) {
+        markSynced(state.expenses);
+      }
+      if (reimbSyncOk) {
+        markSynced(state.personalReimbursements);
+      }
+      try { localStorage.setItem('nexus_billing_state', JSON.stringify(state)); } catch (e) {}
+      showToast('Expense successfully saved & synced!', 'success');
+    } else if (!session && !currentUser) {
+      showToast('Saved locally.', 'success');
+    } else {
+      const markPending = (arr) => {
+        if (!Array.isArray(arr)) return;
+        const target = arr.find(x => x && x.id === confirmedRecord.id);
+        if (target) {
+          target._pendingSync = true;
+          target._syncError = syncErrorMsg;
+        }
+      };
+      markPending(state.expenses);
+      markPending(state.personalReimbursements);
+      saveState({ skipCloudPush: true });
+      if (isNetworkErr) {
+        showToast('Saved locally (offline). Will sync automatically.', 'warning');
+      } else {
+        showToast(`Saved locally, remote sync error: ${syncErrorMsg}`, 'error');
+      }
+    }
+
     renderExpenses();
     renderReimbursementsView();
     if (currentView === 'dashboard') renderDashboard();
@@ -13380,6 +13482,8 @@ async function fetchReimbursements(showLoading = false) {
 
   try {
     let rows = [];
+    let remoteFetchSucceeded = false;
+    let lastFetchErr = '';
     const client = window.supabaseClient || (window.supabase && typeof window.supabase.createClient === 'function' ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
 
     // 1. Primary Query: Directly target personal_reimbursements in Supabase filtered by user_email
@@ -13392,26 +13496,35 @@ async function fetchReimbursements(showLoading = false) {
           .order('created_at', { ascending: false });
         if (!error && Array.isArray(data)) {
           rows = data;
+          remoteFetchSucceeded = true;
+        } else if (error) {
+          lastFetchErr = error.message || String(error);
+          console.warn('[fetchReimbursements] supabaseClient query error:', lastFetchErr);
         }
       } catch (clientErr) {
-        console.warn('[fetchReimbursements] supabaseClient query note:', clientErr.message);
+        lastFetchErr = clientErr.message || String(clientErr);
+        console.warn('[fetchReimbursements] supabaseClient query note:', lastFetchErr);
       }
     }
 
-    if (rows.length === 0) {
+    if (!remoteFetchSucceeded || rows.length === 0) {
       try {
         const res = await supabaseFetch(`/rest/v1/personal_reimbursements?user_email=eq.${encodeURIComponent(userEmail)}&select=*&order=created_at.desc`);
         if (res && res.ok) {
           const resData = await res.json();
-          if (Array.isArray(resData)) rows = resData;
+          if (Array.isArray(resData)) {
+            rows = resData;
+            remoteFetchSucceeded = true;
+          }
         }
       } catch (fetchErr) {
-        console.warn('[fetchReimbursements] REST query note:', fetchErr.message);
+        lastFetchErr = fetchErr.message || String(fetchErr);
+        console.warn('[fetchReimbursements] REST query note:', lastFetchErr);
       }
     }
 
     // 2. Migration fallback: If personal_reimbursements is empty, check legacy expenses for unmigrated claims
-    if (rows.length === 0) {
+    if (remoteFetchSucceeded && rows.length === 0) {
       try {
         const expQuery = (currentUser && currentUser.id && isValidUUID(currentUser.id))
           ? `/rest/v1/expenses?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`
@@ -13420,27 +13533,17 @@ async function fetchReimbursements(showLoading = false) {
         if (expRes && expRes.ok) {
           const expRows = await expRes.json();
           if (Array.isArray(expRows)) {
-            const legacyClaims = expRows.filter(r => r.is_reimbursable || r.payment_source === 'PERSONAL_ACCOUNT');
+            const legacyClaims = expRows.filter(r => r.is_reimbursable || r.payment_source === 'PERSONAL_ACCOUNT' || r.payment_source === 'PERSONAL CARD' || r.payment_source === 'CASH');
             if (legacyClaims.length > 0) {
               console.log(`[fetchReimbursements] Migrating ${legacyClaims.length} claims to personal_reimbursements...`);
-              for (const r of legacyClaims) {
-                const item = mapExpenseFromDB(r);
-                const reimbPayload = mapReimbursementToDB(item, userEmail);
-                if (client) {
-                  client.from('personal_reimbursements').upsert(reimbPayload, { onConflict: 'id' }).then();
-                } else {
-                  supabaseFetch('/rest/v1/personal_reimbursements?on_conflict=id', {
-                    method: 'POST',
-                    headers: { 'Prefer': 'resolution=merge-duplicates' },
-                    body: JSON.stringify(reimbPayload)
-                  }).catch(() => {});
-                }
-              }
+              const payloadsToMigrate = legacyClaims.map(r => mapReimbursementToDB(mapExpenseFromDB(r), userEmail));
+              await upsertToSupabaseSafe('personal_reimbursements', payloadsToMigrate, { conflictCol: 'id' });
               rows = legacyClaims.map(r => ({
                 id: r.id,
                 user_email: userEmail,
                 description: r.name,
                 amount: r.amount,
+                currency: r.currency || (state && state.settings && state.settings.defaultCurrency) || 'AED',
                 category: r.category,
                 paid_by: r.paid_by || 'Staff',
                 payment_source: r.payment_source || 'PERSONAL CARD',
@@ -13455,21 +13558,27 @@ async function fetchReimbursements(showLoading = false) {
       } catch (e) {}
     }
 
-    // 3. Merge authoritative Supabase records while preserving any unsynced local claims (_pendingSync)
-    const remoteReimbursements = rows.map(mapReimbursementFromDB);
+    // 3. Merge authoritative Supabase records while preserving ANY local claims in state.personalReimbursements or state.expenses
+    const remoteReimbursements = remoteFetchSucceeded ? rows.map(mapReimbursementFromDB) : [];
     const deletedMap = typeof getDeletedRecords === 'function' ? getDeletedRecords() : {};
-    const deletedForTable = new Set(deletedMap['personal_reimbursements'] || deletedMap['expenses'] || []);
-    const filteredRemote = remoteReimbursements.filter(item => !deletedForTable.has(item.id));
+    const deletedForTable = new Set([...(deletedMap['personal_reimbursements'] || []), ...(deletedMap['expenses'] || [])]);
+    const filteredRemote = remoteReimbursements.filter(item => item && !deletedForTable.has(item.id));
 
-    const existingBusinessExpenses = (state.expenses || []).filter(e => 
-      e && !(e.isReimbursable || e.paymentSource === 'PERSONAL_ACCOUNT' || e.paymentSource === 'CASH')
+    const existingBusinessExpenses = (state.expenses || []).filter(e => e && !isPersonalReimbursementRecord(e));
+    const existingLocalClaims = deduplicateExpenses([
+      ...(state.personalReimbursements || []),
+      ...(state.expenses || []).filter(isPersonalReimbursementRecord)
+    ]);
+
+    const mergedReimbursements = deduplicateExpenses(
+      mergeRemoteAndLocalRecords(existingLocalClaims, filteredRemote, deletedForTable)
     );
-    const existingLocalClaims = (state.expenses || []).filter(e =>
-      e && (e.isReimbursable || e.paymentSource === 'PERSONAL_ACCOUNT' || e.paymentSource === 'CASH')
-    );
-    const mergedReimbursements = mergeRemoteAndLocalRecords(existingLocalClaims, filteredRemote, deletedForTable);
     state.expenses = deduplicateExpenses([...existingBusinessExpenses, ...mergedReimbursements]);
     state.personalReimbursements = mergedReimbursements;
+
+    if (!remoteFetchSucceeded && lastFetchErr && !/Failed to fetch|NetworkError|ERR_INTERNET|Load failed/i.test(lastFetchErr)) {
+      console.warn('[fetchReimbursements] Preserved local claims after remote fetch error:', lastFetchErr);
+    }
 
     setTransactions(state.transactions);
     localStorage.setItem('nexus_billing_state', JSON.stringify(state));
@@ -13529,57 +13638,68 @@ function setupReimbursementsRealtimeSubscription() {
 }
 
 async function markReimbursementPaidQuick(id) {
-  const item = state.expenses.find(i => i.id === id);
+  const expItem = (state.expenses || []).find(i => i && i.id === id);
+  const reimbItem = (state.personalReimbursements || []).find(i => i && i.id === id);
+  const item = expItem || reimbItem;
   if (!item) return;
 
   const today = typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10);
-  item.reimbursementStatus = 'REIMBURSED';
-  item.reimbursedAt = today;
-  if (!item.reimbursementNotes) {
-    item.reimbursementNotes = 'Reimbursed via Business Bank Transfer';
-  }
+  const nowIso = new Date().toISOString();
+  const nowTs = Date.now();
+  const notes = item.reimbursementNotes || 'Reimbursed via Business Bank Transfer';
+
+  [expItem, reimbItem].forEach(target => {
+    if (!target) return;
+    target.reimbursementStatus = 'REIMBURSED';
+    target.status = 'PAID';
+    target.reimbursedAt = today;
+    target.reimbursementNotes = notes;
+    target.updated_at = nowIso;
+    target._localUpdatedAt = nowTs;
+    target._pendingSync = true;
+  });
 
   logActivity('expense', `Marked out-of-pocket claim of ${formatCurr(item.amount)} for ${item.paidBy || 'Staff'} as Paid`);
-  showToast(`Marked "${item.name}" as Paid!`);
 
-  saveState();
+  saveState({ skipCloudPush: true });
   renderReimbursementsView();
   renderExpenses();
   if (currentView === 'dashboard') {
     renderDashboard();
   }
 
-  // Direct Supabase update for immediate cross-device sync
-  if (currentUser) {
-    const reimbUpdate = {
-      status: 'PAID',
-      settled_date: today,
-      updated_at: new Date().toISOString()
-    };
-    if (window.supabaseClient) {
-      try { window.supabaseClient.from('personal_reimbursements').update(reimbUpdate).eq('id', id); } catch(e){}
-    }
-    supabaseFetch(`/rest/v1/personal_reimbursements?id=eq.${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: { 'Prefer': 'return=representation' },
-      body: JSON.stringify(reimbUpdate)
-    }).catch(() => {});
+  const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
+  const effectiveUid = cleanUserIdForDB((currentUser && currentUser.id) || (session && session.user && session.user.id));
 
-    try {
-      await supabaseFetch(`/rest/v1/expenses?id=eq.${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        headers: { 'Prefer': 'return=representation' },
-        body: JSON.stringify({
-          reimbursement_status: 'REIMBURSED',
-          reimbursed_at: today,
-          reimbursement_notes: item.reimbursementNotes
-        })
-      });
-      console.log('[markReimbursementPaidQuick] Direct Supabase PATCH succeeded for id:', id);
-    } catch (syncErr) {
-      console.warn('[markReimbursementPaidQuick] Direct PATCH failed, falling back to background sync:', syncErr);
-      pushCloudSyncSilent();
+  if (currentUser || session) {
+    const reimbRes = await upsertToSupabaseSafe('personal_reimbursements', mapReimbursementToDB(item), { conflictCol: 'id' });
+    let expOk = true;
+    if (effectiveUid) {
+      const expRes = await upsertToSupabaseSafe('expenses', mapExpenseToDB(item, effectiveUid), { conflictCol: 'id' });
+      expOk = expRes.ok;
     }
+
+    if (reimbRes.ok && expOk) {
+      [expItem, reimbItem].forEach(target => {
+        if (!target) return;
+        delete target._pendingSync;
+        delete target._syncError;
+      });
+      try { localStorage.setItem('nexus_billing_state', JSON.stringify(state)); } catch (e) {}
+      showToast(`Marked "${item.name}" as Paid!`);
+    } else if (!reimbRes.ok) {
+      [expItem, reimbItem].forEach(target => {
+        if (!target) return;
+        target._pendingSync = true;
+        target._syncError = reimbRes.error;
+      });
+      saveState({ skipCloudPush: true });
+      showToast(`Marked paid locally, remote sync error: ${reimbRes.error}`, 'error');
+    } else {
+      showToast(`Marked "${item.name}" as Paid!`);
+    }
+  } else {
+    showToast(`Marked "${item.name}" as Paid!`);
   }
 }
 
@@ -13609,17 +13729,14 @@ function renderReimbursementsView() {
   const categoryFilter = document.getElementById('dedicated-reimbursement-category-filter')?.value || 'all';
   const claimantFilter = document.getElementById('dedicated-reimbursement-claimant-filter')?.value || 'all';
 
-  if (!state.expenses) state.expenses = [];
-  state.expenses = deduplicateExpenses(state.expenses);
+  if (!Array.isArray(state.expenses)) state.expenses = [];
+  if (!Array.isArray(state.personalReimbursements)) state.personalReimbursements = [];
+
+  // Combine expenses + personalReimbursements safely (preferring _pendingSync / personal_reimbursements metadata)
+  const combinedExpenses = deduplicateExpenses([...state.expenses, ...state.personalReimbursements]);
 
   // Filter all personal out-of-pocket claims
-  const allClaims = state.expenses.filter(item => 
-    item.paymentSource === 'PERSONAL_ACCOUNT' || 
-    item.paymentSource === 'CASH' || 
-    item.isReimbursable || 
-    item.reimbursementStatus === 'PENDING' || 
-    item.reimbursementStatus === 'REIMBURSED'
-  );
+  const allClaims = combinedExpenses.filter(item => isPersonalReimbursementRecord(item));
 
   // Compute metrics across all claims
   const todayStr = typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10);
@@ -16372,9 +16489,20 @@ const mapProposalFromDB = (row) => {
   };
 };
 
-const mapExpenseToDB = (exp, userId) => {
+const resolveActiveUserEmail = (explicitEmail = null) => {
+  const candidate = (typeof explicitEmail === 'string' && explicitEmail.includes('@')) ? explicitEmail : '';
   const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
-  const userEmail = ((session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com').toString().trim().toLowerCase();
+  return (
+    candidate ||
+    (session && session.user && session.user.email) ||
+    (currentUser && currentUser.email) ||
+    'belscaledigital@gmail.com'
+  ).toString().trim().toLowerCase();
+};
+
+const mapExpenseToDB = (exp, userId) => {
+  const userEmail = resolveActiveUserEmail(exp && exp.user_email);
+  const isReimb = isPersonalReimbursementRecord(exp);
   return {
     id: exp.id,
     user_id: cleanUserIdForDB(userId),
@@ -16382,12 +16510,21 @@ const mapExpenseToDB = (exp, userId) => {
     name: exp.name || exp.description || exp.title || 'Expense',
     amount: Number(exp.amount) || 0,
     currency: exp.currency || 'AED',
+    category: exp.category || 'Other',
     frequency: exp.frequency || 'One-off',
     payment_method: exp.paymentMethod || 'Bank Transfer',
+    payment_source: exp.paymentSource || (isReimb ? 'PERSONAL_ACCOUNT' : 'BUSINESS_ACCOUNT'),
+    is_reimbursable: Boolean(isReimb),
+    paid_by: exp.paidBy || (isReimb ? 'Raees' : ''),
+    reimbursement_status: exp.reimbursementStatus || (isReimb ? 'PENDING' : 'NOT_APPLICABLE'),
+    reimbursement_due_date: exp.reimbursementDueDate || exp.targetDueDate || null,
+    reimbursed_at: exp.reimbursedAt || null,
+    reimbursement_notes: exp.reimbursementNotes || '',
     date_paid: exp.datePaid || exp.date || (typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10)),
     receipt_image: exp.receiptImage || '',
     staff_id: exp.staffId || null,
-    reference: exp.reference || ''
+    reference: exp.reference || '',
+    updated_at: exp.updated_at || new Date().toISOString()
   };
 };
 
@@ -16412,26 +16549,32 @@ const mapExpenseFromDB = (row) => ({
   reimbursementStatus: row.reimbursement_status || 'NOT_APPLICABLE',
   reimbursementDueDate: row.reimbursement_due_date || '',
   reimbursedAt: row.reimbursed_at || null,
-  reimbursementNotes: row.reimbursement_notes || ''
+  reimbursementNotes: row.reimbursement_notes || '',
+  user_email: row.user_email || '',
+  updated_at: row.updated_at || row.created_at || null
 });
 
-const mapReimbursementToDB = (item, email = null) => {
-  const session = typeof loadSupabaseSession === 'function' ? loadSupabaseSession() : null;
-  const userEmail = (email || (session && session.user && session.user.email) || (currentUser && currentUser.email) || 'belscaledigital@gmail.com').toString().trim().toLowerCase();
-  const isSettled = item.reimbursementStatus === 'REIMBURSED' || item.reimbursementStatus === 'PAID' || !!item.reimbursedAt;
+const mapReimbursementToDB = (item, emailOrUserId = null) => {
+  const explicitEmail = (typeof emailOrUserId === 'string' && emailOrUserId.includes('@'))
+    ? emailOrUserId
+    : (item && typeof item.user_email === 'string' && item.user_email.includes('@') ? item.user_email : null);
+  const userEmail = resolveActiveUserEmail(explicitEmail);
+  const isSettled = item.reimbursementStatus === 'REIMBURSED' || item.reimbursementStatus === 'PAID' || item.status === 'PAID' || !!item.reimbursedAt;
   const isUuid = item.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id);
+  const rawReceipt = item.receiptImage || item.receipt_url || null;
+  const safeReceipt = (typeof rawReceipt === 'string' && rawReceipt.length > 500000) ? null : rawReceipt;
   const payload = {
     user_email: userEmail,
-    description: item.name || item.description || 'Personal Expense',
+    description: item.name || item.description || item.title || 'Personal Expense',
     amount: Number(item.amount) || 0,
-    currency: item.currency || 'AED',
-    category: (item.category || 'OTHER').toUpperCase(),
+    currency: item.currency || (state && state.settings && state.settings.defaultCurrency) || 'AED',
+    category: (item.category || 'OTHER').toString().toUpperCase(),
     paid_by: item.paidBy || item.paid_by || 'Raees',
     payment_source: (item.paymentSource === 'CASH' || item.payment_source === 'CASH') ? 'CASH' : 'PERSONAL CARD',
-    target_due_date: item.reimbursementDueDate || item.target_due_date || null,
+    target_due_date: item.reimbursementDueDate || item.targetDueDate || item.target_due_date || null,
     settled_date: isSettled ? (item.reimbursedAt || item.settled_date || (typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().substring(0, 10))) : null,
     status: isSettled ? 'PAID' : 'UNPAID',
-    receipt_url: item.receiptImage || item.receipt_url || null
+    receipt_url: safeReceipt
   };
   if (isUuid) {
     payload.id = item.id;
@@ -16444,11 +16587,12 @@ const mapReimbursementFromDB = (row) => {
   const isBusiness = row.payment_source === 'BUSINESS_ACCOUNT';
   return {
     id: row.id,
+    user_email: row.user_email || '',
     name: row.description || row.name || 'Personal Expense',
     description: row.description || row.name || 'Personal Expense',
     title: row.description || row.name || 'Personal Expense',
     amount: Number(row.amount) || 0,
-    currency: row.currency || 'AED',
+    currency: row.currency || (state && state.settings && state.settings.defaultCurrency) || 'AED',
     frequency: 'One-off',
     category: row.category ? (row.category.charAt(0).toUpperCase() + row.category.slice(1).toLowerCase()) : 'Other',
     paidBy: row.paid_by || (isBusiness ? 'Company Funds' : 'Raees'),
@@ -16462,8 +16606,11 @@ const mapReimbursementFromDB = (row) => {
     isReimbursable: !isBusiness,
     reimbursementStatus: isBusiness ? 'NOT_APPLICABLE' : (isSettled ? 'REIMBURSED' : 'PENDING'),
     reimbursementDueDate: row.target_due_date || '',
+    targetDueDate: row.target_due_date || '',
     reimbursedAt: isBusiness ? null : (row.settled_date || null),
-    reimbursementNotes: isSettled ? `Settled on ${row.settled_date || 'N/A'}` : ''
+    reimbursementNotes: isSettled ? `Settled on ${row.settled_date || 'N/A'}` : '',
+    createdAt: row.created_at || null,
+    updated_at: row.updated_at || row.created_at || null
   };
 };
 
@@ -17090,7 +17237,8 @@ const OPTIONAL_COLS_FALLBACK = {
   invoices: ['currency', 'agreement_id'],
   proposals: ['currency', 'slug', 'hero_headline', 'hero_subheading', 'project_objective', 'scope_of_work', 'why_work_with_us', 'timeline_phases', 'investment_breakdown', 'total_fee', 'payment_terms', 'deliverables', 'next_steps'],
   agreements: ['client_phone', 'client_address', 'package_type', 'package_name', 'package_description', 'contract_duration', 'currency', 'payment_terms', 'deliverables', 'client_requirements', 'signer_email', 'client_signature', 'client_signature_data', 'client_signed_name', 'client_signed_at', 'provider_name', 'provider_signed_name', 'provider_designation', 'provider_signature_data', 'provider_signed_at', 'subtotal_amount', 'discount_type', 'discount_value', 'discount_total'],
-  expenses: ['user_email', 'currency', 'category', 'payment_source', 'is_reimbursable', 'paid_by', 'reimbursement_status', 'reimbursement_due_date', 'reimbursed_at', 'reimbursement_notes'],
+  expenses: ['user_email', 'currency', 'category', 'payment_source', 'is_reimbursable', 'paid_by', 'reimbursement_status', 'reimbursement_due_date', 'reimbursed_at', 'reimbursement_notes', 'updated_at'],
+  personal_reimbursements: ['currency', 'updated_at', 'receipt_url', 'settled_date', 'target_due_date', 'payment_source', 'paid_by', 'category'],
   pending_expenses: ['currency', 'category', 'payment_source', 'is_reimbursable', 'paid_by', 'reimbursement_status', 'reimbursement_due_date'],
   payments: ['currency'],
   payroll: ['currency', 'proof_filename', 'proof_uploaded_at', 'work_log_id'],
@@ -17212,6 +17360,26 @@ async function upsertToSupabaseSafe(tableName, payloadOrArray, options = {}) {
         }
       }
 
+      // Handle oversized receipt payload (HTTP 413 / value too long) by stripping large base64 receipt columns
+      if (/413|payload too large|entity too large|value too long/i.test(errMsg)) {
+        let strippedReceipt = false;
+        currentPayload = currentPayload.map(r => {
+          const copy = { ...r };
+          ['receipt_url', 'receipt_image'].forEach(col => {
+            if (typeof copy[col] === 'string' && copy[col].length > 512) {
+              copy[col] = col === 'receipt_image' ? '' : null;
+              if (!strippedColumns.includes(col)) strippedColumns.push(col);
+              strippedReceipt = true;
+            }
+          });
+          return copy;
+        });
+        if (strippedReceipt) {
+          console.warn(`[upsertToSupabaseSafe] Stripped oversized receipt data for ${tableName} and retrying.`);
+          continue;
+        }
+      }
+
       return { ok: false, error: errMsg, isNetworkError: false };
     }
   }
@@ -17259,6 +17427,7 @@ async function syncStateToSupabase(options = {}) {
     }
 
     // List of array-based tables to sync (ordered with parent dependencies first)
+    const activeUserEmail = resolveActiveUserEmail();
     const tables = [
       ['clients', 'clients', mapClientToDB],
       ['staff', 'staff', mapStaffToDB],
@@ -17268,6 +17437,7 @@ async function syncStateToSupabase(options = {}) {
       ['proposals', 'proposals', mapProposalToDB],
       ['agreementTemplates', 'agreement_templates', mapAgreementTemplateToDB],
       ['agreements', 'agreements', mapAgreementToDB],
+      ['personalReimbursements', 'personal_reimbursements', mapReimbursementToDB],
       ['expenses', 'expenses', mapExpenseToDB],
       ['pendingExpenses', 'pending_expenses', mapPendingExpenseToDB],
       ['payments', 'payments', mapPaymentToDB],
@@ -17310,7 +17480,9 @@ async function syncStateToSupabase(options = {}) {
       const queuedDeletions = Array.isArray(deletedMap[tableName]) ? deletedMap[tableName] : [];
       if (queuedDeletions.length > 0) {
         try {
-          const filterParam = `&user_id=eq.${userId}`;
+          const filterParam = tableName === 'personal_reimbursements'
+            ? `&user_email=eq.${encodeURIComponent(activeUserEmail)}`
+            : `&user_id=eq.${userId}`;
           const remoteRes = await supabaseFetch(`/rest/v1/${tableName}?select=id${filterParam}`);
           const remoteItems = await remoteRes.json();
           const remoteIds = Array.isArray(remoteItems) ? remoteItems.map(item => item.id) : [];
@@ -17359,7 +17531,8 @@ async function syncStateToSupabase(options = {}) {
           if (item && item.id) snapshotTimestamps.set(item.id, item._localUpdatedAt || 0);
         });
 
-        const payload = rowsToPush.map(item => mapper(item, rawUserId, validFk));
+        const mapperArg = tableName === 'personal_reimbursements' ? activeUserEmail : rawUserId;
+        const payload = rowsToPush.map(item => mapper(item, mapperArg, validFk));
         const upsertResult = await upsertToSupabaseSafe(tableName, payload, { conflictCol: 'id' });
 
         if (!upsertResult.ok) {
@@ -17374,11 +17547,15 @@ async function syncStateToSupabase(options = {}) {
           continue;
         }
 
-        // Clear _pendingSync ONLY on records that were not edited again while upsert was in-flight
+        // Clear _pendingSync ONLY on records not re-edited while in-flight (and keep claim lock if personal_reimbursements failed)
+        const pendingReimbIds = tableName === 'expenses'
+          ? new Set((state.personalReimbursements || []).filter(r => r && r._pendingSync === true).map(r => r.id))
+          : null;
         const targetCollection = arrayKey === 'activities' ? activities : state[arrayKey];
         if (Array.isArray(targetCollection)) {
           targetCollection.forEach(item => {
             if (item && item.id && snapshotTimestamps.has(item.id)) {
+              if (pendingReimbIds && pendingReimbIds.has(item.id)) return;
               if ((item._localUpdatedAt || 0) === snapshotTimestamps.get(item.id)) {
                 delete item._pendingSync;
                 delete item._syncError;
@@ -17528,8 +17705,17 @@ async function pullStateFromSupabase() {
           if (stateKey === 'transactions') {
             setTransactions(merged);
           } else if (stateKey === 'expenses') {
+            const existingReimbMap = new Map();
+            [...(state.expenses || []), ...(state.personalReimbursements || [])].forEach(rec => {
+              if (rec && rec.id && isPersonalReimbursementRecord(rec)) existingReimbMap.set(rec.id, rec);
+            });
+            const preservedMerged = merged.map(item => {
+              if (!item || !item.id || isPersonalReimbursementRecord(item)) return item;
+              const localReimb = existingReimbMap.get(item.id);
+              return localReimb ? { ...item, ...localReimb } : item;
+            });
             const pendingPersonal = (state.personalReimbursements || []).filter(r => r && r._pendingSync === true);
-            state.expenses = deduplicateExpenses([...merged, ...(state.personalReimbursements || []), ...pendingPersonal]);
+            state.expenses = deduplicateExpenses([...pendingPersonal, ...(state.personalReimbursements || []), ...preservedMerged]);
           } else if (stateKey === 'pendingExpenses') {
             state.pendingExpenses = deduplicatePendingExpenses(merged);
           } else if (stateKey === 'invoices') {
@@ -24454,6 +24640,12 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports.pushCloudSyncSilent = pushCloudSyncSilent;
   module.exports.saveState = saveState;
   module.exports.deduplicateInvoices = deduplicateInvoices;
+  module.exports.deduplicateExpenses = deduplicateExpenses;
+  module.exports.isPersonalReimbursementRecord = isPersonalReimbursementRecord;
+  module.exports.handleAddExpense = handleAddExpense;
+  module.exports.fetchReimbursements = fetchReimbursements;
+  module.exports.renderReimbursementsView = renderReimbursementsView;
+  module.exports.markReimbursementPaidQuick = markReimbursementPaidQuick;
   module.exports.resolveAuthenticatedUserId = resolveAuthenticatedUserId;
 }
 
