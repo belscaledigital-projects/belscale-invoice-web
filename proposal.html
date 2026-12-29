@@ -1748,9 +1748,9 @@
       <p class="cta-subtext" id="proposal-footer-subtext">Confirm this proposal now to reserve your production sprint and receive onboarding access within 24 hours.</p>
 
       <div class="cta-buttons-row">
-        <button class="btn-solid-gold" onclick="acceptProposalViaEmail()">
+        <a class="btn-solid-gold" id="btn-accept-email" href="mailto:belscaledigital@gmail.com">
           <i class="fa-solid fa-envelope"></i> Accept via Email
-        </button>
+        </a>
         <button class="btn-outline-gold" onclick="acceptProposalViaWhatsApp()">
           <i class="fa-brands fa-whatsapp"></i> Accept via WhatsApp
         </button>
@@ -3787,11 +3787,23 @@
           phoneEl.href = `tel:${p.contactPhone.replace(/\s+/g, '')}`;
         }
       }
+      const acceptEmailBtn = document.getElementById('btn-accept-email');
+      if (acceptEmailBtn) {
+        acceptEmailBtn.href = buildProposalMailtoUrl(p, clientName);
+        if (typeof acceptEmailBtn.removeAttribute === 'function') {
+          acceptEmailBtn.removeAttribute('target');
+          acceptEmailBtn.removeAttribute('rel');
+        }
+      }
       if (p.contactEmail) {
         const emailEl = document.getElementById('contact-email-link');
         if (emailEl) {
           emailEl.textContent = p.contactEmail;
-          emailEl.href = `mailto:${p.contactEmail}`;
+          emailEl.href = buildProposalMailtoUrl(p, clientName);
+          if (typeof emailEl.removeAttribute === 'function') {
+            emailEl.removeAttribute('target');
+            emailEl.removeAttribute('rel');
+          }
         }
       }
       const discEl = document.getElementById('proposal-footer-disclaimer');
@@ -4068,20 +4080,30 @@
       return `<ul>${parts.map(pt => `<li>${escapeHtml(pt)}</li>`).join('')}</ul>`;
     }
 
+    function buildProposalMailtoUrl(p = currentProposal, clientNameOverride = '') {
+      const targetProp = p || currentProposal;
+      const rawEmail = (targetProp && targetProp.contactEmail && String(targetProp.contactEmail).trim()) ? String(targetProp.contactEmail).trim() : 'belscaledigital@gmail.com';
+      const email = rawEmail.includes('@') ? rawEmail : 'belscaledigital@gmail.com';
+      const safeClient = String(clientNameOverride || (targetProp && targetProp.clientName) || 'Client').trim() || 'Client';
+      let pageUrl = '';
+      try {
+        if (typeof window !== 'undefined' && window.location) {
+          pageUrl = window.location.href || ((window.location.pathname && window.location.pathname !== '/') ? `https://${window.location.hostname || 'belscaledigital-invoice-web.vercel.app'}${window.location.pathname}` : '');
+        }
+      } catch (e) {}
+      const subject = `Proposal Discussion: ${safeClient}`;
+      let body = `Hi BelScale Digital,\n\nI just reviewed the proposal for ${safeClient}${pageUrl ? ` (${pageUrl})` : ''} and would like to move forward / discuss next steps.\n\nBest regards,`;
+      if (body.length > 480) {
+        body = `Hi BelScale Digital,\n\nI just reviewed the proposal for ${safeClient} and would like to move forward / discuss next steps.\n\nBest regards,`;
+      }
+      return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    }
+
     function acceptProposalViaGmail() {
       const clientName = currentProposal ? (currentProposal.clientName || 'Client') : 'Client';
-      const branding = getActiveProposalBranding(currentProposal);
-      const email = (currentProposal && currentProposal.contactEmail) ? currentProposal.contactEmail : 'belscaledigital@gmail.com';
-      const curr = (currentProposal && currentProposal.currency) ? currentProposal.currency : 'AED';
-      const currSym = curr === 'INR' ? '₹' : curr;
-      const total = currentProposal && currentProposal.totalFee !== undefined ? currentProposal.totalFee : '2,800';
-      const subject = encodeURIComponent(`${clientName} ${currentProposal ? (currentProposal.serviceType || 'social media proposal') : 'proposal'}`);
-      const body = encodeURIComponent(
-        `Hello ${branding.companyName},\n\n` +
-        `We would like to go ahead with the ${clientName} proposal at ${currSym} ${Number(total).toLocaleString('en-US')} per month.`
-      );
-      showToast('Opening Gmail compose to confirm...');
-      window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${subject}&body=${body}`, '_blank', 'noopener');
+      const mailtoUrl = buildProposalMailtoUrl(currentProposal, clientName);
+      showToast('Opening email draft to confirm...');
+      window.location.href = mailtoUrl;
     }
 
     function applyProposalLayoutMode(ctx) {
@@ -4388,7 +4410,7 @@
           <p class="lead">${escapeHtml(ctaSubtext)}</p>
           <div class="actions">
             <button type="button" class="btn mag" onclick="acceptProposalViaWhatsApp()">Message us on WhatsApp</button>
-            <button type="button" class="btn ghost mag" onclick="acceptProposalViaGmail()">Email us on Gmail</button>
+            <a class="btn ghost mag" id="dm-email-btn" href="${escapeHtml(buildProposalMailtoUrl(p, clientName))}">Email us on Gmail</a>
           </div>
         </section>
 
@@ -4559,20 +4581,9 @@
     }
 
     function acceptProposalViaEmail() {
-      const clientName = currentProposal ? currentProposal.clientName : 'Client';
-      const branding = getActiveProposalBranding(currentProposal);
-      const subject = encodeURIComponent(`Proposal Acceptance: ${clientName} — ${branding.companyName}`);
-      const body = encodeURIComponent(
-        `Hi ${branding.companyName} Team,\n\n` +
-        `I am writing to formally accept the project proposal for ${clientName}.\n\n` +
-        `Project: ${currentProposal ? currentProposal.serviceType : 'Website Development'}\n` +
-        `Total Investment: ${currentProposal ? currentProposal.currency : 'AED'} ${currentProposal ? currentProposal.totalFee : '2,750'}\n\n` +
-        `Please send over the kickoff onboarding questionnaire and deposit invoice details.\n\n` +
-        `Warm regards,\n` +
-        `${clientName}`
-      );
+      const clientName = currentProposal ? (currentProposal.clientName || 'Client') : 'Client';
       showToast('Opening email client to confirm acceptance...');
-      window.location.href = `mailto:${(currentProposal && currentProposal.contactEmail) ? currentProposal.contactEmail : 'belscaledigital@gmail.com'}?subject=${subject}&body=${body}`;
+      window.location.href = buildProposalMailtoUrl(currentProposal, clientName);
     }
 
     function acceptProposalViaWhatsApp() {
