@@ -2247,8 +2247,8 @@
 
     function mapDbProposalToFrontend(data) {
       if (!data) return null;
-      const clientName = data.client_name || data.clientName || (data.slug ? data.slug.toUpperCase() : 'Client');
       const tMeta = (data.totals && typeof data.totals === 'object' && data.totals._templateMeta) ? data.totals._templateMeta : {};
+      const clientName = data.client_name || data.clientName || tMeta.clientName || (data.slug ? data.slug.toUpperCase() : 'Client');
       let items = Array.isArray(data.items) ? data.items : (Array.isArray(data.line_items) ? data.line_items : (Array.isArray(data.lineItems) ? data.lineItems : []));
       if (items.length === 0 && Array.isArray(data.investment_breakdown) && !data.investment_breakdown.some(i => isMockLineItem(i.item || i.name || i.description))) {
         items = data.investment_breakdown;
@@ -2273,16 +2273,16 @@
           : ((data.monthContent && typeof data.monthContent === 'object')
               ? data.monthContent
               : ((tMeta.monthContent && typeof tMeta.monthContent === 'object') ? tMeta.monthContent : null)),
-        date: data.date || data.proposal_date || (window.NovaraeTimezone ? window.NovaraeTimezone.formatUaeDate(new Date()) : new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dubai', month: 'short', day: 'numeric', year: 'numeric' })),
+        date: data.date || data.proposal_date || tMeta.date || (window.NovaraeTimezone ? window.NovaraeTimezone.formatUaeDate(new Date()) : new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dubai', month: 'short', day: 'numeric', year: 'numeric' })),
         status: (data.status || 'draft').toLowerCase(),
         heroEyebrow: data.hero_eyebrow || data.heroEyebrow || tMeta.heroEyebrow || 'BELSCALE DIGITAL',
         clientLogo: String(data.client_logo || data.clientLogo || tMeta.clientLogo || '').trim(),
         client_logo: String(data.client_logo || data.clientLogo || tMeta.clientLogo || '').trim(),
         clientLogoBackdrop: data.client_logo_backdrop || data.clientLogoBackdrop || tMeta.clientLogoBackdrop || 'transparent',
-        heroHeadline: data.hero_headline || data.heroHeadline || 'Turn browsers into enquiries.',
-        heroSubheading: data.hero_subheading || data.heroSubheading || `A bespoke, high-converting digital storefront crafted exclusively for ${clientName}.`,
+        heroHeadline: data.hero_headline || data.heroHeadline || tMeta.heroHeadline || 'Turn browsers into enquiries.',
+        heroSubheading: data.hero_subheading || data.heroSubheading || tMeta.heroSubheading || `A bespoke, high-converting digital storefront crafted exclusively for ${clientName}.`,
         objectiveSubtitle: data.objective_subtitle || data.objectiveSubtitle || tMeta.objectiveSubtitle || 'Target Strategic Outcome',
-        projectObjective: data.project_objective || data.projectObjective || '',
+        projectObjective: data.project_objective || data.projectObjective || tMeta.projectObjective || '',
         scopeOfWork: Array.isArray(data.scope_of_work) ? data.scope_of_work : (Array.isArray(data.scopeOfWork) ? data.scopeOfWork : []),
         whyWorkWithUs: Array.isArray(data.why_work_with_us) ? data.why_work_with_us : (Array.isArray(data.whyWorkWithUs) ? data.whyWorkWithUs : []),
         timelinePhases: Array.isArray(data.timeline_phases) ? data.timeline_phases : (Array.isArray(data.timelinePhases) ? data.timelinePhases : []),
@@ -2296,8 +2296,8 @@
         ctaSubtext: data.cta_subtext || data.ctaSubtext || tMeta.ctaSubtext || 'Accept this proposal online or connect directly with our engineering team.',
         contactEmail: data.contact_email || data.contactEmail || 'belscaledigital@gmail.com',
         contactPhone: data.contact_phone || data.contactPhone || '+971 54 271 3775',
-        whatsappTemplate: data.whatsapp_template || data.whatsappTemplate || 'Hello BelScale Digital Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.',
-        footerDisclaimer: data.footer_disclaimer || data.footerDisclaimer || '© 2026 BelScale Digital. All rights reserved. Confidential & Proprietary.'
+        whatsappTemplate: data.whatsapp_template || data.whatsappTemplate || tMeta.whatsappTemplate || 'Hello BelScale Digital Team! We have reviewed and officially ACCEPT the proposal for *{client_name}* ({project_name}). Please share the next onboarding steps.',
+        footerDisclaimer: data.footer_disclaimer || data.footerDisclaimer || tMeta.footerDisclaimer || '© 2026 BelScale Digital. All rights reserved. Confidential & Proprietary.'
       };
     }
 
@@ -4518,54 +4518,79 @@
       const baseTemplateMeta = (baseTotalsObj._templateMeta && typeof baseTotalsObj._templateMeta === 'object')
         ? { ...baseTotalsObj._templateMeta }
         : {};
+      // Bundle all UI/template customization fields inside totals._templateMeta so missing SQL columns never break save
       p.totals = {
         ...baseTotalsObj,
         _templateMeta: {
           ...baseTemplateMeta,
+          clientName: p.clientName,
+          date: p.date,
+          heroEyebrow: p.heroEyebrow,
+          heroHeadline: p.heroHeadline,
+          heroSubheading: p.heroSubheading,
+          objectiveSubtitle: p.objectiveSubtitle,
+          projectObjective: p.projectObjective,
+          ctaHeadline: p.ctaHeadline,
+          ctaSubtext: p.ctaSubtext,
+          whatsappTemplate: p.whatsappTemplate,
+          footerDisclaimer: p.footerDisclaimer,
+          clientLogo: p.clientLogo || p.client_logo || baseTemplateMeta.clientLogo || '',
           clientLogoBackdrop: p.clientLogoBackdrop || 'transparent',
           monthContent: p.monthContent,
           contentTiles: p.contentTiles
         }
       };
 
-      // 1. Direct Supabase save (strictly awaited single source of truth)
+      // 1. Direct Supabase save (strictly confirmed top-level SQL columns + automatic missing-column stripping fallback)
       if (window.supabaseClient) {
         try {
-          const { data, error } = await window.supabaseClient
-            .from('proposals')
-            .update({
-              status: p.status,
-              hero_eyebrow: p.heroEyebrow,
-              hero_headline: p.heroHeadline,
-              hero_subheading: p.heroSubheading,
-              objective_subtitle: p.objectiveSubtitle,
-              project_objective: p.projectObjective,
-              scope_of_work: p.scopeOfWork,
-              why_work_with_us: p.whyWorkWithUs,
-              timeline_phases: p.timelinePhases,
-              total_fee: p.totalFee,
-              currency: p.currency,
-              investment_breakdown: p.investmentBreakdown,
-              payment_terms: p.paymentTerms,
-              deliverables: p.deliverables,
-              next_steps: p.nextSteps,
-              cta_headline: p.ctaHeadline,
-              cta_subtext: p.ctaSubtext,
-              contact_email: p.contactEmail,
-              contact_phone: p.contactPhone,
-              whatsapp_template: p.whatsappTemplate,
-              footer_disclaimer: p.footerDisclaimer,
-              totals: p.totals,
-              updated_at: (window.NovaraeTimezone ? window.NovaraeTimezone.getUaeIsoString() : new Date().toISOString())
-            })
-            .eq('slug', p.slug);
+          const sbPayload = {
+            status: p.status,
+            date: p.date,
+            currency: p.currency,
+            hero_headline: p.heroHeadline,
+            hero_subheading: p.heroSubheading,
+            project_objective: p.projectObjective,
+            scope_of_work: p.scopeOfWork,
+            why_work_with_us: p.whyWorkWithUs,
+            timeline_phases: p.timelinePhases,
+            investment_breakdown: p.investmentBreakdown,
+            total_fee: p.totalFee,
+            payment_terms: p.paymentTerms,
+            deliverables: p.deliverables,
+            next_steps: p.nextSteps,
+            contact_email: p.contactEmail,
+            contact_phone: p.contactPhone,
+            totals: p.totals
+          };
 
-          if (error) {
-            console.error('Supabase Save Error:', error);
-            alert('Failed to save to database: ' + error.message);
+          let saveData = null;
+          let saveError = null;
+          for (let attempt = 0; attempt < 12; attempt++) {
+            const res = await window.supabaseClient
+              .from('proposals')
+              .update(sbPayload)
+              .eq('slug', p.slug);
+            saveData = res ? res.data : null;
+            saveError = res ? res.error : null;
+            if (!saveError) break;
+
+            const msg = String(saveError.message || '');
+            const missingColMatch = msg.match(/Could not find the '([^']+)' column/);
+            if (missingColMatch && missingColMatch[1] && Object.prototype.hasOwnProperty.call(sbPayload, missingColMatch[1])) {
+              console.warn(`[saveAdminProposalChanges] Stripping unmapped column '${missingColMatch[1]}' and retrying...`);
+              delete sbPayload[missingColMatch[1]];
+              continue;
+            }
+            break;
+          }
+
+          if (saveError) {
+            console.error('Supabase Save Error:', saveError);
+            alert('Failed to save to database: ' + saveError.message);
             return;
           }
-          console.log('Saved proposal successfully to Supabase:', data);
+          console.log('Saved proposal successfully to Supabase:', saveData);
         } catch (sbErr) {
           console.error('Supabase Save Exception:', sbErr);
           alert('Failed to save to database: ' + sbErr.message);

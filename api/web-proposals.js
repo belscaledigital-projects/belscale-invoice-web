@@ -159,12 +159,12 @@ module.exports = async (req, res) => {
         p.nextSteps = p.next_steps || p.nextSteps;
         p.contactEmail = p.contact_email || p.contactEmail;
         p.contactPhone = p.contact_phone || p.contactPhone;
-        p.clientName = p.client_name || p.clientName || queryTerm.toUpperCase();
-        p.date = p.date || p.proposal_date;
+        p.clientName = p.client_name || p.clientName || tMeta.clientName || queryTerm.toUpperCase();
+        p.date = p.date || p.proposal_date || tMeta.date;
         p.ctaHeadline = p.cta_headline || p.ctaHeadline || tMeta.ctaHeadline;
         p.ctaSubtext = p.cta_subtext || p.ctaSubtext || tMeta.ctaSubtext;
-        p.whatsappTemplate = p.whatsapp_template || p.whatsappTemplate;
-        p.footerDisclaimer = p.footer_disclaimer || p.footerDisclaimer;
+        p.whatsappTemplate = p.whatsapp_template || p.whatsappTemplate || tMeta.whatsappTemplate;
+        p.footerDisclaimer = p.footer_disclaimer || p.footerDisclaimer || tMeta.footerDisclaimer;
         delete p.admin_password_hash;
         delete p.adminPasswordHash;
         return res.status(200).json({ success: true, proposal: p });
@@ -202,39 +202,39 @@ module.exports = async (req, res) => {
     }
 
     try {
-      const patchData = {
-        updated_at: new Date().toISOString()
-      };
+      const patchData = {};
       if (status) patchData.status = status;
       if (updates) {
         if (updates.status) patchData.status = updates.status;
-        if (updates.heroEyebrow !== undefined || updates.hero_eyebrow !== undefined) patchData.hero_eyebrow = updates.heroEyebrow || updates.hero_eyebrow;
-        if (updates.heroHeadline !== undefined || updates.hero_headline !== undefined) patchData.hero_headline = updates.heroHeadline || updates.hero_headline;
-        if (updates.heroSubheading !== undefined || updates.hero_subheading !== undefined) patchData.hero_subheading = updates.heroSubheading || updates.hero_subheading;
-        if (updates.objectiveSubtitle !== undefined || updates.objective_subtitle !== undefined) patchData.objective_subtitle = updates.objectiveSubtitle || updates.objective_subtitle;
-        if (updates.projectObjective !== undefined || updates.project_objective !== undefined) patchData.project_objective = updates.projectObjective || updates.project_objective;
+        if (updates.heroHeadline !== undefined || updates.hero_headline !== undefined) patchData.hero_headline = updates.heroHeadline ?? updates.hero_headline;
+        if (updates.heroSubheading !== undefined || updates.hero_subheading !== undefined) patchData.hero_subheading = updates.heroSubheading ?? updates.hero_subheading;
+        if (updates.projectObjective !== undefined || updates.project_objective !== undefined) patchData.project_objective = updates.projectObjective ?? updates.project_objective;
         if (updates.scopeOfWork || updates.scope_of_work) patchData.scope_of_work = updates.scopeOfWork || updates.scope_of_work;
         if (updates.whyWorkWithUs || updates.why_work_with_us) patchData.why_work_with_us = updates.whyWorkWithUs || updates.why_work_with_us;
         if (updates.timelinePhases || updates.timeline_phases) patchData.timeline_phases = updates.timelinePhases || updates.timeline_phases;
         if (updates.investmentBreakdown || updates.investment_breakdown) patchData.investment_breakdown = updates.investmentBreakdown || updates.investment_breakdown;
-        if (updates.totalFee !== undefined || updates.total_fee !== undefined) patchData.total_fee = updates.totalFee || updates.total_fee;
+        if (updates.totalFee !== undefined || updates.total_fee !== undefined) patchData.total_fee = updates.totalFee ?? updates.total_fee;
         if (updates.currency) patchData.currency = updates.currency;
         if (updates.paymentTerms || updates.payment_terms) patchData.payment_terms = updates.paymentTerms || updates.payment_terms;
         if (updates.deliverables) patchData.deliverables = updates.deliverables;
         if (updates.nextSteps || updates.next_steps) patchData.next_steps = updates.nextSteps || updates.next_steps;
         if (updates.contactEmail || updates.contact_email) patchData.contact_email = updates.contactEmail || updates.contact_email;
         if (updates.contactPhone || updates.contact_phone) patchData.contact_phone = updates.contactPhone || updates.contact_phone;
-        if (updates.clientName || updates.client_name) patchData.client_name = updates.clientName || updates.client_name;
         if (updates.date) patchData.date = updates.date;
-        if (updates.ctaHeadline || updates.cta_headline) patchData.cta_headline = updates.ctaHeadline || updates.cta_headline;
-        if (updates.ctaSubtext || updates.cta_subtext) patchData.cta_subtext = updates.ctaSubtext || updates.ctaSubtext;
-        if (updates.whatsappTemplate || updates.whatsapp_template) patchData.whatsapp_template = updates.whatsappTemplate || updates.whatsapp_template;
-        if (updates.footerDisclaimer || updates.footer_disclaimer) patchData.footer_disclaimer = updates.footerDisclaimer || updates.footer_disclaimer;
 
         const hasActiveToggle = updates.is_active !== undefined || updates.webActive !== undefined || updates.webStatus !== undefined || (updates.totals && updates.totals._webIsActive !== undefined);
         const hasClientLogoUpdate = updates.client_logo !== undefined || updates.clientLogo !== undefined || updates.client_logo_backdrop !== undefined || updates.clientLogoBackdrop !== undefined;
         const hasMonthContentUpdate = updates.month_content !== undefined || updates.monthContent !== undefined || updates.content_tiles !== undefined || updates.contentTiles !== undefined;
-        if (hasActiveToggle || hasClientLogoUpdate || hasMonthContentUpdate) {
+        const hasExtendedMetaFields =
+          updates.heroEyebrow !== undefined || updates.hero_eyebrow !== undefined ||
+          updates.objectiveSubtitle !== undefined || updates.objective_subtitle !== undefined ||
+          updates.clientName !== undefined || updates.client_name !== undefined ||
+          updates.ctaHeadline !== undefined || updates.cta_headline !== undefined ||
+          updates.ctaSubtext !== undefined || updates.cta_subtext !== undefined ||
+          updates.whatsappTemplate !== undefined || updates.whatsapp_template !== undefined ||
+          updates.footerDisclaimer !== undefined || updates.footer_disclaimer !== undefined;
+
+        if (hasActiveToggle || hasClientLogoUpdate || hasMonthContentUpdate || hasExtendedMetaFields) {
           let baseTotals = (updates.totals && typeof updates.totals === 'object') ? { ...updates.totals } : null;
           if (!baseTotals) {
             try {
@@ -274,9 +274,18 @@ module.exports = async (req, res) => {
             const nextTiles = updates.content_tiles ?? updates.contentTiles;
             nextMeta.contentTiles = Array.isArray(nextTiles) ? nextTiles : [];
           }
-          if (hasClientLogoUpdate || hasMonthContentUpdate) {
-            baseTotals._templateMeta = nextMeta;
-          }
+          if (updates.heroEyebrow !== undefined || updates.hero_eyebrow !== undefined) nextMeta.heroEyebrow = updates.heroEyebrow ?? updates.hero_eyebrow;
+          if (updates.objectiveSubtitle !== undefined || updates.objective_subtitle !== undefined) nextMeta.objectiveSubtitle = updates.objectiveSubtitle ?? updates.objective_subtitle;
+          if (updates.clientName !== undefined || updates.client_name !== undefined) nextMeta.clientName = updates.clientName ?? updates.client_name;
+          if (updates.ctaHeadline !== undefined || updates.cta_headline !== undefined) nextMeta.ctaHeadline = updates.ctaHeadline ?? updates.cta_headline;
+          if (updates.ctaSubtext !== undefined || updates.cta_subtext !== undefined) nextMeta.ctaSubtext = updates.ctaSubtext ?? updates.cta_subtext;
+          if (updates.whatsappTemplate !== undefined || updates.whatsapp_template !== undefined) nextMeta.whatsappTemplate = updates.whatsappTemplate ?? updates.whatsapp_template;
+          if (updates.footerDisclaimer !== undefined || updates.footer_disclaimer !== undefined) nextMeta.footerDisclaimer = updates.footerDisclaimer ?? updates.footer_disclaimer;
+          if (updates.heroHeadline !== undefined || updates.hero_headline !== undefined) nextMeta.heroHeadline = updates.heroHeadline ?? updates.hero_headline;
+          if (updates.heroSubheading !== undefined || updates.hero_subheading !== undefined) nextMeta.heroSubheading = updates.heroSubheading ?? updates.hero_subheading;
+          if (updates.projectObjective !== undefined || updates.project_objective !== undefined) nextMeta.projectObjective = updates.projectObjective ?? updates.project_objective;
+          if (updates.date) nextMeta.date = updates.date;
+          baseTotals._templateMeta = nextMeta;
           patchData.totals = baseTotals;
         } else if (updates.totals && typeof updates.totals === 'object') {
           patchData.totals = updates.totals;
@@ -286,7 +295,7 @@ module.exports = async (req, res) => {
         delete patchData.status;
       }
       const patchPayload = { ...patchData };
-      for (let attempt = 0; attempt < 4; attempt++) {
+      for (let attempt = 0; attempt < 12; attempt++) {
         try {
           await supabaseRestFetch(`/rest/v1/proposals?slug=eq.${encodeURIComponent(slug)}`, {
             method: 'PATCH',

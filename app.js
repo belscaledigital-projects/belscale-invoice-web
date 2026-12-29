@@ -6091,8 +6091,7 @@ async function generateProposalWebAction(overrideTemplate = null) {
         totals: mappedProp ? mappedProp.totals : p.totals,
         payment_terms: p.paymentTerms,
         deliverables: p.deliverables,
-        next_steps: p.nextSteps,
-        client_name: clientName
+        next_steps: p.nextSteps
       })
     });
   } catch (err) {
@@ -18119,6 +18118,9 @@ const mapProposalToDB = (prop, userId) => {
     listPriceMultiplier: prop.listPriceMultiplier || 1.1536,
     heroEyebrow: prop.heroEyebrow || '',
     objectiveSubtitle: prop.objectiveSubtitle || '',
+    clientName: prop.clientName || '',
+    whatsappTemplate: prop.whatsappTemplate || '',
+    footerDisclaimer: prop.footerDisclaimer || '',
     clientLogo: prop.clientLogo || prop.client_logo || '',
     clientLogoBackdrop: prop.clientLogoBackdrop || 'transparent',
     contentTiles: Array.isArray(prop.contentTiles) ? prop.contentTiles : [],
@@ -18183,6 +18185,9 @@ const mapProposalFromDB = (row) => {
     listPriceMultiplier: tMeta.listPriceMultiplier || 1.1536,
     heroEyebrow: tMeta.heroEyebrow || '',
     objectiveSubtitle: tMeta.objectiveSubtitle || '',
+    clientName: row.client_name || tMeta.clientName || '',
+    whatsappTemplate: row.whatsapp_template || tMeta.whatsappTemplate || '',
+    footerDisclaimer: row.footer_disclaimer || tMeta.footerDisclaimer || '',
     clientLogo: row.client_logo || row.clientLogo || tMeta.clientLogo || '',
     clientLogoBackdrop: row.client_logo_backdrop || tMeta.clientLogoBackdrop || 'transparent',
     contentTiles: Array.isArray(tMeta.contentTiles) ? tMeta.contentTiles : [],
