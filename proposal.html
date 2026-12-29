@@ -1446,8 +1446,9 @@
     #dm-proposal-sections .more{font:600 13px Inter,system-ui,sans-serif;color:var(--cream);background:none;border:0;cursor:pointer;margin-top:16px;padding:4px 0}
     #dm-proposal-sections .detail{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s,visibility .35s;visibility:hidden}
     #dm-proposal-sections .detail>div{overflow:hidden}
-    #dm-proposal-sections .detail ul{padding:12px 0 0 18px}
-    #dm-proposal-sections .open .detail{grid-template-rows:1fr;visibility:visible}
+    #dm-proposal-sections .detail ul{padding:12px 0 0 18px;color:var(--soft);font-size:14.5px;list-style:disc;margin:0}
+    #dm-proposal-sections .detail li{margin:4px 0}
+    #dm-proposal-sections .card.open .detail,#dm-proposal-sections .open .detail{grid-template-rows:1fr;visibility:visible}
     #dm-proposal-sections .chips{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 18px}
     #dm-proposal-sections .chip{font:600 13px Inter,system-ui,sans-serif;color:var(--cream);background:transparent;border:1px solid #f7f4ef40;border-radius:99px;padding:9px 16px;cursor:pointer}
     #dm-proposal-sections .chip[aria-pressed=true]{background:var(--cream);color:var(--navy);border-color:var(--cream)}
@@ -2499,13 +2500,44 @@
     }
 
     /* Repeater Editors */
+    function resolveServiceCoveredBullets(svc, idx = 0, presetServices = []) {
+      if (!svc) return '';
+      if (Array.isArray(svc.whatsCovered) && svc.whatsCovered.length > 0) {
+        return svc.whatsCovered.map(s => String(s || '').trim()).filter(Boolean).join('\n');
+      }
+      if (typeof svc.whatsCovered === 'string' && svc.whatsCovered.trim()) {
+        return svc.whatsCovered.trim();
+      }
+      if (Array.isArray(svc.coveredBullets) && svc.coveredBullets.length > 0) {
+        return svc.coveredBullets.map(s => String(s || '').trim()).filter(Boolean).join('\n');
+      }
+      const dmPreset = (presetServices && presetServices.length > 0)
+        ? presetServices
+        : ((window.NexusTemplates && window.NexusTemplates.getServiceTemplateByIdOrName)
+            ? (window.NexusTemplates.getServiceTemplateByIdOrName('digital-marketing')?.defaultServices || [])
+            : []);
+      const svcTitle = String(svc.title || '').trim().toLowerCase();
+      const matched = dmPreset.find(ps => String(ps.title || '').trim().toLowerCase() === svcTitle)
+        || dmPreset.find(ps => svcTitle && (String(ps.title || '').toLowerCase().includes(svcTitle) || svcTitle.includes(String(ps.title || '').toLowerCase())))
+        || (dmPreset[idx] || null);
+      if (matched && matched.whatsCovered) {
+        return Array.isArray(matched.whatsCovered)
+          ? matched.whatsCovered.map(s => String(s || '').trim()).filter(Boolean).join('\n')
+          : String(matched.whatsCovered).trim();
+      }
+      return String(svc.description || '').trim();
+    }
+
     function renderScopeEditor(scopeList) {
       const container = document.getElementById('editor-scope-list');
       container.innerHTML = '';
-      (scopeList || []).forEach(item => addScopeItemRow(item.title, item.description));
+      (scopeList || []).forEach((item, idx) => {
+        const coveredText = resolveServiceCoveredBullets(item, idx);
+        addScopeItemRow(item.title, item.description, coveredText);
+      });
     }
 
-    function addScopeItemRow(title = '', desc = '') {
+    function addScopeItemRow(title = '', desc = '', whatsCovered = '') {
       const container = document.getElementById('editor-scope-list');
       const card = document.createElement('div');
       card.className = 'admin-repeater-card';
@@ -2518,11 +2550,15 @@
         </div>
         <div class="edit-form-group">
           <label class="edit-label">Module Title</label>
-          <input type="text" class="edit-input scope-item-title" value="${escapeHtml(title)}" placeholder="e.g. Cinematic Brand Showcase Architecture">
+          <input type="text" class="edit-input scope-item-title" value="${escapeHtml(title)}" placeholder="e.g. Posts">
         </div>
-        <div class="edit-form-group" style="margin-bottom: 0;">
+        <div class="edit-form-group">
           <label class="edit-label">Module Description</label>
           <textarea class="edit-input scope-item-desc" rows="2" style="resize: vertical;" placeholder="Detailed scope deliverable breakdown...">${escapeHtml(desc)}</textarea>
+        </div>
+        <div class="edit-form-group" style="margin-bottom: 0;">
+          <label class="edit-label">What's Covered Bullets (one per line)</label>
+          <textarea class="edit-input scope-item-covered" rows="3" style="resize: vertical;" placeholder="Bullet 1&#10;Bullet 2&#10;Bullet 3">${escapeHtml(whatsCovered)}</textarea>
         </div>
       `;
       container.appendChild(card);
@@ -3695,6 +3731,10 @@
     }
 
     function formatCoveredBulletsHtml(coveredText) {
+      if (Array.isArray(coveredText)) {
+        const items = coveredText.map(s => String(s || '').trim()).filter(Boolean);
+        return items.length ? `<ul>${items.map(pt => `<li>${escapeHtml(pt)}</li>`).join('')}</ul>` : '';
+      }
       const raw = String(coveredText || '').trim();
       if (!raw) return '';
       const parts = raw.includes('\n')
@@ -3958,7 +3998,7 @@
           <div class="grid" id="cards">
             ${(scopesToRender || []).map((svc, idx) => {
               const numStr = String(idx + 1).padStart(2, '0');
-              const coveredText = (svc.whatsCovered || svc.description || '').trim();
+              const coveredText = resolveServiceCoveredBullets(svc, idx, presetServices);
               return `
                 <article class="card rv">
                   <div class="num">${numStr}</div>
@@ -4032,9 +4072,9 @@
       // Wire expandable cards (.more)
       dmRoot.querySelectorAll('.more').forEach(b => {
         b.onclick = () => {
-          const card = b.parentElement;
+          const card = (typeof b.closest === 'function' ? b.closest('.card') : null) || b.parentElement;
           const o = card.classList.toggle('open');
-          b.setAttribute('aria-expanded', o);
+          b.setAttribute('aria-expanded', String(o));
           b.textContent = o ? 'Close −' : "What's covered +";
         };
       });
@@ -4444,10 +4484,13 @@
       p.scopeOfWork = Array.from(scopeCards).map((c, idx) => {
         const title = c.querySelector('.scope-item-title').value.trim();
         const prevSc = prevScopes.find(s => String(s.title || '').toLowerCase() === title.toLowerCase()) || prevScopes[idx] || {};
+        const coveredInput = c.querySelector('.scope-item-covered');
+        const whatsCovered = coveredInput ? coveredInput.value.trim() : (prevSc.whatsCovered || '');
         return {
           ...prevSc,
           title,
-          description: c.querySelector('.scope-item-desc').value.trim()
+          description: c.querySelector('.scope-item-desc').value.trim(),
+          whatsCovered
         };
       }).filter(x => x.title);
 
