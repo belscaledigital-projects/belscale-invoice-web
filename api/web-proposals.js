@@ -155,6 +155,8 @@ module.exports = async (req, res) => {
         p.clientLogoBackdrop = p.client_logo_backdrop || p.clientLogoBackdrop || tMeta.clientLogoBackdrop || 'transparent';
         p.contentTiles = (Array.isArray(tMeta.contentTiles) && tMeta.contentTiles.length > 0) ? tMeta.contentTiles : (p.contentTiles || []);
         p.monthContent = p.month_content || p.monthContent || tMeta.monthContent || null;
+        p.howWeWork = p.how_we_work || p.howWeWork || tMeta.howWeWork || null;
+        p.processSteps = p.process_steps || p.processSteps || tMeta.processSteps || (p.howWeWork && Array.isArray(p.howWeWork.steps) ? p.howWeWork.steps : null);
         p.deliverables = p.deliverables || p.deliverables;
         p.nextSteps = p.next_steps || p.nextSteps;
         p.contactEmail = p.contact_email || p.contactEmail;
@@ -254,6 +256,7 @@ module.exports = async (req, res) => {
         const hasActiveToggle = updates.is_active !== undefined || updates.webActive !== undefined || updates.webStatus !== undefined || (updates.totals && updates.totals._webIsActive !== undefined);
         const hasClientLogoUpdate = updates.client_logo !== undefined || updates.clientLogo !== undefined || updates.client_logo_backdrop !== undefined || updates.clientLogoBackdrop !== undefined;
         const hasMonthContentUpdate = updates.month_content !== undefined || updates.monthContent !== undefined || updates.content_tiles !== undefined || updates.contentTiles !== undefined;
+        const hasHowWeWorkUpdate = updates.how_we_work !== undefined || updates.howWeWork !== undefined || updates.process_steps !== undefined || updates.processSteps !== undefined;
         const hasExtendedMetaFields =
           updates.heroEyebrow !== undefined || updates.hero_eyebrow !== undefined ||
           updates.objectiveSubtitle !== undefined || updates.objective_subtitle !== undefined ||
@@ -261,7 +264,8 @@ module.exports = async (req, res) => {
           updates.ctaHeadline !== undefined || updates.cta_headline !== undefined ||
           updates.ctaSubtext !== undefined || updates.cta_subtext !== undefined ||
           updates.whatsappTemplate !== undefined || updates.whatsapp_template !== undefined ||
-          updates.footerDisclaimer !== undefined || updates.footer_disclaimer !== undefined;
+          updates.footerDisclaimer !== undefined || updates.footer_disclaimer !== undefined ||
+          hasHowWeWorkUpdate;
 
         if (hasActiveToggle || hasClientLogoUpdate || hasMonthContentUpdate || hasExtendedMetaFields) {
           let baseTotals = (updates.totals && typeof updates.totals === 'object') ? { ...updates.totals } : null;
@@ -304,6 +308,12 @@ module.exports = async (req, res) => {
           if (updates.content_tiles !== undefined || updates.contentTiles !== undefined) {
             const nextTiles = updates.content_tiles ?? updates.contentTiles;
             nextMeta.contentTiles = Array.isArray(nextTiles) ? nextTiles : [];
+          }
+          if (updates.how_we_work !== undefined || updates.howWeWork !== undefined) {
+            nextMeta.howWeWork = updates.how_we_work ?? updates.howWeWork ?? null;
+          }
+          if (updates.process_steps !== undefined || updates.processSteps !== undefined) {
+            nextMeta.processSteps = updates.process_steps ?? updates.processSteps ?? [];
           }
           if (updates.heroEyebrow !== undefined || updates.hero_eyebrow !== undefined) nextMeta.heroEyebrow = updates.heroEyebrow ?? updates.hero_eyebrow;
           if (updates.objectiveSubtitle !== undefined || updates.objective_subtitle !== undefined) nextMeta.objectiveSubtitle = updates.objectiveSubtitle ?? updates.objective_subtitle;

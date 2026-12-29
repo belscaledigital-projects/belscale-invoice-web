@@ -2019,6 +2019,26 @@
         <!-- Tab 5: Deliverables & Steps -->
         <div class="admin-tab-pane" id="tab-pane-deliverables">
           <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #f7f4ef; margin-bottom: 12px;">
+            <i class="fa-solid fa-diagram-project" style="color: var(--brand-red); margin-right: 6px;"></i> How We Work (Timeline Steps)
+          </h4>
+          <div class="form-grid-2" style="margin-bottom: 14px;">
+            <div class="edit-form-group" style="margin-bottom: 0;">
+              <label class="edit-label">Section Eyebrow</label>
+              <input type="text" class="edit-input" id="edit-how-eyebrow" placeholder="HOW WE WORK">
+            </div>
+            <div class="edit-form-group" style="margin-bottom: 0;">
+              <label class="edit-label">Section Heading</label>
+              <input type="text" class="edit-input" id="edit-how-heading" placeholder="A simple monthly cycle.">
+            </div>
+          </div>
+          <div class="admin-list-group" id="editor-howwework-list">
+            <!-- Dynamic how we work steps -->
+          </div>
+          <button type="button" class="btn-add-repeater" onclick="addHowWeWorkStepRow()" style="margin-bottom: 24px;">
+            <i class="fa-solid fa-plus"></i> Add Step
+          </button>
+
+          <h4 style="font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #f7f4ef; margin-bottom: 12px;">
             <i class="fa-solid fa-box-archive" style="color: var(--brand-red); margin-right: 6px;"></i> Guaranteed Handover Deliverables
           </h4>
           <div class="admin-list-group" id="editor-deliverables-list">
@@ -2326,6 +2346,16 @@
           : ((data.monthContent && typeof data.monthContent === 'object')
               ? data.monthContent
               : ((tMeta.monthContent && typeof tMeta.monthContent === 'object') ? tMeta.monthContent : null)),
+        howWeWork: (data.how_we_work && typeof data.how_we_work === 'object')
+          ? data.how_we_work
+          : ((data.howWeWork && typeof data.howWeWork === 'object')
+              ? data.howWeWork
+              : ((tMeta.howWeWork && typeof tMeta.howWeWork === 'object') ? tMeta.howWeWork : null)),
+        processSteps: Array.isArray(data.process_steps)
+          ? data.process_steps
+          : (Array.isArray(data.processSteps)
+              ? data.processSteps
+              : (Array.isArray(tMeta.processSteps) ? tMeta.processSteps : null)),
         date: data.date || data.proposal_date || tMeta.date || (window.NovaraeTimezone ? window.NovaraeTimezone.formatUaeDate(new Date()) : new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dubai', month: 'short', day: 'numeric', year: 'numeric' })),
         status: (data.status || 'draft').toLowerCase(),
         heroEyebrow: data.hero_eyebrow || data.heroEyebrow || tMeta.heroEyebrow || 'BELSCALE DIGITAL',
@@ -3017,6 +3047,125 @@
         </div>
       `;
       container.appendChild(card);
+    }
+
+
+    const DEFAULT_DM_HOW_WE_WORK = {
+      eyebrow: 'HOW WE WORK',
+      heading: 'A simple monthly cycle.',
+      steps: [
+        { title: 'Kickoff', description: 'You share the services of both companies, brand assets and account access. We agree what matters most to you.' },
+        { title: 'Plan', description: "We review competitors and set out the topics for the month's posts and reels." },
+        { title: 'Create', description: 'Posts are designed and reels are filmed and edited. You review them before they go out.' },
+        { title: 'Publish and promote', description: 'Approved content goes to Facebook, Instagram and TikTok, and ads are run and adjusted.' },
+        { title: 'Report', description: 'Every two weeks you get an update, and the next round of work follows from it.' }
+      ]
+    };
+
+    function isLegacyWebDevTimeline(phases) {
+      if (!Array.isArray(phases) || phases.length === 0) return true;
+      const legacyTitles = new Set(['sprint kickoff', 'design sprint', 'production development', 'qa testing & launch']);
+      return phases.every(ph => legacyTitles.has(String((ph && ph.title) || '').trim().toLowerCase()));
+    }
+
+    function deriveHowWeWorkFromProposal(p, isDigitalMarketingMode = false, fallbackTimeline = []) {
+      const savedHw = (p && p.howWeWork && typeof p.howWeWork === 'object')
+        ? p.howWeWork
+        : (p && p.totals && p.totals._templateMeta && typeof p.totals._templateMeta.howWeWork === 'object'
+            ? p.totals._templateMeta.howWeWork
+            : null);
+      const savedSteps = (savedHw && Array.isArray(savedHw.steps) && savedHw.steps.length > 0)
+        ? savedHw.steps
+        : ((p && Array.isArray(p.processSteps) && p.processSteps.length > 0)
+            ? p.processSteps
+            : (p && p.totals && p.totals._templateMeta && Array.isArray(p.totals._templateMeta.processSteps) && p.totals._templateMeta.processSteps.length > 0
+                ? p.totals._templateMeta.processSteps
+                : null));
+
+      const dmMode = Boolean(
+        isDigitalMarketingMode ||
+        (p && (p.interactiveMode === 'digital-marketing' || p.templateId === 'digital-marketing'))
+      );
+
+      if (savedSteps && savedSteps.length > 0) {
+        return {
+          eyebrow: (savedHw && savedHw.eyebrow && String(savedHw.eyebrow).trim()) ? String(savedHw.eyebrow).trim() : DEFAULT_DM_HOW_WE_WORK.eyebrow,
+          heading: (savedHw && savedHw.heading && String(savedHw.heading).trim()) ? String(savedHw.heading).trim() : DEFAULT_DM_HOW_WE_WORK.heading,
+          steps: savedSteps.map(s => ({
+            title: String((s && (s.title || s.phase)) || '').trim(),
+            description: String((s && s.description) || '').trim()
+          })).filter(s => s.title || s.description)
+        };
+      }
+
+      const rawTimeline = Array.isArray(fallbackTimeline) && fallbackTimeline.length > 0
+        ? fallbackTimeline
+        : ((p && Array.isArray(p.timelinePhases)) ? p.timelinePhases : []);
+
+      if (dmMode && (rawTimeline.length === 0 || isLegacyWebDevTimeline(rawTimeline))) {
+        return {
+          eyebrow: (savedHw && savedHw.eyebrow) || DEFAULT_DM_HOW_WE_WORK.eyebrow,
+          heading: (savedHw && savedHw.heading) || DEFAULT_DM_HOW_WE_WORK.heading,
+          steps: DEFAULT_DM_HOW_WE_WORK.steps.map(s => ({ ...s }))
+        };
+      }
+
+      return {
+        eyebrow: (savedHw && savedHw.eyebrow) || DEFAULT_DM_HOW_WE_WORK.eyebrow,
+        heading: (savedHw && savedHw.heading) || DEFAULT_DM_HOW_WE_WORK.heading,
+        steps: rawTimeline.map(s => ({
+          title: String((s && (s.title || s.phase)) || '').trim(),
+          description: String((s && s.description) || '').trim()
+        })).filter(s => s.title || s.description)
+      };
+    }
+
+    function renderHowWeWorkEditor(howConfig) {
+      const eyebrowEl = document.getElementById('edit-how-eyebrow');
+      const headingEl = document.getElementById('edit-how-heading');
+      const listEl = document.getElementById('editor-howwework-list');
+      if (!listEl) return;
+      const cfg = howConfig || DEFAULT_DM_HOW_WE_WORK;
+      if (eyebrowEl) eyebrowEl.value = cfg.eyebrow || 'HOW WE WORK';
+      if (headingEl) headingEl.value = cfg.heading || 'A simple monthly cycle.';
+      listEl.innerHTML = '';
+      (cfg.steps || []).forEach(st => addHowWeWorkStepRow(st.title || '', st.description || ''));
+    }
+
+    function addHowWeWorkStepRow(title = '', desc = '') {
+      const listEl = document.getElementById('editor-howwework-list');
+      if (!listEl) return;
+      const idx = listEl.querySelectorAll('.admin-repeater-card').length + 1;
+      const card = document.createElement('div');
+      card.className = 'admin-repeater-card';
+      card.innerHTML = `
+        <div class="admin-repeater-header">
+          <span>Timeline Step ${idx}</span>
+          <button type="button" class="btn-del-repeater" onclick="this.closest('.admin-repeater-card').remove()" title="Delete Step">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+        <div class="edit-form-group">
+          <label class="edit-label">Step Title</label>
+          <input type="text" class="edit-input how-step-title" value="${escapeHtml(title)}" placeholder="e.g. Kickoff">
+        </div>
+        <div class="edit-form-group" style="margin-bottom: 0;">
+          <label class="edit-label">Step Description</label>
+          <textarea class="edit-input how-step-desc" rows="2" style="resize: vertical;" placeholder="Describe what happens in this step...">${escapeHtml(desc)}</textarea>
+        </div>
+      `;
+      listEl.appendChild(card);
+    }
+
+    function collectHowWeWorkFromEditor() {
+      const eyebrow = (document.getElementById('edit-how-eyebrow')?.value || '').trim() || 'HOW WE WORK';
+      const heading = (document.getElementById('edit-how-heading')?.value || '').trim() || 'A simple monthly cycle.';
+      const cards = document.querySelectorAll('#editor-howwework-list .admin-repeater-card');
+      const steps = Array.from(cards).map(card => ({
+        title: (card.querySelector('.how-step-title')?.value || '').trim(),
+        description: (card.querySelector('.how-step-desc')?.value || '').trim()
+      })).filter(s => s.title || s.description);
+      return { eyebrow, heading, steps };
     }
 
 
@@ -4089,6 +4238,11 @@
         ? `<s>${escapeHtml(fmtMoney(computedListTotal))}</s>${escapeHtml(fmtMoney(computedOfferTotal))}`
         : escapeHtml(fmtMoney(computedOfferTotal));
 
+      const howWeWorkCfg = deriveHowWeWorkFromProposal(p, true, timelineToRender);
+      const howStepsHtml = (howWeWorkCfg.steps || []).map(step => `
+              <li class="rv"><h3>${escapeHtml(step.title || '')}</h3><p>${escapeHtml(step.description || '')}</p></li>
+            `).join('');
+
       dmRoot.innerHTML = `
         <section class="hero">
           <div class="eye">${escapeHtml(eyebrowText)}</div>
@@ -4147,12 +4301,10 @@
         ` : ''}
 
         <section id="dm-process">
-          <div class="eye">How we work</div>
-          <h2>A simple monthly cycle.</h2>
+          <div class="eye">${escapeHtml(howWeWorkCfg.eyebrow || 'HOW WE WORK')}</div>
+          <h2>${escapeHtml(howWeWorkCfg.heading || 'A simple monthly cycle.')}</h2>
           <ol class="flow">
-            ${(timelineToRender || []).map(step => `
-              <li class="rv"><h3>${escapeHtml(step.title || '')}</h3><p>${escapeHtml(step.description || '')}</p></li>
-            `).join('')}
+            ${howStepsHtml}
           </ol>
         </section>
 
@@ -4284,7 +4436,10 @@
         c.onclick = () => window.setDmPricingMode(c.dataset.p);
       });
 
-      // Scroll reveal (.rv -> .in) with fallback when IntersectionObserver is unavailable
+      // Scroll reveal (.rv -> .in) with clean observer re-attachment on live re-renders
+      if (window._dmRevealObserver && typeof window._dmRevealObserver.disconnect === 'function') {
+        window._dmRevealObserver.disconnect();
+      }
       const revealEls = Array.from(dmRoot.querySelectorAll('.rv'));
       if (typeof IntersectionObserver === 'function' && !still) {
         const io = new IntersectionObserver(es => {
@@ -4295,7 +4450,18 @@
             }
           });
         }, { threshold: 0.12 });
-        revealEls.forEach(el => io.observe(el));
+        window._dmRevealObserver = io;
+        revealEls.forEach(el => {
+          if (typeof el.getBoundingClientRect === 'function') {
+            const rect = el.getBoundingClientRect();
+            const vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 900;
+            if (rect.top < vh * 0.95 && rect.bottom > 0) {
+              el.classList.add('in');
+              return;
+            }
+          }
+          io.observe(el);
+        });
       } else {
         revealEls.forEach(el => el.classList.add('in'));
       }
@@ -4568,6 +4734,7 @@
       renderPaymentTermsEditor(p.paymentTerms || []);
 
       // Tab 5: Deliverables & Steps
+      renderHowWeWorkEditor(deriveHowWeWorkFromProposal(p, p.interactiveMode === 'digital-marketing' || p.templateId === 'digital-marketing', p.timelinePhases || []));
       renderDeliverablesEditor(p.deliverables || []);
       renderNextStepsEditor(p.nextSteps || []);
 
@@ -4660,6 +4827,18 @@
       }).filter(x => x.label);
 
       // Tab 5: Deliverables & Steps
+      const nextHowWeWork = collectHowWeWorkFromEditor();
+      p.howWeWork = nextHowWeWork;
+      p.processSteps = nextHowWeWork.steps;
+      if ((p.interactiveMode === 'digital-marketing' || p.templateId === 'digital-marketing') && Array.isArray(nextHowWeWork.steps) && nextHowWeWork.steps.length > 0) {
+        p.timelinePhases = nextHowWeWork.steps.map((st, idx) => ({
+          phase: `STEP ${idx + 1}`,
+          days: String(idx + 1).padStart(2, '0'),
+          title: st.title,
+          description: st.description
+        }));
+      }
+
       const delCards = document.querySelectorAll('#editor-deliverables-list .deliv-item-text');
       p.deliverables = Array.from(delCards).map(i => i.value.trim()).filter(Boolean);
 
@@ -4701,7 +4880,9 @@
           clientLogo: p.clientLogo || p.client_logo || baseTemplateMeta.clientLogo || '',
           clientLogoBackdrop: p.clientLogoBackdrop || 'transparent',
           monthContent: p.monthContent,
-          contentTiles: p.contentTiles
+          contentTiles: p.contentTiles,
+          howWeWork: p.howWeWork,
+          processSteps: p.processSteps
         }
       };
 
@@ -4816,6 +4997,10 @@
               monthContent: p.monthContent,
               content_tiles: p.contentTiles,
               contentTiles: p.contentTiles,
+              how_we_work: p.howWeWork,
+              howWeWork: p.howWeWork,
+              process_steps: p.processSteps,
+              processSteps: p.processSteps,
               client_logo_backdrop: p.clientLogoBackdrop || 'transparent',
               clientLogoBackdrop: p.clientLogoBackdrop || 'transparent',
               totals: p.totals

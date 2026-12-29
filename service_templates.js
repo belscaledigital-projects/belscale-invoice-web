@@ -167,6 +167,17 @@
         { phase: 'STEP 4', days: '04', title: 'Publish and promote', description: 'Approved content goes to Facebook, Instagram and TikTok, and ads are run and adjusted.' },
         { phase: 'STEP 5', days: '05', title: 'Report', description: 'Every two weeks you get an update, and the next round of work follows from it.' }
       ],
+      howWeWork: {
+        eyebrow: 'HOW WE WORK',
+        heading: 'A simple monthly cycle.',
+        steps: [
+          { title: 'Kickoff', description: 'You share the services of both companies, brand assets and account access. We agree what matters most to you.' },
+          { title: 'Plan', description: "We review competitors and set out the topics for the month's posts and reels." },
+          { title: 'Create', description: 'Posts are designed and reels are filmed and edited. You review them before they go out.' },
+          { title: 'Publish and promote', description: 'Approved content goes to Facebook, Instagram and TikTok, and ads are run and adjusted.' },
+          { title: 'Report', description: 'Every two weeks you get an update, and the next round of work follows from it.' }
+        ]
+      },
       whyWorkWithUs: [
         { title: 'One Team, Full Package', description: 'Content, filming, paid ads, account management, and bi-weekly reporting handled together for {{clientName}}.' },
         { title: 'Transparent Bundled Pricing', description: 'Clear side-by-side comparison between standard list rates and your monthly bundled offer.' },
@@ -1123,6 +1134,8 @@
       scopeOfWork: scopeCards,
       whyWorkWithUs: base.whyWorkWithUs || [],
       timelinePhases: (existingProposal && existingProposal.timelinePhases) || base.defaultTimeline || [],
+      howWeWork: (existingProposal && existingProposal.howWeWork) || base.howWeWork || null,
+      processSteps: (existingProposal && existingProposal.processSteps) || (base.howWeWork && base.howWeWork.steps) || null,
       investmentBreakdown: breakdown,
       totalFee: total,
       paymentTerms,

@@ -7106,6 +7106,8 @@ function handleProposalSubmit(isDraft = false) {
   if (Array.isArray(tmplData.timelinePhases) && !proposalData.timelinePhases) proposalData.timelinePhases = tmplData.timelinePhases;
   if (Array.isArray(tmplData.deliverables) && !proposalData.deliverables) proposalData.deliverables = tmplData.deliverables;
   if (Array.isArray(tmplData.nextSteps) && !proposalData.nextSteps) proposalData.nextSteps = tmplData.nextSteps;
+  if (tmplData.howWeWork && !proposalData.howWeWork) proposalData.howWeWork = tmplData.howWeWork;
+  if (Array.isArray(tmplData.processSteps) && !proposalData.processSteps) proposalData.processSteps = tmplData.processSteps;
   proposalData.heroHeadline = (existingProp && existingProp.heroHeadline) || tmplData.heroHeadline || 'Turn browsers into enquiries.';
   proposalData.heroSubheading = (existingProp && existingProp.heroSubheading) || tmplData.heroSubheading || '';
   proposalData.projectObjective = (existingProp && existingProp.projectObjective) || tmplData.projectObjective || '';
@@ -18126,7 +18128,9 @@ const mapProposalToDB = (prop, userId) => {
     clientLogo: prop.clientLogo || prop.client_logo || '',
     clientLogoBackdrop: prop.clientLogoBackdrop || 'transparent',
     contentTiles: Array.isArray(prop.contentTiles) ? prop.contentTiles : [],
-    monthContent: (prop.monthContent && typeof prop.monthContent === 'object') ? prop.monthContent : null
+    monthContent: (prop.monthContent && typeof prop.monthContent === 'object') ? prop.monthContent : null,
+    howWeWork: (prop.howWeWork && typeof prop.howWeWork === 'object') ? prop.howWeWork : null,
+    processSteps: Array.isArray(prop.processSteps) ? prop.processSteps : null
   };
   return {
     id: prop.id,
@@ -18194,6 +18198,8 @@ const mapProposalFromDB = (row) => {
     clientLogoBackdrop: row.client_logo_backdrop || tMeta.clientLogoBackdrop || 'transparent',
     contentTiles: Array.isArray(tMeta.contentTiles) ? tMeta.contentTiles : [],
     monthContent: row.month_content || tMeta.monthContent || null,
+    howWeWork: row.how_we_work || tMeta.howWeWork || null,
+    processSteps: row.process_steps || tMeta.processSteps || null,
     websiteUrl: row.proposal_website_url || '',
     clientPortalUrl: row.client_portal_url || '',
     slug: row.slug || '',
