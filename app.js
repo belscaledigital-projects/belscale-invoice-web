@@ -5982,7 +5982,7 @@ async function generateProposalWebAction(overrideTemplate = null) {
     p.templateId = overrideTemplate.id;
     p.serviceType = overrideTemplate.serviceType || overrideTemplate.name;
   } else {
-    serviceType = p.templateId || p.serviceType || (client ? (client.serviceType || client.packageTier) : 'Website Development');
+    serviceType = p.templateId || p.serviceType || (client ? (client.serviceType || client.packageTier) : 'Digital Marketing / Social Media Management');
     if (!p.templateId && !p.serviceType && t && t.detectServiceCategory) {
       const detectedCat = t.detectServiceCategory(p.items || p.investmentBreakdown || (client && client.serviceType));
       if (detectedCat === 'VIDEO_PHOTO') serviceType = 'Video & Photo Production';
@@ -6023,6 +6023,8 @@ async function generateProposalWebAction(overrideTemplate = null) {
   p.scopeOfWork = webData.scopeOfWork || p.scopeOfWork || [];
   p.whyWorkWithUs = webData.whyWorkWithUs || p.whyWorkWithUs || [];
   p.timelinePhases = webData.timelinePhases || p.timelinePhases || [];
+  if (webData.howWeWork && !p.howWeWork) p.howWeWork = webData.howWeWork;
+  if (Array.isArray(webData.processSteps) && !p.processSteps) p.processSteps = webData.processSteps;
   
   const totalFee = p.totals?.total || webData.totalFee || p.totalFee || 2750;
   p.totalFee = totalFee;
@@ -6750,7 +6752,7 @@ function openProposalBuilder(proposalId = null, preselectedTemplate = null) {
     const explicitTemplateId = templateIdHidden ? templateIdHidden.value.trim() : '';
     if (isNew && !explicitTemplateId) {
       if (cl && window.NexusTemplates) {
-        const pkg = cl.serviceType || cl.packageTier || 'Website Development';
+        const pkg = cl.serviceType || cl.packageTier || 'Digital Marketing / Social Media Management';
         const tmplData = window.NexusTemplates.generateProposalData(cl, pkg);
         if (tmplData && tmplData.investmentBreakdown && tmplData.investmentBreakdown.length > 0) {
           tbody.innerHTML = '';
@@ -6827,11 +6829,11 @@ function openProposalBuilder(proposalId = null, preselectedTemplate = null) {
     setElVal('proposal-builder-discount-value', 0);
     updateBuilderClientLogoUI('');
 
-    const activeTmpl = preselectedTemplate || null;
-    if (templateIdHidden) templateIdHidden.value = activeTmpl ? activeTmpl.id : '';
+    const activeTmpl = preselectedTemplate || getServiceTemplateById('digital-marketing') || getServiceTemplatesStore()[0] || null;
+    if (templateIdHidden) templateIdHidden.value = activeTmpl ? activeTmpl.id : 'digital-marketing';
     if (templateBadge) {
       if (activeTmpl) {
-        templateBadge.textContent = `Template: ${activeTmpl.name}`;
+        templateBadge.textContent = `Default Template: ${activeTmpl.name}`;
         templateBadge.style.display = 'inline-block';
       } else {
         templateBadge.style.display = 'none';
@@ -6861,26 +6863,6 @@ function openProposalBuilder(proposalId = null, preselectedTemplate = null) {
     }
     
     currentProposalDocument = null;
-  }
-  const stdBtn = document.getElementById('proposal-builder-standard-btn');
-  const tmplBtn = document.getElementById('proposal-builder-change-template-btn');
-  const hasTemplateMode = Boolean((templateIdHidden && templateIdHidden.value.trim()) || preselectedTemplate);
-  if (stdBtn && tmplBtn) {
-    if (hasTemplateMode) {
-      stdBtn.style.background = 'transparent';
-      stdBtn.style.borderColor = 'transparent';
-      stdBtn.style.color = 'rgba(247, 244, 239, 0.78)';
-      tmplBtn.style.background = '#8e1f3a';
-      tmplBtn.style.borderColor = '#8e1f3a';
-      tmplBtn.style.color = '#f7f4ef';
-    } else {
-      stdBtn.style.background = '#8e1f3a';
-      stdBtn.style.borderColor = '#8e1f3a';
-      stdBtn.style.color = '#f7f4ef';
-      tmplBtn.style.background = 'transparent';
-      tmplBtn.style.borderColor = 'transparent';
-      tmplBtn.style.color = 'rgba(247, 244, 239, 0.78)';
-    }
   }
 
   renderProposalDocumentList();
@@ -7065,8 +7047,8 @@ function handleProposalSubmit(isDraft = false) {
 
   const chosenTemplateId = (document.getElementById('builder-proposal-template-id') && document.getElementById('builder-proposal-template-id').value.trim())
     || (existingProp && existingProp.templateId)
-    || '';
-  const requestedTemplateKey = chosenTemplateId || (existingProp && existingProp.serviceType) || (clientObj && (clientObj.serviceType || clientObj.packageTier)) || 'Website Development';
+    || 'digital-marketing';
+  const requestedTemplateKey = chosenTemplateId || (existingProp && existingProp.serviceType) || (clientObj && (clientObj.serviceType || clientObj.packageTier)) || 'Digital Marketing / Social Media Management';
 
   const tmplData = (window.NexusTemplates && (clientObj || chosenTemplateId))
     ? window.NexusTemplates.generateProposalData(clientObj || { name: clientName, company: clientName }, requestedTemplateKey, { ...(existingProp || {}), templateId: chosenTemplateId, items: items, totals: proposalData.totals })
@@ -7086,8 +7068,8 @@ function handleProposalSubmit(isDraft = false) {
   proposalData.websiteUrl = proposalData.isWebCreated ? existingProp.websiteUrl : null;
   proposalData.isPortalCreated = Boolean(existingProp && existingProp.isPortalCreated && existingProp.clientPortalUrl);
   proposalData.clientPortalUrl = proposalData.isPortalCreated ? existingProp.clientPortalUrl : null;
-  proposalData.templateId = chosenTemplateId || tmplData.templateId || '';
-  proposalData.serviceType = tmplData.serviceType || (clientObj && clientObj.serviceType) || 'Website Development';
+  proposalData.templateId = chosenTemplateId || tmplData.templateId || 'digital-marketing';
+  proposalData.serviceType = tmplData.serviceType || (clientObj && clientObj.serviceType) || 'Digital Marketing / Social Media Management';
   if (tmplData.interactiveMode) proposalData.interactiveMode = tmplData.interactiveMode;
   if (tmplData.listPriceMultiplier) proposalData.listPriceMultiplier = tmplData.listPriceMultiplier;
   if (tmplData.businessScope && !proposalData.businessScope) proposalData.businessScope = tmplData.businessScope;
@@ -13870,7 +13852,7 @@ function openServiceTemplateSelector(mode = 'proposal', context = {}) {
     : null;
   selectedServiceTemplateId = (preferred && templates.some(t => t.id === preferred.id))
     ? preferred.id
-    : (templates[0] ? templates[0].id : 'website-development');
+    : (templates[0] ? templates[0].id : 'digital-marketing');
 
   renderServiceTemplateSelectorCards(templates);
   renderServiceTemplatePreviewPane(getServiceTemplateById(selectedServiceTemplateId));
@@ -13881,7 +13863,7 @@ function openServiceTemplateSelectorForModalWebProposal() {
   const proposalId = document.getElementById('proposal-website-id')?.value || '';
   const prop = (state.proposals || []).find(p => p.id === proposalId);
   const client = prop ? (state.clients || []).find(c => c.id === prop.clientId) : null;
-  const preferredKey = (prop && (prop.templateId || prop.serviceType)) || (client && (client.serviceType || client.packageTier)) || 'website-development';
+  const preferredKey = (prop && (prop.templateId || prop.serviceType)) || (client && (client.serviceType || client.packageTier)) || 'digital-marketing';
   const isAlreadyLive = Boolean(prop && prop.isWebCreated && prop.websiteUrl);
   closeModal('modal-proposal-website');
   openServiceTemplateSelector('proposal-web', {
@@ -13896,7 +13878,7 @@ function openServiceTemplateSelectorForModalPortal() {
   const proposalId = document.getElementById('proposal-website-id')?.value || '';
   const prop = (state.proposals || []).find(p => p.id === proposalId);
   const client = prop ? (state.clients || []).find(c => c.id === prop.clientId) : null;
-  const preferredKey = (prop && (prop.templateId || prop.serviceType)) || (client && (client.serviceType || client.packageTier)) || 'website-development';
+  const preferredKey = (prop && (prop.templateId || prop.serviceType)) || (client && (client.serviceType || client.packageTier)) || 'digital-marketing';
   closeModal('modal-proposal-website');
   openServiceTemplateSelector('portal', {
     proposalId,
@@ -18602,15 +18584,16 @@ function decodeUtf8Base64(b64) {
 }
 
 function mergeServiceTemplateLists(localList, remoteList) {
+  const removedBuiltins = new Set(['website-development', 'branding-design', 'video-production', 'seo-growth', 'custom-blank']);
   const localArr = Array.isArray(localList) ? localList : [];
   const remoteArr = Array.isArray(remoteList) ? remoteList : [];
   const mergedMap = new Map();
 
   for (const r of remoteArr) {
-    if (r && r.id) mergedMap.set(r.id, r);
+    if (r && r.id && !removedBuiltins.has(r.id)) mergedMap.set(r.id, r);
   }
   for (const l of localArr) {
-    if (!l || !l.id) continue;
+    if (!l || !l.id || removedBuiltins.has(l.id)) continue;
     const existing = mergedMap.get(l.id);
     const lTs = Date.parse(l.updatedAt || '') || 0;
     const rTs = Date.parse((existing && existing.updatedAt) || '') || 0;
