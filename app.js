@@ -18130,7 +18130,8 @@ const mapProposalToDB = (prop, userId) => {
     contentTiles: Array.isArray(prop.contentTiles) ? prop.contentTiles : [],
     monthContent: (prop.monthContent && typeof prop.monthContent === 'object') ? prop.monthContent : null,
     howWeWork: (prop.howWeWork && typeof prop.howWeWork === 'object') ? prop.howWeWork : null,
-    processSteps: Array.isArray(prop.processSteps) ? prop.processSteps : null
+    processSteps: Array.isArray(prop.processSteps) ? prop.processSteps : null,
+    companyLogo: prop.companyLogo || prop.company_logo || (typeof getActiveCompanyLogo === 'function' ? getActiveCompanyLogo() : '') || ''
   };
   return {
     id: prop.id,
@@ -18633,6 +18634,7 @@ function parseSmtpSettings(templateStr) {
   };
   let dashboardVisibility = null;
   let serviceTemplates = null;
+  let companyLogo = '';
 
   const match = cleanTemplate.match(/<!--SMTP:([A-Za-z0-9+/=]+)-->/);
   if (match) {
@@ -18677,15 +18679,29 @@ function parseSmtpSettings(templateStr) {
     }
   }
 
-  return { cleanTemplate, smtpSettings, dashboardVisibility, serviceTemplates };
+  const logoMatch = cleanTemplate.match(/<!--COMPLOGO:([A-Za-z0-9+/=]+)-->/);
+  if (logoMatch) {
+    try {
+      const decodedLogo = decodeUtf8Base64(logoMatch[1]);
+      if (decodedLogo && decodedLogo.trim()) {
+        companyLogo = decodedLogo.trim();
+      }
+      cleanTemplate = cleanTemplate.replace(/[\r\n]*<!--COMPLOGO:[A-Za-z0-9+/=]+-->/, '');
+    } catch (e) {
+      console.error('Error decoding company logo settings:', e);
+    }
+  }
+
+  return { cleanTemplate, smtpSettings, dashboardVisibility, serviceTemplates, companyLogo };
 }
 
-function injectSmtpSettings(templateStr, smtpObj, dashVisibilityObj = null, serviceTemplatesArr = null) {
+function injectSmtpSettings(templateStr, smtpObj, dashVisibilityObj = null, serviceTemplatesArr = null, companyLogoStr = '') {
   // First strip existing metadata comments if any
   let cleanTemplate = (templateStr || '')
     .replace(/[\r\n]*<!--SMTP:[A-Za-z0-9+/=]+-->/g, '')
     .replace(/[\r\n]*<!--DASHVIS:[A-Za-z0-9+/=]+-->/g, '')
-    .replace(/[\r\n]*<!--SVCTMPL:[A-Za-z0-9+/=]+-->/g, '');
+    .replace(/[\r\n]*<!--SVCTMPL:[A-Za-z0-9+/=]+-->/g, '')
+    .replace(/[\r\n]*<!--COMPLOGO:[A-Za-z0-9+/=]+-->/g, '');
   
   if (smtpObj && smtpObj.host) {
     try {
@@ -18719,6 +18735,14 @@ function injectSmtpSettings(templateStr, smtpObj, dashVisibilityObj = null, serv
       console.error('Error encoding service templates:', e);
     }
   }
+  if (companyLogoStr && typeof companyLogoStr === 'string' && companyLogoStr.trim()) {
+    try {
+      const encodedLogo = encodeUtf8Base64(companyLogoStr.trim());
+      cleanTemplate += `\n<!--COMPLOGO:${encodedLogo}-->`;
+    } catch (e) {
+      console.error('Error encoding company logo settings:', e);
+    }
+  }
   return cleanTemplate;
 }
 
@@ -18743,7 +18767,7 @@ const mapSettingsToDB = (s, userId) => {
     default_currency: s.defaultCurrency || 'AED',
     email_template_invoice: s.emailTemplateInvoice || '',
     email_template_proposal: s.emailTemplateProposal || '',
-    email_template_reminder: injectSmtpSettings(s.emailTemplateReminder, s.smtp, s.dashboardVisibility || getDashboardVisibilityPrefs(), templatesToSync)
+    email_template_reminder: injectSmtpSettings(s.emailTemplateReminder, s.smtp, s.dashboardVisibility || getDashboardVisibilityPrefs(), templatesToSync, s.companyLogo || s.logoUrl || '')
   };
   if (s.companyLogo) {
     payload.company_logo = s.companyLogo;
@@ -18753,7 +18777,7 @@ const mapSettingsToDB = (s, userId) => {
 
 const mapSettingsFromDB = (row) => {
   const parsed = parseSmtpSettings(row.email_template_reminder);
-  const logo = row.company_logo || row.logo_url || (typeof state !== 'undefined' && state.settings && (state.settings.companyLogo || state.settings.logoUrl)) || (typeof localStorage !== 'undefined' && localStorage.getItem('novarae_company_logo')) || '';
+  const logo = row.company_logo || row.logo_url || parsed.companyLogo || (typeof state !== 'undefined' && state.settings && (state.settings.companyLogo || state.settings.logoUrl)) || (typeof localStorage !== 'undefined' && localStorage.getItem('novarae_company_logo')) || '';
   if (logo && typeof localStorage !== 'undefined') {
     try { localStorage.setItem('novarae_company_logo', logo); } catch (e) {}
   }
