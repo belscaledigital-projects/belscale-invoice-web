@@ -705,6 +705,21 @@
       ) {
         clean = defaultById.get('digital-marketing');
         migratedLegacyPreset = true;
+      } else if (clean.id === 'digital-marketing' && Array.isArray(clean.defaultServices)) {
+        const dmDef = defaultById.get('digital-marketing');
+        const dmDefSvcs = (dmDef && Array.isArray(dmDef.defaultServices)) ? dmDef.defaultServices : [];
+        let changedBullets = false;
+        clean.defaultServices = clean.defaultServices.map((svc, sIdx) => {
+          if (svc && String(svc.whatsCovered || '').trim()) return svc;
+          const tLow = String((svc && svc.title) || '').trim().toLowerCase();
+          const defMatch = dmDefSvcs.find(d => String(d.title || '').trim().toLowerCase() === tLow) || dmDefSvcs[sIdx];
+          if (defMatch && defMatch.whatsCovered) {
+            changedBullets = true;
+            return { ...svc, whatsCovered: defMatch.whatsCovered };
+          }
+          return svc;
+        });
+        if (changedBullets) migratedLegacyPreset = true;
       }
       if (!seenIds.has(clean.id)) {
         seenIds.add(clean.id);

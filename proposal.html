@@ -2517,9 +2517,23 @@
             ? (window.NexusTemplates.getServiceTemplateByIdOrName('digital-marketing')?.defaultServices || [])
             : []);
       const svcTitle = String(svc.title || '').trim().toLowerCase();
-      const matched = dmPreset.find(ps => String(ps.title || '').trim().toLowerCase() === svcTitle)
-        || dmPreset.find(ps => svcTitle && (String(ps.title || '').toLowerCase().includes(svcTitle) || svcTitle.includes(String(ps.title || '').toLowerCase())))
-        || (dmPreset[idx] || null);
+      let matched = dmPreset.find(ps => String(ps.title || '').trim().toLowerCase() === svcTitle)
+        || dmPreset.find(ps => svcTitle && (String(ps.title || '').toLowerCase().includes(svcTitle) || svcTitle.includes(String(ps.title || '').toLowerCase())));
+      if (!matched && svcTitle) {
+        const keywordTargets = [
+          { rx: /\b(ad|ads|paid|meta ads|google ads)\b/i, target: 'ad management' },
+          { rx: /\b(competitor|competitors|research)\b/i, target: 'competitor research' },
+          { rx: /\b(bi-?weekly|report|analytics)\b/i, target: 'bi-weekly report' },
+          { rx: /\b(account|smm|social media management)\b/i, target: 'account management' },
+          { rx: /\b(talking|face|ugc)\b/i, target: 'talking-face reels' },
+          { rx: /\b(pro|professional|cameraman|shoot)\b/i, target: 'professional reels' },
+          { rx: /\b(post|posts|poster|posters|carousel|graphic)\b/i, target: 'posts' }
+        ];
+        const hit = keywordTargets.find(k => k.rx.test(svcTitle));
+        if (hit) {
+          matched = dmPreset.find(ps => String(ps.title || '').trim().toLowerCase() === hit.target);
+        }
+      }
       if (matched && matched.whatsCovered) {
         return Array.isArray(matched.whatsCovered)
           ? matched.whatsCovered.map(s => String(s || '').trim()).filter(Boolean).join('\n')

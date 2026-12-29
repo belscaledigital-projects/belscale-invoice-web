@@ -14219,7 +14219,7 @@ function addTemplateEditorServiceRow(data = {}) {
   row.innerHTML = `
     <input type="text" class="form-input tmpl-svc-title" placeholder="Service title" value="${escapeHtml(data.title || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
     <input type="text" class="form-input tmpl-svc-desc" placeholder="Short summary" value="${escapeHtml(data.description || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
-    <input type="text" class="form-input tmpl-svc-covered" placeholder="What's covered details" value="${escapeHtml(data.whatsCovered || '')}" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
+    <textarea class="form-input tmpl-svc-covered" rows="3" placeholder="What's covered (1 bullet per line)" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px; resize: vertical;">${escapeHtml(data.whatsCovered || '')}</textarea>
     <input type="number" class="form-input tmpl-svc-qty" min="1" step="1" value="${Number(data.qty) || 1}" title="Qty" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
     <input type="number" class="form-input tmpl-svc-rate" min="0" step="0.01" value="${Number(data.rate) || 0}" title="Offer Rate" placeholder="Offer" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
     <input type="number" class="form-input tmpl-svc-list-rate" min="0" step="0.01" value="${Number(data.listRate !== undefined ? data.listRate : data.rate) || 0}" title="List Price (crossed out)" placeholder="List" style="background: #0b1d3a; color: #f7f4ef; font-size: 12px;">
