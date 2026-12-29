@@ -290,7 +290,9 @@ module.exports = async (req, res) => {
           const nextMeta = (baseTotals._templateMeta && typeof baseTotals._templateMeta === 'object') ? { ...baseTotals._templateMeta } : {};
           if (hasClientLogoUpdate) {
             if (updates.client_logo !== undefined || updates.clientLogo !== undefined) {
-              nextMeta.clientLogo = String(updates.client_logo ?? updates.clientLogo ?? '').trim();
+              const nextLogoVal = String(updates.client_logo ?? updates.clientLogo ?? '').trim();
+              nextMeta.clientLogo = nextLogoVal;
+              patchData.client_logo = nextLogoVal;
             }
             if (updates.client_logo_backdrop !== undefined || updates.clientLogoBackdrop !== undefined) {
               nextMeta.clientLogoBackdrop = String(updates.client_logo_backdrop ?? updates.clientLogoBackdrop ?? 'transparent').trim() || 'transparent';
