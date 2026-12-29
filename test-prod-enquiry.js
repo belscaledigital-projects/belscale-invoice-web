@@ -4,7 +4,7 @@ dotenv.config({ path: '.env.production' });
 async function testEnquiry() {
   console.log('Sending test enquiry to Production Vercel URL...');
   try {
-    const res = await fetch('https://novaraenexus-invoice-web.vercel.app/api/enquiry', {
+    const res = await fetch('https://belscaledigital-invoice-web.vercel.app/api/enquiry', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

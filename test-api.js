@@ -1,4 +1,4 @@
-fetch('https://novaraenexus-invoice-web.vercel.app/api/enquiry', {
+fetch('https://belscaledigital-invoice-web.vercel.app/api/enquiry', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',

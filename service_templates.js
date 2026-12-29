@@ -13,7 +13,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
 
   const STORAGE_KEY = 'belscale_service_templates_v1';
-  const DEFAULT_DEPLOYMENT_ORIGIN = 'https://novaraenexus-invoice-web.vercel.app';
+  const DEFAULT_DEPLOYMENT_ORIGIN = 'https://belscaledigital-invoice-web.vercel.app';
 
   function buildVideo1DefaultContentTiles() {
     const tiles = [];

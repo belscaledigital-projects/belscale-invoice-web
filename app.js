@@ -5693,7 +5693,7 @@ async function openProposalWebsiteModal(proposalId) {
 
   const origin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
     ? window.location.origin 
-    : (window.NexusTemplates ? window.NexusTemplates.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
+    : (window.NexusTemplates ? window.NexusTemplates.DEFAULT_DEPLOYMENT_ORIGIN : 'https://belscaledigital-invoice-web.vercel.app');
 
   const defaultPropUrl = `${origin}/proposal/${cleanSlug}`;
   const defaultPortUrl = `${origin}/portal/${cleanSlug}`;
@@ -5850,12 +5850,14 @@ async function openProposalWebsiteModal(proposalId) {
     p.clientPortalUrl = '';
   }
 
-  // Normalize legacy domains
-  if (p.websiteUrl && (p.websiteUrl.includes('novaraenexus.com') || (p.websiteUrl.includes('.vercel.app') && !p.websiteUrl.includes('novaraenexus-invoice-web')))) {
-    p.websiteUrl = `${origin}/proposal/${cleanSlug}`;
+  // Normalize legacy domains while preserving any custom slug path
+  if (p.websiteUrl && (p.websiteUrl.includes('novaraenexus.com') || (p.websiteUrl.includes('.vercel.app') && !p.websiteUrl.includes('belscaledigital-invoice-web')))) {
+    const webSlugMatch = String(p.websiteUrl).match(/\/proposal\/([^/?#]+)/i);
+    p.websiteUrl = `${origin}/proposal/${webSlugMatch ? webSlugMatch[1] : cleanSlug}`;
   }
-  if (p.clientPortalUrl && (p.clientPortalUrl.includes('novaraenexus.com') || (p.clientPortalUrl.includes('.vercel.app') && !p.clientPortalUrl.includes('novaraenexus-invoice-web')))) {
-    p.clientPortalUrl = `${origin}/portal/${cleanSlug}`;
+  if (p.clientPortalUrl && (p.clientPortalUrl.includes('novaraenexus.com') || (p.clientPortalUrl.includes('.vercel.app') && !p.clientPortalUrl.includes('belscaledigital-invoice-web')))) {
+    const portalSlugMatch = String(p.clientPortalUrl).match(/\/portal\/([^/?#]+)/i);
+    p.clientPortalUrl = `${origin}/portal/${portalSlugMatch ? portalSlugMatch[1] : cleanSlug}`;
   }
 
   const webActive = isProposalWebActive(p);
@@ -5996,7 +5998,7 @@ async function generateProposalWebAction(overrideTemplate = null) {
 
   const origin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
     ? window.location.origin 
-    : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
+    : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://belscaledigital-invoice-web.vercel.app');
 
   p.slug = slug;
   p.websiteUrl = (p.isWebCreated && p.websiteUrl && p.websiteUrl.trim()) ? p.websiteUrl : `${origin}/proposal/${slug}`;
@@ -6205,7 +6207,7 @@ async function generateClientPortalWebAction(overrideTemplate = null) {
 
   const origin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
     ? window.location.origin 
-    : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
+    : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://belscaledigital-invoice-web.vercel.app');
 
   const keepPortalActive = p.isPortalCreated ? extractPortalActiveFlag(null, p) : true;
   const portalClientLogo = (p.clientLogo || p.client_logo || getClientLogoUrl(client) || portalData.clientLogo || '').trim();
@@ -7072,7 +7074,7 @@ function handleProposalSubmit(isDraft = false) {
 
   const defaultOrigin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) 
     ? window.location.origin 
-    : (window.NexusTemplates ? window.NexusTemplates.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
+    : (window.NexusTemplates ? window.NexusTemplates.DEFAULT_DEPLOYMENT_ORIGIN : 'https://belscaledigital-invoice-web.vercel.app');
 
   proposalData.slug = slug;
   proposalData.clientLogo = resolvedPropClientLogo;
@@ -14071,7 +14073,7 @@ async function createStandalonePortalWithTemplate(client, tmpl) {
 
   const origin = (window.location && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file'))
     ? window.location.origin
-    : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://novaraenexus-invoice-web.vercel.app');
+    : (t ? t.DEFAULT_DEPLOYMENT_ORIGIN : 'https://belscaledigital-invoice-web.vercel.app');
   const portalUrl = `${origin}/portal/${portalData.slug}`;
   const portalClientLogo = getClientLogoUrl(client) || (portalData.clientLogo || '').trim();
   const portalFilesWithMeta = mergePortalMetaFilesAndLinks(portalData.filesAndLinks || [], true, { client_logo: portalClientLogo });
