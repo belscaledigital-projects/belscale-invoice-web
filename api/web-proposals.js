@@ -159,7 +159,34 @@ module.exports = async (req, res) => {
         p.nextSteps = p.next_steps || p.nextSteps;
         p.contactEmail = p.contact_email || p.contactEmail;
         p.contactPhone = p.contact_phone || p.contactPhone;
-        p.clientName = p.client_name || p.clientName || tMeta.clientName || queryTerm.toUpperCase();
+        const resolveFormattedClientName = (rawVal, slugVal, headlineVal) => {
+          const cand = String(rawVal || '').trim();
+          const sVal = String(slugVal || '').trim();
+          const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const isCapsSlug = Boolean(cand && cand === cand.toUpperCase() && !cand.includes(' ') && sVal && norm(cand) === norm(sVal));
+          const needsFmt = !cand || isCapsSlug || (sVal && cand.toLowerCase() === sVal.toLowerCase() && !cand.includes(' '));
+          if (!needsFmt) return cand;
+          const hl = String(headlineVal || '').trim();
+          const tKey = norm(cand || sVal);
+          if (hl && tKey) {
+            const words = hl.replace(/[.!?,;:]+$/g, '').split(/\s+/);
+            for (let i = 0; i < words.length; i++) {
+              let acc = '';
+              for (let j = i; j < words.length; j++) {
+                acc += words[j];
+                if (norm(acc) === tKey) return words.slice(i, j + 1).join(' ');
+                if (norm(acc).length > tKey.length) break;
+              }
+            }
+          }
+          if (tKey === 'cloudlineexpress') return 'Cloudline Express';
+          const src = sVal || cand;
+          if (!src) return 'Valued Client';
+          return /[_-]/.test(src)
+            ? src.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase())
+            : (cand || src.replace(/^\w/, (c) => c.toUpperCase()));
+        };
+        p.clientName = resolveFormattedClientName(p.client_name || p.clientName || tMeta.clientName || '', p.slug || queryTerm, p.heroHeadline || p.hero_headline || tMeta.heroHeadline || '');
         p.date = p.date || p.proposal_date || tMeta.date;
         p.ctaHeadline = p.cta_headline || p.ctaHeadline || tMeta.ctaHeadline;
         p.ctaSubtext = p.cta_subtext || p.ctaSubtext || tMeta.ctaSubtext;
@@ -171,8 +198,10 @@ module.exports = async (req, res) => {
       }
     } catch (e) {}
 
-    // Fallback: Generate template proposal for requested slug (e.g. 'vcode' -> VCODE)
-    const clientName = queryTerm.toUpperCase();
+    // Fallback: Generate template proposal for requested slug
+    const clientName = queryTerm === 'cloudlineexpress'
+      ? 'Cloudline Express'
+      : queryTerm.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase());
     const demoProp = templates.generateProposalData({ name: clientName, company: clientName }, 'Website Development');
     demoProp.slug = queryTerm;
     delete demoProp.admin_password_hash;

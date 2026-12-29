@@ -130,6 +130,11 @@
       align-items: center;
       justify-content: flex-end;
       flex-shrink: 0;
+      background: transparent;
+      border: none;
+      padding: 0;
+      border-radius: 0;
+      box-shadow: none;
     }
 
     .client-brand.soft-pill {
@@ -141,11 +146,15 @@
 
     .client-brand img.client,
     #dm-header-client-logo-wrap img.client {
-      height: 56px;
+      height: 54px;
       width: auto;
-      max-width: 220px;
+      max-width: 200px;
       object-fit: contain;
       background: transparent;
+      border: none;
+      padding: 0;
+      border-radius: 0;
+      box-shadow: none;
       display: block;
     }
 
@@ -1414,7 +1423,7 @@
     }
     body.dm-proposal-mode .us,body.dm-proposal-mode header .us{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.14em;font-size:13px;color:var(--cream);text-decoration:none}
     body.dm-proposal-mode .us img,body.dm-proposal-mode header .us img{width:auto;height:44px;max-width:190px;object-fit:contain;background:transparent;display:block}
-    body.dm-proposal-mode header .client{height:56px;width:auto;max-width:220px;object-fit:contain;display:block}
+    body.dm-proposal-mode header .client{height:54px;width:auto;max-width:200px;object-fit:contain;background:transparent;border:none;padding:0;border-radius:0;box-shadow:none;display:block}
     @media (max-width: 600px) {
       body.dm-proposal-mode .us img,body.dm-proposal-mode header .us img{height:36px;max-width:140px}
       body.dm-proposal-mode header .client{height:40px;max-width:140px}
@@ -2246,10 +2255,53 @@
       return [];
     }
 
+    function formatClientDisplayName(rawName, slug, heroHeadline) {
+      const candidate = String(rawName || '').trim();
+      const cleanSlug = String(slug || '').trim();
+      const compact = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const isCollapsedAllCaps = Boolean(candidate && candidate === candidate.toUpperCase() && !candidate.includes(' ') && cleanSlug && compact(candidate) === compact(cleanSlug));
+      const needsFormatting = !candidate || isCollapsedAllCaps || (cleanSlug && candidate.toLowerCase() === cleanSlug.toLowerCase() && !candidate.includes(' '));
+
+      if (!needsFormatting) return candidate;
+
+      const headline = String(heroHeadline || '').trim();
+      const targetKey = compact(candidate || cleanSlug);
+      if (headline && targetKey) {
+        const tokens = headline.replace(/[.!?,;:]+$/g, '').split(/\s+/);
+        for (let i = 0; i < tokens.length; i++) {
+          let acc = '';
+          for (let j = i; j < tokens.length; j++) {
+            acc += tokens[j];
+            if (compact(acc) === targetKey) {
+              return tokens.slice(i, j + 1).join(' ');
+            }
+            if (compact(acc).length > targetKey.length) break;
+          }
+        }
+      }
+
+      if (targetKey === 'cloudlineexpress') return 'Cloudline Express';
+      const source = cleanSlug || candidate;
+      if (!source) return 'Valued Client';
+      if (/[_-]/.test(source)) {
+        return source
+          .replace(/[_-]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/\b\w/g, (ch) => ch.toUpperCase());
+      }
+      return candidate || source.replace(/^\w/, (ch) => ch.toUpperCase());
+    }
+
     function mapDbProposalToFrontend(data) {
       if (!data) return null;
       const tMeta = (data.totals && typeof data.totals === 'object' && data.totals._templateMeta) ? data.totals._templateMeta : {};
-      const clientName = data.client_name || data.clientName || tMeta.clientName || (data.slug ? data.slug.toUpperCase() : 'Client');
+      const resolvedHeroHeadline = data.hero_headline || data.heroHeadline || tMeta.heroHeadline || '';
+      const clientName = formatClientDisplayName(
+        data.client_name || data.clientName || tMeta.clientName || '',
+        data.slug || '',
+        resolvedHeroHeadline
+      );
       let items = Array.isArray(data.items) ? data.items : (Array.isArray(data.line_items) ? data.line_items : (Array.isArray(data.lineItems) ? data.lineItems : []));
       if (items.length === 0 && Array.isArray(data.investment_breakdown) && !data.investment_breakdown.some(i => isMockLineItem(i.item || i.name || i.description))) {
         items = data.investment_breakdown;
@@ -3724,6 +3776,13 @@
     function formatDmHeroHeadlineHtml(headlineText, clientName) {
       const raw = String(headlineText || `A clear, consistent presence for ${clientName}.`).trim();
       const safeClient = String(clientName || '').trim();
+      const wrapHighlight = (before, match, after) => {
+        // Keep trailing period inside <em> so e.g. "<em>Cloudline Express.</em>" renders completely in #e58a9f
+        if (after === '.' || /^\.(?:\s|$)/.test(after)) {
+          return `${escapeHtml(before)}<em>${escapeHtml(match)}.</em>${escapeHtml(after.slice(1))}`;
+        }
+        return `${escapeHtml(before)}<em>${escapeHtml(match)}</em>${escapeHtml(after)}`;
+      };
       if (safeClient) {
         const lowerRaw = raw.toLowerCase();
         const idx = lowerRaw.indexOf(safeClient.toLowerCase());
@@ -3731,10 +3790,56 @@
           const before = raw.slice(0, idx);
           const match = raw.slice(idx, idx + safeClient.length);
           const after = raw.slice(idx + safeClient.length);
-          return `${escapeHtml(before)}<em>${escapeHtml(match)}</em>${escapeHtml(after)}`;
+          return wrapHighlight(before, match, after);
+        }
+        const compact = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const targetKey = compact(safeClient);
+        if (targetKey) {
+          const words = raw.split(/\s+/);
+          for (let i = 0; i < words.length; i++) {
+            let acc = '';
+            for (let j = i; j < words.length; j++) {
+              acc += words[j];
+              if (compact(acc) === targetKey) {
+                const before = i > 0 ? words.slice(0, i).join(' ') + ' ' : '';
+                const matchedPhrase = words.slice(i, j + 1).join(' ');
+                const after = j + 1 < words.length ? ' ' + words.slice(j + 1).join(' ') : '';
+                return `${escapeHtml(before)}<em>${escapeHtml(matchedPhrase)}</em>${escapeHtml(after)}`;
+              }
+              if (compact(acc).length > targetKey.length) break;
+            }
+          }
         }
       }
       return escapeHtml(raw);
+    }
+
+    function applyClientLogoBlendFallback(imgEl, backdropMode) {
+      if (!imgEl || backdropMode === 'soft-pill') return;
+      const inspectCorners = () => {
+        try {
+          const w = imgEl.naturalWidth || 0;
+          const h = imgEl.naturalHeight || 0;
+          if (!w || !h) return;
+          const c = document.createElement('canvas');
+          c.width = 1;
+          c.height = 1;
+          const ctx = c.getContext('2d');
+          if (!ctx) return;
+          ctx.drawImage(imgEl, 0, 0, 1, 1, 0, 0, 1, 1);
+          const px = ctx.getImageData(0, 0, 1, 1).data;
+          // Solid dark-background image baked into JPEG/PNG -> blend transparently into #0b1d3a
+          if (px[3] > 200 && px[0] < 70 && px[1] < 70 && px[2] < 100) {
+            imgEl.style.mixBlendMode = 'lighten';
+          }
+        } catch (e) {
+          if (/^data:image\/jpe?g/i.test(imgEl.getAttribute('src') || '')) {
+            imgEl.style.mixBlendMode = 'lighten';
+          }
+        }
+      };
+      if (imgEl.complete) inspectCorners();
+      else imgEl.addEventListener('load', inspectCorners, { once: true });
     }
 
     function normalizeDmTileFilterKey(rawKind) {
@@ -3797,6 +3902,7 @@
           if (clientLogo) {
             clientLogoWrap.style.display = 'inline-flex';
             clientLogoWrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientName)}">`;
+            applyClientLogoBlendFallback(clientLogoWrap.querySelector('img.client'), clientLogoBackdrop);
           } else {
             clientLogoWrap.style.display = 'none';
             clientLogoWrap.innerHTML = '';
@@ -3829,6 +3935,7 @@
         if (clientLogo) {
           clientLogoWrap.style.display = 'inline-flex';
           clientLogoWrap.innerHTML = `<img class="client" src="${clientLogo}" alt="${escapeHtml(clientName)}">`;
+          applyClientLogoBlendFallback(clientLogoWrap.querySelector('img.client'), clientLogoBackdrop);
         } else {
           clientLogoWrap.style.display = 'inline-flex';
           clientLogoWrap.innerHTML = `<span style="color: var(--soft); font-size: 13px; font-weight: 600;">${escapeHtml(clientName)}</span>`;
