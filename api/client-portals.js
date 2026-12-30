@@ -438,6 +438,58 @@ module.exports = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Missing slug parameter' });
     }
 
+    // Admin preview image upload to Supabase Storage ('portal-previews' public bucket)
+    if (action === 'upload_review_media') {
+      try {
+        const key = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
+        const cleanSlug = String(slug).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'portal';
+        const cleanItemId = String(body.itemId || 'item').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'item';
+        const rawBase64 = String(body.base64Data || '').replace(/^data:[^;]+;base64,/i, '');
+        if (!rawBase64) {
+          return res.status(400).json({ success: false, message: 'Missing image data' });
+        }
+        const contentType = String(body.contentType || 'image/webp').trim();
+        const rawName = String(body.filename || 'preview.webp').trim();
+        const extMatch = rawName.match(/\.([a-zA-Z0-9]+)$/);
+        const ext = extMatch ? extMatch[1].toLowerCase() : (contentType.includes('png') ? 'png' : (contentType.includes('webp') ? 'webp' : 'jpg'));
+        const objectPath = `${cleanSlug}/${cleanItemId}-${Date.now()}.${ext}`;
+
+        // Ensure public bucket exists (ignore 409 already exists)
+        try {
+          await fetch(`${SUPABASE_URL}/storage/v1/bucket`, {
+            method: 'POST',
+            headers: {
+              apikey: key,
+              Authorization: `Bearer ${key}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ id: 'portal-previews', name: 'portal-previews', public: true })
+          });
+        } catch (bucketErr) {}
+
+        const binBuffer = Buffer.from(rawBase64, 'base64');
+        const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/portal-previews/${objectPath}`, {
+          method: 'POST',
+          headers: {
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            'Content-Type': contentType,
+            'x-upsert': 'true'
+          },
+          body: binBuffer
+        });
+
+        if (!upRes.ok) {
+          const errText = await upRes.text().catch(() => '');
+          return res.status(500).json({ success: false, message: `Storage upload failed (${upRes.status}): ${errText}` });
+        }
+        const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/portal-previews/${objectPath}`;
+        return res.status(200).json({ success: true, publicUrl });
+      } catch (upErr) {
+        return res.status(500).json({ success: false, message: upErr.message || 'Image upload failed' });
+      }
+    }
+
     // Try updating Supabase
     try {
       const payload = {
@@ -551,10 +603,12 @@ module.exports = async (req, res) => {
         payload.kick_off_date = kickoffVal;
       }
 
-      for (let attempt = 0; attempt < 4; attempt++) {
+      let patchedRows = null;
+      for (let attempt = 0; attempt < 6; attempt++) {
         try {
-          await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}`, {
+          patchedRows = await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}`, {
             method: 'PATCH',
+            headers: { Prefer: 'return=representation' },
             body: JSON.stringify(payload)
           });
           break;
@@ -565,6 +619,39 @@ module.exports = async (req, res) => {
             delete payload[match[1]];
           } else {
             throw fetchErr;
+          }
+        }
+      }
+
+      if (Array.isArray(patchedRows) && patchedRows.length === 0) {
+        const cleanSlug = String(slug).trim().toLowerCase();
+        const insertPayload = {
+          id: `portal-${cleanSlug}`,
+          slug: cleanSlug,
+          project_title: payload.project_title || `${updates.clientName || updates.client_name || cleanSlug} — Social Media Management`,
+          subtitle: payload.subtitle || '',
+          deliverables_list: payload.deliverables_list || [],
+          timeline_steps: payload.timeline_steps || [],
+          payments: payload.payments || [],
+          files_and_links: payload.files_and_links || [],
+          ...payload
+        };
+        for (let attempt = 0; attempt < 6; attempt++) {
+          try {
+            await supabaseRestFetch(`/rest/v1/client_portals?on_conflict=slug`, {
+              method: 'POST',
+              headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+              body: JSON.stringify(insertPayload)
+            });
+            break;
+          } catch (insErr) {
+            const msg = insErr.message || '';
+            const match = msg.match(/Could not find the '([^']+)' column/);
+            if (match && match[1] && Object.prototype.hasOwnProperty.call(insertPayload, match[1])) {
+              delete insertPayload[match[1]];
+            } else {
+              throw insErr;
+            }
           }
         }
       }

@@ -207,13 +207,36 @@
       border: 1px solid var(--line); background: rgba(11, 29, 58, 0.65);
     }
     .media-preview-img {
-      width: 100%; max-height: 190px; object-fit: cover; display: block;
+      width: 100%; aspect-ratio: 4/5; object-fit: cover; border-radius: 12px; display: block;
     }
     .media-preview-link {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 10px 14px; color: var(--cream); text-decoration: none; font-size: 13px; font-weight: 600;
     }
     .media-preview-link:hover { background: rgba(247, 244, 239, 0.06); }
+
+    /* Admin Preview Image Upload Widget */
+    .review-upload-zone {
+      border: 1px dashed #f7f4ef55; border-radius: 10px; background: #0b1d3a;
+      padding: 12px; text-align: center; transition: border-color .2s, background .2s;
+    }
+    .review-upload-zone:hover { border-color: var(--red); background: rgba(142, 31, 58, 0.12); }
+    .review-upload-empty {
+      display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+      cursor: pointer; padding: 6px;
+    }
+    .review-upload-preview {
+      display: flex; align-items: center; gap: 12px; text-align: left;
+    }
+    .review-upload-thumb {
+      width: 64px; height: 80px; object-fit: cover; border-radius: 8px;
+      border: 1px solid var(--line); background: #10284e; flex-shrink: 0;
+    }
+    .review-upload-fallback-toggle {
+      background: none; border: 0; color: var(--soft); font-size: 11.5px; cursor: pointer;
+      margin-top: 6px; padding: 2px 0; text-decoration: underline;
+    }
+    .review-upload-fallback-toggle:hover { color: var(--cream); }
 
     .more {
       font: 600 13px Inter, system-ui, sans-serif; color: var(--cream);
@@ -873,7 +896,7 @@
       </div>
       <div class="admin-modal-footer">
         <button type="button" class="btn ghost sm" onclick="closeModal('modal-admin-edit')">Cancel</button>
-        <button type="button" class="btn sm" onclick="saveAdminChanges()">Save Changes</button>
+        <button type="button" class="btn sm" id="btn-admin-save-portal" onclick="saveAdminChanges()">Save Changes</button>
       </div>
     </div>
   </div>
@@ -919,6 +942,7 @@
     let activeCalendarFilter = 'all';
     let selectedTileIndex = -1;
     let editingInlineAdIndex = -1;
+    let activeMediaUploadsCount = 0;
     let activePreviewDocHtml = '';
     let activePreviewDocFilename = 'document.html';
 
@@ -1199,19 +1223,23 @@
           comments: []
         }));
       }
-      reviewItems = reviewItems.map((it, idx) => ({
-        id: it.id || `rev-${idx + 1}`,
-        code: it.code || `P${idx + 1}`,
-        type: normalizeTileKind(it.type || it.kind),
-        group: it.group || '',
-        title: it.title || `Content Item ${idx + 1}`,
-        caption: it.caption || '',
-        platforms: Array.isArray(it.platforms) ? it.platforms : ['IG', 'FB', 'TT'],
-        mediaUrl: it.mediaUrl || '',
-        publishDate: it.publishDate || '',
-        status: it.status || 'Pending Review',
-        comments: Array.isArray(it.comments) ? it.comments : []
-      }));
+      reviewItems = reviewItems.map((it, idx) => {
+        const resolvedMedia = String(it.previewUrl || it.mediaUrl || '').trim();
+        return {
+          id: it.id || `rev-${idx + 1}`,
+          code: it.code || `P${idx + 1}`,
+          type: normalizeTileKind(it.type || it.kind),
+          group: it.group || '',
+          title: it.title || `Content Item ${idx + 1}`,
+          caption: it.caption || '',
+          platforms: Array.isArray(it.platforms) ? it.platforms : ['IG', 'FB', 'TT'],
+          mediaUrl: resolvedMedia,
+          previewUrl: resolvedMedia,
+          publishDate: it.publishDate || '',
+          status: it.status || 'Pending Review',
+          comments: Array.isArray(it.comments) ? it.comments : []
+        };
+      });
 
       const adsReport = (Array.isArray(data.adsReport) ? data.adsReport : (Array.isArray(meta.adsReport) ? meta.adsReport : []))
         .map((r, idx) => {
@@ -1568,11 +1596,14 @@
       cardsWrap.innerHTML = filtered.map((it, idx) => {
         const num = String(idx + 1).padStart(2, '0');
         const typeLabel = it.type === 'pro' ? 'Professional Reel' : (it.type === 'talk' ? 'Talking-Face Reel' : 'Post');
-        const isImgMedia = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(it.mediaUrl || '') || /^data:image\//i.test(it.mediaUrl || '');
-        const mediaHtml = it.mediaUrl
+        const rawMedia = String(it.previewUrl || it.mediaUrl || '').trim();
+        const isImgMedia = /\.(png|jpe?g|webp|gif|svg|avif)(\?|#|$)/i.test(rawMedia)
+          || /^data:image\//i.test(rawMedia)
+          || rawMedia.includes('/storage/v1/object/public/portal-previews/');
+        const mediaHtml = rawMedia
           ? (isImgMedia
-              ? `<div class="media-preview-box"><img class="media-preview-img" src="${escapeHtml(it.mediaUrl)}" alt="${escapeHtml(it.title)}"><a class="media-preview-link" href="${escapeHtml(it.mediaUrl)}" target="_blank" rel="noopener noreferrer"><span>Open Full Preview</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>`
-              : `<div class="media-preview-box"><a class="media-preview-link" href="${escapeHtml(it.mediaUrl)}" target="_blank" rel="noopener noreferrer"><span><i class="fa-solid fa-play-circle" style="color:#e58a9f;margin-right:6px;"></i>Preview Media / Creative Link</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>`)
+              ? `<div class="media-preview-box"><img class="media-preview-img" src="${escapeHtml(rawMedia)}" alt="${escapeHtml(it.title)}">${/^https?:\/\//i.test(rawMedia) ? `<a class="media-preview-link" href="${escapeHtml(rawMedia)}" target="_blank" rel="noopener noreferrer"><span>Open Full Preview</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}</div>`
+              : `<div class="media-preview-box"><a class="media-preview-link" href="${escapeHtml(rawMedia)}" target="_blank" rel="noopener noreferrer"><span><i class="fa-solid fa-play-circle" style="color:#e58a9f;margin-right:6px;"></i>Preview Media / Creative Link</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>`)
           : '';
         const platforms = (Array.isArray(it.platforms) ? it.platforms : ['IG', 'FB', 'TT'])
           .map(pl => `<span class="tag-pill">${escapeHtml(pl)}</span>`).join('');
@@ -2445,6 +2476,225 @@
       list.forEach(it => addAdminReviewRow(it));
     }
 
+    function updateAdminSaveButtonUploadState() {
+      const saveBtn = document.getElementById('btn-admin-save-portal');
+      if (!saveBtn) return;
+      if (activeMediaUploadsCount > 0) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Uploading...';
+      } else {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Changes';
+      }
+    }
+
+    function renderReviewRowMediaWidget(rowEl, mediaVal, isUploading = false) {
+      if (!rowEl) return;
+      const hiddenInp = rowEl.querySelector('.r-media');
+      const fallbackInp = rowEl.querySelector('.r-media-fallback');
+      const zone = rowEl.querySelector('.review-upload-zone');
+      const cleanVal = String(mediaVal || '').trim();
+      if (hiddenInp) hiddenInp.value = cleanVal;
+      if (fallbackInp && !isUploading) fallbackInp.value = cleanVal;
+      if (!zone) return;
+
+      if (isUploading) {
+        zone.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;color:var(--cream);font-size:13px;font-weight:600;">
+            <i class="fa-solid fa-spinner fa-spin" style="color:var(--red);"></i>
+            <span>Uploading...</span>
+          </div>
+        `;
+        return;
+      }
+
+      const isImg = /\.(png|jpe?g|webp|gif|svg|avif)(\?|#|$)/i.test(cleanVal)
+        || /^data:image\//i.test(cleanVal)
+        || cleanVal.includes('/storage/v1/object/public/portal-previews/');
+
+      if (cleanVal) {
+        const thumbHtml = isImg
+          ? `<img class="review-upload-thumb" src="${escapeHtml(cleanVal)}" alt="Preview">`
+          : `<div class="review-upload-thumb" style="display:flex;align-items:center;justify-content:center;color:#e58a9f;font-size:20px;"><i class="fa-solid fa-link"></i></div>`;
+        zone.innerHTML = `
+          <div class="review-upload-preview">
+            ${thumbHtml}
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:12.5px;font-weight:700;color:var(--cream);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isImg ? 'Preview image ready' : escapeHtml(cleanVal)}</div>
+              <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+                <button type="button" class="btn ghost sm" style="padding:5px 12px;font-size:12px;" onclick="triggerAdminReviewImagePicker(this)">Change</button>
+                <button type="button" class="btn ghost sm" style="padding:5px 12px;font-size:12px;border-color:rgba(239,68,68,0.45);color:#fca5a5;" onclick="removeAdminReviewImage(this)">Remove</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        zone.innerHTML = `
+          <div class="review-upload-empty" onclick="triggerAdminReviewImagePicker(this)">
+            <button type="button" class="btn sm" style="pointer-events:none;"><i class="fa-solid fa-image"></i> Upload Preview Image</button>
+            <span style="font-size:12px;color:var(--soft);">PNG, JPG, WebP</span>
+          </div>
+        `;
+      }
+    }
+
+    function triggerAdminReviewImagePicker(btnEl) {
+      const rowEl = btnEl && typeof btnEl.closest === 'function' ? btnEl.closest('.admin-rev-row') : null;
+      const fileInp = rowEl ? rowEl.querySelector('.r-media-file') : null;
+      if (fileInp) fileInp.click();
+    }
+
+    function removeAdminReviewImage(btnEl) {
+      const rowEl = btnEl && typeof btnEl.closest === 'function' ? btnEl.closest('.admin-rev-row') : null;
+      if (!rowEl) return;
+      const fileInp = rowEl.querySelector('.r-media-file');
+      if (fileInp) fileInp.value = '';
+      renderReviewRowMediaWidget(rowEl, '', false);
+    }
+
+    function toggleAdminReviewUrlFallback(btnEl) {
+      const rowEl = btnEl && typeof btnEl.closest === 'function' ? btnEl.closest('.admin-rev-row') : null;
+      const box = rowEl ? rowEl.querySelector('.r-media-fallback-wrap') : null;
+      if (!box) return;
+      const show = box.style.display === 'none' || !box.style.display;
+      box.style.display = show ? 'block' : 'none';
+      btnEl.textContent = show ? 'Hide URL input' : 'Or paste video/link URL';
+    }
+
+    function syncAdminReviewFallbackUrl(inpEl) {
+      const rowEl = inpEl && typeof inpEl.closest === 'function' ? inpEl.closest('.admin-rev-row') : null;
+      if (!rowEl) return;
+      const val = inpEl.value.trim();
+      const hiddenInp = rowEl.querySelector('.r-media');
+      if (hiddenInp) hiddenInp.value = val;
+      const zone = rowEl.querySelector('.review-upload-zone');
+      if (zone) {
+        const prevBtn = zone.querySelector('.review-upload-preview');
+        if (!prevBtn && val) renderReviewRowMediaWidget(rowEl, val, false);
+      }
+    }
+
+    function compressImageForReviewUpload(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onerror = () => resolve({ dataUrl: '', contentType: file.type || 'image/jpeg', ext: 'jpg' });
+        reader.onload = () => {
+          const origDataUrl = typeof reader.result === 'string' ? reader.result : '';
+          if (!origDataUrl || typeof Image === 'undefined') {
+            resolve({ dataUrl: origDataUrl, contentType: file.type || 'image/jpeg', ext: 'jpg' });
+            return;
+          }
+          const img = new Image();
+          img.onerror = () => resolve({ dataUrl: origDataUrl, contentType: file.type || 'image/jpeg', ext: 'jpg' });
+          img.onload = () => {
+            try {
+              const maxW = 1080;
+              const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
+              const w = Math.max(1, Math.round((img.naturalWidth || maxW) * scale));
+              const h = Math.max(1, Math.round((img.naturalHeight || maxW) * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) {
+                resolve({ dataUrl: origDataUrl, contentType: file.type || 'image/jpeg', ext: 'jpg' });
+                return;
+              }
+              ctx.drawImage(img, 0, 0, w, h);
+              const outType = (file.type === 'image/png' && file.size < 450000) ? 'image/png' : 'image/webp';
+              let outUrl = canvas.toDataURL(outType, 0.8);
+              if (!outUrl || !outUrl.startsWith(`data:${outType}`)) {
+                outUrl = canvas.toDataURL('image/jpeg', 0.8);
+                resolve({ dataUrl: outUrl, contentType: 'image/jpeg', ext: 'jpg' });
+                return;
+              }
+              resolve({ dataUrl: outUrl, contentType: outType, ext: outType === 'image/png' ? 'png' : 'webp' });
+            } catch (e) {
+              resolve({ dataUrl: origDataUrl, contentType: file.type || 'image/jpeg', ext: 'jpg' });
+            }
+          };
+          img.src = origDataUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadReviewMediaToSupabase(file, slug, itemId) {
+      const compressed = await compressImageForReviewUpload(file);
+      const dataUrl = compressed.dataUrl;
+      if (!dataUrl) throw new Error('Could not read selected image');
+
+      // 1. Upload through authenticated /api/client-portals (auto-creates public 'portal-previews' bucket)
+      try {
+        const res = await fetch('/api/client-portals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'upload_review_media',
+            slug,
+            itemId,
+            password: verifiedAdminPassword,
+            filename: `${itemId}.${compressed.ext}`,
+            contentType: compressed.contentType,
+            base64Data: dataUrl
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data && data.success && data.publicUrl) {
+          return data.publicUrl;
+        }
+      } catch (apiErr) {
+        console.warn('API storage upload fallback:', apiErr);
+      }
+
+      // 2. Fallback: Direct Supabase Storage client upload if bucket exists
+      if (typeof window !== 'undefined' && window.supabaseClient && window.supabaseClient.storage) {
+        try {
+          const cleanSlug = String(slug || 'portal').replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'portal';
+          const path = `${cleanSlug}/${itemId}-${Date.now()}.${compressed.ext}`;
+          const bin = await (await fetch(dataUrl)).blob();
+          const { error: stErr } = await window.supabaseClient.storage
+            .from('portal-previews')
+            .upload(path, bin, { contentType: compressed.contentType, upsert: true });
+          if (!stErr) {
+            const { data: pub } = window.supabaseClient.storage.from('portal-previews').getPublicUrl(path);
+            if (pub && pub.publicUrl) return pub.publicUrl;
+          }
+        } catch (sbErr) {
+          console.warn('Direct Supabase storage upload fallback:', sbErr);
+        }
+      }
+
+      // 3. Fallback: compressed Base64 Data URL stored directly in Supabase DB JSONB
+      return dataUrl;
+    }
+
+    async function handleAdminReviewImageSelect(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const rowEl = typeof inputEl.closest === 'function' ? inputEl.closest('.admin-rev-row') : null;
+      if (!rowEl) return;
+      const itemId = rowEl.getAttribute('data-id') || ('rev-' + Date.now());
+      const slug = (currentPortal && currentPortal.slug) || getSlugFromUrl();
+      const prevVal = rowEl.querySelector('.r-media')?.value || '';
+
+      activeMediaUploadsCount++;
+      updateAdminSaveButtonUploadState();
+      renderReviewRowMediaWidget(rowEl, prevVal, true);
+
+      try {
+        const mediaUrl = await uploadReviewMediaToSupabase(file, slug, itemId);
+        renderReviewRowMediaWidget(rowEl, mediaUrl, false);
+        showToast('Preview image ready — click Save Changes to publish!');
+      } catch (err) {
+        renderReviewRowMediaWidget(rowEl, prevVal, false);
+        showToast('Image upload failed: ' + (err.message || 'Unknown error'));
+      } finally {
+        activeMediaUploadsCount = Math.max(0, activeMediaUploadsCount - 1);
+        updateAdminSaveButtonUploadState();
+      }
+    }
+
     function addAdminReviewRow(it = {}) {
       const c = document.getElementById('editor-review-list');
       if (!c) return;
@@ -2453,6 +2703,7 @@
       div.setAttribute('data-id', it.id || ('rev-' + Date.now() + '-' + Math.floor(Math.random() * 1000)));
       const t = it.type || 'post';
       const st = it.status || 'Pending Review';
+      const mediaVal = String(it.previewUrl || it.mediaUrl || '').trim();
       div.innerHTML = `
         <div class="admin-repeater-header">
           <span style="font-size:12px;font-weight:700;color:#e58a9f;">Content Item</span>
@@ -2478,13 +2729,21 @@
             </select>
           </div>
         </div>
-        <div class="form-grid-2">
-          <div class="p-field"><label class="p-label">Preview Media / Link URL</label><input class="p-input r-media" value="${escapeHtml(it.mediaUrl || '')}" placeholder="https://..."></div>
-          <div class="p-field"><label class="p-label">Platforms (comma-separated)</label><input class="p-input r-plat" value="${escapeHtml((it.platforms || ['IG', 'FB', 'TT']).join(', '))}"></div>
+        <div class="p-field">
+          <label class="p-label">Preview Image Upload</label>
+          <input type="hidden" class="r-media" value="${escapeHtml(mediaVal)}">
+          <input type="file" accept="image/*" class="r-media-file" style="display:none;" onchange="handleAdminReviewImageSelect(this)">
+          <div class="review-upload-zone"></div>
+          <button type="button" class="review-upload-fallback-toggle" onclick="toggleAdminReviewUrlFallback(this)">Or paste video/link URL</button>
+          <div class="r-media-fallback-wrap" style="display:none;margin-top:6px;">
+            <input type="url" class="p-input r-media-fallback" value="${escapeHtml(mediaVal)}" placeholder="https://..." oninput="syncAdminReviewFallbackUrl(this)">
+          </div>
         </div>
+        <div class="p-field"><label class="p-label">Platforms (comma-separated)</label><input class="p-input r-plat" value="${escapeHtml((it.platforms || ['IG', 'FB', 'TT']).join(', '))}"></div>
         <div class="p-field" style="margin-bottom:0;"><label class="p-label">Caption</label><textarea class="p-textarea r-caption" rows="2">${escapeHtml(it.caption || '')}</textarea></div>
       `;
       c.appendChild(div);
+      renderReviewRowMediaWidget(div, mediaVal, false);
     }
 
     function renderAdminCalendarEditor(list) {
@@ -2671,6 +2930,10 @@
 
     async function saveAdminChanges() {
       if (!isAdminUnlocked || !currentPortal) return;
+      if (activeMediaUploadsCount > 0) {
+        showToast('Please wait for the image upload to finish.');
+        return;
+      }
       const p = currentPortal;
       p.clientName = document.getElementById('edit-client-name').value.trim() || p.clientName;
       p.activeMonth = document.getElementById('edit-active-month').value.trim() || p.activeMonth;
@@ -2683,6 +2946,9 @@
       p.reviewItems = Array.from(document.querySelectorAll('#editor-review-list .admin-rev-row')).map(row => {
         const id = row.getAttribute('data-id') || ('rev-' + Date.now());
         const prev = prevReviewMap.get(id) || {};
+        const hiddenUrl = (row.querySelector('.r-media')?.value || '').trim();
+        const fallbackUrl = (row.querySelector('.r-media-fallback')?.value || '').trim();
+        const resolvedUrl = hiddenUrl || fallbackUrl;
         return {
           ...prev,
           id,
@@ -2690,7 +2956,8 @@
           code: row.querySelector('.r-code').value.trim() || 'P1',
           type: row.querySelector('.r-type').value,
           status: row.querySelector('.r-status').value,
-          mediaUrl: row.querySelector('.r-media').value.trim(),
+          mediaUrl: resolvedUrl,
+          previewUrl: resolvedUrl,
           platforms: row.querySelector('.r-plat').value.split(',').map(s => s.trim()).filter(Boolean),
           caption: row.querySelector('.r-caption').value.trim()
         };
