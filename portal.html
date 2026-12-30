@@ -577,28 +577,39 @@
     }
     .admin-modal-card {
       background: #10284e; border: 1px solid rgba(247, 244, 239, 0.16);
-      border-radius: 20px; width: 100%; max-width: 820px; max-height: 90vh;
+      border-radius: 20px; width: min(96vw, 880px); max-height: 90vh;
       display: flex; flex-direction: column; overflow: hidden;
     }
     .admin-modal-header {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 18px 24px; border-bottom: 1px solid var(--line);
+      padding: 16px 24px; border-bottom: 1px solid var(--line); flex-shrink: 0;
+    }
+    .admin-service-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 10px 24px; background: rgba(142, 31, 58, 0.18);
+      border-bottom: 1px solid #f7f4ef1f; flex-shrink: 0;
     }
     .admin-modal-tabs {
-      display: flex; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--line);
-      overflow-x: auto; background: rgba(11, 29, 58, 0.55);
+      display: flex; flex-wrap: nowrap; align-items: center; gap: 8px;
+      padding: 12px 24px; border-bottom: 1px solid #f7f4ef1f;
+      overflow-x: auto; overflow-y: hidden; white-space: nowrap; flex-shrink: 0;
+      background: rgba(11, 29, 58, 0.55);
+      scrollbar-width: thin; scrollbar-color: rgba(247, 244, 239, 0.2) transparent;
     }
+    .admin-modal-tabs::-webkit-scrollbar { height: 4px; }
+    .admin-modal-tabs::-webkit-scrollbar-track { background: transparent; }
+    .admin-modal-tabs::-webkit-scrollbar-thumb { background: rgba(247, 244, 239, 0.22); border-radius: 99px; }
     .admin-tab-btn {
-      white-space: nowrap; font: 600 12.5px Inter, system-ui, sans-serif; color: var(--soft);
+      flex-shrink: 0; white-space: nowrap; font: 600 13px/1.2 Inter, system-ui, sans-serif; color: var(--soft);
       background: transparent; border: 1px solid rgba(247, 244, 239, 0.16);
-      border-radius: 99px; padding: 7px 14px; cursor: pointer;
+      border-radius: 99px; padding: 8px 14px; cursor: pointer;
     }
     .admin-tab-btn.active { background: var(--red); border-color: var(--red); color: var(--cream); }
-    .admin-modal-body { padding: 22px 24px; overflow-y: auto; flex: 1; }
+    .admin-modal-body { padding: 20px 24px; overflow-y: auto; overflow-x: hidden; flex: 1 1 auto; min-height: 0; }
     .admin-tab-pane { display: none; }
     .admin-tab-pane.active { display: block; }
     .admin-modal-footer {
-      display: flex; justify-content: flex-end; gap: 10px;
+      display: flex; justify-content: flex-end; gap: 10px; flex-shrink: 0;
       padding: 16px 24px; border-top: 1px solid var(--line); background: rgba(11, 29, 58, 0.55);
     }
     .admin-repeater-card {
@@ -948,7 +959,7 @@
         <button type="button" style="background: none; border: 0; color: var(--cream); font-size: 22px; cursor: pointer;" onclick="closeModal('modal-admin-edit')">&times;</button>
       </div>
       <!-- Admin Service/Company Selector Bar -->
-      <div style="padding:12px 24px;background:rgba(142,31,58,0.18);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div class="admin-service-bar">
         <span style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--cream);">
           Editing Service / Company:
         </span>
