@@ -2814,6 +2814,15 @@
       a.remove();
     }
 
+    function getSameOriginDocumentProxyUrl(docUrl, isDownload = false) {
+      const clean = String(docUrl || '').trim();
+      if (!clean || /^data:/i.test(clean) || clean.startsWith('/')) return clean;
+      if (/^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\//i.test(clean)) {
+        return `/api/print-pdf?url=${encodeURIComponent(clean)}${isDownload ? '&download=1' : ''}`;
+      }
+      return clean;
+    }
+
     async function downloadPortalDocument(kind, idx) {
       const doc = getPortalDocumentItem(kind, idx);
       if (!doc) return;
@@ -2832,15 +2841,16 @@
         triggerDirectFileDownload(docUrl, fileLabel);
         return;
       }
+      const fetchTarget = getSameOriginDocumentProxyUrl(docUrl, true);
       try {
-        const res = await fetch(docUrl);
+        const res = await fetch(fetchTarget);
         if (!res.ok) throw new Error('Download error');
         const blob = await res.blob();
         const blobUrl = URL.createObjectURL(blob);
         triggerDirectFileDownload(blobUrl, fileLabel);
         setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
       } catch (e) {
-        triggerDirectFileDownload(docUrl, fileLabel);
+        triggerDirectFileDownload(fetchTarget, fileLabel);
       }
     }
 
@@ -2874,19 +2884,19 @@
       const docFlags = detectPortalDocKind(docUrl, safeFileLabel);
       if (dlBtn) {
         dlBtn.style.display = hasUploadedFile ? 'inline-flex' : 'none';
-        dlBtn.href = hasUploadedFile ? docUrl : '#';
+        dlBtn.href = hasUploadedFile ? getSameOriginDocumentProxyUrl(docUrl, true) : '#';
         dlBtn.download = safeFileLabel;
       }
 
+      const inlineSrcUrl = hasUploadedFile ? getSameOriginDocumentProxyUrl(docUrl, false) : '';
       let inlinePreviewEl = '';
-      const cachedPdfUrl = (docFlags.isPdf && window.__cachedPdfBlobUrls && window.__cachedPdfBlobUrls[docUrl]) ? window.__cachedPdfBlobUrls[docUrl] : '';
       if (hasUploadedFile) {
         if (docFlags.isPdf) {
-          inlinePreviewEl = `<iframe id="doc-preview-pdf-frame" src="${escapeHtml(cachedPdfUrl || docUrl)}#toolbar=0" style="width:100%; height:480px; border:1px solid #f7f4ef1f; border-radius:12px; background:#fff; margin-top:12px; display:block;" title="Uploaded Document Preview"></iframe>`;
+          inlinePreviewEl = `<iframe id="invoicePreviewFrame" src="${escapeHtml(inlineSrcUrl)}#toolbar=0" style="width:100%; height:480px; border:1px solid #f7f4ef1f; border-radius:12px; background:#fff; margin-top:12px; display:block;" title="Uploaded Document Preview"></iframe>`;
         } else if (docFlags.isImg) {
           inlinePreviewEl = `<img id="doc-preview-img-el" src="${escapeHtml(docUrl)}" alt="Invoice Document" style="width:100%; max-height:520px; object-fit:contain; border-radius:12px; border:1px solid #f7f4ef1f; background:#fff; margin-top:12px; display:block;">`;
         } else if (docFlags.isHtml) {
-          inlinePreviewEl = `<iframe id="doc-preview-pdf-frame" src="${escapeHtml(docUrl)}" style="width:100%; height:480px; border:1px solid #f7f4ef1f; border-radius:12px; background:#fff; margin-top:12px; display:block;" title="Uploaded Document Preview"></iframe>`;
+          inlinePreviewEl = `<iframe id="invoicePreviewFrame" src="${escapeHtml(inlineSrcUrl)}" style="width:100%; height:480px; border:1px solid #f7f4ef1f; border-radius:12px; background:#fff; margin-top:12px; display:block;" title="Uploaded Document Preview"></iframe>`;
         }
       }
 
@@ -2933,34 +2943,9 @@
       }
       if (bodyEl) bodyEl.innerHTML = htmlSummary + uploadedBlock;
       document.getElementById('modal-doc-preview')?.classList.add('active');
-
-      // Preload PDF as a same-origin Blob URL so clicking Print is synchronous/instant
-      if (hasUploadedFile && docFlags.isPdf && !cachedPdfUrl && !/^data:/i.test(docUrl)) {
-        preloadPortalPdfBlob(docUrl);
-      }
     }
 
-    async function preloadPortalPdfBlob(docUrl) {
-      if (!docUrl || typeof fetch !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return '';
-      window.__cachedPdfBlobUrls = window.__cachedPdfBlobUrls || {};
-      if (window.__cachedPdfBlobUrls[docUrl]) return window.__cachedPdfBlobUrls[docUrl];
-      try {
-        const response = await fetch(docUrl);
-        if (!response.ok) return '';
-        const rawBlob = await response.blob();
-        const pdfBlobUrl = URL.createObjectURL(new Blob([rawBlob], { type: 'application/pdf' }));
-        window.__cachedPdfBlobUrls[docUrl] = pdfBlobUrl;
-        const previewFrame = document.getElementById('doc-preview-pdf-frame');
-        if (previewFrame && previewFrame.src && previewFrame.src.indexOf('blob:') !== 0) {
-          previewFrame.src = `${pdfBlobUrl}#toolbar=0`;
-        }
-        return pdfBlobUrl;
-      } catch (e) {
-        return '';
-      }
-    }
-
-    async function printPortalDocument() {
+    function printPortalDocument() {
       const doc = (activePreviewDocIndex >= 0 && activePreviewDocKind)
         ? getPortalDocumentItem(activePreviewDocKind, activePreviewDocIndex)
         : null;
@@ -2971,12 +2956,25 @@
 
       if (hasUploadedFile) {
         const flags = detectPortalDocKind(docUrl, doc && doc.fileName);
+
+        // Option A: Print the already-loaded same-origin preview iframe synchronously inside user gesture
+        if (flags.isPdf || flags.isHtml) {
+          const previewFrame = document.getElementById('invoicePreviewFrame');
+          if (previewFrame && previewFrame.contentWindow) {
+            try {
+              previewFrame.contentWindow.focus();
+              previewFrame.contentWindow.print();
+              return;
+            } catch (e) {}
+          }
+        }
+
+        // Option B: Same-origin proxy iframe (/api/print-pdf) or image srcdoc iframe (never opens a new tab)
         const existingFrame = document.getElementById('portal-print-frame');
         if (existingFrame) existingFrame.remove();
 
         const printFrame = document.createElement('iframe');
         printFrame.id = 'portal-print-frame';
-        // Off-screen non-hidden dimensions ensure Chromium's PDF viewer initializes and allows print()
         printFrame.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;height:1123px;border:0;opacity:0.01;pointer-events:none;';
 
         if (flags.isImg) {
@@ -2987,52 +2985,31 @@
         }
 
         if (btn) { btn.disabled = true; btn.textContent = 'Preparing...'; }
-        let tempBlobToRevoke = '';
-        try {
-          let printSrc = docUrl;
-          if (!/^data:/i.test(docUrl)) {
-            const cached = window.__cachedPdfBlobUrls && window.__cachedPdfBlobUrls[docUrl];
-            if (cached) {
-              printSrc = cached;
-            } else {
-              const response = await fetch(docUrl);
-              if (!response.ok) throw new Error('Network error');
-              const blob = await response.blob();
-              printSrc = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-              tempBlobToRevoke = printSrc;
-            }
-          }
-
-          printFrame.onload = () => {
-            setTimeout(() => {
-              try {
-                if (printFrame.contentWindow) {
-                  printFrame.contentWindow.focus();
-                  printFrame.contentWindow.print();
-                } else {
-                  window.open(docUrl, '_blank', 'noopener');
-                }
-              } catch (err) {
-                window.open(docUrl, '_blank', 'noopener');
-              }
-            }, 250);
-          };
-          printFrame.src = printSrc;
-          document.body.appendChild(printFrame);
-
-          setTimeout(() => {
-            if (tempBlobToRevoke && typeof URL.revokeObjectURL === 'function') {
-              URL.revokeObjectURL(tempBlobToRevoke);
-            }
-            printFrame.remove();
-          }, 60000);
-          return;
-        } catch (err) {
-          window.open(docUrl, '_blank', 'noopener');
-          return;
-        } finally {
+        const proxySrc = getSameOriginDocumentProxyUrl(docUrl, false);
+        printFrame.onload = () => {
           if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
-        }
+          setTimeout(() => {
+            try {
+              if (printFrame.contentWindow) {
+                printFrame.contentWindow.focus();
+                printFrame.contentWindow.print();
+              }
+            } catch (err) {
+              if (typeof window !== 'undefined' && typeof window.print === 'function') window.print();
+            }
+          }, 250);
+        };
+        printFrame.onerror = () => {
+          if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
+          showToast('Unable to load document for printing. Use Download instead.');
+        };
+        printFrame.src = proxySrc;
+        document.body.appendChild(printFrame);
+        setTimeout(() => {
+          if (btn && btn.disabled) { btn.disabled = false; btn.innerHTML = originalHtml; }
+          printFrame.remove();
+        }, 60000);
+        return;
       }
 
       if (typeof window !== 'undefined' && typeof window.print === 'function') {
