@@ -1083,7 +1083,8 @@
       <div class="admin-modal-body" id="doc-preview-body"></div>
       <div class="admin-modal-footer">
         <button type="button" class="btn ghost sm" onclick="closeModal('modal-doc-preview')">Close</button>
-        <button type="button" class="btn sm" id="btn-doc-download" onclick="downloadCurrentDocHtml()">Download HTML / Print</button>
+        <button type="button" class="btn ghost sm" id="btn-doc-print" onclick="printCurrentDocHtml()"><i class="fa-solid fa-print"></i> Print</button>
+        <button type="button" class="btn sm" id="btn-doc-download" onclick="downloadCurrentDocHtml()"><i class="fa-solid fa-download"></i> Download HTML / Print</button>
       </div>
     </div>
   </div>
@@ -2687,9 +2688,9 @@
                   <div style="font-weight: 700; color: var(--cream);">${escapeHtml(inv.number || 'Invoice')}</div>
                   <div style="font-size: 12.5px; color: var(--soft);">${escapeHtml(inv.date || p.activeMonth)} · ${escapeHtml(formatMoney(inv.amount, inv.currency || currency))}</div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                   <span class="status-pill ${stCls}">${escapeHtml(stText)}</span>
-                  <button type="button" class="btn ghost sm" onclick='openDocumentPreview("invoice", ${idx})'>View / Download</button>
+                  <button type="button" class="btn ghost sm" onclick='openDocumentPreview("invoice", ${idx})'>Download HTML / Print</button>
                 </div>
               </div>
             `;
@@ -2709,7 +2710,7 @@
                 <div style="font-weight: 700; color: var(--cream);">${escapeHtml(rep.title)}</div>
                 <div style="font-size: 12.5px; color: var(--soft);">${escapeHtml(rep.dateRange || p.activeMonth)}</div>
               </div>
-              <button type="button" class="btn ghost sm" onclick='openDocumentPreview("report", ${idx})'>View / Download</button>
+              <button type="button" class="btn ghost sm" onclick='openDocumentPreview("report", ${idx})'>Download HTML / Print</button>
             </div>
           `).join('');
         }
@@ -2722,18 +2723,33 @@
       const list = kind === 'invoice' ? (window.__renderedPortalInvoices || []) : (window.__renderedPortalReports || []);
       const doc = list[idx];
       if (!doc) return;
-      if (doc.url && /^https?:\/\//i.test(doc.url)) {
-        window.open(doc.url, '_blank', 'noopener');
-        return;
-      }
       const titleEl = document.getElementById('doc-preview-title');
       const bodyEl = document.getElementById('doc-preview-body');
+      const docUrl = String(doc.url || '').trim();
+      const hasUploadedFile = Boolean(docUrl && (/^https?:\/\//i.test(docUrl) || /^data:/i.test(docUrl)));
+      const isImgDoc = /\.(png|jpe?g|webp|gif|svg|avif)(\?|#|$)/i.test(docUrl) || /^data:image\//i.test(docUrl);
+      const safeFileLabel = doc.fileName || (kind === 'invoice' ? `${doc.number || 'Invoice'} Attachment` : `${doc.title || 'Report'} Attachment`);
+      const uploadedBlock = hasUploadedFile ? `
+        <div style="background:rgba(16,40,78,0.8);border:1px solid rgba(247,244,239,0.2);border-radius:12px;padding:14px 16px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#e58a9f;">Attached Document / Image</div>
+              <div style="color:#f7f4ef;font-weight:600;font-size:14px;margin-top:2px;">${escapeHtml(safeFileLabel)}</div>
+            </div>
+            <a class="btn sm" href="${escapeHtml(docUrl)}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(safeFileLabel)}">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> Open / Download File
+            </a>
+          </div>
+          ${isImgDoc ? `<img src="${escapeHtml(docUrl)}" alt="${escapeHtml(safeFileLabel)}" style="margin-top:12px;max-width:100%;max-height:340px;border-radius:10px;object-fit:contain;display:block;border:1px solid rgba(247,244,239,0.14);">` : ''}
+        </div>
+      ` : '';
+
       if (kind === 'invoice') {
         const cur = doc.currency || p.currency || 'AED';
         if (titleEl) titleEl.textContent = `Invoice ${doc.number || ''}`;
         const htmlSummary = `
           <div style="background:#0b1d3a;border:1px solid rgba(247,244,239,0.16);border-radius:14px;padding:22px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:14px;gap:12px;flex-wrap:wrap;">
               <div><b style="color:#f7f4ef;font-size:18px;">BelScale Digital</b><div style="color:#c3c8d4;font-size:13px;">Client: ${escapeHtml(p.clientName || '')}</div></div>
               <div style="text-align:right;"><b style="color:#e58a9f;">${escapeHtml(doc.number || 'INVOICE')}</b><div style="color:#c3c8d4;font-size:13px;">Date: ${escapeHtml(doc.date || '')}</div></div>
             </div>
@@ -2742,8 +2758,8 @@
             <p style="margin-top:14px;color:#c3c8d4;font-size:13px;">Advertising spend is paid separately and is not part of the management fee.</p>
           </div>
         `;
-        if (bodyEl) bodyEl.innerHTML = htmlSummary;
-        activePreviewDocHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(doc.number || 'Invoice')}</title></head><body style="font-family:Inter,sans-serif;background:#0b1d3a;color:#f7f4ef;padding:32px;">${htmlSummary}</body></html>`;
+        if (bodyEl) bodyEl.innerHTML = uploadedBlock + htmlSummary;
+        activePreviewDocHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(doc.number || 'Invoice')}</title><style>body{font-family:Inter,system-ui,sans-serif;background:#0b1d3a;color:#f7f4ef;padding:32px;margin:0;}.row{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(247,244,239,0.12);}@media print{body{background:#fff;color:#0b1d3a;padding:16px;}div{background:#fff!important;color:#0b1d3a!important;border-color:#cbd5e1!important;}b,div,p,span{color:#0b1d3a!important;}.no-print{display:none!important;}}</style></head><body>${htmlSummary}${hasUploadedFile ? `<p style="margin-top:16px;font-size:13px;">Attached document: <a href="${escapeHtml(docUrl)}" style="color:#e58a9f;">${escapeHtml(safeFileLabel)}</a></p>` : ''}<div class="no-print" style="margin-top:18px;"><button onclick="window.print()" style="padding:10px 18px;border-radius:99px;border:0;background:#8e1f3a;color:#fff;font-weight:700;cursor:pointer;">Print / Save PDF</button></div></body></html>`;
         activePreviewDocFilename = `${String(doc.number || 'invoice').replace(/[^a-z0-9_-]/gi, '_')}.html`;
       } else {
         if (titleEl) titleEl.textContent = doc.title || 'Performance Report';
@@ -2755,11 +2771,27 @@
             <p style="color:#c3c8d4;font-size:14px;">Prepared by BelScale Digital for ${escapeHtml(p.clientName || 'Client')}.</p>
           </div>
         `;
-        if (bodyEl) bodyEl.innerHTML = htmlSummary;
-        activePreviewDocHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(doc.title || 'Report')}</title></head><body style="font-family:Inter,sans-serif;background:#0b1d3a;color:#f7f4ef;padding:32px;">${htmlSummary}</body></html>`;
+        if (bodyEl) bodyEl.innerHTML = uploadedBlock + htmlSummary;
+        activePreviewDocHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(doc.title || 'Report')}</title><style>body{font-family:Inter,system-ui,sans-serif;background:#0b1d3a;color:#f7f4ef;padding:32px;margin:0;}@media print{body{background:#fff;color:#0b1d3a;padding:16px;}div{background:#fff!important;color:#0b1d3a!important;border-color:#cbd5e1!important;}.no-print{display:none!important;}}</style></head><body>${htmlSummary}${hasUploadedFile ? `<p style="margin-top:16px;font-size:13px;">Attached document: <a href="${escapeHtml(docUrl)}" style="color:#e58a9f;">${escapeHtml(safeFileLabel)}</a></p>` : ''}<div class="no-print" style="margin-top:18px;"><button onclick="window.print()" style="padding:10px 18px;border-radius:99px;border:0;background:#8e1f3a;color:#fff;font-weight:700;cursor:pointer;">Print / Save PDF</button></div></body></html>`;
         activePreviewDocFilename = `${String(doc.title || 'report').replace(/[^a-z0-9_-]/gi, '_')}.html`;
       }
       document.getElementById('modal-doc-preview')?.classList.add('active');
+    }
+
+    function printCurrentDocHtml() {
+      if (!activePreviewDocHtml) return;
+      try {
+        const w = window.open('', '_blank', 'noopener');
+        if (w && w.document) {
+          w.document.open();
+          w.document.write(activePreviewDocHtml);
+          w.document.close();
+          if (typeof w.focus === 'function') w.focus();
+          if (typeof w.print === 'function') setTimeout(() => w.print(), 250);
+          return;
+        }
+      } catch (e) {}
+      if (typeof window !== 'undefined' && typeof window.print === 'function') window.print();
     }
 
     function downloadCurrentDocHtml() {
@@ -3779,6 +3811,153 @@
       c.appendChild(div);
     }
 
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Failed to read selected file'));
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadPortalDocumentToSupabase(file, slug, docId) {
+      const dataUrl = await readFileAsDataUrl(file);
+      if (!dataUrl) throw new Error('Empty file data');
+      const res = await fetch('/api/client-portals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'upload_portal_document',
+          slug,
+          docId,
+          password: verifiedAdminPassword,
+          filename: file.name || 'document.pdf',
+          contentType: file.type || '',
+          base64Data: dataUrl
+        })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json && json.success && json.publicUrl) {
+        return { publicUrl: json.publicUrl, fileName: json.fileName || file.name || 'Uploaded Document' };
+      }
+      if (file.size <= 3 * 1024 * 1024) {
+        return { publicUrl: dataUrl, fileName: file.name || 'Uploaded Document' };
+      }
+      throw new Error((json && json.message) || 'Document upload failed');
+    }
+
+    function renderDocRowUploadWidget(rowEl, docUrl, fileName, isUploading = false) {
+      if (!rowEl) return;
+      const hiddenUrl = rowEl.querySelector('.doc-url-val');
+      const hiddenName = rowEl.querySelector('.doc-fname-val');
+      const fallbackInp = rowEl.querySelector('.doc-url-fallback');
+      const zone = rowEl.querySelector('.doc-upload-zone');
+      const cleanUrl = String(docUrl || '').trim();
+      const cleanName = String(fileName || '').trim() || (cleanUrl ? decodeURIComponent(cleanUrl.split('/').pop().split('?')[0]) : '');
+      if (hiddenUrl) hiddenUrl.value = cleanUrl;
+      if (hiddenName) hiddenName.value = cleanName;
+      if (fallbackInp && !isUploading) fallbackInp.value = cleanUrl;
+      if (!zone) return;
+
+      if (isUploading) {
+        zone.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;color:var(--cream);font-size:13px;font-weight:600;">
+            <i class="fa-solid fa-spinner fa-spin" style="color:var(--red);"></i>
+            <span>Uploading...</span>
+          </div>
+        `;
+        return;
+      }
+
+      if (cleanUrl) {
+        const isImg = /\.(png|jpe?g|webp|gif|svg|avif)(\?|#|$)/i.test(cleanUrl) || /^data:image\//i.test(cleanUrl);
+        const iconOrThumb = isImg
+          ? `<img class="review-upload-thumb" src="${escapeHtml(cleanUrl)}" alt="Document preview" style="width:52px;height:52px;">`
+          : `<div class="review-upload-thumb" style="width:52px;height:52px;display:flex;align-items:center;justify-content:center;color:#e58a9f;font-size:20px;"><i class="fa-solid fa-file-lines"></i></div>`;
+        zone.innerHTML = `
+          <div class="review-upload-preview">
+            ${iconOrThumb}
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:12.5px;font-weight:700;color:var(--cream);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(cleanName || 'Document uploaded')}</div>
+              <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+                <button type="button" class="btn ghost sm" style="padding:5px 12px;font-size:12px;" onclick="triggerAdminDocUploadPicker(this)">Change</button>
+                <button type="button" class="btn ghost sm" style="padding:5px 12px;font-size:12px;border-color:rgba(239,68,68,0.45);color:#fca5a5;" onclick="removeAdminDocUpload(this)">Remove</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        zone.innerHTML = `
+          <div class="review-upload-empty" onclick="triggerAdminDocUploadPicker(this)">
+            <button type="button" class="btn sm" style="pointer-events:none;"><i class="fa-solid fa-file-arrow-up"></i> Upload Document / Image</button>
+            <span style="font-size:12px;color:var(--soft);">PDF, PNG, JPG, WebP, HTML</span>
+          </div>
+        `;
+      }
+    }
+
+    function triggerAdminDocUploadPicker(btnEl) {
+      const rowEl = btnEl && typeof btnEl.closest === 'function' ? btnEl.closest('.admin-doc-row') : null;
+      const inp = rowEl ? rowEl.querySelector('.doc-file-inp') : null;
+      if (inp) inp.click();
+    }
+
+    function removeAdminDocUpload(btnEl) {
+      const rowEl = btnEl && typeof btnEl.closest === 'function' ? btnEl.closest('.admin-doc-row') : null;
+      if (!rowEl) return;
+      const inp = rowEl.querySelector('.doc-file-inp');
+      if (inp) inp.value = '';
+      renderDocRowUploadWidget(rowEl, '', '', false);
+    }
+
+    function toggleAdminDocUrlFallback(btnEl) {
+      const rowEl = btnEl && typeof btnEl.closest === 'function' ? btnEl.closest('.admin-doc-row') : null;
+      const box = rowEl ? rowEl.querySelector('.doc-url-fallback-wrap') : null;
+      if (!box) return;
+      const show = box.style.display === 'none' || !box.style.display;
+      box.style.display = show ? 'block' : 'none';
+      btnEl.textContent = show ? 'Hide URL input' : 'Or paste document URL';
+    }
+
+    function syncAdminDocFallbackUrl(inpEl) {
+      const rowEl = inpEl && typeof inpEl.closest === 'function' ? inpEl.closest('.admin-doc-row') : null;
+      if (!rowEl) return;
+      const val = inpEl.value.trim();
+      const hiddenUrl = rowEl.querySelector('.doc-url-val');
+      if (hiddenUrl) hiddenUrl.value = val;
+      const preview = rowEl.querySelector('.review-upload-preview');
+      if (!preview && val) renderDocRowUploadWidget(rowEl, val, '', false);
+    }
+
+    async function handleAdminDocUploadSelect(fileInputEl) {
+      const file = fileInputEl && fileInputEl.files && fileInputEl.files[0];
+      const rowEl = fileInputEl && typeof fileInputEl.closest === 'function' ? fileInputEl.closest('.admin-doc-row') : null;
+      if (!file || !rowEl) return;
+      if (file.size > 12 * 1024 * 1024) {
+        showToast('Document must be under 12MB.');
+        fileInputEl.value = '';
+        return;
+      }
+      const prevUrl = rowEl.querySelector('.doc-url-val')?.value || '';
+      const prevName = rowEl.querySelector('.doc-fname-val')?.value || '';
+      const slug = (currentPortal && currentPortal.slug) || getSlugFromUrl();
+      const docId = rowEl.getAttribute('data-doc-id') || ('doc-' + Date.now());
+      activeMediaUploadsCount++;
+      updateAdminSaveButtonUploadState();
+      renderDocRowUploadWidget(rowEl, prevUrl, prevName, true);
+      try {
+        const uploaded = await uploadPortalDocumentToSupabase(file, slug, docId);
+        renderDocRowUploadWidget(rowEl, uploaded.publicUrl, uploaded.fileName, false);
+        showToast('Document ready — click Save Changes to publish!');
+      } catch (err) {
+        renderDocRowUploadWidget(rowEl, prevUrl, prevName, false);
+        showToast('Document upload failed: ' + (err.message || 'Unknown error'));
+      } finally {
+        activeMediaUploadsCount = Math.max(0, activeMediaUploadsCount - 1);
+        updateAdminSaveButtonUploadState();
+      }
+    }
+
     function renderAdminInvoicesEditor(list) {
       const c = document.getElementById('editor-invoices-list');
       if (!c) return;
@@ -3790,9 +3969,17 @@
       const c = document.getElementById('editor-invoices-list');
       if (!c) return;
       const div = document.createElement('div');
-      div.className = 'admin-repeater-card admin-inv-row';
+      const docId = inv.id || ('inv-' + Date.now() + '-' + Math.floor(Math.random() * 1000));
+      div.className = 'admin-repeater-card admin-inv-row admin-doc-row';
+      div.setAttribute('data-doc-id', docId);
       const st = inv.status || 'Pending';
+      const urlVal = String(inv.url || '').trim();
+      const fnameVal = String(inv.fileName || '').trim();
       div.innerHTML = `
+        <div class="admin-repeater-header">
+          <span style="font-size:12px;font-weight:700;color:#e58a9f;">Invoice Record</span>
+          <button type="button" class="btn ghost sm" style="padding:3px 10px;font-size:11px;" onclick="this.closest('.admin-inv-row').remove()">Delete</button>
+        </div>
         <div class="form-grid-2">
           <div class="p-field"><label class="p-label">Invoice #</label><input class="p-input i-num" value="${escapeHtml(inv.number || '')}" placeholder="INV-1005"></div>
           <div class="p-field"><label class="p-label">Date</label><input class="p-input i-date" value="${escapeHtml(inv.date || '')}" placeholder="2026-12-30"></div>
@@ -3806,12 +3993,20 @@
             </select>
           </div>
         </div>
-        <div style="display:flex;gap:10px;align-items:flex-end;">
-          <div style="flex:1;"><label class="p-label">Document URL (optional)</label><input class="p-input i-url" value="${escapeHtml(inv.url || '')}" placeholder="https://..."></div>
-          <button type="button" class="btn ghost sm" onclick="this.closest('.admin-inv-row').remove()">Delete</button>
+        <div class="p-field" style="margin-bottom:0;">
+          <label class="p-label">Upload Document / Image (optional)</label>
+          <input type="hidden" class="i-url doc-url-val" value="${escapeHtml(urlVal)}">
+          <input type="hidden" class="i-fname doc-fname-val" value="${escapeHtml(fnameVal)}">
+          <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.html" class="doc-file-inp" style="display:none;" onchange="handleAdminDocUploadSelect(this)">
+          <div class="review-upload-zone doc-upload-zone"></div>
+          <button type="button" class="review-upload-fallback-toggle" onclick="toggleAdminDocUrlFallback(this)">Or paste document URL</button>
+          <div class="doc-url-fallback-wrap" style="display:none;margin-top:6px;">
+            <input type="url" class="p-input doc-url-fallback" value="${escapeHtml(urlVal)}" placeholder="https://..." oninput="syncAdminDocFallbackUrl(this)">
+          </div>
         </div>
       `;
       c.appendChild(div);
+      renderDocRowUploadWidget(div, urlVal, fnameVal, false);
     }
 
     function renderAdminReportsEditor(list) {
@@ -3825,18 +4020,34 @@
       const c = document.getElementById('editor-reports-list');
       if (!c) return;
       const div = document.createElement('div');
-      div.className = 'admin-repeater-card admin-rep-row';
+      const docId = rep.id || ('rep-' + Date.now() + '-' + Math.floor(Math.random() * 1000));
+      div.className = 'admin-repeater-card admin-rep-row admin-doc-row';
+      div.setAttribute('data-doc-id', docId);
+      const urlVal = String(rep.url || '').trim();
+      const fnameVal = String(rep.fileName || '').trim();
       div.innerHTML = `
+        <div class="admin-repeater-header">
+          <span style="font-size:12px;font-weight:700;color:#e58a9f;">Performance Report</span>
+          <button type="button" class="btn ghost sm" style="padding:3px 10px;font-size:11px;" onclick="this.closest('.admin-rep-row').remove()">Delete</button>
+        </div>
         <div class="form-grid-2">
           <div class="p-field"><label class="p-label">Report Title</label><input class="p-input rp-title" value="${escapeHtml(rep.title || '')}" placeholder="Bi-Weekly Performance Report #1"></div>
           <div class="p-field"><label class="p-label">Date Range</label><input class="p-input rp-range" value="${escapeHtml(rep.dateRange || '')}" placeholder="Dec 1 – Dec 14, 2026"></div>
         </div>
-        <div style="display:flex;gap:10px;align-items:flex-end;">
-          <div style="flex:1;"><label class="p-label">Report PDF / Link URL</label><input class="p-input rp-url" value="${escapeHtml(rep.url || '')}" placeholder="https://..."></div>
-          <button type="button" class="btn ghost sm" onclick="this.closest('.admin-rep-row').remove()">Delete</button>
+        <div class="p-field" style="margin-bottom:0;">
+          <label class="p-label">Upload Document / Image (optional)</label>
+          <input type="hidden" class="rp-url doc-url-val" value="${escapeHtml(urlVal)}">
+          <input type="hidden" class="rp-fname doc-fname-val" value="${escapeHtml(fnameVal)}">
+          <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.html" class="doc-file-inp" style="display:none;" onchange="handleAdminDocUploadSelect(this)">
+          <div class="review-upload-zone doc-upload-zone"></div>
+          <button type="button" class="review-upload-fallback-toggle" onclick="toggleAdminDocUrlFallback(this)">Or paste document URL</button>
+          <div class="doc-url-fallback-wrap" style="display:none;margin-top:6px;">
+            <input type="url" class="p-input doc-url-fallback" value="${escapeHtml(urlVal)}" placeholder="https://..." oninput="syncAdminDocFallbackUrl(this)">
+          </div>
         </div>
       `;
       c.appendChild(div);
+      renderDocRowUploadWidget(div, urlVal, fnameVal, false);
     }
 
     function renderAdminRequestsEditor(list) {
@@ -3916,20 +4127,22 @@
       syncTopLevelMirrorFromActiveService(p);
 
       p.portalInvoices = Array.from(document.querySelectorAll('#editor-invoices-list .admin-inv-row')).map((row, idx) => ({
-        id: `inv-${idx + 1}`,
+        id: row.getAttribute('data-doc-id') || `inv-${idx + 1}`,
         number: row.querySelector('.i-num').value.trim(),
         date: row.querySelector('.i-date').value.trim(),
         amount: parseFloat(row.querySelector('.i-amt').value) || 0,
         currency: p.currency,
         status: row.querySelector('.i-status').value,
-        url: row.querySelector('.i-url').value.trim()
+        url: (row.querySelector('.i-url')?.value || row.querySelector('.doc-url-fallback')?.value || '').trim(),
+        fileName: (row.querySelector('.i-fname')?.value || '').trim()
       })).filter(x => x.number);
 
       p.reports = Array.from(document.querySelectorAll('#editor-reports-list .admin-rep-row')).map((row, idx) => ({
-        id: `rep-${idx + 1}`,
+        id: row.getAttribute('data-doc-id') || `rep-${idx + 1}`,
         title: row.querySelector('.rp-title').value.trim(),
         dateRange: row.querySelector('.rp-range').value.trim(),
-        url: row.querySelector('.rp-url').value.trim()
+        url: (row.querySelector('.rp-url')?.value || row.querySelector('.doc-url-fallback')?.value || '').trim(),
+        fileName: (row.querySelector('.rp-fname')?.value || '').trim()
       })).filter(x => x.title);
 
       document.querySelectorAll('#editor-requests-list .admin-req-row').forEach(row => {

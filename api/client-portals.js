@@ -499,20 +499,26 @@ module.exports = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Missing slug parameter' });
     }
 
-    // Admin preview image upload to Supabase Storage ('portal-previews' public bucket)
-    if (action === 'upload_review_media') {
+    // Admin preview image or portal document upload to Supabase Storage
+    if (action === 'upload_review_media' || action === 'upload_portal_document') {
       try {
         const key = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
+        const bucketId = action === 'upload_portal_document' ? 'portal-documents' : 'portal-previews';
         const cleanSlug = String(slug).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'portal';
-        const cleanItemId = String(body.itemId || 'item').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'item';
+        const cleanItemId = String(body.itemId || body.docId || 'item').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'item';
         const rawBase64 = String(body.base64Data || '').replace(/^data:[^;]+;base64,/i, '');
         if (!rawBase64) {
-          return res.status(400).json({ success: false, message: 'Missing image data' });
+          return res.status(400).json({ success: false, message: 'Missing file data' });
         }
-        const contentType = String(body.contentType || 'image/webp').trim();
-        const rawName = String(body.filename || 'preview.webp').trim();
+        const rawName = String(body.filename || (action === 'upload_portal_document' ? 'document.pdf' : 'preview.webp')).trim();
         const extMatch = rawName.match(/\.([a-zA-Z0-9]+)$/);
-        const ext = extMatch ? extMatch[1].toLowerCase() : (contentType.includes('png') ? 'png' : (contentType.includes('webp') ? 'webp' : 'jpg'));
+        let contentType = String(body.contentType || '').trim();
+        const ext = extMatch
+          ? extMatch[1].toLowerCase()
+          : (contentType.includes('pdf') ? 'pdf' : (contentType.includes('html') ? 'html' : (contentType.includes('png') ? 'png' : (contentType.includes('webp') ? 'webp' : 'jpg'))));
+        if (!contentType) {
+          contentType = ext === 'pdf' ? 'application/pdf' : (ext === 'html' ? 'text/html' : (ext === 'png' ? 'image/png' : (ext === 'webp' ? 'image/webp' : 'image/jpeg')));
+        }
         const objectPath = `${cleanSlug}/${cleanItemId}-${Date.now()}.${ext}`;
 
         // Ensure public bucket exists (ignore 409 already exists)
@@ -524,12 +530,12 @@ module.exports = async (req, res) => {
               Authorization: `Bearer ${key}`,
               'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ id: 'portal-previews', name: 'portal-previews', public: true })
+            body: JSON.stringify({ id: bucketId, name: bucketId, public: true })
           });
         } catch (bucketErr) {}
 
         const binBuffer = Buffer.from(rawBase64, 'base64');
-        const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/portal-previews/${objectPath}`, {
+        const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucketId}/${objectPath}`, {
           method: 'POST',
           headers: {
             apikey: key,
@@ -544,10 +550,10 @@ module.exports = async (req, res) => {
           const errText = await upRes.text().catch(() => '');
           return res.status(500).json({ success: false, message: `Storage upload failed (${upRes.status}): ${errText}` });
         }
-        const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/portal-previews/${objectPath}`;
-        return res.status(200).json({ success: true, publicUrl });
+        const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/${bucketId}/${objectPath}`;
+        return res.status(200).json({ success: true, publicUrl, fileName: rawName });
       } catch (upErr) {
-        return res.status(500).json({ success: false, message: upErr.message || 'Image upload failed' });
+        return res.status(500).json({ success: false, message: upErr.message || 'File upload failed' });
       }
     }
 
