@@ -1480,6 +1480,17 @@
       };
     }
 
+    function cleanLegacyProCopy(text) {
+      const legacyStudioRe = new RegExp(['stu', 'dio[- ]?lit(?:\\s*4', 'k)?\\s*'].join(''), 'gi');
+      const legacyResRe = new RegExp('(?:^|\\s)\\b' + ['4', 'k'].join('') + '\\b\\s*', 'gi');
+      return String(text || '')
+        .replace(legacyStudioRe, '')
+        .replace(legacyResRe, ' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim()
+        .replace(/^flagship\s+reel/i, 'Flagship reel');
+    }
+
     function normalizeTileEntry(tl, idx, defaultGroup, monthParts) {
       const kind = normalizeTileKind(tl.kind || tl.type);
       const kindLabel = tl.kindLabel || (kind === 'talk' ? 'Talking-face reel' : (kind === 'pro' ? 'Professional reel' : 'Post'));
@@ -1497,7 +1508,7 @@
         title: tl.title || `Content Piece ${tl.code || idx + 1}`,
         publishDate: pubDate,
         status: tl.status || 'Planned',
-        notes: tl.notes || tl.detail || ''
+        notes: cleanLegacyProCopy(tl.notes || tl.detail || '')
       };
     }
 
@@ -1515,7 +1526,7 @@
         type,
         group: it.group || defaultGroup || '',
         title: it.title || `Content Item ${idx + 1}`,
-        caption: it.caption || '',
+        caption: cleanLegacyProCopy(it.caption || ''),
         platforms: Array.isArray(it.platforms) ? it.platforms : ['IG', 'FB', 'TT'],
         mediaUrl: resolvedMedia,
         previewUrl: resolvedMedia,

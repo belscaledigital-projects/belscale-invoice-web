@@ -59,7 +59,7 @@
           kind: 'production',
           kindLabel: 'Professional reel',
           title: `Professional Cameraman Reel PRO${i}`,
-          detail: `Studio-lit 4K flagship reel filmed by a professional cameraman for your ${g.name.toLowerCase()}.`
+          detail: `Flagship reel filmed by a professional cameraman for your ${g.name.toLowerCase()}.`
         });
       }
     });
