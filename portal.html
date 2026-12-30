@@ -2814,10 +2814,42 @@
       a.remove();
     }
 
+    function dataUrlToSameOriginBlobUrl(dataUrl, fallbackMime = 'application/pdf') {
+      const clean = String(dataUrl || '').trim();
+      if (!/^data:/i.test(clean) || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof atob !== 'function') {
+        return clean;
+      }
+      window.__cachedDocBlobUrls = window.__cachedDocBlobUrls || {};
+      if (window.__cachedDocBlobUrls[clean]) return window.__cachedDocBlobUrls[clean];
+      try {
+        const commaIdx = clean.indexOf(',');
+        if (commaIdx < 0) return clean;
+        const header = clean.slice(0, commaIdx);
+        const body = clean.slice(commaIdx + 1);
+        const mimeMatch = header.match(/^data:([^;]+)/i);
+        const mime = (mimeMatch && mimeMatch[1]) || fallbackMime;
+        const isBase64 = /;base64/i.test(header);
+        let bytes;
+        if (isBase64) {
+          const bin = atob(body.replace(/\s+/g, ''));
+          bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        } else {
+          bytes = new TextEncoder().encode(decodeURIComponent(body));
+        }
+        const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        window.__cachedDocBlobUrls[clean] = blobUrl;
+        return blobUrl;
+      } catch (e) {
+        return clean;
+      }
+    }
+
     function getSameOriginDocumentProxyUrl(docUrl, isDownload = false) {
       const clean = String(docUrl || '').trim();
-      if (!clean || /^data:/i.test(clean) || clean.startsWith('/')) return clean;
-      if (/^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\//i.test(clean)) {
+      if (!clean || clean.startsWith('/')) return clean;
+      if (/^data:/i.test(clean)) return dataUrlToSameOriginBlobUrl(clean);
+      if (/^https:\/\//i.test(clean)) {
         return `/api/print-pdf?url=${encodeURIComponent(clean)}${isDownload ? '&download=1' : ''}`;
       }
       return clean;
@@ -2954,64 +2986,59 @@
       const btn = document.getElementById('btn-doc-print');
       const originalHtml = btn ? btn.innerHTML : '';
 
+      // Rule 1: Do NOT call window.print() on the main page when an uploaded file is attached
       if (hasUploadedFile) {
         const flags = detectPortalDocKind(docUrl, doc && doc.fileName);
+        const oldFrame = document.getElementById('hiddenPrintFrame');
+        if (oldFrame) oldFrame.remove();
 
-        // Option A: Print the already-loaded same-origin preview iframe synchronously inside user gesture
-        if (flags.isPdf || flags.isHtml) {
-          const previewFrame = document.getElementById('invoicePreviewFrame');
-          if (previewFrame && previewFrame.contentWindow) {
-            try {
-              previewFrame.contentWindow.focus();
-              previewFrame.contentWindow.print();
-              return;
-            } catch (e) {}
-          }
-        }
-
-        // Option B: Same-origin proxy iframe (/api/print-pdf) or image srcdoc iframe (never opens a new tab)
-        const existingFrame = document.getElementById('portal-print-frame');
-        if (existingFrame) existingFrame.remove();
-
-        const printFrame = document.createElement('iframe');
-        printFrame.id = 'portal-print-frame';
-        printFrame.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;height:1123px;border:0;opacity:0.01;pointer-events:none;';
+        const iframe = document.createElement('iframe');
+        iframe.id = 'hiddenPrintFrame';
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '1px';
+        iframe.style.height = '1px';
+        iframe.style.opacity = '0.01';
+        iframe.style.border = '0';
+        iframe.style.pointerEvents = 'none';
 
         if (flags.isImg) {
-          printFrame.srcdoc = `<!DOCTYPE html><html><head><style>@page{margin:12mm;}body{margin:0;display:flex;justify-content:center;align-items:flex-start;background:#fff;}img{max-width:100%;height:auto;display:block;}</style></head><body><img src="${escapeHtml(docUrl)}" onload="setTimeout(function(){window.focus();window.print();},150)"></body></html>`;
-          document.body.appendChild(printFrame);
-          setTimeout(() => printFrame.remove(), 60000);
+          iframe.srcdoc = `<!DOCTYPE html><html><head><style>@page{margin:10mm;}body{margin:0;background:#fff;}img{width:100%;height:auto;display:block;}</style></head><body><img src="${escapeHtml(docUrl)}" onload="setTimeout(function(){window.focus();window.print();},200)"></body></html>`;
+          document.body.appendChild(iframe);
+          setTimeout(() => iframe.remove(), 60000);
           return;
         }
 
         if (btn) { btn.disabled = true; btn.textContent = 'Preparing...'; }
-        const proxySrc = getSameOriginDocumentProxyUrl(docUrl, false);
-        printFrame.onload = () => {
+        const sameOriginUrl = getSameOriginDocumentProxyUrl(docUrl, false);
+        iframe.onload = () => {
           if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
           setTimeout(() => {
             try {
-              if (printFrame.contentWindow) {
-                printFrame.contentWindow.focus();
-                printFrame.contentWindow.print();
+              if (iframe.contentWindow) {
+                iframe.contentWindow.focus();
+                iframe.contentWindow.print();
               }
             } catch (err) {
-              if (typeof window !== 'undefined' && typeof window.print === 'function') window.print();
+              showToast('Could not trigger PDF print directly. Please use Download.');
             }
-          }, 250);
+          }, 400);
         };
-        printFrame.onerror = () => {
+        iframe.onerror = () => {
           if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
-          showToast('Unable to load document for printing. Use Download instead.');
+          showToast('Error loading uploaded document for printing. Please use Download.');
         };
-        printFrame.src = proxySrc;
-        document.body.appendChild(printFrame);
+        iframe.src = sameOriginUrl;
+        document.body.appendChild(iframe);
         setTimeout(() => {
           if (btn && btn.disabled) { btn.disabled = false; btn.innerHTML = originalHtml; }
-          printFrame.remove();
+          iframe.remove();
         }, 60000);
         return;
       }
 
+      // Only print summary card when no uploaded file is attached
       if (typeof window !== 'undefined' && typeof window.print === 'function') {
         window.print();
       }
