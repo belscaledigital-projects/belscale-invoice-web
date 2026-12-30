@@ -146,6 +146,9 @@ module.exports = async (req, res) => {
     );
     portal.activeMonth = meta.activeMonth || portal.activeMonth || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     portal.currency = meta.currency || portal.currency || 'AED';
+    portal.services = Array.isArray(meta.services) ? meta.services : (Array.isArray(portal.services) ? portal.services : null);
+    portal.servicesData = (meta.servicesData && typeof meta.servicesData === 'object') ? meta.servicesData : ((portal.servicesData && typeof portal.servicesData === 'object') ? portal.servicesData : null);
+    portal.activeServiceId = meta.activeServiceId || portal.activeServiceId || '';
     portal.reviewItems = Array.isArray(meta.reviewItems) ? meta.reviewItems : (Array.isArray(portal.reviewItems) ? portal.reviewItems : null);
     portal.calendarTiles = Array.isArray(meta.calendarTiles) ? meta.calendarTiles : (Array.isArray(portal.calendarTiles) ? portal.calendarTiles : null);
     portal.adsReport = Array.isArray(meta.adsReport) ? meta.adsReport : (Array.isArray(portal.adsReport) ? portal.adsReport : []);
@@ -333,42 +336,98 @@ module.exports = async (req, res) => {
 
         if (subAction === 'approve_review' || subAction === 'comment_review') {
           const itemId = String(body.itemId || '').trim();
+          const serviceId = String(body.serviceId || '').trim();
+          let updatedTarget = null;
+          let activeServiceBucket = null;
+
+          if (serviceId) {
+            if (!prevMeta.servicesData || typeof prevMeta.servicesData !== 'object') prevMeta.servicesData = {};
+            if (!prevMeta.servicesData[serviceId] || typeof prevMeta.servicesData[serviceId] !== 'object') {
+              prevMeta.servicesData[serviceId] = {};
+            }
+            const svcBucket = { ...prevMeta.servicesData[serviceId] };
+            const svcReviews = Array.isArray(svcBucket.reviewItems)
+              ? [...svcBucket.reviewItems]
+              : (Array.isArray(body.fallbackReviewItems) ? [...body.fallbackReviewItems] : []);
+            const svcIdx = svcReviews.findIndex(it => it && String(it.id) === itemId);
+            if (svcIdx >= 0) {
+              const item = { ...svcReviews[svcIdx] };
+              if (subAction === 'approve_review') {
+                item.status = 'Approved';
+                item.approvedAt = nowIso;
+              } else {
+                const commentText = String(body.comment || '').trim();
+                if (!commentText) {
+                  return res.status(400).json({ success: false, message: 'Comment text is required' });
+                }
+                const nextComments = Array.isArray(item.comments) ? [...item.comments] : [];
+                nextComments.push({
+                  id: 'cmt-' + Date.now(),
+                  author: 'Client',
+                  text: commentText.slice(0, 2000),
+                  createdAt: nowIso
+                });
+                item.comments = nextComments;
+                item.status = 'Changes requested';
+              }
+              svcReviews[svcIdx] = item;
+              svcBucket.reviewItems = svcReviews;
+              if (Array.isArray(svcBucket.calendarTiles) && item.code) {
+                svcBucket.calendarTiles = svcBucket.calendarTiles.map(tl =>
+                  (tl && String(tl.code).toUpperCase() === String(item.code).toUpperCase())
+                    ? { ...tl, status: item.status === 'Approved' ? 'Approved' : 'In Review' }
+                    : tl
+                );
+              }
+              prevMeta.servicesData[serviceId] = svcBucket;
+              activeServiceBucket = svcBucket;
+              updatedTarget = item;
+            }
+          }
+
           const currentReview = Array.isArray(prevMeta.reviewItems)
             ? [...prevMeta.reviewItems]
-            : (Array.isArray(body.fallbackReviewItems) ? [...body.fallbackReviewItems] : []);
+            : (!serviceId && Array.isArray(body.fallbackReviewItems) ? [...body.fallbackReviewItems] : []);
           const idx = currentReview.findIndex(it => it && String(it.id) === itemId);
-          if (idx < 0) {
+          if (idx >= 0) {
+            const item = { ...currentReview[idx] };
+            if (subAction === 'approve_review') {
+              item.status = 'Approved';
+              item.approvedAt = nowIso;
+            } else {
+              const commentText = String(body.comment || '').trim();
+              if (!commentText) {
+                return res.status(400).json({ success: false, message: 'Comment text is required' });
+              }
+              const nextComments = Array.isArray(item.comments) ? [...item.comments] : [];
+              nextComments.push({
+                id: 'cmt-' + Date.now(),
+                author: 'Client',
+                text: commentText.slice(0, 2000),
+                createdAt: nowIso
+              });
+              item.comments = nextComments;
+              item.status = 'Changes Requested';
+            }
+            currentReview[idx] = item;
+            prevMeta.reviewItems = currentReview;
+            if (Array.isArray(prevMeta.calendarTiles) && item.code) {
+              prevMeta.calendarTiles = prevMeta.calendarTiles.map(tl =>
+                (tl && String(tl.code).toUpperCase() === String(item.code).toUpperCase())
+                  ? { ...tl, status: item.status === 'Approved' ? 'Approved' : 'In Review' }
+                  : tl
+              );
+            }
+            updatedTarget = updatedTarget || item;
+          }
+
+          if (!updatedTarget) {
             return res.status(400).json({ success: false, message: 'Review item not found' });
           }
-          const item = { ...currentReview[idx] };
-          if (subAction === 'approve_review') {
-            item.status = 'Approved';
-            item.approvedAt = nowIso;
-          } else {
-            const commentText = String(body.comment || '').trim();
-            if (!commentText) {
-              return res.status(400).json({ success: false, message: 'Comment text is required' });
-            }
-            const nextComments = Array.isArray(item.comments) ? [...item.comments] : [];
-            nextComments.push({
-              id: 'cmt-' + Date.now(),
-              author: 'Client',
-              text: commentText.slice(0, 2000),
-              createdAt: nowIso
-            });
-            item.comments = nextComments;
-            item.status = 'Changes Requested';
-          }
-          currentReview[idx] = item;
-          prevMeta.reviewItems = currentReview;
 
-          // Sync matching calendar tile status cleanly if code matches
-          if (Array.isArray(prevMeta.calendarTiles) && item.code) {
-            prevMeta.calendarTiles = prevMeta.calendarTiles.map(tl =>
-              (tl && String(tl.code).toUpperCase() === String(item.code).toUpperCase())
-                ? { ...tl, status: item.status === 'Approved' ? 'Approved' : 'In Review' }
-                : tl
-            );
+          if (activeServiceBucket && (!prevMeta.activeServiceId || prevMeta.activeServiceId === serviceId)) {
+            prevMeta.reviewItems = activeServiceBucket.reviewItems;
+            if (Array.isArray(activeServiceBucket.calendarTiles)) prevMeta.calendarTiles = activeServiceBucket.calendarTiles;
           }
         } else if (subAction === 'submit_request') {
           const reqTitle = String(body.title || '').trim();
@@ -419,6 +478,8 @@ module.exports = async (req, res) => {
 
         return res.status(200).json({
           success: true,
+          serviceId: body.serviceId || '',
+          servicesData: prevMeta.servicesData || null,
           reviewItems: prevMeta.reviewItems || null,
           calendarTiles: prevMeta.calendarTiles || null,
           clientRequests: prevMeta.clientRequests || [],
@@ -538,6 +599,9 @@ module.exports = async (req, res) => {
         updates.client_name !== undefined || updates.clientName !== undefined ||
         updates.activeMonth !== undefined ||
         updates.currency !== undefined ||
+        updates.services !== undefined ||
+        updates.servicesData !== undefined ||
+        updates.activeServiceId !== undefined ||
         updates.reviewItems !== undefined ||
         updates.calendarTiles !== undefined ||
         updates.adsReport !== undefined ||
@@ -584,6 +648,9 @@ module.exports = async (req, res) => {
         }
         if (updates.activeMonth !== undefined) nextMeta.activeMonth = updates.activeMonth;
         if (updates.currency !== undefined) nextMeta.currency = updates.currency;
+        if (updates.services !== undefined) nextMeta.services = updates.services;
+        if (updates.servicesData !== undefined) nextMeta.servicesData = updates.servicesData;
+        if (updates.activeServiceId !== undefined) nextMeta.activeServiceId = updates.activeServiceId;
         if (updates.reviewItems !== undefined) nextMeta.reviewItems = updates.reviewItems;
         if (updates.calendarTiles !== undefined) nextMeta.calendarTiles = updates.calendarTiles;
         if (updates.adsReport !== undefined) nextMeta.adsReport = updates.adsReport;

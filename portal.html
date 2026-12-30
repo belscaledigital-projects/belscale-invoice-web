@@ -160,6 +160,99 @@
       display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
     }
 
+    /* Top-Right Service / Company Switcher */
+    .hero-header-row {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap;
+    }
+    .service-switcher {
+      display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 6px;
+      background: var(--card); border: 1px solid var(--line); border-radius: 99px;
+      align-items: center;
+    }
+    .service-tab-btn {
+      font: 600 13.5px Inter, system-ui, sans-serif; color: var(--soft);
+      background: transparent; border: 1px solid transparent; border-radius: 99px;
+      padding: 9px 18px; cursor: pointer; transition: all .2s ease; white-space: nowrap;
+    }
+    .service-tab-btn:hover { color: var(--cream); }
+    .service-tab-btn[aria-selected="true"] {
+      background: var(--red); border-color: #e58a9f88; color: var(--cream);
+      box-shadow: 0 4px 16px rgba(142, 31, 58, 0.4);
+    }
+
+    /* 4-Card Service KPI Row */
+    .portal-kpi-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 28px;
+    }
+    @media (max-width: 820px) { .portal-kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 460px) { .portal-kpi-grid { grid-template-columns: 1fr; } }
+    .portal-kpi-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px;
+    }
+    .portal-kpi-card span {
+      display: block; font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .12em; color: var(--soft);
+    }
+    .portal-kpi-card b {
+      display: block; font-size: 28px; font-weight: 800; color: var(--cream);
+      margin-top: 6px; font-variant-numeric: tabular-nums;
+    }
+
+    /* 5-Step Monthly Cycle Progress Tracker */
+    .cycle-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 24px;
+    }
+    @media (max-width: 900px) { .cycle-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } }
+    .cycle-step {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 16px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+      transition: border-color .2s;
+    }
+    .cycle-step.is-active { border-color: #e58a9f88; box-shadow: 0 0 0 1px rgba(229, 138, 159, 0.25); }
+    .cycle-step.is-done { border-color: rgba(52, 211, 153, 0.45); }
+    .cycle-step-num { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: #e58a9f; }
+    .cycle-step-title { font-size: 15.5px; font-weight: 700; color: var(--cream); margin-top: 4px; }
+
+    /* Mon-Sun Monthly Content Calendar Grid */
+    .month-cal-wrap {
+      background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px;
+      margin-top: 22px; overflow-x: auto;
+    }
+    .month-cal-header {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .month-cal-grid {
+      display: grid; grid-template-columns: repeat(7, minmax(105px, 1fr)); gap: 8px; min-width: 720px;
+    }
+    .cal-weekday {
+      font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+      color: var(--soft); text-align: center; padding: 6px 0;
+    }
+    .cal-day-cell {
+      min-height: 92px; border-radius: 12px; padding: 8px;
+      background: rgba(11, 29, 58, 0.62); border: 1px solid var(--line);
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .cal-day-cell.empty { background: rgba(11, 29, 58, 0.25); opacity: 0.45; }
+    .cal-day-num { font-size: 11.5px; font-weight: 700; color: var(--soft); }
+    .cal-item-chip {
+      font: 700 11px Inter, system-ui, sans-serif; color: var(--cream);
+      background: rgba(16, 40, 78, 0.95); border: 1px solid var(--line);
+      border-radius: 7px; padding: 4px 6px; text-align: left; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; gap: 4px;
+      transition: transform .15s, border-color .15s;
+    }
+    .cal-item-chip.talk { background: #6b1e2ee6; }
+    .cal-item-chip.pro { background: #8e1f3a; border-color: #e58a9f; }
+    .cal-item-chip.st-approved { border: 1.5px solid #f7f4ef; }
+    .cal-item-chip:hover { transform: translateY(-1px); border-color: var(--cream); }
+
+    .inline-comment-row {
+      display: flex; gap: 8px; align-items: center; margin-top: 10px;
+    }
+    .inline-comment-row .p-input { padding: 8px 12px; font-size: 13.5px; }
+
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
@@ -550,50 +643,66 @@
     </header>
 
     <section class="hero">
-      <div class="eye">Client portal</div>
-      <h1 id="portal-hero-headline">Welcome back, <em>Client.</em></h1>
+      <div class="hero-header-row">
+        <div>
+          <div class="eye">Client portal</div>
+          <h1 id="portal-hero-headline">Welcome back, <em>Client.</em></h1>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+          <div class="service-switcher" id="portal-service-switcher" role="tablist" aria-label="Service or Company Switcher"></div>
+        </div>
+      </div>
       <p class="lead" id="portal-subtitle">Your monthly content approvals, live calendar, daily ad performance, documents, and requests in one place.</p>
       <div class="actions">
-        <a class="btn mag" href="#review" onclick="smoothJump(event, 'review')">Review Posts &amp; Reels</a>
+        <a class="btn mag" href="#progress-tracker" onclick="smoothJump(event, 'progress-tracker')">Progress</a>
         <a class="btn ghost mag" href="#calendar" onclick="smoothJump(event, 'calendar')">Content Calendar</a>
+        <a class="btn ghost mag" href="#review" onclick="smoothJump(event, 'review')">Approve Posts &amp; Reels</a>
         <a class="btn ghost mag" href="#ads-report" onclick="smoothJump(event, 'ads-report')">Daily Ads Report</a>
         <a class="btn ghost mag" href="#documents" onclick="smoothJump(event, 'documents')">Invoices &amp; Reports</a>
-        <a class="btn ghost mag" href="#requests" onclick="smoothJump(event, 'requests')">Send Request</a>
+        <a class="btn ghost mag" href="#requests" onclick="smoothJump(event, 'requests')">Requests &amp; Files</a>
       </div>
       <div class="meta">
         <div><span>Client</span><b id="meta-client-name">Client</b></div>
+        <div><span>Active Service</span><b id="meta-active-service">Visa assistance</b></div>
         <div><span>Managed by</span><b id="meta-managed-by">BelScale Digital</b></div>
         <div><span>Active Month</span><b id="meta-active-month">December 2026</b></div>
         <div><span>Monthly Progress</span><b id="meta-monthly-progress">0 / 0 completed</b></div>
       </div>
+
+      <!-- 1. KPI Summary Row (4 Cards) -->
+      <div class="portal-kpi-grid" id="kpi-summary">
+        <div class="portal-kpi-card rv"><span>Posts this month</span><b id="kpi-posts-month">0</b></div>
+        <div class="portal-kpi-card rv"><span>Reels this month</span><b id="kpi-reels-month">0</b></div>
+        <div class="portal-kpi-card rv"><span>Approved</span><b id="kpi-approved-count">0 / 0</b></div>
+        <div class="portal-kpi-card rv"><span>Leads</span><b id="kpi-leads-count">0</b></div>
+      </div>
     </section>
 
-    <!-- 1. Approve or Comment on Posts & Reels -->
-    <section id="review">
+    <!-- 2. Progress Tracker (5-Step Monthly Cycle) -->
+    <section id="progress-tracker">
       <div class="section-head-row">
         <div>
-          <div class="eye">Content approval</div>
-          <h2>Approve or comment on posts &amp; reels.</h2>
-          <p class="lead">Review ready creatives, approve them in one click, or expand a card to request changes.</p>
+          <div class="eye">Progress tracker</div>
+          <h2>5-step monthly cycle.</h2>
+          <p class="lead" id="progress-service-subtitle">Live stage status for this service.</p>
         </div>
-        <button type="button" class="btn-admin-inline" onclick="openAdminEditModal('review', true)">
-          <i class="fa-solid fa-plus"></i> Add Post / Reel
+        <button type="button" class="btn-admin-inline" onclick="openAdminEditModal('info')">
+          <i class="fa-solid fa-pen-to-square"></i> Edit Cycle Steps
         </button>
       </div>
-      <div class="chips" id="review-chips"></div>
-      <div class="grid" id="review-cards"></div>
+      <div class="cycle-grid" id="portal-cycle-grid"></div>
     </section>
 
-    <!-- 2. Content Calendar & Progress -->
+    <!-- 3. Content Calendar (Mon-Sun Monthly Grid) -->
     <section id="calendar">
       <div class="section-head-row">
         <div>
-          <div class="eye">Content calendar &amp; progress</div>
-          <h2 id="calendar-heading">Your monthly content schedule.</h2>
-          <p class="lead">Select any tile to inspect publish date, status, and caption notes.</p>
+          <div class="eye">Content calendar</div>
+          <h2 id="calendar-heading">Monthly content calendar.</h2>
+          <p class="lead">Showing scheduled posts and reels for the selected service. Click any item to view details.</p>
         </div>
         <button type="button" class="btn-admin-inline" onclick="openAdminEditModal('calendar')">
-          <i class="fa-solid fa-pen-to-square"></i> Edit Calendar Tiles
+          <i class="fa-solid fa-pen-to-square"></i> Edit Calendar Dates
         </button>
       </div>
       <div class="progress-box rv">
@@ -606,22 +715,44 @@
         </div>
       </div>
       <div class="chips" id="calendar-chips"></div>
-      <div class="tile-legend">
-        <span><i class="legend-dot" style="background: transparent; border: 2px solid #f7f4ef;"></i>Approved / Published</span>
-        <span><i class="legend-dot" style="background: var(--red); border: 1px solid #e58a9f;"></i>In Review</span>
-        <span><i class="legend-dot" style="background: var(--card); border: 1px solid var(--line);"></i>Planned / In Progress</span>
+      <div class="month-cal-wrap rv" id="month-cal-wrap">
+        <div class="month-cal-header">
+          <b id="month-cal-title" style="color:var(--cream);font-size:16px;">December 2026</b>
+          <div class="tile-legend" style="margin-bottom:0;">
+            <span><i class="legend-dot" style="background: transparent; border: 2px solid #f7f4ef;"></i>Approved / Published</span>
+            <span><i class="legend-dot" style="background: var(--red); border: 1px solid #e58a9f;"></i>In Review</span>
+            <span><i class="legend-dot" style="background: var(--card); border: 1px solid var(--line);"></i>Planned</span>
+          </div>
+        </div>
+        <div class="month-cal-grid" id="month-cal-grid"></div>
       </div>
-      <div id="tiles"></div>
-      <div id="info" aria-live="polite"><b>Select a tile</b>Click any piece above to view title, type, publish date, status, and notes.</div>
+      <div id="tiles" style="margin-top: 18px;"></div>
+      <div id="info" aria-live="polite"><b>Select a piece</b>Click any scheduled item on the calendar or tile above to inspect Title, Type, Publish Date, Status, and Caption Notes.</div>
     </section>
 
-    <!-- 3. Daily Basis Ads Report -->
+    <!-- 4. Approve Posts and Reels -->
+    <section id="review">
+      <div class="section-head-row">
+        <div>
+          <div class="eye">Approve posts and reels</div>
+          <h2>Review creatives &amp; send feedback.</h2>
+          <p class="lead">Approve ready pieces in one click or add a comment to request changes.</p>
+        </div>
+        <button type="button" class="btn-admin-inline" onclick="openAdminEditModal('review', true)">
+          <i class="fa-solid fa-plus"></i> Add Post / Reel
+        </button>
+      </div>
+      <div class="chips" id="review-chips"></div>
+      <div class="grid" id="review-cards"></div>
+    </section>
+
+    <!-- 5. Daily Basis Ads Report -->
     <section id="ads-report">
       <div class="section-head-row">
         <div>
-          <div class="eye">Daily basis ads report</div>
+          <div class="eye">Daily ads report</div>
           <h2>Daily paid campaign metrics.</h2>
-          <p class="lead">Updated spend, cost per result, and leads tracked on a daily basis.</p>
+          <p class="lead">Separate daily spend, CPR, and leads tracked for the active service.</p>
         </div>
         <button type="button" class="btn-admin-inline" onclick="openAdminEditModal('ads')">
           <i class="fa-solid fa-chart-line"></i> Manage Daily Rows
@@ -671,17 +802,24 @@
       </div>
     </section>
 
-    <!-- 4. Invoices & Reports -->
+    <!-- 6. Shared Sections: Invoices & Breakdown + Reports -->
     <section id="documents">
       <div class="section-head-row">
         <div>
-          <div class="eye">Invoices &amp; reports</div>
-          <h2>Billing &amp; performance reports.</h2>
-          <p class="lead">Access invoices, payment milestones, and bi-weekly or monthly performance summaries.</p>
+          <div class="eye">Invoices &amp; breakdown</div>
+          <h2>Billing, package breakdown &amp; reports.</h2>
+          <p class="lead">Combined package summary, invoices, and downloadable performance reports.</p>
         </div>
         <button type="button" class="btn-admin-inline" onclick="openAdminEditModal('documents')">
           <i class="fa-solid fa-file-invoice"></i> Manage Invoices &amp; Reports
         </button>
+      </div>
+      <div class="box rv" id="portal-package-breakdown-box" style="margin-top: 24px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3>Monthly Package Breakdown</h3>
+          <span class="num" id="portal-monthly-total-pill">AED 2,800</span>
+        </div>
+        <div id="portal-breakdown-list"></div>
       </div>
       <div class="invest">
         <div class="box rv">
@@ -702,12 +840,12 @@
       </div>
     </section>
 
-    <!-- 5. Send Request & Upload Files -->
+    <!-- Shared Requests and Files -->
     <section id="requests">
       <div class="section-head-row">
         <div>
-          <div class="eye">Send request &amp; upload files</div>
-          <h2>Need updates or sharing assets?</h2>
+          <div class="eye">Requests and files</div>
+          <h2>Send a request or upload files.</h2>
           <p class="lead">Submit a request directly to your BelScale Digital team or upload logos, videos, and brand files.</p>
         </div>
         <button type="button" class="btn-admin-inline" onclick="openAdminEditModal('requests')">
@@ -716,7 +854,7 @@
       </div>
       <div class="invest">
         <div class="box rv">
-          <h3 style="margin-bottom: 14px;">Send Request</h3>
+          <h3 style="margin-bottom: 14px;">Send request</h3>
           <form onsubmit="handleClientRequestSubmit(event)">
             <div class="p-field">
               <label class="p-label" for="client-req-type">Request Type</label>
@@ -728,14 +866,14 @@
               </select>
             </div>
             <div class="p-field">
-              <label class="p-label" for="client-req-title">Title</label>
+              <label class="p-label" for="client-req-title">Subject</label>
               <input type="text" class="p-input" id="client-req-title" required placeholder="e.g. Highlight Ramadan offer in next carousel">
             </div>
             <div class="p-field">
-              <label class="p-label" for="client-req-msg">Message</label>
+              <label class="p-label" for="client-req-msg">What do you need?</label>
               <textarea class="p-textarea" id="client-req-msg" rows="4" required placeholder="Share details, links, or target dates..."></textarea>
             </div>
-            <button type="submit" class="btn mag" id="btn-submit-client-req">Submit Request</button>
+            <button type="submit" class="btn mag" id="btn-submit-client-req">Send request</button>
           </form>
         </div>
 
@@ -809,8 +947,15 @@
         <h3><i class="fa-solid fa-sliders" style="color: #e58a9f; margin-right: 8px;"></i>Manage Client Portal (Admin Only)</h3>
         <button type="button" style="background: none; border: 0; color: var(--cream); font-size: 22px; cursor: pointer;" onclick="closeModal('modal-admin-edit')">&times;</button>
       </div>
+      <!-- Admin Service/Company Selector Bar -->
+      <div style="padding:12px 24px;background:rgba(142,31,58,0.18);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <span style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--cream);">
+          Editing Service / Company:
+        </span>
+        <select class="p-select" id="admin-service-selector" style="width:auto;min-width:220px;padding:7px 14px;" onchange="handleAdminServiceChange(this.value)"></select>
+      </div>
       <div class="admin-modal-tabs">
-        <button type="button" class="admin-tab-btn active" onclick="switchPortalTab('info', this)">Info &amp; Logos</button>
+        <button type="button" class="admin-tab-btn active" onclick="switchPortalTab('info', this)">Info &amp; Services</button>
         <button type="button" class="admin-tab-btn" onclick="switchPortalTab('review', this)">Posts &amp; Reels</button>
         <button type="button" class="admin-tab-btn" onclick="switchPortalTab('calendar', this)">Calendar Tiles</button>
         <button type="button" class="admin-tab-btn" onclick="switchPortalTab('ads', this)">Daily Ads Report</button>
@@ -818,7 +963,7 @@
         <button type="button" class="admin-tab-btn" onclick="switchPortalTab('requests', this)">Requests &amp; Files</button>
       </div>
       <div class="admin-modal-body">
-        <!-- Tab 1: Info & Logos -->
+        <!-- Tab 1: Info, Services & Progress Steps -->
         <div class="admin-tab-pane active" id="tab-pane-info">
           <div class="form-grid-2">
             <div class="p-field">
@@ -850,6 +995,22 @@
               <input type="email" class="p-input" id="edit-contact-email" placeholder="belscaledigital@gmail.com">
             </div>
           </div>
+
+          <div class="admin-repeater-card" style="margin-top: 8px;">
+            <div class="admin-repeater-header">
+              <span style="font-size:12px;font-weight:700;color:#e58a9f;">Service / Company Switcher Tabs</span>
+              <button type="button" class="btn ghost sm" onclick="addAdminServiceTab()"><i class="fa-solid fa-plus"></i> Add Service</button>
+            </div>
+            <div id="editor-services-list"></div>
+          </div>
+
+          <div class="admin-repeater-card" style="margin-top: 12px;">
+            <div class="admin-repeater-header">
+              <span style="font-size:12px;font-weight:700;color:#e58a9f;">5-Step Progress Tracker (Selected Service)</span>
+            </div>
+            <div id="editor-progress-steps-list"></div>
+          </div>
+
           <div class="admin-repeater-card" style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
             <div>
               <b style="color: var(--cream); font-size: 14px;">Portal Public Link Visibility</b>
@@ -945,6 +1106,10 @@
     let activeMediaUploadsCount = 0;
     let activePreviewDocHtml = '';
     let activePreviewDocFilename = 'document.html';
+    let currentServiceId = '';
+    let adminDraftServices = [];
+    let adminDraftServicesData = {};
+    let adminEditingServiceId = '';
 
     const DEFAULT_BELSCALE_COMPANY_LOGO = 'data:image/png;base64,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';
 
@@ -1158,6 +1323,294 @@
       return 'post';
     }
 
+    function getDefaultProgressSteps(activeIndex = 2) {
+      const base = [
+        { id: 'step-1', title: 'Kickoff', description: 'Brand assets, tone, accounts, and monthly priorities aligned.' },
+        { id: 'step-2', title: 'Plan', description: 'Topics, angles, scripts, and monthly content calendar locked.' },
+        { id: 'step-3', title: 'Create', description: 'Posts designed, reels filmed & edited, ready for your approval.' },
+        { id: 'step-4', title: 'Publish and promote', description: 'Scheduled across IG, FB, and TikTok plus targeted ad campaigns.' },
+        { id: 'step-5', title: 'Report', description: 'Performance review, CPR/lead tracking, and next month optimization.' }
+      ];
+      return base.map((step, i) => ({
+        ...step,
+        status: i < activeIndex ? 'done' : (i === activeIndex ? 'in_progress' : 'upcoming')
+      }));
+    }
+
+    function normalizeStepStatus(raw) {
+      const s = String(raw || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
+      if (s === 'done' || s === 'completed') return 'done';
+      if (s === 'in_progress' || s === 'active' || s === 'current') return 'in_progress';
+      return 'upcoming';
+    }
+
+    function slugifyServiceId(name, fallbackIdx = 0) {
+      const base = String(name || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      return base || `service-${fallbackIdx + 1}`;
+    }
+
+    function getMonthYearParts(activeMonthStr) {
+      const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      const shorts = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const raw = String(activeMonthStr || '').trim();
+      let monthIndex = -1;
+      let year = new Date().getFullYear();
+      const ym = raw.match(/\b(20\d{2})\b/);
+      if (ym) year = parseInt(ym[1], 10);
+      for (let i = 0; i < months.length; i++) {
+        if (raw.toLowerCase().includes(months[i].toLowerCase()) || raw.toLowerCase().includes(shorts[i].toLowerCase())) {
+          monthIndex = i;
+          break;
+        }
+      }
+      if (monthIndex === -1) {
+        const now = new Date();
+        monthIndex = now.getMonth();
+        year = now.getFullYear();
+      }
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      return { year, monthIndex, monthShort: shorts[monthIndex], monthLong: months[monthIndex], daysInMonth };
+    }
+
+    function parsePublishDay(publishDateStr, monthParts) {
+      const raw = String(publishDateStr || '').trim();
+      if (!raw || /this month/i.test(raw)) return null;
+      const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (iso) {
+        const d = parseInt(iso[3], 10);
+        if (d >= 1 && d <= (monthParts?.daysInMonth || 31)) return d;
+      }
+      const dayNum = raw.match(/\b([1-9]|[12]\d|3[01])\b/);
+      if (dayNum) {
+        const d = parseInt(dayNum[1], 10);
+        if (d >= 1 && d <= (monthParts?.daysInMonth || 31)) return d;
+      }
+      return null;
+    }
+
+    function formatShortMonthDay(day, monthParts) {
+      const mp = monthParts || getMonthYearParts('');
+      const clamped = Math.min(Math.max(1, Number(day) || 1), mp.daysInMonth);
+      return `${mp.monthShort} ${String(clamped).padStart(2, '0')}`;
+    }
+
+    function seedServiceBucket(serviceName, serviceId, postCount, talkCount, proCount, monthParts, clientName, offset = 0) {
+      const total = postCount + talkCount + proCount;
+      const tiles = [];
+      const days = monthParts?.daysInMonth || 30;
+      const pickDate = (i) => {
+        const step = Math.max(1, Math.floor((days - 2) / Math.max(1, total)));
+        const day = Math.min(days, 2 + ((i * step + offset) % Math.max(1, days - 2)));
+        return formatShortMonthDay(day, monthParts);
+      };
+      let cursor = 0;
+      for (let i = 1; i <= postCount; i++) {
+        tiles.push({
+          id: `${serviceId}-tile-p${i}`,
+          code: `P${i}`,
+          kind: 'post',
+          kindLabel: 'Post',
+          group: serviceName,
+          title: `${serviceName} — Designed Post ${i}`,
+          publishDate: pickDate(cursor++),
+          status: 'Planned',
+          notes: `Designed post P${i} for ${clientName} (${serviceName}).`
+        });
+      }
+      for (let i = 1; i <= talkCount; i++) {
+        tiles.push({
+          id: `${serviceId}-tile-r${i}`,
+          code: `R${i}`,
+          kind: 'talk',
+          kindLabel: 'Talking-face reel',
+          group: serviceName,
+          title: `${serviceName} — Talking-Face Reel ${i}`,
+          publishDate: pickDate(cursor++),
+          status: 'Planned',
+          notes: `Short camera-facing reel R${i} for ${clientName} (${serviceName}).`
+        });
+      }
+      for (let i = 1; i <= proCount; i++) {
+        tiles.push({
+          id: `${serviceId}-tile-pro${i}`,
+          code: `PRO${i}`,
+          kind: 'pro',
+          kindLabel: 'Professional reel',
+          group: serviceName,
+          title: `${serviceName} — Professional Reel ${i}`,
+          publishDate: pickDate(cursor++),
+          status: 'Planned',
+          notes: `Professional filmed reel PRO${i} for ${clientName} (${serviceName}).`
+        });
+      }
+      const reviewItems = tiles.map((tl, idx) => ({
+        id: `${serviceId}-rev-${idx + 1}`,
+        code: tl.code,
+        type: tl.kind,
+        group: serviceName,
+        title: tl.title,
+        caption: tl.notes,
+        platforms: ['IG', 'FB', 'TT'],
+        mediaUrl: '',
+        previewUrl: '',
+        publishDate: tl.publishDate,
+        status: 'Pending Review',
+        comments: []
+      }));
+      return {
+        id: serviceId,
+        name: serviceName,
+        postsCount: postCount,
+        reelsCount: talkCount + proCount,
+        progressSteps: getDefaultProgressSteps(2),
+        calendarTiles: tiles,
+        reviewItems,
+        adsReport: []
+      };
+    }
+
+    function normalizeTileEntry(tl, idx, defaultGroup, monthParts) {
+      const kind = normalizeTileKind(tl.kind || tl.type);
+      const kindLabel = tl.kindLabel || (kind === 'talk' ? 'Talking-face reel' : (kind === 'pro' ? 'Professional reel' : 'Post'));
+      let pubDate = tl.publishDate || '';
+      if (!pubDate || /^this month$/i.test(String(pubDate).trim())) {
+        const day = 2 + ((idx * 2) % Math.max(1, (monthParts?.daysInMonth || 30) - 2));
+        pubDate = formatShortMonthDay(day, monthParts);
+      }
+      return {
+        id: tl.id || `tile-${idx + 1}`,
+        code: tl.code || (kind === 'post' ? `P${idx + 1}` : (kind === 'pro' ? `PRO${idx + 1}` : `R${idx + 1}`)),
+        kind,
+        kindLabel,
+        group: tl.group || defaultGroup || 'Monthly Content',
+        title: tl.title || `Content Piece ${tl.code || idx + 1}`,
+        publishDate: pubDate,
+        status: tl.status || 'Planned',
+        notes: tl.notes || tl.detail || ''
+      };
+    }
+
+    function normalizeReviewEntry(it, idx, defaultGroup, monthParts) {
+      const resolvedMedia = String(it.previewUrl || it.mediaUrl || '').trim();
+      const type = normalizeTileKind(it.type || it.kind);
+      let pubDate = it.publishDate || '';
+      if (!pubDate || /^this month$/i.test(String(pubDate).trim())) {
+        const day = 2 + ((idx * 2) % Math.max(1, (monthParts?.daysInMonth || 30) - 2));
+        pubDate = formatShortMonthDay(day, monthParts);
+      }
+      return {
+        id: it.id || `rev-${idx + 1}`,
+        code: it.code || `P${idx + 1}`,
+        type,
+        group: it.group || defaultGroup || '',
+        title: it.title || `Content Item ${idx + 1}`,
+        caption: it.caption || '',
+        platforms: Array.isArray(it.platforms) ? it.platforms : ['IG', 'FB', 'TT'],
+        mediaUrl: resolvedMedia,
+        previewUrl: resolvedMedia,
+        publishDate: pubDate,
+        status: it.status || 'Pending Review',
+        comments: Array.isArray(it.comments) ? it.comments : []
+      };
+    }
+
+    function normalizeAdRow(r, idx) {
+      const spend = Math.max(0, Number(r.spend) || 0);
+      const leads = Math.max(0, parseInt(r.leads, 10) || 0);
+      const cpr = leads > 0 ? spend / leads : (Number(r.cpr) || 0);
+      return {
+        id: r.id || `ad-${idx + 1}`,
+        date: r.date || '',
+        spend,
+        leads,
+        cpr
+      };
+    }
+
+    function normalizeServiceBucket(rawSvc, rawBucket, monthParts, clientName, defaultActiveIdx = 2) {
+      const id = String(rawSvc.id || slugifyServiceId(rawSvc.name)).trim();
+      const name = String(rawSvc.name || id).trim();
+      const bucket = rawBucket && typeof rawBucket === 'object' ? rawBucket : {};
+      const tiles = Array.isArray(bucket.calendarTiles)
+        ? bucket.calendarTiles.map((tl, i) => normalizeTileEntry(tl, i, name, monthParts))
+        : [];
+      const reviews = Array.isArray(bucket.reviewItems)
+        ? bucket.reviewItems.map((it, i) => normalizeReviewEntry(it, i, name, monthParts))
+        : [];
+      const ads = Array.isArray(bucket.adsReport)
+        ? bucket.adsReport.map((r, i) => normalizeAdRow(r, i))
+        : [];
+      const steps = Array.isArray(bucket.progressSteps) && bucket.progressSteps.length > 0
+        ? bucket.progressSteps.map((st, i) => ({
+            id: st.id || `step-${i + 1}`,
+            title: String(st.title || `Step ${i + 1}`).trim(),
+            description: String(st.description || '').trim(),
+            status: normalizeStepStatus(st.status)
+          }))
+        : getDefaultProgressSteps(defaultActiveIdx);
+
+      const countedPosts = tiles.length > 0
+        ? tiles.filter(t => normalizeTileKind(t.kind) === 'post').length
+        : reviews.filter(r => normalizeTileKind(r.type) === 'post').length;
+      const countedReels = tiles.length > 0
+        ? tiles.filter(t => normalizeTileKind(t.kind) !== 'post').length
+        : reviews.filter(r => normalizeTileKind(r.type) !== 'post').length;
+
+      return {
+        id,
+        name,
+        postsCount: bucket.postsCount !== undefined ? Math.max(0, parseInt(bucket.postsCount, 10) || 0) : countedPosts,
+        reelsCount: bucket.reelsCount !== undefined ? Math.max(0, parseInt(bucket.reelsCount, 10) || 0) : countedReels,
+        progressSteps: steps,
+        calendarTiles: tiles,
+        reviewItems: reviews,
+        adsReport: ads
+      };
+    }
+
+    function getActiveServiceId(p) {
+      if (!p) return '';
+      const list = Array.isArray(p.services) ? p.services : [];
+      if (list.length === 0) return '';
+      const wanted = currentServiceId || p.activeServiceId || '';
+      if (wanted && list.some(s => s.id === wanted)) return wanted;
+      return list[0].id;
+    }
+
+    function getActiveServiceBucket(p) {
+      if (!p) return null;
+      const sid = getActiveServiceId(p);
+      if (!sid) return null;
+      if (p.servicesData && p.servicesData[sid]) return p.servicesData[sid];
+      return null;
+    }
+
+    function syncTopLevelMirrorFromActiveService(p) {
+      if (!p) return;
+      const svc = getActiveServiceBucket(p);
+      if (!svc) return;
+      p.activeServiceId = svc.id;
+      currentServiceId = svc.id;
+      p.calendarTiles = svc.calendarTiles || [];
+      p.reviewItems = svc.reviewItems || [];
+      p.adsReport = svc.adsReport || [];
+      p.progressSteps = svc.progressSteps || getDefaultProgressSteps(2);
+    }
+
+    function switchPortalService(serviceId) {
+      if (!currentPortal || !serviceId) return;
+      const list = Array.isArray(currentPortal.services) ? currentPortal.services : [];
+      if (!list.some(s => s.id === serviceId)) return;
+      currentServiceId = serviceId;
+      currentPortal.activeServiceId = serviceId;
+      activeReviewFilter = 'all';
+      activeCalendarFilter = 'all';
+      selectedTileIndex = -1;
+      editingInlineAdIndex = -1;
+      syncTopLevelMirrorFromActiveService(currentPortal);
+      renderPortal();
+    }
+
     function getDefaultTilesFallback(clientName) {
       if (typeof window !== 'undefined' && window.NexusTemplates && typeof window.NexusTemplates.generatePortalData === 'function') {
         const g = window.NexusTemplates.generatePortalData({ name: clientName, company: clientName }, 'digital-marketing');
@@ -1186,30 +1639,23 @@
         slug,
         projectTitle
       );
+      const activeMonth = data.activeMonth || meta.activeMonth || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const monthParts = getMonthYearParts(activeMonth);
 
-      let calendarTiles = Array.isArray(data.calendarTiles) && data.calendarTiles.length > 0
+      let legacyTiles = Array.isArray(data.calendarTiles) && data.calendarTiles.length > 0
         ? data.calendarTiles
         : (Array.isArray(meta.calendarTiles) && meta.calendarTiles.length > 0 ? meta.calendarTiles : null);
-      if (!calendarTiles) {
-        calendarTiles = getDefaultTilesFallback(clientName);
+      if (!legacyTiles) {
+        legacyTiles = getDefaultTilesFallback(clientName);
       }
-      calendarTiles = calendarTiles.map((tl, idx) => ({
-        id: tl.id || `tile-${idx + 1}`,
-        code: tl.code || `P${idx + 1}`,
-        kind: normalizeTileKind(tl.kind),
-        kindLabel: tl.kindLabel || (normalizeTileKind(tl.kind) === 'talk' ? 'Talking-face reel' : (normalizeTileKind(tl.kind) === 'pro' ? 'Professional reel' : 'Post')),
-        group: tl.group || 'Monthly Content',
-        title: tl.title || `Content Piece ${tl.code || idx + 1}`,
-        publishDate: tl.publishDate || 'This Month',
-        status: tl.status || 'Planned',
-        notes: tl.notes || tl.detail || ''
-      }));
+      legacyTiles = legacyTiles.map((tl, idx) => normalizeTileEntry(tl, idx, tl.group || 'Monthly Content', monthParts));
 
-      let reviewItems = Array.isArray(data.reviewItems)
+      const hasExplicitLegacyReview = Array.isArray(data.reviewItems) || Array.isArray(meta.reviewItems);
+      let legacyReviews = Array.isArray(data.reviewItems)
         ? data.reviewItems
         : (Array.isArray(meta.reviewItems) ? meta.reviewItems : null);
-      if (!reviewItems) {
-        reviewItems = calendarTiles.slice(0, 3).map((tl, idx) => ({
+      if (!legacyReviews) {
+        legacyReviews = legacyTiles.slice(0, 3).map((tl, idx) => ({
           id: `rev-${idx + 1}`,
           code: tl.code,
           type: tl.kind,
@@ -1223,37 +1669,94 @@
           comments: []
         }));
       }
-      reviewItems = reviewItems.map((it, idx) => {
-        const resolvedMedia = String(it.previewUrl || it.mediaUrl || '').trim();
-        return {
-          id: it.id || `rev-${idx + 1}`,
-          code: it.code || `P${idx + 1}`,
-          type: normalizeTileKind(it.type || it.kind),
-          group: it.group || '',
-          title: it.title || `Content Item ${idx + 1}`,
-          caption: it.caption || '',
-          platforms: Array.isArray(it.platforms) ? it.platforms : ['IG', 'FB', 'TT'],
-          mediaUrl: resolvedMedia,
-          previewUrl: resolvedMedia,
-          publishDate: it.publishDate || '',
-          status: it.status || 'Pending Review',
-          comments: Array.isArray(it.comments) ? it.comments : []
-        };
-      });
+      legacyReviews = legacyReviews.map((it, idx) => normalizeReviewEntry(it, idx, it.group || '', monthParts));
 
-      const adsReport = (Array.isArray(data.adsReport) ? data.adsReport : (Array.isArray(meta.adsReport) ? meta.adsReport : []))
-        .map((r, idx) => {
-          const spend = Math.max(0, Number(r.spend) || 0);
-          const leads = Math.max(0, parseInt(r.leads, 10) || 0);
-          const cpr = leads > 0 ? spend / leads : (Number(r.cpr) || 0);
-          return {
-            id: r.id || `ad-${idx + 1}`,
-            date: r.date || '',
-            spend,
-            leads,
-            cpr
-          };
+      const legacyAdsReport = (Array.isArray(data.adsReport) ? data.adsReport : (Array.isArray(meta.adsReport) ? meta.adsReport : []))
+        .map((r, idx) => normalizeAdRow(r, idx));
+
+      const rawServices = Array.isArray(data.services) && data.services.length > 0
+        ? data.services
+        : (Array.isArray(meta.services) && meta.services.length > 0 ? meta.services : null);
+      const rawServicesData = (data.servicesData && typeof data.servicesData === 'object' && !Array.isArray(data.servicesData))
+        ? data.servicesData
+        : ((meta.servicesData && typeof meta.servicesData === 'object' && !Array.isArray(meta.servicesData)) ? meta.servicesData : null);
+
+      let services = [];
+      let servicesData = {};
+      let preferredServiceId = '';
+
+      if (rawServices && rawServicesData) {
+        services = rawServices.map((s, i) => ({
+          id: String(s.id || slugifyServiceId(s.name, i)).trim(),
+          name: String(s.name || s.id || `Service ${i + 1}`).trim(),
+          monthlyFee: Number(s.monthlyFee) || 0
+        }));
+        services.forEach((s) => {
+          servicesData[s.id] = normalizeServiceBucket(s, rawServicesData[s.id], monthParts, clientName);
         });
+        preferredServiceId = data.activeServiceId || meta.activeServiceId || services[0].id;
+      } else if (slug === 'cloudlineexpress') {
+        const visaSeed = seedServiceBucket('Visa assistance', 'visa-assistance', 8, 3, 1, monthParts, clientName, 0);
+        const bizSeed = seedServiceBucket('Business license', 'business-license', 10, 3, 1, monthParts, clientName, 1);
+
+        if (hasExplicitLegacyReview && legacyReviews.length > 0) {
+          // Migrate any uploaded preview images & ads rows into the matching vertical without losing data
+          const firstGrp = String(legacyReviews[0].group || (legacyTiles[0] && legacyTiles[0].group) || '').toLowerCase();
+          const targetIsBiz = firstGrp.includes('business') || firstGrp.includes('license');
+          if (targetIsBiz) {
+            bizSeed.reviewItems = legacyReviews.map(r => ({ ...r, group: 'Business license' }));
+            bizSeed.calendarTiles = legacyTiles.length > 0 ? legacyTiles.map(t => ({ ...t, group: 'Business license' })) : bizSeed.calendarTiles;
+            bizSeed.adsReport = legacyAdsReport;
+            bizSeed.postsCount = bizSeed.calendarTiles.filter(t => normalizeTileKind(t.kind) === 'post').length;
+            bizSeed.reelsCount = bizSeed.calendarTiles.filter(t => normalizeTileKind(t.kind) !== 'post').length;
+            preferredServiceId = 'business-license';
+          } else {
+            visaSeed.reviewItems = legacyReviews.map(r => ({ ...r, group: 'Visa assistance' }));
+            visaSeed.calendarTiles = legacyTiles.length > 0 ? legacyTiles.map(t => ({ ...t, group: 'Visa assistance' })) : visaSeed.calendarTiles;
+            visaSeed.adsReport = legacyAdsReport;
+            visaSeed.postsCount = visaSeed.calendarTiles.filter(t => normalizeTileKind(t.kind) === 'post').length;
+            visaSeed.reelsCount = visaSeed.calendarTiles.filter(t => normalizeTileKind(t.kind) !== 'post').length;
+            preferredServiceId = 'visa-assistance';
+          }
+        } else {
+          // Split multi-vertical tiles if present, otherwise use clean Visa (8+4) & Business (10+4) buckets
+          const visaTiles = legacyTiles.filter(t => /visa/i.test(t.group || ''));
+          const bizTiles = legacyTiles.filter(t => /business|license/i.test(t.group || ''));
+          if (visaTiles.length > 0 && bizTiles.length > 0) {
+            visaSeed.calendarTiles = visaTiles.map((t, i) => normalizeTileEntry(t, i, 'Visa assistance', monthParts));
+            visaSeed.postsCount = visaSeed.calendarTiles.filter(t => normalizeTileKind(t.kind) === 'post').length;
+            visaSeed.reelsCount = visaSeed.calendarTiles.filter(t => normalizeTileKind(t.kind) !== 'post').length;
+            visaSeed.reviewItems = visaSeed.calendarTiles.map((tl, idx) => normalizeReviewEntry({ ...tl, id: `visa-rev-${idx + 1}`, type: tl.kind, caption: tl.notes, status: tl.status === 'Approved' ? 'Approved' : 'Pending Review' }, idx, 'Visa assistance', monthParts));
+
+            bizSeed.calendarTiles = bizTiles.map((t, i) => normalizeTileEntry(t, i, 'Business license', monthParts));
+            bizSeed.postsCount = bizSeed.calendarTiles.filter(t => normalizeTileKind(t.kind) === 'post').length;
+            bizSeed.reelsCount = bizSeed.calendarTiles.filter(t => normalizeTileKind(t.kind) !== 'post').length;
+            bizSeed.reviewItems = bizSeed.calendarTiles.map((tl, idx) => normalizeReviewEntry({ ...tl, id: `biz-rev-${idx + 1}`, type: tl.kind, caption: tl.notes, status: tl.status === 'Approved' ? 'Approved' : 'Pending Review' }, idx, 'Business license', monthParts));
+          }
+          visaSeed.adsReport = legacyAdsReport;
+          preferredServiceId = 'visa-assistance';
+        }
+
+        services = [
+          { id: 'visa-assistance', name: 'Visa assistance', monthlyFee: Number(meta.visaFee) || 1125 },
+          { id: 'business-license', name: 'Business license', monthlyFee: Number(meta.businessFee) || 1125 }
+        ];
+        servicesData = {
+          'visa-assistance': visaSeed,
+          'business-license': bizSeed
+        };
+      } else {
+        const primaryName = String(data.primaryServiceName || meta.primaryServiceName || 'Social Media Management').trim();
+        const primaryId = slugifyServiceId(primaryName, 0);
+        services = [{ id: primaryId, name: primaryName, monthlyFee: Number(meta.monthlyFee) || 0 }];
+        servicesData[primaryId] = normalizeServiceBucket(
+          services[0],
+          { calendarTiles: legacyTiles, reviewItems: legacyReviews, adsReport: legacyAdsReport },
+          monthParts,
+          clientName
+        );
+        preferredServiceId = primaryId;
+      }
 
       const reports = (Array.isArray(data.reports) ? data.reports : (Array.isArray(meta.reports) ? meta.reports : []))
         .map((rep, idx) => ({
@@ -1266,6 +1769,9 @@
       const portalInvoices = (Array.isArray(data.portalInvoices) ? data.portalInvoices : (Array.isArray(meta.portalInvoices) ? meta.portalInvoices : []));
       const linkedInvoices = Array.isArray(data.linkedInvoices) ? data.linkedInvoices : [];
       const payments = Array.isArray(data.payments) ? data.payments : [];
+      const breakdownItems = Array.isArray(data.breakdownItems)
+        ? data.breakdownItems
+        : (Array.isArray(meta.breakdownItems) ? meta.breakdownItems : null);
 
       const clientRequests = Array.isArray(data.clientRequests)
         ? data.clientRequests
@@ -1275,7 +1781,11 @@
         ? data.uploadedFiles
         : (Array.isArray(meta.uploadedFiles) ? meta.uploadedFiles : []);
 
-      return {
+      const resolvedActiveId = (currentServiceId && services.some(s => s.id === currentServiceId))
+        ? currentServiceId
+        : (services.some(s => s.id === preferredServiceId) ? preferredServiceId : services[0].id);
+
+      const portalObj = {
         ...data,
         id: data.id || `portal-${slug}`,
         slug,
@@ -1283,16 +1793,17 @@
         clientLogo: String(data.clientLogo || data.client_logo || meta.client_logo || '').trim(),
         companyLogo: String(data.companyLogo || data.company_logo || meta.company_logo || '').trim(),
         companyName: String(data.companyName || data.company_name || meta.company_name || 'BelScale Digital').trim() || 'BelScale Digital',
-        activeMonth: data.activeMonth || meta.activeMonth || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        activeMonth,
         currency: data.currency || meta.currency || 'AED',
         subtitle: (data.subtitle || 'Your monthly content approvals, live calendar, daily ad performance, documents, and requests in one place.').replace(/Novarae Nexus/g, 'BelScale Digital'),
         contactEmail: (data.contact_email || data.contactEmail || '').trim() || 'belscaledigital@gmail.com',
         contactPhone: (data.contact_phone || data.contactPhone || '').trim() || '+971 54 271 3775',
         is_active: data.is_active !== false && meta.is_active !== false,
         filesAndLinks: rawFiles.filter(f => f && f.file_type !== '_portal_meta'),
-        reviewItems,
-        calendarTiles,
-        adsReport,
+        services,
+        servicesData,
+        activeServiceId: resolvedActiveId,
+        breakdownItems,
         reports,
         portalInvoices,
         linkedInvoices,
@@ -1300,6 +1811,8 @@
         clientRequests,
         uploadedFiles
       };
+      syncTopLevelMirrorFromActiveService(portalObj);
+      return portalObj;
     }
 
     function isPortalLinkDeactivated(data) {
@@ -1507,6 +2020,8 @@
     function renderPortal() {
       if (!currentPortal) return;
       const p = currentPortal;
+      syncTopLevelMirrorFromActiveService(p);
+      const svc = getActiveServiceBucket(p);
       const branding = applyPortalBrandHeader(p);
       applyPortalClientLogo(p);
 
@@ -1520,6 +2035,7 @@
       const prog = computeMonthlyProgressCounts(p);
       const setElText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
       setElText('meta-client-name', p.clientName);
+      setElText('meta-active-service', svc ? svc.name : 'Monthly Retainer');
       setElText('meta-managed-by', branding.companyName || 'BelScale Digital');
       setElText('meta-active-month', p.activeMonth);
       setElText('meta-monthly-progress', `${prog.done} / ${prog.total} completed`);
@@ -1535,12 +2051,80 @@
       const inlineAds = document.getElementById('inline-admin-ads-form');
       if (inlineAds && inlineAds.classList) inlineAds.classList.toggle('active', Boolean(isAdminUnlocked));
 
-      renderReviewSection(p);
+      renderServiceSwitcher(p);
+      renderKpiSummary(p);
+      renderProgressTracker(p);
       renderCalendarSection(p);
+      renderReviewSection(p);
       renderAdsReportSection(p);
       renderDocumentsSection(p);
       renderRequestsAndFilesSection(p);
       attachInteractiveEffects();
+    }
+
+    function renderServiceSwitcher(p) {
+      const wrap = document.getElementById('portal-service-switcher');
+      if (!wrap) return;
+      const services = Array.isArray(p.services) ? p.services : [];
+      const activeId = getActiveServiceId(p);
+      wrap.innerHTML = services.map((s) => {
+        const isActive = s.id === activeId;
+        return `<button type="button" class="service-tab-btn${isActive ? ' active' : ''}" role="tab" aria-selected="${isActive}" data-service-id="${escapeHtml(s.id)}" onclick="switchPortalService('${escapeHtml(s.id)}')">${escapeHtml(s.name)}</button>`;
+      }).join('');
+    }
+
+    function renderKpiSummary(p) {
+      const svc = getActiveServiceBucket(p);
+      const tiles = svc ? (svc.calendarTiles || []) : (p.calendarTiles || []);
+      const reviews = svc ? (svc.reviewItems || []) : (p.reviewItems || []);
+      const ads = svc ? (svc.adsReport || []) : (p.adsReport || []);
+
+      const postsCount = tiles.length > 0
+        ? tiles.filter(t => normalizeTileKind(t.kind) === 'post').length
+        : (svc ? svc.postsCount : 0);
+      const reelsCount = tiles.length > 0
+        ? tiles.filter(t => normalizeTileKind(t.kind) !== 'post').length
+        : (svc ? svc.reelsCount : 0);
+      const reviewTotal = reviews.length > 0 ? reviews.length : tiles.length;
+      const reviewApproved = reviews.length > 0
+        ? reviews.filter(r => String(r.status || '').toLowerCase() === 'approved').length
+        : tiles.filter(t => ['approved', 'published', 'completed', 'done'].includes(String(t.status || '').toLowerCase())).length;
+      const leadsCount = ads.reduce((sum, r) => sum + (parseInt(r.leads, 10) || 0), 0);
+
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('kpi-posts-month', String(postsCount));
+      setTxt('kpi-reels-month', String(reelsCount));
+      setTxt('kpi-approved-count', `${reviewApproved} / ${reviewTotal}`);
+      setTxt('kpi-leads-count', String(leadsCount));
+    }
+
+    function renderProgressTracker(p) {
+      const svc = getActiveServiceBucket(p);
+      const steps = svc && Array.isArray(svc.progressSteps) && svc.progressSteps.length > 0
+        ? svc.progressSteps
+        : getDefaultProgressSteps(2);
+      const subEl = document.getElementById('progress-service-subtitle');
+      if (subEl) {
+        subEl.textContent = `Live 5-step monthly cycle for ${svc ? svc.name : p.clientName}.`;
+      }
+      const grid = document.getElementById('portal-cycle-grid');
+      if (!grid) return;
+      grid.innerHTML = steps.map((st, idx) => {
+        const norm = normalizeStepStatus(st.status);
+        const cls = norm === 'done' ? 'done' : (norm === 'in_progress' ? 'in-progress' : 'upcoming');
+        const label = norm === 'done' ? 'Done' : (norm === 'in_progress' ? 'In Progress' : 'Upcoming');
+        const pillCls = norm === 'done' ? 'approved' : (norm === 'in_progress' ? 'changes' : 'pending');
+        return `
+          <div class="cycle-step ${cls} rv">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <span class="num">${String(idx + 1).padStart(2, '0')}</span>
+              <span class="status-pill ${pillCls}">${label}</span>
+            </div>
+            <h4>${escapeHtml(st.title)}</h4>
+            <p>${escapeHtml(st.description || '')}</p>
+          </div>
+        `;
+      }).join('');
     }
 
     function statusClassName(status) {
@@ -1550,26 +2134,34 @@
       return 'pending';
     }
 
+    function formatReviewStatusBadge(status) {
+      const s = String(status || '').toLowerCase();
+      if (s === 'approved') return 'Approved';
+      if (s.includes('change')) return 'Changes Requested';
+      return 'Waiting';
+    }
+
     function renderReviewSection(p) {
       const chipsWrap = document.getElementById('review-chips');
       const cardsWrap = document.getElementById('review-cards');
       if (!chipsWrap || !cardsWrap) return;
 
-      const items = Array.isArray(p.reviewItems) ? p.reviewItems : [];
+      const svc = getActiveServiceBucket(p);
+      const items = svc ? (svc.reviewItems || []) : (Array.isArray(p.reviewItems) ? p.reviewItems : []);
       const counts = {
         all: items.length,
-        pending: items.filter(i => String(i.status).toLowerCase() === 'pending review').length,
+        waiting: items.filter(i => ['pending review', 'waiting', ''].includes(String(i.status || '').toLowerCase())).length,
         approved: items.filter(i => String(i.status).toLowerCase() === 'approved').length,
-        changes: items.filter(i => String(i.status).toLowerCase() === 'changes requested').length,
+        changes: items.filter(i => String(i.status).toLowerCase().includes('change')).length,
         post: items.filter(i => i.type === 'post').length,
         reel: items.filter(i => i.type === 'talk' || i.type === 'pro').length
       };
 
       const filterDefs = [
         ['all', `All (${counts.all})`],
-        ['pending', `Pending Review (${counts.pending})`],
+        ['pending', `Waiting (${counts.waiting})`],
         ['approved', `Approved (${counts.approved})`],
-        ['changes', `Changes Requested (${counts.changes})`],
+        ['changes', `Changes requested (${counts.changes})`],
         ['post', `Posts (${counts.post})`],
         ['reel', `Reels (${counts.reel})`]
       ];
@@ -1580,9 +2172,9 @@
 
       const filtered = items.filter(it => {
         const st = String(it.status || '').toLowerCase();
-        if (activeReviewFilter === 'pending') return st === 'pending review';
+        if (activeReviewFilter === 'pending') return st === 'pending review' || st === 'waiting' || st === '';
         if (activeReviewFilter === 'approved') return st === 'approved';
-        if (activeReviewFilter === 'changes') return st === 'changes requested';
+        if (activeReviewFilter === 'changes') return st.includes('change');
         if (activeReviewFilter === 'post') return it.type === 'post';
         if (activeReviewFilter === 'reel') return it.type === 'talk' || it.type === 'pro';
         return true;
@@ -1610,15 +2202,16 @@
         const comments = Array.isArray(it.comments) ? it.comments : [];
         const isApproved = String(it.status || '').toLowerCase() === 'approved';
         const stCls = statusClassName(it.status);
+        const stBadge = formatReviewStatusBadge(it.status);
 
         return `
           <article class="card rv" data-review-id="${escapeHtml(it.id)}">
             <div class="card-top">
               <div class="num">${num} · ${escapeHtml(it.code || typeLabel)}</div>
-              <span class="status-pill ${stCls}">${escapeHtml(it.status || 'Pending Review')}</span>
+              <span class="status-pill ${stCls}">${escapeHtml(stBadge)}</span>
             </div>
             <h3>${escapeHtml(it.title)}</h3>
-            ${it.publishDate ? `<div style="font-size: 12px; color: var(--soft); margin-bottom: 8px;">${escapeHtml(typeLabel)} · ${escapeHtml(it.publishDate)}</div>` : ''}
+            <div style="font-size: 12px; color: var(--soft); margin-bottom: 8px;">${escapeHtml(typeLabel)}${it.publishDate ? ` · ${escapeHtml(it.publishDate)}` : ''}</div>
             ${mediaHtml}
             <p>${escapeHtml(it.caption || 'Caption ready for review.')}</p>
             <div class="tag-list">${platforms}</div>
@@ -1626,29 +2219,23 @@
               <button type="button" class="btn sm ${isApproved ? 'approved-btn' : 'mag'}" onclick="approveReviewItem('${escapeHtml(it.id)}')">
                 <i class="fa-solid ${isApproved ? 'fa-check' : 'fa-thumbs-up'}"></i> ${isApproved ? 'Approved' : 'Approve'}
               </button>
-              <button type="button" class="more" aria-expanded="false" onclick="toggleReviewAccordion(this)">
-                Comment / Request Changes${comments.length ? ` (${comments.length})` : ''} +
+              <button type="button" class="btn ghost sm" onclick="requestReviewChanges('${escapeHtml(it.id)}')">
+                Request changes
               </button>
             </div>
-            <div class="detail">
-              <div>
-                ${comments.length > 0 ? `
-                  <div class="comment-thread">
-                    ${comments.map(c => `
-                      <div class="comment-item">
-                        <div class="comment-meta">${escapeHtml(c.author || 'Client')} · ${escapeHtml((c.createdAt || '').slice(0, 10))}</div>
-                        <div>${escapeHtml(c.text)}</div>
-                      </div>
-                    `).join('')}
+            ${comments.length > 0 ? `
+              <div class="comment-thread">
+                ${comments.map(c => `
+                  <div class="comment-item">
+                    <div class="comment-meta">${escapeHtml(c.author || 'Client')} · ${escapeHtml((c.createdAt || '').slice(0, 10))}</div>
+                    <div>${escapeHtml(c.text)}</div>
                   </div>
-                ` : ''}
-                <div style="margin-top: 12px;">
-                  <textarea class="p-textarea" id="rev-comment-${escapeHtml(it.id)}" rows="3" placeholder="Type feedback or requested edits..."></textarea>
-                  <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px;">
-                    <button type="button" class="btn sm" onclick="submitReviewComment('${escapeHtml(it.id)}')">Submit Feedback</button>
-                  </div>
-                </div>
+                `).join('')}
               </div>
+            ` : ''}
+            <div class="inline-comment-row">
+              <input type="text" class="p-input" id="rev-comment-${escapeHtml(it.id)}" placeholder="Add comment..." onkeydown="if(event.key==='Enter'){event.preventDefault();submitReviewComment('${escapeHtml(it.id)}');}">
+              <button type="button" class="btn ghost sm" onclick="submitReviewComment('${escapeHtml(it.id)}')">Send</button>
             </div>
           </article>
         `;
@@ -1671,18 +2258,60 @@
 
     async function approveReviewItem(itemId) {
       if (!currentPortal) return;
-      const idx = (currentPortal.reviewItems || []).findIndex(x => x.id === itemId);
+      const svc = getActiveServiceBucket(currentPortal);
+      const list = svc ? svc.reviewItems : (currentPortal.reviewItems || []);
+      const idx = list.findIndex(x => x.id === itemId);
       if (idx < 0) return;
-      currentPortal.reviewItems[idx].status = 'Approved';
-      const code = currentPortal.reviewItems[idx].code;
-      if (code && Array.isArray(currentPortal.calendarTiles)) {
-        currentPortal.calendarTiles.forEach(tl => {
+      list[idx].status = 'Approved';
+      const code = list[idx].code;
+      const tiles = svc ? svc.calendarTiles : (currentPortal.calendarTiles || []);
+      if (code && Array.isArray(tiles)) {
+        tiles.forEach(tl => {
           if (String(tl.code).toUpperCase() === String(code).toUpperCase()) tl.status = 'Approved';
         });
       }
+      syncTopLevelMirrorFromActiveService(currentPortal);
       renderPortal();
-      showToast(`${currentPortal.reviewItems[idx].title} marked Approved!`);
-      await persistClientAction('approve_review', { itemId, fallbackReviewItems: currentPortal.reviewItems });
+      showToast(`${list[idx].title} marked Approved!`);
+      await persistClientAction('approve_review', {
+        itemId,
+        serviceId: svc ? svc.id : '',
+        fallbackReviewItems: list
+      });
+    }
+
+    async function requestReviewChanges(itemId) {
+      if (!currentPortal) return;
+      const input = document.getElementById(`rev-comment-${itemId}`);
+      const text = input ? input.value.trim() : '';
+      if (text) {
+        await submitReviewComment(itemId);
+        return;
+      }
+      const svc = getActiveServiceBucket(currentPortal);
+      const list = svc ? svc.reviewItems : (currentPortal.reviewItems || []);
+      const idx = list.findIndex(x => x.id === itemId);
+      if (idx < 0) return;
+      list[idx].status = 'Changes Requested';
+      const tiles = svc ? svc.calendarTiles : (currentPortal.calendarTiles || []);
+      if (list[idx].code && Array.isArray(tiles)) {
+        tiles.forEach(tl => {
+          if (String(tl.code).toUpperCase() === String(list[idx].code).toUpperCase()) tl.status = 'In Review';
+        });
+      }
+      syncTopLevelMirrorFromActiveService(currentPortal);
+      renderPortal();
+      if (input) {
+        const nextInp = document.getElementById(`rev-comment-${itemId}`);
+        if (nextInp && typeof nextInp.focus === 'function') nextInp.focus();
+      }
+      showToast('Marked as Changes requested. Add a comment and press Send.');
+      await persistClientAction('comment_review', {
+        itemId,
+        serviceId: svc ? svc.id : '',
+        comment: 'Changes requested by client.',
+        fallbackReviewItems: list
+      });
     }
 
     async function submitReviewComment(itemId) {
@@ -1690,12 +2319,15 @@
       const input = document.getElementById(`rev-comment-${itemId}`);
       const text = input ? input.value.trim() : '';
       if (!text) {
-        showToast('Please enter a comment before submitting.');
+        showToast('Please enter a comment before pressing Send.');
+        if (input && typeof input.focus === 'function') input.focus();
         return;
       }
-      const idx = (currentPortal.reviewItems || []).findIndex(x => x.id === itemId);
+      const svc = getActiveServiceBucket(currentPortal);
+      const list = svc ? svc.reviewItems : (currentPortal.reviewItems || []);
+      const idx = list.findIndex(x => x.id === itemId);
       if (idx < 0) return;
-      const item = currentPortal.reviewItems[idx];
+      const item = list[idx];
       if (!Array.isArray(item.comments)) item.comments = [];
       item.comments.push({
         id: 'cmt-' + Date.now(),
@@ -1704,21 +2336,29 @@
         createdAt: new Date().toISOString()
       });
       item.status = 'Changes Requested';
-      if (item.code && Array.isArray(currentPortal.calendarTiles)) {
-        currentPortal.calendarTiles.forEach(tl => {
+      const tiles = svc ? svc.calendarTiles : (currentPortal.calendarTiles || []);
+      if (item.code && Array.isArray(tiles)) {
+        tiles.forEach(tl => {
           if (String(tl.code).toUpperCase() === String(item.code).toUpperCase()) tl.status = 'In Review';
         });
       }
+      syncTopLevelMirrorFromActiveService(currentPortal);
       renderPortal();
-      showToast('Feedback saved! Team notified.');
-      await persistClientAction('comment_review', { itemId, comment: text, fallbackReviewItems: currentPortal.reviewItems });
+      showToast('Feedback sent! Team notified.');
+      await persistClientAction('comment_review', {
+        itemId,
+        serviceId: svc ? svc.id : '',
+        comment: text,
+        fallbackReviewItems: list
+      });
     }
 
     function renderCalendarSection(p) {
-      const tiles = Array.isArray(p.calendarTiles) ? p.calendarTiles : [];
+      const svc = getActiveServiceBucket(p);
+      const tiles = svc ? (svc.calendarTiles || []) : (Array.isArray(p.calendarTiles) ? p.calendarTiles : []);
       const prog = computeMonthlyProgressCounts(p);
       const headingEl = document.getElementById('calendar-heading');
-      if (headingEl) headingEl.textContent = `${tiles.length} pieces, every month.`;
+      if (headingEl) headingEl.textContent = `${tiles.length} pieces for ${svc ? svc.name : p.clientName}.`;
       const pLabel = document.getElementById('calendar-progress-label');
       if (pLabel) pLabel.textContent = `${prog.pct}% completed (${prog.done} / ${prog.total} pieces)`;
       const pFill = document.getElementById('calendar-progress-fill');
@@ -1743,11 +2383,44 @@
         ).join('');
       }
 
+      const monthParts = getMonthYearParts(p.activeMonth);
+      const mTitle = document.getElementById('month-cal-title');
+      if (mTitle) mTitle.textContent = p.activeMonth || `${monthParts.monthLong} ${monthParts.year}`;
+      const calGrid = document.getElementById('month-cal-grid');
+      if (calGrid) {
+        const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        let calHtml = dayNames.map(d => `<div class="cal-weekday">${d}</div>`).join('');
+        const firstDow = (new Date(monthParts.year, monthParts.monthIndex, 1).getDay() + 6) % 7;
+        for (let i = 0; i < firstDow; i++) {
+          calHtml += `<div class="cal-day-cell empty"></div>`;
+        }
+        const dayBuckets = new Map();
+        tiles.forEach((tl, idx) => {
+          let d = parsePublishDay(tl.publishDate, monthParts);
+          if (!d) d = 1 + ((idx * 2) % monthParts.daysInMonth);
+          if (!dayBuckets.has(d)) dayBuckets.set(d, []);
+          dayBuckets.get(d).push({ ...tl, _idx: idx });
+        });
+        for (let day = 1; day <= monthParts.daysInMonth; day++) {
+          const itemsForDay = dayBuckets.get(day) || [];
+          const chipsHtml = itemsForDay.map(tl => {
+            const kindCls = tl.kind === 'talk' ? 'talk' : (tl.kind === 'pro' ? 'pro' : 'post');
+            const stLow = String(tl.status || '').toLowerCase();
+            const isApproved = stLow === 'approved' || stLow === 'published' || stLow === 'completed';
+            const stCls = isApproved ? 'approved' : '';
+            const dimCls = (activeCalendarFilter !== 'all' && tl.kind !== activeCalendarFilter) ? 'dim' : '';
+            return `<button type="button" class="cal-item-chip ${kindCls} ${stCls} ${dimCls}" title="${escapeHtml(tl.title)}" onclick="selectCalendarTile(${tl._idx})">${escapeHtml(tl.code)} · ${escapeHtml(tl.title)}</button>`;
+          }).join('');
+          calHtml += `<div class="cal-day-cell"><span class="cal-day-num">${day}</span>${chipsHtml}</div>`;
+        }
+        calGrid.innerHTML = calHtml;
+      }
+
       const tilesWrap = document.getElementById('tiles');
       if (tilesWrap) {
         const groups = new Map();
         tiles.forEach((tl, idx) => {
-          const g = tl.group || 'Monthly Content';
+          const g = tl.group || (svc ? svc.name : 'Monthly Content');
           if (!groups.has(g)) groups.set(g, []);
           groups.get(g).push({ ...tl, _idx: idx });
         });
@@ -1797,7 +2470,8 @@
 
     function renderAdsReportSection(p) {
       const currency = p.currency || 'AED';
-      const rows = Array.isArray(p.adsReport) ? p.adsReport : [];
+      const svc = getActiveServiceBucket(p);
+      const rows = svc ? (svc.adsReport || []) : (Array.isArray(p.adsReport) ? p.adsReport : []);
       const totalSpend = rows.reduce((s, r) => s + (Number(r.spend) || 0), 0);
       const totalLeads = rows.reduce((s, r) => s + (parseInt(r.leads, 10) || 0), 0);
       const avgCpr = totalLeads > 0 ? totalSpend / totalLeads : 0;
@@ -1806,11 +2480,12 @@
       setTxt('ads-kpi-spend', formatMoney(totalSpend, currency));
       setTxt('ads-kpi-leads', String(totalLeads));
       setTxt('ads-kpi-cpr', formatMoney(avgCpr, currency));
+      setTxt('kpi-leads-count', String(totalLeads));
 
       const tbody = document.getElementById('ads-report-tbody');
       if (!tbody) return;
       if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--soft); padding: 24px;">No daily ad spend rows logged yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--soft); padding: 24px;">No daily ad spend rows logged yet for ${escapeHtml(svc ? svc.name : 'this service')}.</td></tr>`;
         return;
       }
 
@@ -1852,14 +2527,16 @@
         return;
       }
       const cpr = leads > 0 ? spend / leads : 0;
-      if (!Array.isArray(currentPortal.adsReport)) currentPortal.adsReport = [];
+      const svc = getActiveServiceBucket(currentPortal);
+      const targetAds = svc ? svc.adsReport : (currentPortal.adsReport || (currentPortal.adsReport = []));
       const rowObj = { id: 'ad-' + Date.now(), date: dateVal, spend, leads, cpr };
-      if (editingInlineAdIndex >= 0 && editingInlineAdIndex < currentPortal.adsReport.length) {
-        currentPortal.adsReport[editingInlineAdIndex] = { ...currentPortal.adsReport[editingInlineAdIndex], ...rowObj };
+      if (editingInlineAdIndex >= 0 && editingInlineAdIndex < targetAds.length) {
+        targetAds[editingInlineAdIndex] = { ...targetAds[editingInlineAdIndex], ...rowObj };
         editingInlineAdIndex = -1;
       } else {
-        currentPortal.adsReport.unshift(rowObj);
+        targetAds.unshift(rowObj);
       }
+      syncTopLevelMirrorFromActiveService(currentPortal);
       document.getElementById('inline-ad-date').value = '';
       document.getElementById('inline-ad-spend').value = '';
       document.getElementById('inline-ad-leads').value = '';
@@ -1867,12 +2544,19 @@
       if (btn) btn.innerHTML = '<i class="fa-solid fa-plus"></i> Add Daily Row';
       updateInlineCprPreview();
       renderAdsReportSection(currentPortal);
-      await persistAdminUpdates({ adsReport: currentPortal.adsReport }, 'Daily ads row saved!');
+      await persistAdminUpdates({
+        servicesData: currentPortal.servicesData,
+        adsReport: targetAds,
+        activeServiceId: svc ? svc.id : ''
+      }, 'Daily ads row saved!');
     }
 
     function editInlineAdRow(idx) {
-      if (!isAdminUnlocked || !currentPortal || !currentPortal.adsReport[idx]) return;
-      const r = currentPortal.adsReport[idx];
+      if (!isAdminUnlocked || !currentPortal) return;
+      const svc = getActiveServiceBucket(currentPortal);
+      const rows = svc ? svc.adsReport : currentPortal.adsReport;
+      if (!rows || !rows[idx]) return;
+      const r = rows[idx];
       editingInlineAdIndex = idx;
       document.getElementById('inline-ad-date').value = r.date || '';
       document.getElementById('inline-ad-spend').value = r.spend || 0;
@@ -1883,14 +2567,63 @@
     }
 
     async function deleteInlineAdRow(idx) {
-      if (!isAdminUnlocked || !currentPortal || !currentPortal.adsReport) return;
-      currentPortal.adsReport.splice(idx, 1);
+      if (!isAdminUnlocked || !currentPortal) return;
+      const svc = getActiveServiceBucket(currentPortal);
+      const rows = svc ? svc.adsReport : currentPortal.adsReport;
+      if (!rows) return;
+      rows.splice(idx, 1);
+      syncTopLevelMirrorFromActiveService(currentPortal);
       renderAdsReportSection(currentPortal);
-      await persistAdminUpdates({ adsReport: currentPortal.adsReport }, 'Daily ads row deleted.');
+      await persistAdminUpdates({
+        servicesData: currentPortal.servicesData,
+        adsReport: rows,
+        activeServiceId: svc ? svc.id : ''
+      }, 'Daily ads row deleted.');
     }
 
     function renderDocumentsSection(p) {
       const currency = p.currency || 'AED';
+      const breakdownWrap = document.getElementById('portal-breakdown-list');
+      const totalPillEl = document.getElementById('portal-monthly-total-pill');
+      const services = Array.isArray(p.services) ? p.services : [];
+
+      if (breakdownWrap) {
+        let rows = [];
+        if (Array.isArray(p.breakdownItems) && p.breakdownItems.length > 0) {
+          rows = p.breakdownItems;
+        } else {
+          rows = services.map((s) => {
+            const b = (p.servicesData && p.servicesData[s.id]) || {};
+            const pCount = Array.isArray(b.calendarTiles) && b.calendarTiles.length > 0
+              ? b.calendarTiles.filter(t => normalizeTileKind(t.kind) === 'post').length
+              : (b.postsCount || 0);
+            const rCount = Array.isArray(b.calendarTiles) && b.calendarTiles.length > 0
+              ? b.calendarTiles.filter(t => normalizeTileKind(t.kind) !== 'post').length
+              : (b.reelsCount || 0);
+            return {
+              label: `${s.name} (${pCount} posts · ${rCount} reels)`,
+              amount: Number(s.monthlyFee) || 0,
+              note: ''
+            };
+          });
+          rows.push({
+            label: 'Account management, ad campaign optimization & bi-weekly reporting',
+            amount: services.some(s => Number(s.monthlyFee) > 0) && services.length === 2 ? 550 : 0,
+            note: 'Included across active services'
+          });
+        }
+        const totalFee = rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+        if (totalPillEl) {
+          totalPillEl.textContent = totalFee > 0 ? formatMoney(totalFee, currency) : 'Monthly Retainer';
+        }
+        breakdownWrap.innerHTML = rows.map(r => `
+          <div class="row">
+            <span>${escapeHtml(r.label)}</span>
+            <b>${Number(r.amount) > 0 ? escapeHtml(formatMoney(r.amount, currency)) : escapeHtml(r.note || 'Included')}</b>
+          </div>
+        `).join('');
+      }
+
       const invWrap = document.getElementById('portal-invoices-list');
       const repWrap = document.getElementById('portal-reports-list');
 
@@ -2156,8 +2889,20 @@
         });
         const data = await res.json().catch(() => ({}));
         if (data && data.success) {
-          if (Array.isArray(data.reviewItems)) currentPortal.reviewItems = data.reviewItems;
-          if (Array.isArray(data.calendarTiles)) currentPortal.calendarTiles = data.calendarTiles;
+          if (data.servicesData && typeof data.servicesData === 'object') {
+            currentPortal.servicesData = { ...(currentPortal.servicesData || {}), ...data.servicesData };
+            syncTopLevelMirrorFromActiveService(currentPortal);
+          } else {
+            const svc = getActiveServiceBucket(currentPortal);
+            if (Array.isArray(data.reviewItems)) {
+              if (svc) svc.reviewItems = data.reviewItems;
+              currentPortal.reviewItems = data.reviewItems;
+            }
+            if (Array.isArray(data.calendarTiles)) {
+              if (svc) svc.calendarTiles = data.calendarTiles;
+              currentPortal.calendarTiles = data.calendarTiles;
+            }
+          }
           if (Array.isArray(data.clientRequests)) currentPortal.clientRequests = data.clientRequests;
           if (Array.isArray(data.uploadedFiles)) currentPortal.uploadedFiles = data.uploadedFiles;
         }
@@ -2448,6 +3193,7 @@
     function openAdminEditModal(tab = 'info', autoAdd = false) {
       if (!isAdminUnlocked || !currentPortal) return;
       const p = currentPortal;
+      syncTopLevelMirrorFromActiveService(p);
       document.getElementById('edit-client-name').value = p.clientName || '';
       document.getElementById('edit-active-month').value = p.activeMonth || '';
       document.getElementById('edit-currency').value = p.currency || 'AED';
@@ -2457,16 +3203,205 @@
       const toggleBtn = document.getElementById('btn-admin-toggle-active');
       if (toggleBtn) toggleBtn.textContent = p.is_active === false ? 'Reactivate Link' : 'Deactivate Link';
 
-      renderAdminReviewEditor(p.reviewItems || []);
+      adminDraftServices = JSON.parse(JSON.stringify(p.services || []));
+      adminDraftServicesData = JSON.parse(JSON.stringify(p.servicesData || {}));
+      if (adminDraftServices.length === 0) {
+        adminDraftServices = [{ id: 'primary-service', name: 'Social Media Management', monthlyFee: 0 }];
+      }
+      adminEditingServiceId = getActiveServiceId(p);
+      if (!adminEditingServiceId || !adminDraftServices.some(s => s.id === adminEditingServiceId)) {
+        adminEditingServiceId = adminDraftServices[0].id;
+      }
+
+      renderAdminServiceSelector();
+      renderAdminServicesList();
+      loadAdminServiceEditors(adminEditingServiceId);
       if (tab === 'review' && autoAdd) addAdminReviewRow();
-      renderAdminCalendarEditor(p.calendarTiles || []);
-      renderAdminAdsEditor(p.adsReport || []);
       renderAdminInvoicesEditor(p.portalInvoices || []);
       renderAdminReportsEditor(p.reports || []);
       renderAdminRequestsEditor(p.clientRequests || []);
 
       switchPortalTab(tab);
       document.getElementById('modal-admin-edit')?.classList.add('active');
+    }
+
+    function renderAdminServiceSelector() {
+      const sel = document.getElementById('admin-service-selector');
+      if (!sel) return;
+      sel.innerHTML = adminDraftServices.map(s =>
+        `<option value="${escapeHtml(s.id)}" ${s.id === adminEditingServiceId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`
+      ).join('');
+    }
+
+    function renderAdminServicesList() {
+      const wrap = document.getElementById('editor-services-list');
+      if (!wrap) return;
+      wrap.innerHTML = adminDraftServices.map((s, idx) => `
+        <div class="admin-svc-row" data-svc-id="${escapeHtml(s.id)}" style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
+          <input class="p-input svc-name-inp" style="flex:1 1 200px;" value="${escapeHtml(s.name)}" placeholder="Service / Company name" oninput="renameAdminServiceTab('${escapeHtml(s.id)}', this.value)">
+          <input type="number" step="0.01" min="0" class="p-input svc-fee-inp" style="width:130px;" value="${Number(s.monthlyFee) || 0}" placeholder="Monthly fee" oninput="updateAdminServiceFee('${escapeHtml(s.id)}', this.value)">
+          <button type="button" class="btn ghost sm" style="padding:8px 12px;border-color:rgba(239,68,68,0.45);color:#fca5a5;" onclick="deleteAdminServiceTab(${idx})">Remove</button>
+        </div>
+      `).join('');
+    }
+
+    function renameAdminServiceTab(svcId, nextName) {
+      const svc = adminDraftServices.find(s => s.id === svcId);
+      if (svc) svc.name = nextName;
+      if (adminDraftServicesData[svcId]) adminDraftServicesData[svcId].name = nextName;
+      renderAdminServiceSelector();
+    }
+
+    function updateAdminServiceFee(svcId, rawFee) {
+      const svc = adminDraftServices.find(s => s.id === svcId);
+      if (svc) svc.monthlyFee = Math.max(0, Number(rawFee) || 0);
+    }
+
+    function addAdminServiceTab() {
+      const name = `Service ${adminDraftServices.length + 1}`;
+      const id = `${slugifyServiceId(name, adminDraftServices.length)}-${Date.now().toString().slice(-4)}`;
+      const monthParts = getMonthYearParts(document.getElementById('edit-active-month')?.value || (currentPortal && currentPortal.activeMonth) || '');
+      adminDraftServices.push({ id, name, monthlyFee: 0 });
+      adminDraftServicesData[id] = seedServiceBucket(name, id, 4, 2, 0, monthParts, (currentPortal && currentPortal.clientName) || 'Client', 0);
+      renderAdminServicesList();
+      renderAdminServiceSelector();
+    }
+
+    function deleteAdminServiceTab(idx) {
+      if (adminDraftServices.length <= 1) {
+        showToast('At least one service / company tab is required.');
+        return;
+      }
+      const removed = adminDraftServices.splice(idx, 1)[0];
+      if (removed && adminDraftServicesData[removed.id]) {
+        delete adminDraftServicesData[removed.id];
+      }
+      if (removed && removed.id === adminEditingServiceId) {
+        adminEditingServiceId = adminDraftServices[0].id;
+        loadAdminServiceEditors(adminEditingServiceId);
+      }
+      renderAdminServicesList();
+      renderAdminServiceSelector();
+    }
+
+    function renderAdminProgressStepsEditor(steps) {
+      const wrap = document.getElementById('editor-progress-steps-list');
+      if (!wrap) return;
+      const list = Array.isArray(steps) && steps.length > 0 ? steps : getDefaultProgressSteps(2);
+      wrap.innerHTML = list.map((st, idx) => {
+        const norm = normalizeStepStatus(st.status);
+        return `
+          <div class="admin-ps-row" data-step-id="${escapeHtml(st.id || `step-${idx + 1}`)}" style="padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:rgba(11,29,58,0.45);">
+            <div class="form-grid-2" style="margin-bottom:8px;">
+              <div class="p-field" style="margin-bottom:0;">
+                <label class="p-label">Step ${idx + 1} Title</label>
+                <input class="p-input ps-title" value="${escapeHtml(st.title || '')}">
+              </div>
+              <div class="p-field" style="margin-bottom:0;">
+                <label class="p-label">Status</label>
+                <select class="p-select ps-status">
+                  <option value="done" ${norm === 'done' ? 'selected' : ''}>Done</option>
+                  <option value="in_progress" ${norm === 'in_progress' ? 'selected' : ''}>In Progress</option>
+                  <option value="upcoming" ${norm === 'upcoming' ? 'selected' : ''}>Upcoming</option>
+                </select>
+              </div>
+            </div>
+            <div class="p-field" style="margin-bottom:0;">
+              <label class="p-label">Description</label>
+              <input class="p-input ps-desc" value="${escapeHtml(st.description || '')}">
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function snapshotAdminCurrentServiceDraft() {
+      if (!adminEditingServiceId) return;
+      const svcMeta = adminDraftServices.find(s => s.id === adminEditingServiceId) || { id: adminEditingServiceId, name: adminEditingServiceId };
+      const existing = adminDraftServicesData[adminEditingServiceId] || {};
+      const prevReviewMap = new Map((existing.reviewItems || []).map(x => [x.id, x]));
+
+      const steps = Array.from(document.querySelectorAll('#editor-progress-steps-list .admin-ps-row')).map((row, idx) => ({
+        id: row.getAttribute('data-step-id') || `step-${idx + 1}`,
+        title: row.querySelector('.ps-title')?.value.trim() || `Step ${idx + 1}`,
+        status: normalizeStepStatus(row.querySelector('.ps-status')?.value || 'upcoming'),
+        description: row.querySelector('.ps-desc')?.value.trim() || ''
+      }));
+
+      const reviewItems = Array.from(document.querySelectorAll('#editor-review-list .admin-rev-row')).map(row => {
+        const id = row.getAttribute('data-id') || ('rev-' + Date.now());
+        const prev = prevReviewMap.get(id) || {};
+        const hiddenUrl = (row.querySelector('.r-media')?.value || '').trim();
+        const fallbackUrl = (row.querySelector('.r-media-fallback')?.value || '').trim();
+        const resolvedUrl = hiddenUrl || fallbackUrl;
+        const dateEl = row.querySelector('.r-date');
+        return {
+          ...prev,
+          id,
+          title: row.querySelector('.r-title').value.trim(),
+          code: row.querySelector('.r-code').value.trim() || 'P1',
+          type: row.querySelector('.r-type').value,
+          status: row.querySelector('.r-status').value,
+          publishDate: dateEl ? dateEl.value.trim() : (prev.publishDate || ''),
+          group: svcMeta.name,
+          mediaUrl: resolvedUrl,
+          previewUrl: resolvedUrl,
+          platforms: row.querySelector('.r-plat').value.split(',').map(s => s.trim()).filter(Boolean),
+          caption: row.querySelector('.r-caption').value.trim()
+        };
+      }).filter(x => x.title);
+
+      const calendarTiles = Array.from(document.querySelectorAll('#editor-calendar-list .admin-cal-row')).map((row, idx) => ({
+        id: row.getAttribute('data-id') || `tile-${idx + 1}`,
+        code: row.querySelector('.c-code').value.trim() || `P${idx + 1}`,
+        title: row.querySelector('.c-title').value.trim(),
+        kind: row.querySelector('.c-kind').value,
+        kindLabel: row.querySelector('.c-kind').value === 'pro' ? 'Professional reel' : (row.querySelector('.c-kind').value === 'talk' ? 'Talking-face reel' : 'Post'),
+        status: row.querySelector('.c-status').value,
+        publishDate: row.querySelector('.c-date').value.trim(),
+        notes: row.querySelector('.c-notes').value.trim(),
+        group: row.querySelector('.c-group').value.trim() || svcMeta.name
+      })).filter(x => x.code);
+
+      const adsReport = Array.from(document.querySelectorAll('#editor-ads-list .admin-ad-row')).map((row, idx) => {
+        const spend = Math.max(0, parseFloat(row.querySelector('.a-spend').value) || 0);
+        const leads = Math.max(0, parseInt(row.querySelector('.a-leads').value, 10) || 0);
+        return {
+          id: `ad-${idx + 1}-${Date.now()}`,
+          date: row.querySelector('.a-date').value,
+          spend,
+          leads,
+          cpr: leads > 0 ? spend / leads : 0
+        };
+      }).filter(x => x.date);
+
+      adminDraftServicesData[adminEditingServiceId] = {
+        ...existing,
+        id: adminEditingServiceId,
+        name: svcMeta.name,
+        postsCount: calendarTiles.filter(t => normalizeTileKind(t.kind) === 'post').length,
+        reelsCount: calendarTiles.filter(t => normalizeTileKind(t.kind) !== 'post').length,
+        progressSteps: steps.length > 0 ? steps : getDefaultProgressSteps(2),
+        reviewItems,
+        calendarTiles,
+        adsReport
+      };
+    }
+
+    function loadAdminServiceEditors(serviceId) {
+      adminEditingServiceId = serviceId;
+      const bucket = adminDraftServicesData[serviceId] || {};
+      renderAdminProgressStepsEditor(bucket.progressSteps || getDefaultProgressSteps(2));
+      renderAdminReviewEditor(bucket.reviewItems || []);
+      renderAdminCalendarEditor(bucket.calendarTiles || []);
+      renderAdminAdsEditor(bucket.adsReport || []);
+    }
+
+    function handleAdminServiceChange(nextServiceId) {
+      if (!nextServiceId || nextServiceId === adminEditingServiceId) return;
+      snapshotAdminCurrentServiceDraft();
+      loadAdminServiceEditors(nextServiceId);
+      renderAdminServiceSelector();
     }
 
     function renderAdminReviewEditor(list) {
@@ -2739,7 +3674,10 @@
             <input type="url" class="p-input r-media-fallback" value="${escapeHtml(mediaVal)}" placeholder="https://..." oninput="syncAdminReviewFallbackUrl(this)">
           </div>
         </div>
-        <div class="p-field"><label class="p-label">Platforms (comma-separated)</label><input class="p-input r-plat" value="${escapeHtml((it.platforms || ['IG', 'FB', 'TT']).join(', '))}"></div>
+        <div class="form-grid-2">
+          <div class="p-field"><label class="p-label">Publish Date (e.g. Dec 05)</label><input class="p-input r-date" value="${escapeHtml(it.publishDate || '')}" placeholder="Dec 05"></div>
+          <div class="p-field"><label class="p-label">Platforms (comma-separated)</label><input class="p-input r-plat" value="${escapeHtml((it.platforms || ['IG', 'FB', 'TT']).join(', '))}"></div>
+        </div>
         <div class="p-field" style="margin-bottom:0;"><label class="p-label">Caption</label><textarea class="p-textarea r-caption" rows="2">${escapeHtml(it.caption || '')}</textarea></div>
       `;
       c.appendChild(div);
@@ -2942,50 +3880,18 @@
       p.clientLogo = document.getElementById('edit-client-logo-url').value.trim();
       p.contactEmail = document.getElementById('edit-contact-email').value.trim() || p.contactEmail;
 
-      const prevReviewMap = new Map((p.reviewItems || []).map(x => [x.id, x]));
-      p.reviewItems = Array.from(document.querySelectorAll('#editor-review-list .admin-rev-row')).map(row => {
-        const id = row.getAttribute('data-id') || ('rev-' + Date.now());
-        const prev = prevReviewMap.get(id) || {};
-        const hiddenUrl = (row.querySelector('.r-media')?.value || '').trim();
-        const fallbackUrl = (row.querySelector('.r-media-fallback')?.value || '').trim();
-        const resolvedUrl = hiddenUrl || fallbackUrl;
-        return {
-          ...prev,
-          id,
-          title: row.querySelector('.r-title').value.trim(),
-          code: row.querySelector('.r-code').value.trim() || 'P1',
-          type: row.querySelector('.r-type').value,
-          status: row.querySelector('.r-status').value,
-          mediaUrl: resolvedUrl,
-          previewUrl: resolvedUrl,
-          platforms: row.querySelector('.r-plat').value.split(',').map(s => s.trim()).filter(Boolean),
-          caption: row.querySelector('.r-caption').value.trim()
-        };
-      }).filter(x => x.title);
-
-      p.calendarTiles = Array.from(document.querySelectorAll('#editor-calendar-list .admin-cal-row')).map((row, idx) => ({
-        id: row.getAttribute('data-id') || `tile-${idx + 1}`,
-        code: row.querySelector('.c-code').value.trim() || `P${idx + 1}`,
-        title: row.querySelector('.c-title').value.trim(),
-        kind: row.querySelector('.c-kind').value,
-        kindLabel: row.querySelector('.c-kind').value === 'pro' ? 'Professional reel' : (row.querySelector('.c-kind').value === 'talk' ? 'Talking-face reel' : 'Post'),
-        status: row.querySelector('.c-status').value,
-        publishDate: row.querySelector('.c-date').value.trim(),
-        notes: row.querySelector('.c-notes').value.trim(),
-        group: row.querySelector('.c-group').value.trim() || 'Monthly Content'
-      })).filter(x => x.code);
-
-      p.adsReport = Array.from(document.querySelectorAll('#editor-ads-list .admin-ad-row')).map((row, idx) => {
-        const spend = Math.max(0, parseFloat(row.querySelector('.a-spend').value) || 0);
-        const leads = Math.max(0, parseInt(row.querySelector('.a-leads').value, 10) || 0);
-        return {
-          id: `ad-${idx + 1}-${Date.now()}`,
-          date: row.querySelector('.a-date').value,
-          spend,
-          leads,
-          cpr: leads > 0 ? spend / leads : 0
-        };
-      }).filter(x => x.date);
+      snapshotAdminCurrentServiceDraft();
+      p.services = adminDraftServices.map((s, idx) => ({
+        id: s.id || slugifyServiceId(s.name, idx),
+        name: (s.name || `Service ${idx + 1}`).trim(),
+        monthlyFee: Number(s.monthlyFee) || 0
+      }));
+      p.servicesData = {};
+      p.services.forEach(s => {
+        p.servicesData[s.id] = adminDraftServicesData[s.id] || seedServiceBucket(s.name, s.id, 0, 0, 0, getMonthYearParts(p.activeMonth), p.clientName, 0);
+      });
+      currentServiceId = p.services.some(s => s.id === adminEditingServiceId) ? adminEditingServiceId : p.services[0].id;
+      syncTopLevelMirrorFromActiveService(p);
 
       p.portalInvoices = Array.from(document.querySelectorAll('#editor-invoices-list .admin-inv-row')).map((row, idx) => ({
         id: `inv-${idx + 1}`,
@@ -3020,6 +3926,9 @@
         clientLogo: p.clientLogo,
         client_logo: p.clientLogo,
         contact_email: p.contactEmail,
+        services: p.services,
+        servicesData: p.servicesData,
+        activeServiceId: p.activeServiceId,
         reviewItems: p.reviewItems,
         calendarTiles: p.calendarTiles,
         adsReport: p.adsReport,
