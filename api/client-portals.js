@@ -153,7 +153,33 @@ module.exports = async (req, res) => {
     portal.calendarTiles = Array.isArray(meta.calendarTiles) ? meta.calendarTiles : (Array.isArray(portal.calendarTiles) ? portal.calendarTiles : null);
     portal.adsReport = Array.isArray(meta.adsReport) ? meta.adsReport : (Array.isArray(portal.adsReport) ? portal.adsReport : []);
     portal.reports = Array.isArray(meta.reports) ? meta.reports : (Array.isArray(portal.reports) ? portal.reports : []);
-    portal.portalInvoices = Array.isArray(meta.portalInvoices) ? meta.portalInvoices : (Array.isArray(portal.portalInvoices) ? portal.portalInvoices : []);
+    const mergedGlobalInvoices = [];
+    const seenInvKeys = new Set();
+    const pushGlobalInv = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((inv) => {
+        if (!inv || typeof inv !== 'object') return;
+        const key = String(inv.id || inv.number || JSON.stringify(inv)).toLowerCase();
+        if (!seenInvKeys.has(key)) {
+          seenInvKeys.add(key);
+          mergedGlobalInvoices.push(inv);
+        }
+      });
+    };
+    pushGlobalInv(meta.portalInvoices);
+    pushGlobalInv(meta.invoices);
+    pushGlobalInv(portal.portalInvoices);
+    pushGlobalInv(portal.invoices);
+    if (portal.servicesData && typeof portal.servicesData === 'object') {
+      Object.values(portal.servicesData).forEach((b) => {
+        if (b && typeof b === 'object') {
+          pushGlobalInv(b.portalInvoices);
+          pushGlobalInv(b.invoices);
+        }
+      });
+    }
+    portal.portalInvoices = mergedGlobalInvoices;
+    portal.invoices = mergedGlobalInvoices;
     portal.clientRequests = Array.isArray(meta.clientRequests) ? meta.clientRequests : (Array.isArray(portal.clientRequests) ? portal.clientRequests : []);
     portal.uploadedFiles = Array.isArray(meta.uploadedFiles) ? meta.uploadedFiles : (Array.isArray(portal.uploadedFiles) ? portal.uploadedFiles : []);
 
@@ -655,13 +681,26 @@ module.exports = async (req, res) => {
         if (updates.activeMonth !== undefined) nextMeta.activeMonth = updates.activeMonth;
         if (updates.currency !== undefined) nextMeta.currency = updates.currency;
         if (updates.services !== undefined) nextMeta.services = updates.services;
-        if (updates.servicesData !== undefined) nextMeta.servicesData = updates.servicesData;
+        if (updates.servicesData !== undefined) {
+          const cleanedSvcData = {};
+          if (updates.servicesData && typeof updates.servicesData === 'object') {
+            Object.entries(updates.servicesData).forEach(([sid, bucket]) => {
+              if (bucket && typeof bucket === 'object') {
+                const { invoices: _dropInv, portalInvoices: _dropPInv, ...rest } = bucket;
+                cleanedSvcData[sid] = rest;
+              }
+            });
+          }
+          nextMeta.servicesData = cleanedSvcData;
+        }
         if (updates.activeServiceId !== undefined) nextMeta.activeServiceId = updates.activeServiceId;
         if (updates.reviewItems !== undefined) nextMeta.reviewItems = updates.reviewItems;
         if (updates.calendarTiles !== undefined) nextMeta.calendarTiles = updates.calendarTiles;
         if (updates.adsReport !== undefined) nextMeta.adsReport = updates.adsReport;
         if (updates.reports !== undefined) nextMeta.reports = updates.reports;
-        if (updates.portalInvoices !== undefined) nextMeta.portalInvoices = updates.portalInvoices;
+        if (updates.portalInvoices !== undefined || updates.invoices !== undefined) {
+          nextMeta.portalInvoices = updates.portalInvoices !== undefined ? updates.portalInvoices : updates.invoices;
+        }
         if (updates.clientRequests !== undefined) nextMeta.clientRequests = updates.clientRequests;
         if (updates.uploadedFiles !== undefined) nextMeta.uploadedFiles = updates.uploadedFiles;
 

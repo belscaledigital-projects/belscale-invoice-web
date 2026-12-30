@@ -836,7 +836,7 @@
         <div class="box rv">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
             <h3>Invoices</h3>
-            <span class="num">BILLING</span>
+            <span class="num">SHARED · ALL SERVICES</span>
           </div>
           <div id="portal-invoices-list"></div>
           <p style="color: var(--soft); font-size: 13.5px; margin-top: 16px;">Advertising spend is paid separately and is not part of the management fee.</p>
@@ -959,7 +959,7 @@
         <button type="button" style="background: none; border: 0; color: var(--cream); font-size: 22px; cursor: pointer;" onclick="closeModal('modal-admin-edit')">&times;</button>
       </div>
       <!-- Admin Service/Company Selector Bar -->
-      <div class="admin-service-bar">
+      <div class="admin-service-bar" id="admin-service-selector-bar">
         <span style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--cream);">
           Editing Service / Company:
         </span>
@@ -1051,7 +1051,10 @@
 
         <!-- Tab 5: Invoices & Reports -->
         <div class="admin-tab-pane" id="tab-pane-documents">
-          <h4 style="margin-bottom: 10px; color: var(--cream);">Portal Invoices</h4>
+          <div style="padding:10px 14px;border-radius:10px;background:rgba(16,40,78,0.85);border:1px solid rgba(247,244,239,0.16);color:var(--soft);font-size:12.5px;margin-bottom:14px;">
+            <strong style="color:#e58a9f;">All Services / Shared Client Account:</strong> Invoices &amp; reports added here apply globally across every service tab.
+          </div>
+          <h4 style="margin-bottom: 10px; color: var(--cream);">Portal Invoices (Shared · All Services)</h4>
           <div id="editor-invoices-list"></div>
           <button type="button" class="btn sm ghost" onclick="addAdminInvoiceRow()" style="margin-bottom: 20px;"><i class="fa-solid fa-plus"></i> Add Invoice</button>
 
@@ -1789,7 +1792,32 @@
           url: rep.url || ''
         }));
 
-      const portalInvoices = (Array.isArray(data.portalInvoices) ? data.portalInvoices : (Array.isArray(meta.portalInvoices) ? meta.portalInvoices : []));
+      const mergedGlobalInvoices = [];
+      const seenInvKeys = new Set();
+      const collectGlobalInvoices = (arr) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach((inv) => {
+          if (!inv || typeof inv !== 'object') return;
+          const k = String(inv.id || inv.number || JSON.stringify(inv)).toLowerCase();
+          if (!seenInvKeys.has(k)) {
+            seenInvKeys.add(k);
+            mergedGlobalInvoices.push(inv);
+          }
+        });
+      };
+      collectGlobalInvoices(data.portalInvoices);
+      collectGlobalInvoices(data.invoices);
+      collectGlobalInvoices(meta.portalInvoices);
+      collectGlobalInvoices(meta.invoices);
+      Object.values(servicesData || {}).forEach((bucket) => {
+        if (bucket && typeof bucket === 'object') {
+          collectGlobalInvoices(bucket.portalInvoices);
+          collectGlobalInvoices(bucket.invoices);
+          delete bucket.portalInvoices;
+          delete bucket.invoices;
+        }
+      });
+      const portalInvoices = mergedGlobalInvoices;
       const linkedInvoices = Array.isArray(data.linkedInvoices) ? data.linkedInvoices : [];
       const payments = Array.isArray(data.payments) ? data.payments : [];
       const breakdownItems = Array.isArray(data.breakdownItems)
@@ -3242,6 +3270,10 @@
       document.getElementById('tab-pane-' + tabId)?.classList.add('active');
       if (btn) btn.classList.add('active');
       else document.querySelector(`#modal-admin-edit .admin-tab-btn[onclick*="${tabId}"]`)?.classList.add('active');
+      const svcBar = document.getElementById('admin-service-selector-bar');
+      if (svcBar) {
+        svcBar.style.display = (tabId === 'documents' || tabId === 'requests') ? 'none' : 'flex';
+      }
     }
 
     function openAdminEditModal(tab = 'info', autoAdd = false) {
