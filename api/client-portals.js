@@ -152,7 +152,27 @@ module.exports = async (req, res) => {
     portal.reviewItems = Array.isArray(meta.reviewItems) ? meta.reviewItems : (Array.isArray(portal.reviewItems) ? portal.reviewItems : null);
     portal.calendarTiles = Array.isArray(meta.calendarTiles) ? meta.calendarTiles : (Array.isArray(portal.calendarTiles) ? portal.calendarTiles : null);
     portal.adsReport = Array.isArray(meta.adsReport) ? meta.adsReport : (Array.isArray(portal.adsReport) ? portal.adsReport : []);
-    portal.reports = Array.isArray(meta.reports) ? meta.reports : (Array.isArray(portal.reports) ? portal.reports : []);
+    const mergedGlobalReports = [];
+    const seenRepKeys = new Set();
+    const pushGlobalRep = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((rep) => {
+        if (!rep || typeof rep !== 'object') return;
+        const key = String(rep.id || rep.title || JSON.stringify(rep)).toLowerCase();
+        if (!seenRepKeys.has(key)) {
+          seenRepKeys.add(key);
+          mergedGlobalReports.push(rep);
+        }
+      });
+    };
+    pushGlobalRep(meta.reports);
+    pushGlobalRep(portal.reports);
+    if (portal.servicesData && typeof portal.servicesData === 'object') {
+      Object.values(portal.servicesData).forEach((b) => {
+        if (b && typeof b === 'object') pushGlobalRep(b.reports);
+      });
+    }
+    portal.reports = mergedGlobalReports;
     const mergedGlobalInvoices = [];
     const seenInvKeys = new Set();
     const pushGlobalInv = (arr) => {
@@ -526,17 +546,20 @@ module.exports = async (req, res) => {
     }
 
     // Admin preview image or portal document upload to Supabase Storage
-    if (action === 'upload_review_media' || action === 'upload_portal_document') {
+    if (action === 'upload_review_media' || action === 'upload_portal_document' || action === 'upload_portal_report') {
       try {
         const key = SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
-        const bucketId = action === 'upload_portal_document' ? 'portal-documents' : 'portal-previews';
+        const bucketId = action === 'upload_portal_document'
+          ? 'portal-documents'
+          : (action === 'upload_portal_report' ? 'portal-reports' : 'portal-previews');
         const cleanSlug = String(slug).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'portal';
         const cleanItemId = String(body.itemId || body.docId || 'item').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'item';
         const rawBase64 = String(body.base64Data || '').replace(/^data:[^;]+;base64,/i, '');
         if (!rawBase64) {
           return res.status(400).json({ success: false, message: 'Missing file data' });
         }
-        const rawName = String(body.filename || (action === 'upload_portal_document' ? 'document.pdf' : 'preview.webp')).trim();
+        const isDocLike = action === 'upload_portal_document' || action === 'upload_portal_report';
+        const rawName = String(body.filename || (isDocLike ? 'document.pdf' : 'preview.webp')).trim();
         const extMatch = rawName.match(/\.([a-zA-Z0-9]+)$/);
         let contentType = String(body.contentType || '').trim();
         const ext = extMatch
@@ -686,7 +709,7 @@ module.exports = async (req, res) => {
           if (updates.servicesData && typeof updates.servicesData === 'object') {
             Object.entries(updates.servicesData).forEach(([sid, bucket]) => {
               if (bucket && typeof bucket === 'object') {
-                const { invoices: _dropInv, portalInvoices: _dropPInv, ...rest } = bucket;
+                const { invoices: _dropInv, portalInvoices: _dropPInv, reports: _dropRep, ...rest } = bucket;
                 cleanedSvcData[sid] = rest;
               }
             });

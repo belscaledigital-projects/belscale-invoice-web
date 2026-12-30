@@ -844,7 +844,7 @@
         <div class="box rv">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
             <h3>Bi-Weekly / Monthly Reports</h3>
-            <span class="num">REPORTING</span>
+            <span class="num">SHARED · ALL SERVICES</span>
           </div>
           <div id="portal-reports-list"></div>
         </div>
@@ -998,8 +998,10 @@
           </div>
           <div class="form-grid-2">
             <div class="p-field">
-              <label class="p-label">Client Logo Data URL / Image URL</label>
-              <input type="text" class="p-input" id="edit-client-logo-url" placeholder="https://... or data:image/png;base64,...">
+              <label class="p-label">Client Logo Upload</label>
+              <input type="hidden" id="edit-client-logo-url">
+              <input type="file" accept="image/*" id="edit-client-logo-file" style="display:none;" onchange="handleAdminClientLogoSelect(this)">
+              <div class="review-upload-zone" id="client-logo-upload-zone"></div>
             </div>
             <div class="p-field">
               <label class="p-label">Contact Email (Admin)</label>
@@ -1058,7 +1060,7 @@
           <div id="editor-invoices-list"></div>
           <button type="button" class="btn sm ghost" onclick="addAdminInvoiceRow()" style="margin-bottom: 20px;"><i class="fa-solid fa-plus"></i> Add Invoice</button>
 
-          <h4 style="margin-bottom: 10px; color: var(--cream);">Bi-Weekly / Monthly Reports</h4>
+          <h4 style="margin-bottom: 10px; color: var(--cream);">Bi-Weekly / Monthly Reports (Shared · All Services)</h4>
           <div id="editor-reports-list"></div>
           <button type="button" class="btn sm ghost" onclick="addAdminReportRow()"><i class="fa-solid fa-plus"></i> Add Report</button>
         </div>
@@ -1512,6 +1514,7 @@
         title: tl.title || `Content Piece ${tl.code || idx + 1}`,
         publishDate: pubDate,
         status: tl.status || 'Planned',
+        mediaUrl: String(tl.mediaUrl || tl.imageUrl || '').trim(),
         notes: cleanLegacyProCopy(tl.notes || tl.detail || '')
       };
     }
@@ -1784,13 +1787,34 @@
         preferredServiceId = primaryId;
       }
 
-      const reports = (Array.isArray(data.reports) ? data.reports : (Array.isArray(meta.reports) ? meta.reports : []))
-        .map((rep, idx) => ({
-          id: rep.id || `rep-${idx + 1}`,
-          title: rep.title || 'Performance Report',
-          dateRange: rep.dateRange || '',
-          url: rep.url || ''
-        }));
+      const mergedGlobalReports = [];
+      const seenRepKeys = new Set();
+      const collectGlobalReports = (arr) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach((rep, idx) => {
+          if (!rep || typeof rep !== 'object') return;
+          const k = String(rep.id || rep.title || idx).toLowerCase();
+          if (!seenRepKeys.has(k)) {
+            seenRepKeys.add(k);
+            mergedGlobalReports.push({
+              id: rep.id || `rep-${idx + 1}`,
+              title: rep.title || 'Performance Report',
+              dateRange: rep.dateRange || '',
+              url: rep.url || '',
+              fileName: rep.fileName || ''
+            });
+          }
+        });
+      };
+      collectGlobalReports(data.reports);
+      collectGlobalReports(meta.reports);
+      Object.values(servicesData || {}).forEach((bucket) => {
+        if (bucket && typeof bucket === 'object') {
+          collectGlobalReports(bucket.reports);
+          delete bucket.reports;
+        }
+      });
+      const reports = mergedGlobalReports;
 
       const mergedGlobalInvoices = [];
       const seenInvKeys = new Set();
@@ -2511,10 +2535,12 @@
       const infoEl = document.getElementById('info');
       if (infoEl && tl) {
         const typeName = tl.kind === 'pro' ? 'Professional Reel' : (tl.kind === 'talk' ? 'Talking-Face Reel' : 'Post');
+        const imgHtml = tl.mediaUrl ? `<div style="margin-top:8px;"><img src="${escapeHtml(tl.mediaUrl)}" alt="${escapeHtml(tl.title)}" style="max-width:180px;max-height:180px;border-radius:10px;object-fit:cover;border:1px solid var(--line);display:block;"></div>` : '';
         infoEl.innerHTML = `
           <b>${escapeHtml(tl.title || `${typeName} ${tl.code}`)} (${escapeHtml(tl.code)})</b>
           <div>Type: ${escapeHtml(typeName)} · Publish Date: ${escapeHtml(tl.publishDate || 'This Month')} · Status: <strong style="color: var(--cream);">${escapeHtml(tl.status || 'Planned')}</strong></div>
           <div style="margin-top: 4px;">${escapeHtml(tl.notes || 'Content scheduled in monthly package.')}</div>
+          ${imgHtml}
         `;
       }
     }
@@ -3285,6 +3311,9 @@
       document.getElementById('edit-currency').value = p.currency || 'AED';
       document.getElementById('edit-project-subtitle').value = p.subtitle || '';
       document.getElementById('edit-client-logo-url').value = p.clientLogo || '';
+      if (typeof renderAdminClientLogoUploadWidget === 'function') {
+        renderAdminClientLogoUploadWidget(p.clientLogo || '');
+      }
       document.getElementById('edit-contact-email').value = p.contactEmail || 'belscaledigital@gmail.com';
       const toggleBtn = document.getElementById('btn-admin-toggle-active');
       if (toggleBtn) toggleBtn.textContent = p.is_active === false ? 'Reactivate Link' : 'Deactivate Link';
@@ -3418,8 +3447,6 @@
         const id = row.getAttribute('data-id') || ('rev-' + Date.now());
         const prev = prevReviewMap.get(id) || {};
         const hiddenUrl = (row.querySelector('.r-media')?.value || '').trim();
-        const fallbackUrl = (row.querySelector('.r-media-fallback')?.value || '').trim();
-        const resolvedUrl = hiddenUrl || fallbackUrl;
         const dateEl = row.querySelector('.r-date');
         return {
           ...prev,
@@ -3430,8 +3457,8 @@
           status: row.querySelector('.r-status').value,
           publishDate: dateEl ? dateEl.value.trim() : (prev.publishDate || ''),
           group: svcMeta.name,
-          mediaUrl: resolvedUrl,
-          previewUrl: resolvedUrl,
+          mediaUrl: hiddenUrl,
+          previewUrl: hiddenUrl,
           platforms: row.querySelector('.r-plat').value.split(',').map(s => s.trim()).filter(Boolean),
           caption: row.querySelector('.r-caption').value.trim()
         };
@@ -3445,6 +3472,7 @@
         kindLabel: row.querySelector('.c-kind').value === 'pro' ? 'Professional reel' : (row.querySelector('.c-kind').value === 'talk' ? 'Talking-face reel' : 'Post'),
         status: row.querySelector('.c-status').value,
         publishDate: row.querySelector('.c-date').value.trim(),
+        mediaUrl: (row.querySelector('.c-media')?.value || '').trim(),
         notes: row.querySelector('.c-notes').value.trim(),
         group: row.querySelector('.c-group').value.trim() || svcMeta.name
       })).filter(x => x.code);
@@ -3509,16 +3537,8 @@
       }
     }
 
-    function renderReviewRowMediaWidget(rowEl, mediaVal, isUploading = false) {
-      if (!rowEl) return;
-      const hiddenInp = rowEl.querySelector('.r-media');
-      const fallbackInp = rowEl.querySelector('.r-media-fallback');
-      const zone = rowEl.querySelector('.review-upload-zone');
-      const cleanVal = String(mediaVal || '').trim();
-      if (hiddenInp) hiddenInp.value = cleanVal;
-      if (fallbackInp && !isUploading) fallbackInp.value = cleanVal;
+    function renderImageUploadZoneEl(zone, cleanVal, isUploading, opts = {}) {
       if (!zone) return;
-
       if (isUploading) {
         zone.innerHTML = `
           <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;color:var(--cream);font-size:13px;font-weight:600;">
@@ -3528,11 +3548,9 @@
         `;
         return;
       }
-
       const isImg = /\.(png|jpe?g|webp|gif|svg|avif)(\?|#|$)/i.test(cleanVal)
         || /^data:image\//i.test(cleanVal)
         || cleanVal.includes('/storage/v1/object/public/portal-previews/');
-
       if (cleanVal) {
         const thumbHtml = isImg
           ? `<img class="review-upload-thumb" src="${escapeHtml(cleanVal)}" alt="Preview">`
@@ -3541,22 +3559,86 @@
           <div class="review-upload-preview">
             ${thumbHtml}
             <div style="flex:1;min-width:0;">
-              <div style="font-size:12.5px;font-weight:700;color:var(--cream);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isImg ? 'Preview image ready' : escapeHtml(cleanVal)}</div>
+              <div style="font-size:12.5px;font-weight:700;color:var(--cream);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isImg ? (opts.readyLabel || 'Image ready') : escapeHtml(cleanVal)}</div>
               <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-                <button type="button" class="btn ghost sm" style="padding:5px 12px;font-size:12px;" onclick="triggerAdminReviewImagePicker(this)">Change</button>
-                <button type="button" class="btn ghost sm" style="padding:5px 12px;font-size:12px;border-color:rgba(239,68,68,0.45);color:#fca5a5;" onclick="removeAdminReviewImage(this)">Remove</button>
+                <button type="button" class="btn ghost sm" style="padding:5px 12px;font-size:12px;" onclick="${opts.pickFn}(this)">Change</button>
+                <button type="button" class="btn ghost sm" style="padding:5px 12px;font-size:12px;border-color:rgba(239,68,68,0.45);color:#fca5a5;" onclick="${opts.removeFn}(this)">Remove</button>
               </div>
             </div>
           </div>
         `;
       } else {
         zone.innerHTML = `
-          <div class="review-upload-empty" onclick="triggerAdminReviewImagePicker(this)">
-            <button type="button" class="btn sm" style="pointer-events:none;"><i class="fa-solid fa-image"></i> Upload Preview Image</button>
+          <div class="review-upload-empty" onclick="${opts.pickFn}(this)">
+            <button type="button" class="btn sm" style="pointer-events:none;"><i class="fa-solid fa-image"></i> ${escapeHtml(opts.emptyBtn || 'Upload Image')}</button>
             <span style="font-size:12px;color:var(--soft);">PNG, JPG, WebP</span>
           </div>
         `;
       }
+    }
+
+    function renderAdminClientLogoUploadWidget(logoVal, isUploading = false) {
+      const hiddenInp = document.getElementById('edit-client-logo-url');
+      const zone = document.getElementById('client-logo-upload-zone');
+      const cleanVal = String(logoVal || '').trim();
+      if (hiddenInp) hiddenInp.value = cleanVal;
+      renderImageUploadZoneEl(zone, cleanVal, isUploading, {
+        readyLabel: 'Client logo ready',
+        emptyBtn: 'Upload Client Logo',
+        pickFn: 'triggerAdminClientLogoPicker',
+        removeFn: 'removeAdminClientLogo'
+      });
+    }
+
+    function triggerAdminClientLogoPicker() {
+      const inp = document.getElementById('edit-client-logo-file');
+      if (inp) inp.click();
+    }
+
+    function removeAdminClientLogo() {
+      const inp = document.getElementById('edit-client-logo-file');
+      if (inp) inp.value = '';
+      renderAdminClientLogoUploadWidget('', false);
+    }
+
+    async function handleAdminClientLogoSelect(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      if (file.size > 8 * 1024 * 1024) {
+        showToast('Logo image must be under 8MB.');
+        inputEl.value = '';
+        return;
+      }
+      const slug = (currentPortal && currentPortal.slug) || getSlugFromUrl();
+      const prevVal = document.getElementById('edit-client-logo-url')?.value || '';
+      activeMediaUploadsCount++;
+      updateAdminSaveButtonUploadState();
+      renderAdminClientLogoUploadWidget(prevVal, true);
+      try {
+        const mediaUrl = await uploadReviewMediaToSupabase(file, slug, 'client-logo');
+        renderAdminClientLogoUploadWidget(mediaUrl, false);
+        showToast('Client logo ready — click Save Changes to publish!');
+      } catch (err) {
+        renderAdminClientLogoUploadWidget(prevVal, false);
+        showToast('Logo upload failed: ' + (err.message || 'Unknown error'));
+      } finally {
+        activeMediaUploadsCount = Math.max(0, activeMediaUploadsCount - 1);
+        updateAdminSaveButtonUploadState();
+      }
+    }
+
+    function renderReviewRowMediaWidget(rowEl, mediaVal, isUploading = false) {
+      if (!rowEl) return;
+      const hiddenInp = rowEl.querySelector('.r-media');
+      const zone = rowEl.querySelector('.review-upload-zone');
+      const cleanVal = String(mediaVal || '').trim();
+      if (hiddenInp) hiddenInp.value = cleanVal;
+      renderImageUploadZoneEl(zone, cleanVal, isUploading, {
+        readyLabel: 'Preview image ready',
+        emptyBtn: 'Upload Preview Image',
+        pickFn: 'triggerAdminReviewImagePicker',
+        removeFn: 'removeAdminReviewImage'
+      });
     }
 
     function triggerAdminReviewImagePicker(btnEl) {
@@ -3573,25 +3655,59 @@
       renderReviewRowMediaWidget(rowEl, '', false);
     }
 
-    function toggleAdminReviewUrlFallback(btnEl) {
-      const rowEl = btnEl && typeof btnEl.closest === 'function' ? btnEl.closest('.admin-rev-row') : null;
-      const box = rowEl ? rowEl.querySelector('.r-media-fallback-wrap') : null;
-      if (!box) return;
-      const show = box.style.display === 'none' || !box.style.display;
-      box.style.display = show ? 'block' : 'none';
-      btnEl.textContent = show ? 'Hide URL input' : 'Or paste video/link URL';
+    function renderCalendarRowMediaWidget(rowEl, mediaVal, isUploading = false) {
+      if (!rowEl) return;
+      const hiddenInp = rowEl.querySelector('.c-media');
+      const zone = rowEl.querySelector('.c-upload-zone');
+      const cleanVal = String(mediaVal || '').trim();
+      if (hiddenInp) hiddenInp.value = cleanVal;
+      renderImageUploadZoneEl(zone, cleanVal, isUploading, {
+        readyLabel: 'Tile image ready',
+        emptyBtn: 'Upload Tile Image',
+        pickFn: 'triggerAdminTileImagePicker',
+        removeFn: 'removeAdminTileImage'
+      });
     }
 
-    function syncAdminReviewFallbackUrl(inpEl) {
-      const rowEl = inpEl && typeof inpEl.closest === 'function' ? inpEl.closest('.admin-rev-row') : null;
+    function triggerAdminTileImagePicker(btnEl) {
+      const rowEl = btnEl && typeof btnEl.closest === 'function' ? btnEl.closest('.admin-cal-row') : null;
+      const fileInp = rowEl ? rowEl.querySelector('.c-media-file') : null;
+      if (fileInp) fileInp.click();
+    }
+
+    function removeAdminTileImage(btnEl) {
+      const rowEl = btnEl && typeof btnEl.closest === 'function' ? btnEl.closest('.admin-cal-row') : null;
       if (!rowEl) return;
-      const val = inpEl.value.trim();
-      const hiddenInp = rowEl.querySelector('.r-media');
-      if (hiddenInp) hiddenInp.value = val;
-      const zone = rowEl.querySelector('.review-upload-zone');
-      if (zone) {
-        const prevBtn = zone.querySelector('.review-upload-preview');
-        if (!prevBtn && val) renderReviewRowMediaWidget(rowEl, val, false);
+      const fileInp = rowEl.querySelector('.c-media-file');
+      if (fileInp) fileInp.value = '';
+      renderCalendarRowMediaWidget(rowEl, '', false);
+    }
+
+    async function handleAdminTileImageSelect(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      const rowEl = inputEl && typeof inputEl.closest === 'function' ? inputEl.closest('.admin-cal-row') : null;
+      if (!file || !rowEl) return;
+      if (file.size > 10 * 1024 * 1024) {
+        showToast('Image must be under 10MB.');
+        inputEl.value = '';
+        return;
+      }
+      const tileId = rowEl.getAttribute('data-id') || ('tile-' + Date.now());
+      const slug = (currentPortal && currentPortal.slug) || getSlugFromUrl();
+      const prevVal = rowEl.querySelector('.c-media')?.value || '';
+      activeMediaUploadsCount++;
+      updateAdminSaveButtonUploadState();
+      renderCalendarRowMediaWidget(rowEl, prevVal, true);
+      try {
+        const mediaUrl = await uploadReviewMediaToSupabase(file, slug, tileId);
+        renderCalendarRowMediaWidget(rowEl, mediaUrl, false);
+        showToast('Tile image ready — click Save Changes to publish!');
+      } catch (err) {
+        renderCalendarRowMediaWidget(rowEl, prevVal, false);
+        showToast('Tile image upload failed: ' + (err.message || 'Unknown error'));
+      } finally {
+        activeMediaUploadsCount = Math.max(0, activeMediaUploadsCount - 1);
+        updateAdminSaveButtonUploadState();
       }
     }
 
@@ -3755,10 +3871,6 @@
           <input type="hidden" class="r-media" value="${escapeHtml(mediaVal)}">
           <input type="file" accept="image/*" class="r-media-file" style="display:none;" onchange="handleAdminReviewImageSelect(this)">
           <div class="review-upload-zone"></div>
-          <button type="button" class="review-upload-fallback-toggle" onclick="toggleAdminReviewUrlFallback(this)">Or paste video/link URL</button>
-          <div class="r-media-fallback-wrap" style="display:none;margin-top:6px;">
-            <input type="url" class="p-input r-media-fallback" value="${escapeHtml(mediaVal)}" placeholder="https://..." oninput="syncAdminReviewFallbackUrl(this)">
-          </div>
         </div>
         <div class="form-grid-2">
           <div class="p-field"><label class="p-label">Publish Date (e.g. Dec 05)</label><input class="p-input r-date" value="${escapeHtml(it.publishDate || '')}" placeholder="Dec 05"></div>
@@ -3785,6 +3897,7 @@
       div.setAttribute('data-id', tl.id || ('tile-' + Date.now()));
       const k = tl.kind || 'post';
       const st = tl.status || 'Planned';
+      const tileMedia = String(tl.mediaUrl || tl.imageUrl || '').trim();
       div.innerHTML = `
         <div class="form-grid-2">
           <div class="p-field"><label class="p-label">Code &amp; Title</label>
@@ -3811,13 +3924,20 @@
             </div>
           </div>
         </div>
-        <div class="form-grid-2" style="margin-bottom:0;">
-          <div class="p-field" style="margin-bottom:0;"><label class="p-label">Publish Date</label><input class="p-input c-date" value="${escapeHtml(tl.publishDate || '')}"></div>
-          <div class="p-field" style="margin-bottom:0;"><label class="p-label">Caption / Notes</label><input class="p-input c-notes" value="${escapeHtml(tl.notes || '')}"></div>
+        <div class="form-grid-2">
+          <div class="p-field"><label class="p-label">Publish Date</label><input class="p-input c-date" value="${escapeHtml(tl.publishDate || '')}"></div>
+          <div class="p-field"><label class="p-label">Caption / Notes</label><input class="p-input c-notes" value="${escapeHtml(tl.notes || '')}"></div>
+        </div>
+        <div class="p-field" style="margin-bottom:0;">
+          <label class="p-label">Tile Image Upload (optional)</label>
+          <input type="hidden" class="c-media" value="${escapeHtml(tileMedia)}">
+          <input type="file" accept="image/*" class="c-media-file" style="display:none;" onchange="handleAdminTileImageSelect(this)">
+          <div class="review-upload-zone c-upload-zone"></div>
         </div>
         <input type="hidden" class="c-group" value="${escapeHtml(tl.group || 'Monthly Content')}">
       `;
       c.appendChild(div);
+      renderCalendarRowMediaWidget(div, tileMedia, false);
     }
 
     function renderAdminAdsEditor(list) {
@@ -3852,14 +3972,14 @@
       });
     }
 
-    async function uploadPortalDocumentToSupabase(file, slug, docId) {
+    async function uploadPortalDocumentToSupabase(file, slug, docId, uploadAction = 'upload_portal_document') {
       const dataUrl = await readFileAsDataUrl(file);
       if (!dataUrl) throw new Error('Empty file data');
       const res = await fetch('/api/client-portals', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'upload_portal_document',
+          action: uploadAction,
           slug,
           docId,
           password: verifiedAdminPassword,
@@ -3882,13 +4002,11 @@
       if (!rowEl) return;
       const hiddenUrl = rowEl.querySelector('.doc-url-val');
       const hiddenName = rowEl.querySelector('.doc-fname-val');
-      const fallbackInp = rowEl.querySelector('.doc-url-fallback');
       const zone = rowEl.querySelector('.doc-upload-zone');
       const cleanUrl = String(docUrl || '').trim();
       const cleanName = String(fileName || '').trim() || (cleanUrl ? decodeURIComponent(cleanUrl.split('/').pop().split('?')[0]) : '');
       if (hiddenUrl) hiddenUrl.value = cleanUrl;
       if (hiddenName) hiddenName.value = cleanName;
-      if (fallbackInp && !isUploading) fallbackInp.value = cleanUrl;
       if (!zone) return;
 
       if (isUploading) {
@@ -3942,25 +4060,6 @@
       renderDocRowUploadWidget(rowEl, '', '', false);
     }
 
-    function toggleAdminDocUrlFallback(btnEl) {
-      const rowEl = btnEl && typeof btnEl.closest === 'function' ? btnEl.closest('.admin-doc-row') : null;
-      const box = rowEl ? rowEl.querySelector('.doc-url-fallback-wrap') : null;
-      if (!box) return;
-      const show = box.style.display === 'none' || !box.style.display;
-      box.style.display = show ? 'block' : 'none';
-      btnEl.textContent = show ? 'Hide URL input' : 'Or paste document URL';
-    }
-
-    function syncAdminDocFallbackUrl(inpEl) {
-      const rowEl = inpEl && typeof inpEl.closest === 'function' ? inpEl.closest('.admin-doc-row') : null;
-      if (!rowEl) return;
-      const val = inpEl.value.trim();
-      const hiddenUrl = rowEl.querySelector('.doc-url-val');
-      if (hiddenUrl) hiddenUrl.value = val;
-      const preview = rowEl.querySelector('.review-upload-preview');
-      if (!preview && val) renderDocRowUploadWidget(rowEl, val, '', false);
-    }
-
     async function handleAdminDocUploadSelect(fileInputEl) {
       const file = fileInputEl && fileInputEl.files && fileInputEl.files[0];
       const rowEl = fileInputEl && typeof fileInputEl.closest === 'function' ? fileInputEl.closest('.admin-doc-row') : null;
@@ -3974,11 +4073,14 @@
       const prevName = rowEl.querySelector('.doc-fname-val')?.value || '';
       const slug = (currentPortal && currentPortal.slug) || getSlugFromUrl();
       const docId = rowEl.getAttribute('data-doc-id') || ('doc-' + Date.now());
+      const uploadAction = rowEl.classList && rowEl.classList.contains('admin-rep-row')
+        ? 'upload_portal_report'
+        : 'upload_portal_document';
       activeMediaUploadsCount++;
       updateAdminSaveButtonUploadState();
       renderDocRowUploadWidget(rowEl, prevUrl, prevName, true);
       try {
-        const uploaded = await uploadPortalDocumentToSupabase(file, slug, docId);
+        const uploaded = await uploadPortalDocumentToSupabase(file, slug, docId, uploadAction);
         renderDocRowUploadWidget(rowEl, uploaded.publicUrl, uploaded.fileName, false);
         showToast('Document ready — click Save Changes to publish!');
       } catch (err) {
@@ -4031,10 +4133,6 @@
           <input type="hidden" class="i-fname doc-fname-val" value="${escapeHtml(fnameVal)}">
           <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.html" class="doc-file-inp" style="display:none;" onchange="handleAdminDocUploadSelect(this)">
           <div class="review-upload-zone doc-upload-zone"></div>
-          <button type="button" class="review-upload-fallback-toggle" onclick="toggleAdminDocUrlFallback(this)">Or paste document URL</button>
-          <div class="doc-url-fallback-wrap" style="display:none;margin-top:6px;">
-            <input type="url" class="p-input doc-url-fallback" value="${escapeHtml(urlVal)}" placeholder="https://..." oninput="syncAdminDocFallbackUrl(this)">
-          </div>
         </div>
       `;
       c.appendChild(div);
@@ -4072,10 +4170,6 @@
           <input type="hidden" class="rp-fname doc-fname-val" value="${escapeHtml(fnameVal)}">
           <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.html" class="doc-file-inp" style="display:none;" onchange="handleAdminDocUploadSelect(this)">
           <div class="review-upload-zone doc-upload-zone"></div>
-          <button type="button" class="review-upload-fallback-toggle" onclick="toggleAdminDocUrlFallback(this)">Or paste document URL</button>
-          <div class="doc-url-fallback-wrap" style="display:none;margin-top:6px;">
-            <input type="url" class="p-input doc-url-fallback" value="${escapeHtml(urlVal)}" placeholder="https://..." oninput="syncAdminDocFallbackUrl(this)">
-          </div>
         </div>
       `;
       c.appendChild(div);
@@ -4165,7 +4259,7 @@
         amount: parseFloat(row.querySelector('.i-amt').value) || 0,
         currency: p.currency,
         status: row.querySelector('.i-status').value,
-        url: (row.querySelector('.i-url')?.value || row.querySelector('.doc-url-fallback')?.value || '').trim(),
+        url: (row.querySelector('.i-url')?.value || '').trim(),
         fileName: (row.querySelector('.i-fname')?.value || '').trim()
       })).filter(x => x.number);
 
@@ -4173,7 +4267,7 @@
         id: row.getAttribute('data-doc-id') || `rep-${idx + 1}`,
         title: row.querySelector('.rp-title').value.trim(),
         dateRange: row.querySelector('.rp-range').value.trim(),
-        url: (row.querySelector('.rp-url')?.value || row.querySelector('.doc-url-fallback')?.value || '').trim(),
+        url: (row.querySelector('.rp-url')?.value || '').trim(),
         fileName: (row.querySelector('.rp-fname')?.value || '').trim()
       })).filter(x => x.title);
 
