@@ -74,10 +74,144 @@ module.exports = async (req, res) => {
     return Array.isArray(files) ? files.filter(f => f && f.file_type !== '_portal_meta') : files;
   }
 
-  function extractClientLogoFromPortalMeta(files) {
-    if (!Array.isArray(files)) return '';
+  function extractPortalMetaObj(files) {
+    if (!Array.isArray(files)) return {};
     const meta = files.find(f => f && f.file_type === '_portal_meta');
+    return (meta && typeof meta === 'object') ? meta : {};
+  }
+
+  function extractClientLogoFromPortalMeta(files) {
+    const meta = extractPortalMetaObj(files);
     return (meta && meta.client_logo) ? String(meta.client_logo).trim() : '';
+  }
+
+  function extractCompanyLogoFromSettingsRow(row) {
+    if (!row || typeof row !== 'object') return '';
+    const direct = row.company_logo || row.companyLogo || row.logo_url || row.logoUrl;
+    if (direct && String(direct).trim()) return String(direct).trim();
+    const rawReminder = String(row.email_template_reminder || '');
+    const m = rawReminder.match(/<!--COMPLOGO:([A-Za-z0-9+/=]+)-->/);
+    if (m && m[1]) {
+      try {
+        const decoded = Buffer.from(m[1], 'base64').toString('utf8');
+        const cleaned = decodeURIComponent(decoded);
+        if (cleaned && cleaned.trim()) return cleaned.trim();
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  function formatPortalClientDisplayName(rawVal, slugVal, titleVal) {
+    const cand = String(rawVal || '').trim();
+    const sVal = String(slugVal || '').trim();
+    const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const titlePrefix = String(titleVal || '').split(/\s*[—\-–]\s*/)[0].trim();
+    if (cand && !(cand === cand.toUpperCase() && !cand.includes(' ') && norm(cand) === norm(sVal) && titlePrefix && titlePrefix.includes(' '))) {
+      return cand;
+    }
+    if (titlePrefix && norm(titlePrefix) === norm(sVal || cand) && titlePrefix.includes(' ')) {
+      return titlePrefix;
+    }
+    const key = norm(cand || sVal);
+    if (key === 'cloudlineexpress') return 'Cloudline Express';
+    if (cand) return cand;
+    const src = sVal || 'Client';
+    return /[_-]/.test(src)
+      ? src.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase())
+      : src.replace(/^\w/, (c) => c.toUpperCase());
+  }
+
+  async function hydrateExtendedPortalFields(portal, queryTerm, includeDbExtras = true) {
+    const rawFiles = Array.isArray(portal.files_and_links)
+      ? portal.files_and_links
+      : (Array.isArray(portal.filesAndLinks) ? portal.filesAndLinks : []);
+    const meta = extractPortalMetaObj(rawFiles);
+    portal.is_active = true;
+    portal.overallStatus = portal.overall_status || portal.overallStatus || 'In Progress';
+    portal.currentStage = portal.current_stage || portal.currentStage || 'Monthly Cycle';
+    portal.dayProgress = portal.day_progress || portal.dayProgress || '';
+    portal.deliverablesList = portal.deliverables_list || portal.deliverablesList || [];
+    portal.tasksChecklist = portal.tasks_checklist || portal.tasksChecklist || [];
+    portal.timelineSteps = portal.timeline_steps || portal.timelineSteps || [];
+    portal.filesAndLinks = stripInternalPortalMetaFiles(rawFiles) || [];
+    portal.files_and_links = portal.filesAndLinks;
+    portal.clientLogo = String(portal.client_logo || portal.clientLogo || meta.client_logo || '').trim();
+    portal.companyLogo = String(portal.company_logo || portal.companyLogo || meta.company_logo || '').trim();
+    portal.companyName = String(portal.company_name || portal.companyName || meta.company_name || 'BelScale Digital').trim() || 'BelScale Digital';
+    portal.projectTitle = portal.project_title || portal.projectTitle;
+    portal.clientName = formatPortalClientDisplayName(
+      portal.client_name || portal.clientName || meta.client_name || '',
+      portal.slug || queryTerm,
+      portal.projectTitle
+    );
+    portal.activeMonth = meta.activeMonth || portal.activeMonth || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    portal.currency = meta.currency || portal.currency || 'AED';
+    portal.reviewItems = Array.isArray(meta.reviewItems) ? meta.reviewItems : (Array.isArray(portal.reviewItems) ? portal.reviewItems : null);
+    portal.calendarTiles = Array.isArray(meta.calendarTiles) ? meta.calendarTiles : (Array.isArray(portal.calendarTiles) ? portal.calendarTiles : null);
+    portal.adsReport = Array.isArray(meta.adsReport) ? meta.adsReport : (Array.isArray(portal.adsReport) ? portal.adsReport : []);
+    portal.reports = Array.isArray(meta.reports) ? meta.reports : (Array.isArray(portal.reports) ? portal.reports : []);
+    portal.portalInvoices = Array.isArray(meta.portalInvoices) ? meta.portalInvoices : (Array.isArray(portal.portalInvoices) ? portal.portalInvoices : []);
+    portal.clientRequests = Array.isArray(meta.clientRequests) ? meta.clientRequests : (Array.isArray(portal.clientRequests) ? portal.clientRequests : []);
+    portal.uploadedFiles = Array.isArray(meta.uploadedFiles) ? meta.uploadedFiles : (Array.isArray(portal.uploadedFiles) ? portal.uploadedFiles : []);
+
+    if (includeDbExtras) {
+      if ((!portal.clientLogo || !portal.clientName) && portal.client_id) {
+        try {
+          const clRows = await supabaseRestFetch(`/rest/v1/clients?id=eq.${encodeURIComponent(portal.client_id)}&select=name,company,logo_url&limit=1`);
+          if (Array.isArray(clRows) && clRows[0]) {
+            if (!portal.clientLogo && clRows[0].logo_url) portal.clientLogo = String(clRows[0].logo_url).trim();
+            const cDisplay = (clRows[0].company || clRows[0].name || '').trim();
+            if (cDisplay) portal.clientName = cDisplay;
+          }
+        } catch (clErr) {}
+      }
+      if (!portal.companyLogo) {
+        try {
+          const filter = portal.user_id ? `user_id=eq.${encodeURIComponent(portal.user_id)}&` : '';
+          const stRows = await supabaseRestFetch(`/rest/v1/settings?${filter}select=company_name,company_logo,email_template_reminder&limit=1`);
+          if (Array.isArray(stRows) && stRows[0]) {
+            const stLogo = extractCompanyLogoFromSettingsRow(stRows[0]);
+            if (stLogo) portal.companyLogo = stLogo;
+            if (stRows[0].company_name && String(stRows[0].company_name).trim() && String(stRows[0].company_name).trim() !== 'Belscale Billing') {
+              portal.companyName = String(stRows[0].company_name).trim();
+            }
+          }
+        } catch (stErr) {}
+      }
+      if (portal.client_id) {
+        try {
+          const invRows = await supabaseRestFetch(`/rest/v1/invoices?client_id=eq.${encodeURIComponent(portal.client_id)}&select=id,number,date,due_date,currency,status,totals&order=date.desc&limit=20`);
+          if (Array.isArray(invRows) && invRows.length > 0) {
+            portal.linkedInvoices = invRows.map(inv => ({
+              id: inv.id,
+              number: inv.number,
+              date: inv.date,
+              dueDate: inv.due_date,
+              currency: inv.currency || portal.currency || 'AED',
+              amount: Number(inv.totals && inv.totals.total) || 0,
+              status: inv.status || 'UNPAID',
+              url: ''
+            }));
+          }
+        } catch (invErr) {}
+      }
+    }
+
+    portal.client_logo = portal.clientLogo;
+    portal.company_logo = portal.companyLogo;
+    portal.kickoffDate = portal.kickoff_date || portal.kickoffDate || null;
+    portal.kickoff_date = portal.kickoff_date || portal.kickoffDate || null;
+    portal.ctaTitle = portal.cta_title || portal.ctaTitle;
+    portal.ctaDesc = portal.cta_desc || portal.ctaDesc;
+    portal.whatsappTemplate = portal.whatsapp_template || portal.whatsappTemplate;
+    portal.contactPhone = (portal.contact_phone || portal.contactPhone || '').trim() || '+971 54 271 3775';
+    portal.contactEmail = (portal.contact_email || portal.contactEmail || '').trim() || 'belscaledigital@gmail.com';
+    portal.completionPctOverride = typeof portal.completion_pct_override === 'number' ? portal.completion_pct_override : null;
+    portal.completedDelivOverride = typeof portal.completed_deliv_override === 'number' ? portal.completed_deliv_override : null;
+    portal.totalDelivOverride = typeof portal.total_deliv_override === 'number' ? portal.total_deliv_override : null;
+    delete portal.admin_password_hash;
+    delete portal.adminPasswordHash;
+    return portal;
   }
 
   // 1. GET: Fetch portal by slug or id
@@ -91,7 +225,7 @@ module.exports = async (req, res) => {
 
     // Try Supabase REST
     try {
-      const rows = await supabaseRestFetch(`/rest/v1/client_portals?or=(slug.eq.${encodeURIComponent(queryTerm)},id.eq.${encodeURIComponent(queryTerm)})&limit=1`);
+      const rows = await supabaseRestFetch(`/rest/v1/client_portals?or=(slug.ilike.${encodeURIComponent(queryTerm)},id.eq.${encodeURIComponent(queryTerm)})&limit=1`);
       if (Array.isArray(rows) && rows.length > 0) {
         const portal = rows[0];
         if (isPortalLinkDeactivated(portal)) {
@@ -105,39 +239,7 @@ module.exports = async (req, res) => {
             companyLogo: portal.company_logo || portal.companyLogo || null
           });
         }
-        portal.is_active = true;
-        portal.overallStatus = portal.overall_status || portal.overallStatus;
-        portal.currentStage = portal.current_stage || portal.currentStage;
-        portal.dayProgress = portal.day_progress || portal.dayProgress;
-        portal.deliverablesList = portal.deliverables_list || portal.deliverablesList;
-        portal.tasksChecklist = portal.tasks_checklist || portal.tasksChecklist || [];
-        portal.timelineSteps = portal.timeline_steps || portal.timelineSteps;
-        const metaClientLogo = extractClientLogoFromPortalMeta(portal.files_and_links || portal.filesAndLinks);
-        portal.filesAndLinks = stripInternalPortalMetaFiles(portal.files_and_links || portal.filesAndLinks);
-        portal.files_and_links = portal.filesAndLinks;
-        portal.clientLogo = String(portal.client_logo || portal.clientLogo || metaClientLogo || '').trim();
-        if (!portal.clientLogo && portal.client_id) {
-          try {
-            const clRows = await supabaseRestFetch(`/rest/v1/clients?id=eq.${encodeURIComponent(portal.client_id)}&select=logo_url&limit=1`);
-            if (Array.isArray(clRows) && clRows[0] && clRows[0].logo_url) {
-              portal.clientLogo = String(clRows[0].logo_url).trim();
-            }
-          } catch (clErr) {}
-        }
-        portal.client_logo = portal.clientLogo;
-        portal.projectTitle = portal.project_title || portal.projectTitle;
-        portal.kickoffDate = portal.kickoff_date || portal.kickoffDate || null;
-        portal.kickoff_date = portal.kickoff_date || portal.kickoffDate || null;
-        portal.ctaTitle = portal.cta_title || portal.ctaTitle;
-        portal.ctaDesc = portal.cta_desc || portal.ctaDesc;
-        portal.whatsappTemplate = portal.whatsapp_template || portal.whatsappTemplate;
-        portal.contactPhone = (portal.contact_phone || portal.contactPhone || '').trim() || '+971 54 271 3775';
-        portal.contactEmail = (portal.contact_email || portal.contactEmail || '').trim() || 'belscaledigital@gmail.com';
-        portal.completionPctOverride = typeof portal.completion_pct_override === 'number' ? portal.completion_pct_override : null;
-        portal.completedDelivOverride = typeof portal.completed_deliv_override === 'number' ? portal.completed_deliv_override : null;
-        portal.totalDelivOverride = typeof portal.total_deliv_override === 'number' ? portal.total_deliv_override : null;
-        delete portal.admin_password_hash;
-        delete portal.adminPasswordHash;
+        await hydrateExtendedPortalFields(portal, queryTerm, true);
         return res.status(200).json({ success: true, portal });
       }
     } catch (e) {
@@ -164,39 +266,33 @@ module.exports = async (req, res) => {
               companyLogo: portal.company_logo || portal.companyLogo || null
             });
           }
-          portal.is_active = true;
-          portal.overallStatus = portal.overall_status || portal.overallStatus;
-          portal.currentStage = portal.current_stage || portal.currentStage;
-          portal.dayProgress = portal.day_progress || portal.dayProgress;
-          portal.deliverablesList = portal.deliverables_list || portal.deliverablesList;
-          portal.tasksChecklist = portal.tasks_checklist || portal.tasksChecklist || [];
-          portal.timelineSteps = portal.timeline_steps || portal.timelineSteps;
-          const pgMetaClientLogo = extractClientLogoFromPortalMeta(portal.files_and_links || portal.filesAndLinks);
-          portal.filesAndLinks = stripInternalPortalMetaFiles(portal.files_and_links || portal.filesAndLinks);
-          portal.files_and_links = portal.filesAndLinks;
-          portal.clientLogo = String(portal.client_logo || portal.clientLogo || pgMetaClientLogo || '').trim();
-          portal.client_logo = portal.clientLogo;
-          portal.projectTitle = portal.project_title || portal.projectTitle;
-          portal.kickoffDate = portal.kickoff_date || portal.kickoffDate || null;
-          portal.kickoff_date = portal.kickoff_date || portal.kickoffDate || null;
-          delete portal.admin_password_hash;
-          delete portal.adminPasswordHash;
+          await hydrateExtendedPortalFields(portal, queryTerm, false);
           return res.status(200).json({ success: true, portal });
         }
       } catch (e) {}
     }
 
     // Fallback: Generate demo data based on slug (e.g. 'vcode' -> VCODE)
-    const clientName = queryTerm.toUpperCase();
-    const demoPortal = templates.generatePortalData({ name: clientName, company: clientName }, 'Website Development');
+    const clientName = formatPortalClientDisplayName('', queryTerm, '');
+    const demoPortal = templates.generatePortalData({ name: clientName, company: clientName }, 'digital-marketing');
     demoPortal.slug = queryTerm;
     demoPortal.tasksChecklist = demoPortal.tasksChecklist || [];
+    try {
+      const stRows = await supabaseRestFetch(`/rest/v1/settings?select=company_name,company_logo,email_template_reminder&limit=1`);
+      if (Array.isArray(stRows) && stRows[0]) {
+        const stLogo = extractCompanyLogoFromSettingsRow(stRows[0]);
+        if (stLogo) demoPortal.companyLogo = stLogo;
+        if (stRows[0].company_name && String(stRows[0].company_name).trim() && String(stRows[0].company_name).trim() !== 'Belscale Billing') {
+          demoPortal.companyName = String(stRows[0].company_name).trim();
+        }
+      }
+    } catch (e) {}
     delete demoPortal.admin_password_hash;
     delete demoPortal.adminPasswordHash;
     return res.status(200).json({ success: true, portal: demoPortal, isFallback: true });
   }
 
-  // 2. PATCH / POST: Verify admin password or update portal (admin updates)
+  // 2. PATCH / POST: Verify admin password, handle client interactive actions, or update portal (admin updates)
   if (req.method === 'PATCH' || req.method === 'POST') {
     const body = req.body || {};
     const { action, slug, password, updates = {} } = body;
@@ -207,6 +303,130 @@ module.exports = async (req, res) => {
         return res.status(401).json({ success: false, verified: false, message: 'Invalid admin password' });
       }
       return res.status(200).json({ success: true, verified: true });
+    }
+
+    // Safe public client interactive actions (approve/comment on post or reel, send request, upload file)
+    if (action === 'client_action') {
+      if (!slug) {
+        return res.status(400).json({ success: false, message: 'Missing slug parameter' });
+      }
+      const { subAction } = body;
+      const allowedSubActions = new Set(['approve_review', 'comment_review', 'submit_request', 'upload_file']);
+      if (!allowedSubActions.has(subAction)) {
+        return res.status(400).json({ success: false, message: 'Invalid client action' });
+      }
+
+      try {
+        const rows = await supabaseRestFetch(`/rest/v1/client_portals?slug=ilike.${encodeURIComponent(slug.trim())}&limit=1`);
+        if (!Array.isArray(rows) || rows.length === 0) {
+          return res.status(404).json({ success: false, message: 'Portal record not found in database yet', localOnly: true });
+        }
+        const existing = rows[0];
+        if (isPortalLinkDeactivated(existing)) {
+          return res.status(403).json({ success: false, message: 'This portal link is temporarily inactive.' });
+        }
+
+        const baseFiles = Array.isArray(existing.files_and_links) ? [...existing.files_and_links] : [];
+        const prevMeta = { ...extractPortalMetaObj(baseFiles) };
+        const cleanedFiles = baseFiles.filter(f => f && f.file_type !== '_portal_meta');
+        const nowIso = new Date().toISOString();
+
+        if (subAction === 'approve_review' || subAction === 'comment_review') {
+          const itemId = String(body.itemId || '').trim();
+          const currentReview = Array.isArray(prevMeta.reviewItems)
+            ? [...prevMeta.reviewItems]
+            : (Array.isArray(body.fallbackReviewItems) ? [...body.fallbackReviewItems] : []);
+          const idx = currentReview.findIndex(it => it && String(it.id) === itemId);
+          if (idx < 0) {
+            return res.status(400).json({ success: false, message: 'Review item not found' });
+          }
+          const item = { ...currentReview[idx] };
+          if (subAction === 'approve_review') {
+            item.status = 'Approved';
+            item.approvedAt = nowIso;
+          } else {
+            const commentText = String(body.comment || '').trim();
+            if (!commentText) {
+              return res.status(400).json({ success: false, message: 'Comment text is required' });
+            }
+            const nextComments = Array.isArray(item.comments) ? [...item.comments] : [];
+            nextComments.push({
+              id: 'cmt-' + Date.now(),
+              author: 'Client',
+              text: commentText.slice(0, 2000),
+              createdAt: nowIso
+            });
+            item.comments = nextComments;
+            item.status = 'Changes Requested';
+          }
+          currentReview[idx] = item;
+          prevMeta.reviewItems = currentReview;
+
+          // Sync matching calendar tile status cleanly if code matches
+          if (Array.isArray(prevMeta.calendarTiles) && item.code) {
+            prevMeta.calendarTiles = prevMeta.calendarTiles.map(tl =>
+              (tl && String(tl.code).toUpperCase() === String(item.code).toUpperCase())
+                ? { ...tl, status: item.status === 'Approved' ? 'Approved' : 'In Review' }
+                : tl
+            );
+          }
+        } else if (subAction === 'submit_request') {
+          const reqTitle = String(body.title || '').trim();
+          const reqMsg = String(body.message || '').trim();
+          const reqType = String(body.requestType || 'General').trim();
+          if (!reqTitle || !reqMsg) {
+            return res.status(400).json({ success: false, message: 'Request title and message are required' });
+          }
+          const prevReqs = Array.isArray(prevMeta.clientRequests) ? [...prevMeta.clientRequests] : [];
+          prevReqs.unshift({
+            id: 'req-' + Date.now(),
+            requestType: reqType.slice(0, 80),
+            title: reqTitle.slice(0, 200),
+            message: reqMsg.slice(0, 3000),
+            status: 'Open',
+            createdAt: nowIso
+          });
+          prevMeta.clientRequests = prevReqs.slice(0, 100);
+        } else if (subAction === 'upload_file') {
+          const fObj = body.file && typeof body.file === 'object' ? body.file : null;
+          if (!fObj || !fObj.name) {
+            return res.status(400).json({ success: false, message: 'Invalid file metadata' });
+          }
+          const safeDataUrl = (fObj.dataUrl && String(fObj.dataUrl).length <= 2400000) ? String(fObj.dataUrl) : '';
+          const prevUploads = Array.isArray(prevMeta.uploadedFiles) ? [...prevMeta.uploadedFiles] : [];
+          prevUploads.unshift({
+            id: String(fObj.id || ('uf-' + Date.now())),
+            name: String(fObj.name).slice(0, 200),
+            size: Math.max(0, Number(fObj.size) || 0),
+            type: String(fObj.type || 'application/octet-stream').slice(0, 120),
+            uploadedAt: fObj.uploadedAt || nowIso,
+            dataUrl: safeDataUrl
+          });
+          prevMeta.uploadedFiles = prevUploads.slice(0, 60);
+        }
+
+        prevMeta.file_type = '_portal_meta';
+        prevMeta.updated_at = nowIso;
+        const nextFiles = [...cleanedFiles, prevMeta];
+
+        await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(existing.slug)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            files_and_links: nextFiles,
+            updated_at: nowIso
+          })
+        });
+
+        return res.status(200).json({
+          success: true,
+          reviewItems: prevMeta.reviewItems || null,
+          calendarTiles: prevMeta.calendarTiles || null,
+          clientRequests: prevMeta.clientRequests || [],
+          uploadedFiles: prevMeta.uploadedFiles || []
+        });
+      } catch (clientErr) {
+        return res.status(200).json({ success: false, message: clientErr.message || 'Could not persist client action', localOnly: true });
+      }
     }
 
     // Check admin password or authenticated Dashboard JWT
@@ -235,7 +455,7 @@ module.exports = async (req, res) => {
       if (updates.payments) payload.payments = updates.payments;
       if (updates.filesAndLinks || updates.files_and_links) payload.files_and_links = updates.filesAndLinks || updates.files_and_links;
       if (updates.projectTitle || updates.project_title) payload.project_title = updates.projectTitle || updates.project_title;
-      if (updates.subtitle) payload.subtitle = updates.subtitle;
+      if (updates.subtitle !== undefined) payload.subtitle = updates.subtitle;
       const compPct = updates.completionPctOverride !== undefined ? updates.completionPctOverride : updates.completion_pct_override;
       if (typeof compPct === 'number' && !isNaN(compPct)) {
         payload.completion_pct_override = compPct;
@@ -261,19 +481,33 @@ module.exports = async (req, res) => {
 
       const hasActiveUpdate = updates.is_active !== undefined || updates.portalStatus !== undefined;
       const hasClientLogoUpdate = updates.client_logo !== undefined || updates.clientLogo !== undefined;
-      if (hasActiveUpdate || hasClientLogoUpdate) {
+      const hasExtendedMeta =
+        updates.company_logo !== undefined || updates.companyLogo !== undefined ||
+        updates.client_name !== undefined || updates.clientName !== undefined ||
+        updates.activeMonth !== undefined ||
+        updates.currency !== undefined ||
+        updates.reviewItems !== undefined ||
+        updates.calendarTiles !== undefined ||
+        updates.adsReport !== undefined ||
+        updates.reports !== undefined ||
+        updates.portalInvoices !== undefined ||
+        updates.clientRequests !== undefined ||
+        updates.uploadedFiles !== undefined;
+
+      if (hasActiveUpdate || hasClientLogoUpdate || hasExtendedMeta || Array.isArray(payload.files_and_links)) {
         let baseFiles = Array.isArray(payload.files_and_links) ? [...payload.files_and_links] : null;
-        if (!baseFiles) {
-          try {
-            const existingRows = await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}&select=files_and_links&limit=1`);
-            baseFiles = (Array.isArray(existingRows) && existingRows[0] && Array.isArray(existingRows[0].files_and_links))
-              ? [...existingRows[0].files_and_links]
-              : [];
-          } catch (err) {
-            baseFiles = [];
-          }
+        let dbPrevMeta = {};
+        try {
+          const existingRows = await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}&select=files_and_links&limit=1`);
+          const dbFiles = (Array.isArray(existingRows) && existingRows[0] && Array.isArray(existingRows[0].files_and_links))
+            ? existingRows[0].files_and_links
+            : [];
+          dbPrevMeta = extractPortalMetaObj(dbFiles);
+          if (!baseFiles) baseFiles = [...dbFiles];
+        } catch (err) {
+          if (!baseFiles) baseFiles = [];
         }
-        const prevMeta = baseFiles.find(f => f && f.file_type === '_portal_meta') || {};
+        const prevMeta = { ...dbPrevMeta, ...extractPortalMetaObj(baseFiles) };
         const nextActive = hasActiveUpdate
           ? (updates.is_active !== undefined ? Boolean(updates.is_active) : String(updates.portalStatus || '').toLowerCase() !== 'deactivated')
           : (prevMeta.is_active !== false);
@@ -282,26 +516,33 @@ module.exports = async (req, res) => {
           : String(prevMeta.client_logo || '').trim();
         if (hasActiveUpdate) payload.is_active = nextActive;
 
-        const cleaned = baseFiles.filter(f => f && f.file_type !== '_portal_meta');
-        cleaned.push({
+        const nextMeta = {
+          ...prevMeta,
           file_type: '_portal_meta',
           is_active: nextActive,
           status: nextActive ? 'live' : 'deactivated',
           client_logo: nextClientLogo,
           updated_at: new Date().toISOString()
-        });
+        };
+        if (updates.company_logo !== undefined || updates.companyLogo !== undefined) {
+          nextMeta.company_logo = String(updates.company_logo ?? updates.companyLogo ?? '').trim();
+        }
+        if (updates.client_name !== undefined || updates.clientName !== undefined) {
+          nextMeta.client_name = String(updates.client_name ?? updates.clientName ?? '').trim();
+        }
+        if (updates.activeMonth !== undefined) nextMeta.activeMonth = updates.activeMonth;
+        if (updates.currency !== undefined) nextMeta.currency = updates.currency;
+        if (updates.reviewItems !== undefined) nextMeta.reviewItems = updates.reviewItems;
+        if (updates.calendarTiles !== undefined) nextMeta.calendarTiles = updates.calendarTiles;
+        if (updates.adsReport !== undefined) nextMeta.adsReport = updates.adsReport;
+        if (updates.reports !== undefined) nextMeta.reports = updates.reports;
+        if (updates.portalInvoices !== undefined) nextMeta.portalInvoices = updates.portalInvoices;
+        if (updates.clientRequests !== undefined) nextMeta.clientRequests = updates.clientRequests;
+        if (updates.uploadedFiles !== undefined) nextMeta.uploadedFiles = updates.uploadedFiles;
+
+        const cleaned = baseFiles.filter(f => f && f.file_type !== '_portal_meta');
+        cleaned.push(nextMeta);
         payload.files_and_links = cleaned;
-      } else if (Array.isArray(payload.files_and_links) && !payload.files_and_links.some(f => f && f.file_type === '_portal_meta')) {
-        // Preserve existing _portal_meta entry if portal admin updates files_and_links directly
-        try {
-          const existingRows = await supabaseRestFetch(`/rest/v1/client_portals?slug=eq.${encodeURIComponent(slug)}&select=files_and_links&limit=1`);
-          const existingMeta = (Array.isArray(existingRows) && existingRows[0] && Array.isArray(existingRows[0].files_and_links))
-            ? existingRows[0].files_and_links.find(f => f && f.file_type === '_portal_meta')
-            : null;
-          if (existingMeta) {
-            payload.files_and_links = [...payload.files_and_links, existingMeta];
-          }
-        } catch (err) {}
       }
 
       // Kickoff date (support DB column name)

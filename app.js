@@ -5555,6 +5555,8 @@ function mergePortalMetaFilesAndLinks(existingFiles, isActive, extraMeta = {}) {
     ? String(extraMeta.client_logo || '').trim()
     : String(prevMeta.client_logo || '').trim();
   cleanFiles.push({
+    ...prevMeta,
+    ...extraMeta,
     file_type: '_portal_meta',
     is_active: Boolean(isActive),
     status: isActive ? 'live' : 'deactivated',

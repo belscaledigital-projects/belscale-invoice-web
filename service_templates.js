@@ -856,6 +856,39 @@
     const portalId = 'portal-' + (client && client.id ? client.id : Date.now());
     const serviceLabel = base.serviceType || base.name;
     const projectTitle = `${clientName} — ${serviceLabel}`;
+    const currency = (existingProposal && existingProposal.currency) || 'AED';
+    const activeMonth = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const sourceTiles = (existingProposal && Array.isArray(existingProposal.contentTiles) && existingProposal.contentTiles.length > 0)
+      ? existingProposal.contentTiles
+      : (Array.isArray(base.contentTiles) ? base.contentTiles : []);
+    const calendarTiles = sourceTiles.map((tl, idx) => {
+      const nKind = String(tl.kind || 'post').toLowerCase();
+      const kind = (nKind === 'reels' || nKind === 'talk') ? 'talk' : ((nKind === 'production' || nKind === 'pro') ? 'pro' : 'post');
+      return {
+        id: `tile-${idx + 1}`,
+        code: tl.code || `P${idx + 1}`,
+        kind,
+        kindLabel: tl.kindLabel || (kind === 'talk' ? 'Talking-face reel' : (kind === 'pro' ? 'Professional reel' : 'Post')),
+        group: tl.group || 'Monthly Content',
+        title: tl.title || `Content Piece ${tl.code || idx + 1}`,
+        publishDate: activeMonth,
+        status: 'Planned',
+        notes: tl.detail || ''
+      };
+    });
+    const reviewItems = calendarTiles.slice(0, 3).map((tl, idx) => ({
+      id: `rev-${idx + 1}`,
+      code: tl.code,
+      type: tl.kind,
+      group: tl.group,
+      title: tl.title,
+      caption: tl.notes || `Scheduled ${tl.kindLabel.toLowerCase()} for ${clientName}.`,
+      platforms: ['IG', 'FB', 'TT'],
+      mediaUrl: '',
+      publishDate: tl.publishDate,
+      status: 'Pending Review',
+      comments: []
+    }));
 
     return {
       id: portalId,
@@ -866,6 +899,8 @@
       templateId: base.id,
       serviceType: serviceLabel,
       projectTitle,
+      currency,
+      activeMonth,
       subtitle: p.subtitle || `${serviceLabel} · Active tracking`,
       adminPasswordHash: '',
       overallStatus: p.overallStatus || 'Not Started',
@@ -893,6 +928,13 @@
             { title: 'Project Agreement & Scope PDF', file_type: 'pdf', url: '#' },
             { title: 'Brand Asset Submission Portal', file_type: 'submission', url: 'https://drive.google.com' }
           ],
+      reviewItems,
+      calendarTiles,
+      adsReport: [],
+      reports: [],
+      portalInvoices: [],
+      clientRequests: [],
+      uploadedFiles: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
