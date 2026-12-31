@@ -2420,12 +2420,201 @@ function getInvoicePaidAmount(inv, paymentsList = null) {
   ) || 0;
 }
 
+function isInvoicePartiallyPaidStatus(status) {
+  const s = String(status || '').trim().toUpperCase();
+  return s.startsWith('PARTIALLY PAID') || s === 'PARTIAL';
+}
+
+function isInvoicePaidStatus(inv) {
+  if (!inv) return false;
+  const s = String(inv.status || '').trim().toUpperCase();
+  if (s === 'PAID' || inv.isPaid === true) return true;
+  if (s === 'CANCELLED' || s === 'DRAFT') return false;
+  const total = getInvoiceAmount(inv);
+  const paid = getInvoicePaidAmount(inv);
+  return total > 0 && (total - paid) <= 0.001;
+}
+
+function normalizeInvoicePaymentMeta(inv, paymentsList = null) {
+  if (!inv) {
+    return {
+      paymentPlan: 'split_50_50',
+      firstPaymentAmount: 0,
+      firstPaidDate: '',
+      finalPaymentAmount: 0,
+      finalPaidDate: '',
+      paidDate: ''
+    };
+  }
+  const totals = inv.totals || {};
+  const totalAmt = getInvoiceAmount(inv);
+  const rawPlan = inv.paymentPlan || inv.payment_plan || totals._paymentPlan || '';
+  const firstDateRaw = inv.firstPaidDate || inv.first_paid_date || totals._firstPaidDate || '';
+  const finalDateRaw = inv.finalPaidDate || inv.final_paid_date || totals._finalPaidDate || '';
+  let paidDateRaw = inv.paidDate || inv.paid_date || totals._paidDate || finalDateRaw || '';
+
+  const receipts = getInvoicePayments(inv, paymentsList)
+    .slice()
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+
+  let firstPaidDate = String(firstDateRaw || '').trim();
+  let finalPaidDate = String(finalDateRaw || '').trim();
+
+  if (!firstPaidDate && receipts.length >= 2) {
+    firstPaidDate = String(receipts[0].date || '').trim();
+  } else if (!firstPaidDate && receipts.length === 1 && isInvoicePartiallyPaidStatus(inv.status)) {
+    firstPaidDate = String(receipts[0].date || '').trim();
+  }
+
+  if (!finalPaidDate && isInvoicePaidStatus(inv)) {
+    if (receipts.length > 0) {
+      finalPaidDate = String(receipts[receipts.length - 1].date || '').trim();
+    } else if (paidDateRaw) {
+      finalPaidDate = String(paidDateRaw).trim();
+    }
+  }
+  if (!paidDateRaw && finalPaidDate) paidDateRaw = finalPaidDate;
+
+  const inferredSplit = Boolean(
+    firstPaidDate ||
+    inv.firstPaymentAmount !== undefined ||
+    totals._firstPaymentAmount !== undefined ||
+    isInvoicePartiallyPaidStatus(inv.status)
+  );
+  const paymentPlan = rawPlan === 'full' ? 'full' : (rawPlan === 'split_50_50' || inferredSplit ? 'split_50_50' : 'full');
+
+  const halfAmt = Math.round(totalAmt * 50) / 100;
+  let firstPaymentAmount = Number(inv.firstPaymentAmount ?? inv.first_payment_amount ?? totals._firstPaymentAmount);
+  if (isNaN(firstPaymentAmount) || firstPaymentAmount <= 0) {
+    if (receipts.length >= 2) firstPaymentAmount = Number(receipts[0].amount) || halfAmt;
+    else if (paymentPlan === 'split_50_50') firstPaymentAmount = halfAmt;
+    else firstPaymentAmount = 0;
+  }
+
+  let finalPaymentAmount = Number(inv.finalPaymentAmount ?? inv.final_payment_amount ?? totals._finalPaymentAmount);
+  if (isNaN(finalPaymentAmount) || finalPaymentAmount <= 0) {
+    if (paymentPlan === 'split_50_50') {
+      finalPaymentAmount = Math.max(0, Math.round((totalAmt - firstPaymentAmount) * 100) / 100);
+    } else {
+      finalPaymentAmount = totalAmt;
+    }
+  }
+
+  return {
+    paymentPlan,
+    firstPaymentAmount,
+    firstPaidDate,
+    finalPaymentAmount,
+    finalPaidDate,
+    paidDate: String(paidDateRaw || finalPaidDate || '').trim()
+  };
+}
+
+function getInvoiceBadgeInfo(inv) {
+  const statusStr = String(inv?.status || 'Unpaid').trim();
+  const upper = statusStr.toUpperCase();
+  const meta = normalizeInvoicePaymentMeta(inv);
+  let cssClass = `badge-${statusStr.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  let label = statusStr;
+  let subText = '';
+
+  if (isInvoicePaidStatus(inv)) {
+    cssClass = 'badge-paid';
+    label = 'Paid';
+    const dt = meta.finalPaidDate || meta.paidDate;
+    if (dt) subText = `Paid: ${formatUaeDate(dt)}`;
+  } else if (isInvoicePartiallyPaidStatus(upper)) {
+    cssClass = 'badge-partially-paid';
+    label = 'Partially Paid (50%)';
+    if (meta.firstPaidDate) subText = `50% Paid: ${formatUaeDate(meta.firstPaidDate)}`;
+  }
+  return { cssClass, label, subText, meta };
+}
+
+let invoiceBuilderAmountsDirty = false;
+
+function syncBuilderSplitPaymentAmounts(grandTotal = null) {
+  const planEl = document.getElementById('builder-invoice-payment-plan');
+  const firstRow = document.getElementById('builder-first-payment-row');
+  const firstAmtEl = document.getElementById('builder-invoice-first-amount');
+  const finalAmtEl = document.getElementById('builder-invoice-final-amount');
+  const finalAmtLbl = document.getElementById('builder-invoice-final-amount-label');
+  const finalDateLbl = document.getElementById('builder-invoice-final-date-label');
+  if (!planEl) return;
+
+  const isSplit = planEl.value !== 'full';
+  if (firstRow) firstRow.style.display = isSplit ? 'grid' : 'none';
+  if (finalAmtLbl) finalAmtLbl.textContent = isSplit ? 'Final Payment (50%) Amount' : 'Payment Amount';
+  if (finalDateLbl) finalDateLbl.textContent = isSplit ? 'Final Payment Paid Date' : 'Paid Date';
+
+  if (grandTotal !== null && !invoiceBuilderAmountsDirty) {
+    const t = Math.max(0, Number(grandTotal) || 0);
+    if (isSplit) {
+      const half = Math.round(t * 50) / 100;
+      const rem = Math.max(0, Math.round((t - half) * 100) / 100);
+      if (firstAmtEl) firstAmtEl.value = t > 0 ? half.toFixed(2) : '';
+      if (finalAmtEl) finalAmtEl.value = t > 0 ? rem.toFixed(2) : '';
+    } else {
+      if (firstAmtEl) firstAmtEl.value = '';
+      if (finalAmtEl) finalAmtEl.value = t > 0 ? t.toFixed(2) : '';
+    }
+  }
+}
+
+function handleInvoicePaymentBuilderChange(source = 'plan') {
+  const planEl = document.getElementById('builder-invoice-payment-plan');
+  const statusEl = document.getElementById('builder-invoice-status');
+  const firstDateEl = document.getElementById('builder-invoice-first-paid-date');
+  const finalDateEl = document.getElementById('builder-invoice-final-paid-date');
+  const dueEl = document.getElementById('builder-invoice-due-date');
+  if (!planEl || !statusEl) return;
+
+  if (source === 'plan') {
+    invoiceBuilderAmountsDirty = false;
+    if (typeof calculateBuilderTotals === 'function') {
+      calculateBuilderTotals('builder-items-tbody');
+    } else {
+      syncBuilderSplitPaymentAmounts(null);
+    }
+  }
+
+  const isSplit = planEl.value !== 'full';
+  const firstDate = firstDateEl ? String(firstDateEl.value || '').trim() : '';
+  const finalDate = finalDateEl ? String(finalDateEl.value || '').trim() : '';
+
+  if (source === 'firstDate' || source === 'finalDate' || source === 'plan') {
+    if (finalDate) {
+      statusEl.value = 'Paid';
+    } else if (isSplit && firstDate) {
+      statusEl.value = 'Partially Paid (50%)';
+    } else if (source === 'firstDate' || source === 'finalDate') {
+      const dueStr = dueEl ? String(dueEl.value || '').trim() : '';
+      const todayStr = typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().slice(0, 10);
+      statusEl.value = (dueStr && dueStr < todayStr) ? 'Overdue' : 'Unpaid';
+    }
+  } else if (source === 'status') {
+    const picked = statusEl.value;
+    const todayStr = typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().slice(0, 10);
+    if (picked === 'Paid' && finalDateEl && !String(finalDateEl.value || '').trim()) {
+      finalDateEl.value = todayStr;
+    } else if (isInvoicePartiallyPaidStatus(picked) && isSplit && firstDateEl && !String(firstDateEl.value || '').trim()) {
+      firstDateEl.value = todayStr;
+    }
+  }
+}
+
 if (typeof window !== 'undefined') {
   window.formatCurrency = formatCurrency;
   window.formatCurr = formatCurr;
   window.getInvoiceAmount = getInvoiceAmount;
   window.getInvoicePayments = getInvoicePayments;
   window.getInvoicePaidAmount = getInvoicePaidAmount;
+  window.isInvoicePartiallyPaidStatus = isInvoicePartiallyPaidStatus;
+  window.isInvoicePaidStatus = isInvoicePaidStatus;
+  window.normalizeInvoicePaymentMeta = normalizeInvoicePaymentMeta;
+  window.getInvoiceBadgeInfo = getInvoiceBadgeInfo;
+  window.syncBuilderSplitPaymentAmounts = syncBuilderSplitPaymentAmounts;
+  window.handleInvoicePaymentBuilderChange = handleInvoicePaymentBuilderChange;
   window.getActiveCompanyLogo = getActiveCompanyLogo;
   window.isCustomCompanyLogoActive = isCustomCompanyLogoActive;
   window.triggerLogoUpload = triggerLogoUpload;
@@ -3658,7 +3847,7 @@ function renderDashboard() {
       return sum + (totalAmt > 0 ? totalAmt : paidAmt);
     }
 
-    if (status === 'PARTIALLY PAID' || status === 'PARTIAL' || paidAmt > 0) {
+    if (isInvoicePartiallyPaidStatus(status) || paidAmt > 0) {
       handledPaidInvIds.add(inv.id);
       unpaidCount++;
       const bal = Math.max(0, totalAmt - paidAmt);
@@ -4594,6 +4783,9 @@ function calculateBuilderTotals(tbodyId) {
   }
   
   document.getElementById(prefix + 'total').textContent = formatCurr(grandTotal, currency);
+  if (isInvoice && typeof syncBuilderSplitPaymentAmounts === 'function') {
+    syncBuilderSplitPaymentAmounts(grandTotal);
+  }
   
   // Auto-apply photography/videography terms
   const photoVideoCategories = [
@@ -4664,7 +4856,11 @@ function renderInvoices() {
   
   // Status tab filtering
   if (activeInvoiceFilter !== 'all') {
-    filtered = filtered.filter(inv => inv.status.toLowerCase() === activeInvoiceFilter);
+    if (activeInvoiceFilter === 'partially paid') {
+      filtered = filtered.filter(inv => isInvoicePartiallyPaidStatus(inv.status));
+    } else {
+      filtered = filtered.filter(inv => String(inv.status || '').toLowerCase() === activeInvoiceFilter);
+    }
   }
   
   // Search filtering
@@ -4685,6 +4881,8 @@ function renderInvoices() {
   filtered.forEach(inv => {
     const client = state.clients.find(c => c.id === inv.clientId);
     const clientText = client ? `${client.name} (${client.company})` : 'Unknown Client';
+    const badgeInfo = getInvoiceBadgeInfo(inv);
+    const isSettled = isInvoicePaidStatus(inv) || String(inv.status || '').toLowerCase() === 'cancelled';
     
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -4693,12 +4891,15 @@ function renderInvoices() {
       <td>${formatUaeDate(inv.date)}</td>
       <td>${formatUaeDate(inv.dueDate)}</td>
       <td style="font-weight: 600;">${formatCurr(inv.totals.total, inv.currency)}</td>
-      <td><span class="badge badge-${inv.status.toLowerCase()}">${inv.status}</span></td>
+      <td>
+        <span class="badge ${badgeInfo.cssClass}">${badgeInfo.label}</span>
+        ${badgeInfo.subText ? `<div class="inv-paid-subdate" style="font-size: 11px; color: var(--text-muted); margin-top: 4px; font-weight: 500;">${badgeInfo.subText}</div>` : ''}
+      </td>
       <td>
         <div class="table-action-group">
           <button class="btn btn-secondary btn-icon" onclick="previewInvoice('${inv.id}')" title="Print/Preview PDF"><i class="fa-solid fa-file-lines"></i></button>
           <button class="btn btn-secondary btn-icon" onclick="repeatInvoice('${inv.id}')" title="Repeat / Duplicate Invoice"><i class="fa-solid fa-repeat"></i></button>
-          ${inv.status !== 'Paid' && inv.status !== 'Cancelled' ? `
+          ${!isSettled ? `
             <button class="btn btn-success btn-icon" onclick="triggerLogPaymentForInv('${inv.id}')" title="Log Payment"><i class="fa-solid fa-dollar-sign"></i></button>
           ` : ''}
           <button class="btn btn-secondary btn-icon" onclick="editInvoice('${inv.id}')" title="Edit Invoice"><i class="fa-solid fa-pen"></i></button>
@@ -4878,6 +5079,7 @@ function openInvoiceBuilder(invoiceId = null, repeatTemplate = null) {
   
   const tbody = document.getElementById('builder-items-tbody');
   tbody.innerHTML = '';
+  invoiceBuilderAmountsDirty = false;
   
   if (invoiceId) {
     // Edit Mode
@@ -4892,6 +5094,20 @@ function openInvoiceBuilder(invoiceId = null, repeatTemplate = null) {
     setElVal('builder-invoice-date', inv.date);
     setElVal('builder-invoice-due-date', inv.dueDate);
     setElVal('builder-invoice-notes', inv.notes || '');
+
+    const payMeta = normalizeInvoicePaymentMeta(inv);
+    setElVal('builder-invoice-payment-plan', payMeta.paymentPlan);
+    const statusSel = document.getElementById('builder-invoice-status');
+    if (statusSel) {
+      statusSel.value = isInvoicePartiallyPaidStatus(inv.status) ? 'Partially Paid (50%)' : (inv.status || 'Unpaid');
+    }
+    setElVal('builder-invoice-first-amount', payMeta.firstPaymentAmount ? payMeta.firstPaymentAmount.toFixed(2) : '');
+    setElVal('builder-invoice-first-paid-date', payMeta.firstPaidDate || '');
+    setElVal('builder-invoice-final-amount', payMeta.finalPaymentAmount ? payMeta.finalPaymentAmount.toFixed(2) : '');
+    setElVal('builder-invoice-final-paid-date', payMeta.finalPaidDate || '');
+    if (inv.firstPaymentAmount || inv.totals?._firstPaymentAmount || inv.finalPaymentAmount || inv.totals?._finalPaymentAmount) {
+      invoiceBuilderAmountsDirty = true;
+    }
 
     // Populate agreements for this client and pre-select linked agreement
     populateInvoiceAgreementDropdown(inv.clientId, inv.agreementId);
@@ -4914,6 +5130,13 @@ function openInvoiceBuilder(invoiceId = null, repeatTemplate = null) {
     setElVal('builder-invoice-date', repeatTemplate.date);
     setElVal('builder-invoice-due-date', repeatTemplate.dueDate);
     setElVal('builder-invoice-notes', repeatTemplate.notes || '');
+
+    setElVal('builder-invoice-payment-plan', repeatTemplate.paymentPlan || repeatTemplate.totals?._paymentPlan || 'split_50_50');
+    setElVal('builder-invoice-status', 'Unpaid');
+    setElVal('builder-invoice-first-amount', '');
+    setElVal('builder-invoice-first-paid-date', '');
+    setElVal('builder-invoice-final-amount', '');
+    setElVal('builder-invoice-final-paid-date', '');
 
     populateInvoiceAgreementDropdown(repeatTemplate.clientId || null, repeatTemplate.agreementId || null);
 
@@ -4944,6 +5167,12 @@ function openInvoiceBuilder(invoiceId = null, repeatTemplate = null) {
     setElVal('builder-invoice-due-date', dueStr);
     
     setElVal('builder-invoice-notes', '');
+    setElVal('builder-invoice-payment-plan', 'split_50_50');
+    setElVal('builder-invoice-status', 'Unpaid');
+    setElVal('builder-invoice-first-amount', '');
+    setElVal('builder-invoice-first-paid-date', '');
+    setElVal('builder-invoice-final-amount', '');
+    setElVal('builder-invoice-final-paid-date', '');
     
     setElVal('builder-invoice-discount-type', 'Fixed');
     setElVal('builder-invoice-discount-value', 0);
@@ -4953,6 +5182,7 @@ function openInvoiceBuilder(invoiceId = null, repeatTemplate = null) {
     // Create initial row
     createBuilderRow('builder-items-tbody');
   }
+  syncBuilderSplitPaymentAmounts(null);
   calculateBuilderTotals('builder-items-tbody');
 }
 
@@ -5081,20 +5311,63 @@ function handleInvoiceSubmit(isDraft = false) {
   const total = preDiscountTotal - totalDiscountCalculated;
   
   const existingInv = invId ? state.invoices.find(i => i.id === invId) : null;
-  const amountPaid = existingInv ? getInvoicePaidAmount(existingInv) : 0;
+  const existingReceiptsSum = existingInv ? getInvoicePayments(existingInv).reduce((s, p) => s + (Number(p.amount) || 0), 0) : 0;
 
-  // Decide status
+  const paymentPlan = document.getElementById('builder-invoice-payment-plan')?.value || 'split_50_50';
+  const selectedStatus = document.getElementById('builder-invoice-status')?.value || 'Unpaid';
+  let firstPaidDate = String(document.getElementById('builder-invoice-first-paid-date')?.value || '').trim();
+  let finalPaidDate = String(document.getElementById('builder-invoice-final-paid-date')?.value || '').trim();
+  let firstPaymentAmount = Math.max(0, parseFloat(document.getElementById('builder-invoice-first-amount')?.value) || 0);
+  let finalPaymentAmount = Math.max(0, parseFloat(document.getElementById('builder-invoice-final-amount')?.value) || 0);
+
+  if (paymentPlan === 'split_50_50') {
+    if (firstPaymentAmount <= 0 && total > 0) firstPaymentAmount = Math.round(total * 50) / 100;
+    if (finalPaymentAmount <= 0 && total > 0) finalPaymentAmount = Math.max(0, Math.round((total - firstPaymentAmount) * 100) / 100);
+  } else {
+    firstPaymentAmount = 0;
+    firstPaidDate = '';
+    if (finalPaymentAmount <= 0 && total > 0) finalPaymentAmount = total;
+  }
+
   let status = isDraft ? 'Draft' : 'Unpaid';
+  let paidDate = '';
+  let amountPaid = existingReceiptsSum;
+
   if (!isDraft) {
-    const totalPaid = amountPaid;
-    if (totalPaid >= total - 0.01) {
+    const todayStr = typeof getUaeDateString === 'function' ? getUaeDateString() : new Date().toISOString().slice(0, 10);
+    if (finalPaidDate) {
       status = 'Paid';
-    } else if (totalPaid > 0) {
-      status = 'Partially Paid';
+      paidDate = finalPaidDate;
+      amountPaid = total;
+    } else if (paymentPlan === 'split_50_50' && firstPaidDate) {
+      status = 'Partially Paid (50%)';
+      paidDate = '';
+      amountPaid = Math.max(existingReceiptsSum, Math.min(total, firstPaymentAmount || (Math.round(total * 50) / 100)));
+    } else if (selectedStatus === 'Paid') {
+      status = 'Paid';
+      finalPaidDate = todayStr;
+      paidDate = finalPaidDate;
+      amountPaid = total;
+    } else if (isInvoicePartiallyPaidStatus(selectedStatus)) {
+      status = 'Partially Paid (50%)';
+      if (paymentPlan === 'split_50_50' && !firstPaidDate) firstPaidDate = todayStr;
+      paidDate = '';
+      amountPaid = Math.max(existingReceiptsSum, Math.min(total, firstPaymentAmount || (Math.round(total * 50) / 100)));
+    } else if (selectedStatus === 'Cancelled') {
+      status = 'Cancelled';
+    } else if (existingReceiptsSum >= total - 0.01 && total > 0) {
+      status = 'Paid';
+      const meta = normalizeInvoicePaymentMeta(existingInv);
+      finalPaidDate = meta.finalPaidDate || meta.paidDate || todayStr;
+      paidDate = finalPaidDate;
+      amountPaid = total;
+    } else if (existingReceiptsSum > 0) {
+      status = 'Partially Paid (50%)';
+      amountPaid = existingReceiptsSum;
     } else {
       const due = new Date(dueDate);
       const today = new Date();
-      status = (due < today) ? 'Overdue' : 'Unpaid';
+      status = (selectedStatus === 'Overdue' || due < today) ? 'Overdue' : 'Unpaid';
     }
   }
   
@@ -5109,6 +5382,15 @@ function handleInvoiceSubmit(isDraft = false) {
     dueDate: dueDate,
     currency: currency,
     status: status,
+    isPaid: status === 'Paid',
+    paymentPlan: paymentPlan,
+    firstPaymentAmount: firstPaymentAmount,
+    firstPaidDate: firstPaidDate,
+    finalPaymentAmount: finalPaymentAmount,
+    finalPaidDate: finalPaidDate,
+    paidDate: paidDate,
+    amount_paid: amountPaid,
+    paidAmount: amountPaid,
     notes: notes,
     items: items,
     totals: { 
@@ -5119,7 +5401,13 @@ function handleInvoiceSubmit(isDraft = false) {
       totalDiscountValue, 
       totalDiscountCalculated, 
       total, 
-      amountPaid 
+      amountPaid,
+      _paymentPlan: paymentPlan,
+      _firstPaymentAmount: firstPaymentAmount,
+      _firstPaidDate: firstPaidDate,
+      _finalPaymentAmount: finalPaymentAmount,
+      _finalPaidDate: finalPaidDate,
+      _paidDate: paidDate
     },
     _pendingSync: true,
     _localUpdatedAt: Date.now()
@@ -5152,8 +5440,8 @@ function handleInvoiceSubmit(isDraft = false) {
     showToast(`Invoice ${num} generated successfully.`);
   }
 
-  // If invoice is created or updated as Paid, sync payment and ledger transaction
-  if (status === 'Paid') {
+  // Sync recorded 1st/Final payment entries & Bank Statement transactions using exact paid dates
+  if (status === 'Paid' || isInvoicePartiallyPaidStatus(status)) {
     syncInvoicePaymentAndTransaction(invoiceData);
   }
 
@@ -5237,6 +5525,11 @@ function buildRepeatedInvoiceDraft(orig) {
   });
   const origTotals = JSON.parse(JSON.stringify(orig.totals || {}));
   origTotals.amountPaid = 0;
+  delete origTotals._firstPaidDate;
+  delete origTotals._finalPaidDate;
+  delete origTotals._paidDate;
+  const plan = orig.paymentPlan || origTotals._paymentPlan || 'split_50_50';
+  origTotals._paymentPlan = plan;
 
   return {
     id: '',
@@ -5248,6 +5541,12 @@ function buildRepeatedInvoiceDraft(orig) {
     currency: orig.currency || (state.settings && state.settings.defaultCurrency) || 'AED',
     status: 'Unpaid',
     isPaid: false,
+    paymentPlan: plan,
+    firstPaymentAmount: orig.firstPaymentAmount || origTotals._firstPaymentAmount || 0,
+    firstPaidDate: '',
+    finalPaymentAmount: orig.finalPaymentAmount || origTotals._finalPaymentAmount || 0,
+    finalPaidDate: '',
+    paidDate: '',
     paidAmount: 0,
     amount_paid: 0,
     paid_amount: 0,
@@ -7506,12 +7805,31 @@ async function handleRecordPayment({
 
   state.payments.push(pData);
 
-  // 1. Recalculate invoice status
+  // 1. Recalculate invoice status and record actual paid dates
   const finalPaid = paidSoFar + numAmount;
+  if (!inv.totals || typeof inv.totals !== 'object') inv.totals = {};
   if (finalPaid >= (totalInvoice - 0.01)) {
     inv.status = 'Paid';
+    inv.isPaid = true;
+    inv.finalPaidDate = txDate;
+    inv.paidDate = txDate;
+    inv.finalPaymentAmount = numAmount;
+    inv.totals._finalPaidDate = txDate;
+    inv.totals._paidDate = txDate;
+    inv.totals._finalPaymentAmount = numAmount;
+    inv.totals.amountPaid = totalInvoice;
   } else {
-    inv.status = 'Partially Paid';
+    const plan = inv.paymentPlan || inv.totals._paymentPlan || 'split_50_50';
+    inv.paymentPlan = plan;
+    inv.totals._paymentPlan = plan;
+    inv.status = plan === 'split_50_50' ? 'Partially Paid (50%)' : 'Partially Paid';
+    if (!inv.firstPaidDate && !inv.totals._firstPaidDate) {
+      inv.firstPaidDate = txDate;
+      inv.firstPaymentAmount = numAmount;
+      inv.totals._firstPaidDate = txDate;
+      inv.totals._firstPaymentAmount = numAmount;
+    }
+    inv.totals.amountPaid = finalPaid;
   }
 
   // 2. Automatically create & log a transaction in Bank Statement Ledger
@@ -7667,11 +7985,19 @@ function deletePayment(paymentId) {
       if (totalPaid >= (invTotal - 0.01)) {
         inv.status = 'Paid';
       } else if (totalPaid > 0) {
-        inv.status = 'Partially Paid';
+        const plan = inv.paymentPlan || inv.totals?._paymentPlan || 'split_50_50';
+        inv.status = plan === 'split_50_50' ? 'Partially Paid (50%)' : 'Partially Paid';
+        inv.finalPaidDate = '';
+        inv.paidDate = '';
+        if (inv.totals) { delete inv.totals._finalPaidDate; delete inv.totals._paidDate; }
       } else {
         const due = new Date(inv.dueDate);
         const today = new Date();
         inv.status = (due < today) ? 'Overdue' : 'Unpaid';
+        inv.firstPaidDate = '';
+        inv.finalPaidDate = '';
+        inv.paidDate = '';
+        if (inv.totals) { delete inv.totals._firstPaidDate; delete inv.totals._finalPaidDate; delete inv.totals._paidDate; }
       }
     }
     
@@ -9739,24 +10065,30 @@ function previewInvoice(invoiceId, showModal = true) {
   
   const totalInvoiceAmt = getInvoiceAmount(inv);
   const invStatus = (inv.status || '').toString().trim().toUpperCase();
-  const isPaidStatus = invStatus === 'PAID' || inv.isPaid === true;
+  const isPaidStatus = isInvoicePaidStatus(inv);
+  const payMeta = normalizeInvoicePaymentMeta(inv);
+  const effectivePaidDate = payMeta.finalPaidDate || payMeta.paidDate || '';
 
-  const initialPaid = isPaidStatus ? totalInvoiceAmt : (Number(inv.totals?.amountPaid) || 0);
+  const initialPaid = isPaidStatus
+    ? totalInvoiceAmt
+    : (Number(inv.amount_paid ?? inv.paid_amount ?? inv.paidAmount ?? inv.totals?.amountPaid) || 0);
   const subsequentPaid = (state.payments || []).filter(p => p.invoiceId === inv.id).reduce((sum, p) => sum + Number(p.amount), 0);
-  const totalPaid = isPaidStatus ? Math.max(totalInvoiceAmt, initialPaid, subsequentPaid) : (initialPaid + subsequentPaid);
+  const totalPaid = isPaidStatus
+    ? Math.max(totalInvoiceAmt, initialPaid, subsequentPaid)
+    : (subsequentPaid > 0 ? Math.max(initialPaid, subsequentPaid) : initialPaid);
   const remainingBal = isPaidStatus ? 0 : Math.max(0, totalInvoiceAmt - totalPaid);
   const payPercentage = totalInvoiceAmt > 0 ? ((totalPaid / totalInvoiceAmt) * 100).toFixed(0) : (isPaidStatus ? '100' : '0');
   let statusBannerHtml = '';
-  if (invStatus === 'PAID' || remainingBal <= 0.001) {
+  if (isPaidStatus || remainingBal <= 0.001) {
     statusBannerHtml = `
       <div style="background: rgba(47, 133, 90, 0.1); border: 1px solid #2f855a; color: #2f855a; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 700; text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
-        <i class="fa-solid fa-circle-check"></i> Paid - Thank You!
+        <i class="fa-solid fa-circle-check"></i> Paid${effectivePaidDate ? ` — Paid Date: ${formatUaeDate(effectivePaidDate)}` : ''} - Thank You!
       </div>
     `;
-  } else if (invStatus === 'PARTIALLY PAID' || (totalPaid > 0 && remainingBal > 0.001)) {
+  } else if (isInvoicePartiallyPaidStatus(invStatus) || (totalPaid > 0 && remainingBal > 0.001)) {
     statusBannerHtml = `
       <div style="background: rgba(183, 121, 31, 0.1); border: 1px solid #b7791f; color: #b7791f; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-weight: 700; text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
-        <i class="fa-solid fa-circle-notch fa-spin"></i> Partially Paid <span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${payPercentage}% Paid)</span> - Balance Due: ${formatCurr(remainingBal, inv.currency)}
+        <i class="fa-solid fa-circle-notch fa-spin"></i> Partially Paid <span style="display: inline-block; unicode-bidi: bidi-override !important; direction: ltr !important;">(${payPercentage}% Paid)</span>${payMeta.firstPaidDate ? ` · Paid ${formatUaeDate(payMeta.firstPaidDate)}` : ''} - Balance Due: ${formatCurr(remainingBal, inv.currency)}
       </div>
     `;
   } else if (invStatus === 'OVERDUE' || (inv.dueDate && new Date(inv.dueDate) < new Date())) {
@@ -9778,6 +10110,28 @@ function previewInvoice(invoiceId, showModal = true) {
     ? `<div class="doc-logo-container"><img src="${activeLogo}" alt="${escapeHtml(s.companyName || 'Company')} Logo" style="max-height: 52px; max-width: 190px; object-fit: contain;"></div>`
     : '';
 
+  const showScheduleBox = payMeta.paymentPlan === 'split_50_50' || Boolean(payMeta.firstPaidDate) || Boolean(effectivePaidDate);
+  const paymentScheduleHtml = showScheduleBox ? `
+    <div class="doc-payment-history" style="margin-top: 14px; padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px; color: #2d3748; page-break-inside: avoid !important; break-inside: avoid !important;">
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #4a5568; margin-bottom: 8px;">Payment Schedule / History</div>
+      ${payMeta.paymentPlan === 'split_50_50' ? `
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px dashed #cbd5e1; gap: 12px;">
+          <span><strong>1st Payment (50%):</strong></span>
+          <span><span dir="ltr">${formatCurr(payMeta.firstPaymentAmount || (totalInvoiceAmt / 2), inv.currency)}</span> · ${payMeta.firstPaidDate ? `<strong style="color: #2f855a;">Paid ${formatUaeDate(payMeta.firstPaidDate)}</strong>` : '<span style="color: #718096;">Pending</span>'}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; gap: 12px;">
+          <span><strong>Final Payment (50%):</strong></span>
+          <span><span dir="ltr">${formatCurr(payMeta.finalPaymentAmount || (totalInvoiceAmt / 2), inv.currency)}</span> · ${effectivePaidDate ? `<strong style="color: #2f855a;">Paid ${formatUaeDate(effectivePaidDate)}</strong>` : '<span style="color: #718096;">Pending</span>'}</span>
+        </div>
+      ` : `
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; gap: 12px;">
+          <span><strong>Full Payment:</strong></span>
+          <span><span dir="ltr">${formatCurr(totalInvoiceAmt, inv.currency)}</span> · ${effectivePaidDate ? `<strong style="color: #2f855a;">Paid ${formatUaeDate(effectivePaidDate)}</strong>` : '<span style="color: #718096;">Pending</span>'}</span>
+        </div>
+      `}
+    </div>
+  ` : '';
+
   const container = document.getElementById('printable-document-content');
   container.innerHTML = `
     ${statusBannerHtml}
@@ -9788,6 +10142,7 @@ function previewInvoice(invoiceId, showModal = true) {
         <div><strong>Invoice Number:</strong> ${inv.number}</div>
         <div><strong>Issue Date:</strong> ${formatUaeDate(inv.date)}</div>
         <div><strong>Due Date:</strong> ${formatUaeDate(inv.dueDate)}</div>
+        ${(isPaidStatus || remainingBal <= 0.001) && effectivePaidDate ? `<div><strong>Paid Date:</strong> <span style="color: #2f855a; font-weight: 700;">${formatUaeDate(effectivePaidDate)}</span></div>` : ''}
       </div>
     </div>
     
@@ -9869,6 +10224,7 @@ function previewInvoice(invoiceId, showModal = true) {
           </tr>
         </tbody>
       </table>
+      ${paymentScheduleHtml}
     </div>
     
     <div class="doc-notes terms-notes-section" style="page-break-before: always !important; break-before: page !important; padding-top: 24px; border-top: none;">
@@ -12271,6 +12627,26 @@ function initForms() {
   });
   document.getElementById('builder-invoice-discount-value').addEventListener('input', () => {
     calculateBuilderTotals('builder-items-tbody');
+  });
+
+  // Invoice payment tracking listeners (50/50 split & actual paid dates)
+  document.getElementById('builder-invoice-payment-plan')?.addEventListener('change', () => {
+    handleInvoicePaymentBuilderChange('plan');
+  });
+  document.getElementById('builder-invoice-status')?.addEventListener('change', () => {
+    handleInvoicePaymentBuilderChange('status');
+  });
+  document.getElementById('builder-invoice-first-paid-date')?.addEventListener('change', () => {
+    handleInvoicePaymentBuilderChange('firstDate');
+  });
+  document.getElementById('builder-invoice-final-paid-date')?.addEventListener('change', () => {
+    handleInvoicePaymentBuilderChange('finalDate');
+  });
+  document.getElementById('builder-invoice-first-amount')?.addEventListener('input', () => {
+    invoiceBuilderAmountsDirty = true;
+  });
+  document.getElementById('builder-invoice-final-amount')?.addEventListener('input', () => {
+    invoiceBuilderAmountsDirty = true;
   });
   
   // 5. Invoice Builder Submission
@@ -18038,7 +18414,17 @@ const mapItemFromDB = (row) => ({
 
 const mapInvoiceToDB = (inv, userId) => {
   const curr = inv.currency || 'AED';
-  const safeTotals = { ...(inv.totals || {}), _currency: curr };
+  const payMeta = normalizeInvoicePaymentMeta(inv);
+  const safeTotals = {
+    ...(inv.totals || {}),
+    _currency: curr,
+    _paymentPlan: payMeta.paymentPlan,
+    _firstPaymentAmount: payMeta.firstPaymentAmount,
+    _firstPaidDate: payMeta.firstPaidDate,
+    _finalPaymentAmount: payMeta.finalPaymentAmount,
+    _finalPaidDate: payMeta.finalPaidDate,
+    _paidDate: payMeta.paidDate
+  };
   if (inv.agreementId) safeTotals._agreementId = inv.agreementId;
   return {
     id: inv.id,
@@ -18063,6 +18449,12 @@ const mapInvoiceFromDB = (row) => {
   if (isPaid && (!totals.amountPaid || Number(totals.amountPaid) <= 0) && totalAmt > 0) {
     totals.amountPaid = totalAmt;
   }
+  const paymentPlan = row.payment_plan || row.paymentPlan || totals._paymentPlan || (totals._firstPaidDate || isInvoicePartiallyPaidStatus(row.status) ? 'split_50_50' : 'full');
+  const firstPaymentAmount = Number(row.first_payment_amount ?? row.firstPaymentAmount ?? totals._firstPaymentAmount ?? 0) || 0;
+  const firstPaidDate = String(row.first_paid_date || row.firstPaidDate || totals._firstPaidDate || '').trim();
+  const finalPaymentAmount = Number(row.final_payment_amount ?? row.finalPaymentAmount ?? totals._finalPaymentAmount ?? 0) || 0;
+  const finalPaidDate = String(row.final_paid_date || row.finalPaidDate || totals._finalPaidDate || '').trim();
+  const paidDate = String(row.paid_date || row.paidDate || totals._paidDate || finalPaidDate || '').trim();
   return {
     id: row.id,
     number: row.number,
@@ -18072,6 +18464,15 @@ const mapInvoiceFromDB = (row) => {
     dueDate: row.due_date,
     currency: row.currency || totals._currency || 'AED',
     status: row.status,
+    isPaid: isPaid,
+    paymentPlan,
+    firstPaymentAmount,
+    firstPaidDate,
+    finalPaymentAmount,
+    finalPaidDate,
+    paidDate,
+    amount_paid: Number(row.amount_paid ?? totals.amountPaid ?? 0) || 0,
+    paidAmount: Number(row.amount_paid ?? totals.amountPaid ?? 0) || 0,
     notes: row.notes || '',
     items: row.items || [],
     totals: totals,
@@ -20030,25 +20431,43 @@ function syncInvoicePaymentAndTransaction(inv) {
   const status = (inv.status || '').toString().trim().toUpperCase();
   const totalAmt = getInvoiceAmount(inv);
   const isPaid = status === 'PAID' || inv.isPaid === true;
-  if (!isPaid || totalAmt <= 0) return;
+  const isPartial = typeof isInvoicePartiallyPaidStatus === 'function' ? isInvoicePartiallyPaidStatus(status) : status.startsWith('PARTIALLY');
+  if ((!isPaid && !isPartial) || totalAmt <= 0) return;
 
   if (!state.payments) state.payments = [];
   if (!state.transactions) state.transactions = [];
 
+  const payMeta = typeof normalizeInvoicePaymentMeta === 'function' ? normalizeInvoicePaymentMeta(inv) : {
+    paymentPlan: inv.paymentPlan || inv.totals?._paymentPlan || 'split_50_50',
+    firstPaymentAmount: Number(inv.firstPaymentAmount ?? inv.totals?._firstPaymentAmount ?? 0) || 0,
+    firstPaidDate: inv.firstPaidDate || inv.totals?._firstPaidDate || '',
+    finalPaymentAmount: Number(inv.finalPaymentAmount ?? inv.totals?._finalPaymentAmount ?? 0) || 0,
+    finalPaidDate: inv.finalPaidDate || inv.totals?._finalPaidDate || inv.paidDate || inv.totals?._paidDate || '',
+    paidDate: inv.paidDate || inv.totals?._paidDate || ''
+  };
+  const invCurrency = inv.currency || state.settings?.defaultCurrency || 'AED';
   const existingPayments = getInvoicePayments(inv, state.payments);
   const loggedAmt = existingPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-  const remainingToLog = Math.max(0, totalAmt - loggedAmt);
 
-  if (remainingToLog > 0.01) {
+  const client = state.clients ? state.clients.find(c => c.id === inv.clientId) : null;
+  const clientName = client ? client.name : 'Unknown Client';
+  const rawUserId = typeof resolveAuthenticatedUserId === 'function' ? resolveAuthenticatedUserId() : null;
+
+  const recordSingleSyncEntry = (amt, payDate, noteLabel) => {
+    if (!amt || amt <= 0.01) return;
+    const dup = state.payments.find(p =>
+      p.invoiceId === inv.id &&
+      Math.abs((Number(p.amount) || 0) - amt) < 0.01 &&
+      String(p.date || '') === String(payDate || '')
+    );
+    if (dup) return;
+
     const payId = makeId('pay');
-    const invCurrency = inv.currency || state.settings?.defaultCurrency || 'AED';
-    const payDate = inv.date || getUaeDateString();
-
     const newPayment = {
       id: payId,
       invoiceId: inv.id,
       date: payDate,
-      amount: remainingToLog,
+      amount: amt,
       currency: invCurrency,
       method: 'Bank Transfer',
       reference: inv.number || null,
@@ -20056,10 +20475,8 @@ function syncInvoicePaymentAndTransaction(inv) {
     };
     state.payments.push(newPayment);
 
-    // Sync payment to Supabase via safe upsert
-    const rawUserId = resolveAuthenticatedUserId();
     if (rawUserId && typeof upsertToSupabaseSafe === 'function') {
-      const payload = {
+      upsertToSupabaseSafe('payments', {
         id: newPayment.id,
         user_id: rawUserId,
         invoice_id: inv.id,
@@ -20069,23 +20486,15 @@ function syncInvoicePaymentAndTransaction(inv) {
         method: newPayment.method,
         reference: newPayment.reference,
         proof_image: null
-      };
-      upsertToSupabaseSafe('payments', payload).catch(err => console.warn('[syncInvoicePaymentAndTransaction] Error saving payment to Supabase:', err));
+      }).catch(err => console.warn('[syncInvoicePaymentAndTransaction] Error saving payment to Supabase:', err));
     }
 
-    // Now log the transaction in Bank Statement ledger
-    let clientName = 'Unknown Client';
-    const client = state.clients ? state.clients.find(c => c.id === inv.clientId) : null;
-    if (client) clientName = client.name;
-    const txDesc = `Payment received for Invoice ${inv.number} (${clientName}) via Bank Transfer`;
-
-    const txId = makeId('tx');
     const txData = {
-      id: txId,
+      id: makeId('tx'),
       date: payDate,
-      description: txDesc,
+      description: `${noteLabel} for Invoice ${inv.number} (${clientName}) via Bank Transfer`,
       type: 'Income',
-      amount: remainingToLog,
+      amount: amt,
       currency: invCurrency,
       category: 'Invoice Payment',
       paymentMethod: 'Bank Transfer',
@@ -20094,11 +20503,10 @@ function syncInvoicePaymentAndTransaction(inv) {
       reference_id: inv.id,
       status: 'Completed'
     };
-
     state.transactions.push(txData);
 
     if (rawUserId && typeof upsertToSupabaseSafe === 'function') {
-      const txPayload = {
+      upsertToSupabaseSafe('transactions', {
         id: txData.id,
         user_id: rawUserId,
         date: txData.date,
@@ -20112,9 +20520,26 @@ function syncInvoicePaymentAndTransaction(inv) {
         related_id: txData.relatedId,
         reference_id: txData.reference_id,
         status: txData.status
-      };
-      upsertToSupabaseSafe('transactions', txPayload).catch(err => console.warn('[syncInvoicePaymentAndTransaction] Error saving transaction to Supabase:', err));
+      }).catch(err => console.warn('[syncInvoicePaymentAndTransaction] Error saving transaction to Supabase:', err));
     }
+  };
+
+  if (isPaid) {
+    if (loggedAmt <= 0.01 && payMeta.paymentPlan === 'split_50_50' && payMeta.firstPaidDate && payMeta.finalPaidDate && payMeta.firstPaidDate !== payMeta.finalPaidDate) {
+      const p1Amt = Math.min(totalAmt, payMeta.firstPaymentAmount > 0 ? payMeta.firstPaymentAmount : Math.round(totalAmt * 50) / 100);
+      const p2Amt = Math.max(0, Math.round((totalAmt - p1Amt) * 100) / 100);
+      recordSingleSyncEntry(p1Amt, payMeta.firstPaidDate, '1st payment (50%) received');
+      recordSingleSyncEntry(p2Amt, payMeta.finalPaidDate, 'Final payment (50%) received');
+    } else {
+      const remainingToLog = Math.max(0, totalAmt - loggedAmt);
+      const finalDt = payMeta.finalPaidDate || payMeta.paidDate || getUaeDateString();
+      recordSingleSyncEntry(remainingToLog, finalDt, 'Payment received');
+    }
+  } else if (isPartial) {
+    const targetPartialAmt = Math.min(totalAmt, payMeta.firstPaymentAmount > 0 ? payMeta.firstPaymentAmount : Math.round(totalAmt * 50) / 100);
+    const remainingPartial = Math.max(0, targetPartialAmt - loggedAmt);
+    const partialDt = payMeta.firstPaidDate || getUaeDateString();
+    recordSingleSyncEntry(remainingPartial, partialDt, '1st payment (50%) received');
   }
 }
 
@@ -20329,7 +20754,8 @@ function generateMissingTransactions(options = {}) {
           
           if (unloggedAmt > 0.01) {
             const invCurrency = inv.currency || state.settings?.defaultCurrency || 'AED';
-            const payDate = inv.date || getUaeDateString();
+            const payMeta = normalizeInvoicePaymentMeta(inv);
+            const payDate = (isPaid ? (payMeta.finalPaidDate || payMeta.paidDate) : payMeta.firstPaidDate) || inv.date || getUaeDateString();
 
             // A. If invoice is PAID and has no payment row in state.payments, record payment in state.payments
             let payRow = loggedPaymentsList[0] || null;
@@ -20754,7 +21180,7 @@ function recalculateBankBalance() {
           balance += creditAmt;
           accountedInvoiceIds.add(inv.id);
         }
-      } else if (status === 'PARTIALLY PAID' || status === 'PARTIAL' || paidAmt > 0) {
+      } else if (isInvoicePartiallyPaidStatus(status) || paidAmt > 0) {
         if (paidAmt > 0) {
           balance += paidAmt;
           accountedInvoiceIds.add(inv.id);
@@ -26505,6 +26931,16 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports.previewProposal = previewProposal;
   module.exports.convertProposalToInvoice = convertProposalToInvoice;
   module.exports.buildRepeatedInvoiceDraft = buildRepeatedInvoiceDraft;
+  module.exports.isInvoicePartiallyPaidStatus = isInvoicePartiallyPaidStatus;
+  module.exports.isInvoicePaidStatus = isInvoicePaidStatus;
+  module.exports.normalizeInvoicePaymentMeta = normalizeInvoicePaymentMeta;
+  module.exports.getInvoiceBadgeInfo = getInvoiceBadgeInfo;
+  module.exports.syncBuilderSplitPaymentAmounts = syncBuilderSplitPaymentAmounts;
+  module.exports.handleInvoicePaymentBuilderChange = handleInvoicePaymentBuilderChange;
+  module.exports.openInvoiceBuilder = openInvoiceBuilder;
+  module.exports.renderInvoices = renderInvoices;
+  module.exports.handleRecordPayment = handleRecordPayment;
+  module.exports.syncInvoicePaymentAndTransaction = syncInvoicePaymentAndTransaction;
   module.exports.openServiceTemplateSelector = openServiceTemplateSelector;
   module.exports.openServiceTemplateSelectorForModalWebProposal = openServiceTemplateSelectorForModalWebProposal;
   module.exports.openServiceTemplateSelectorForModalPortal = openServiceTemplateSelectorForModalPortal;

@@ -1145,6 +1145,56 @@
                   </div>
                 </div>
 
+                <!-- Payment Tracking & 50/50 Split Dates -->
+                <div class="glass-card" id="builder-invoice-payment-card" style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-light); padding: 16px; margin-top: 8px; margin-bottom: 18px; border-radius: 12px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
+                    <label class="form-label" style="margin-bottom: 0; display: flex; align-items: center; gap: 8px;">
+                      <i class="fa-solid fa-money-check-dollar" style="color: var(--accent);"></i> Payment Tracking &amp; Actual Paid Dates
+                    </label>
+                    <span style="font-size: 11px; color: var(--text-muted);">Recording paid dates tracks actual payment dates separately from Issue Date</span>
+                  </div>
+                  <div class="form-row" style="margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" for="builder-invoice-payment-plan">Payment Terms / Split</label>
+                      <select class="form-select" id="builder-invoice-payment-plan">
+                        <option value="split_50_50">50 / 50 Split</option>
+                        <option value="full">Full Payment</option>
+                      </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" for="builder-invoice-status">Invoice Status</label>
+                      <select class="form-select" id="builder-invoice-status">
+                        <option value="Unpaid">Unpaid</option>
+                        <option value="Partially Paid (50%)">Partially Paid (50%)</option>
+                        <option value="Paid">Paid</option>
+                        <option value="Overdue">Overdue</option>
+                        <option value="Draft">Draft</option>
+                        <option value="Cancelled">Cancelled</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-row" id="builder-first-payment-row" style="margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" for="builder-invoice-first-amount">1st Payment (50%) Amount</label>
+                      <input type="number" class="form-input" id="builder-invoice-first-amount" min="0" step="any" placeholder="0.00">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" for="builder-invoice-first-paid-date">1st Payment Paid Date</label>
+                      <input type="date" class="form-input" id="builder-invoice-first-paid-date">
+                    </div>
+                  </div>
+                  <div class="form-row" id="builder-final-payment-row" style="margin-bottom: 0;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" id="builder-invoice-final-amount-label" for="builder-invoice-final-amount">Final Payment (50%) Amount</label>
+                      <input type="number" class="form-input" id="builder-invoice-final-amount" min="0" step="any" placeholder="0.00">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" id="builder-invoice-final-date-label" for="builder-invoice-final-paid-date">Final Payment Paid Date</label>
+                      <input type="date" class="form-input" id="builder-invoice-final-paid-date">
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Agreement Selection & Quick-Attach Bar -->
                 <div class="form-group invoice-agreement-attach-section" style="margin-top: 16px; margin-bottom: 24px; padding: 16px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-light); border-radius: 12px;">
                   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
