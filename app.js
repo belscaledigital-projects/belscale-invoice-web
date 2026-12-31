@@ -2789,7 +2789,7 @@ function generatePdfDataUri(element, filename) {
     jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
     pagebreak:    { 
       mode: ['css', 'legacy'], 
-      avoid: ['.invoice-summary-block', '.doc-totals', '.doc-totals-table', 'tr', 'tbody tr', '.glass-card', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'],
+      avoid: ['.invoice-summary-block', '.doc-totals', '.doc-totals-table', '.payment-schedule-card', 'tr', 'tbody tr', '.glass-card', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'],
       before: ['.terms-notes-section', '.page-break-before']
     }
   };
@@ -10111,24 +10111,23 @@ function previewInvoice(invoiceId, showModal = true) {
     : '';
 
   const showScheduleBox = payMeta.paymentPlan === 'split_50_50' || Boolean(payMeta.firstPaidDate) || Boolean(effectivePaidDate);
+  const renderScheduleRow = (label, amt, paidDt) => `
+    <div class="payment-schedule-row">
+      <div class="payment-schedule-label">${label}</div>
+      <div class="payment-schedule-amount"><span dir="ltr">${formatCurr(amt, inv.currency)}</span></div>
+      <div class="payment-schedule-status">
+        ${paidDt
+          ? `<span class="payment-schedule-pill is-paid">Paid &middot; ${formatUaeDate(paidDt)}</span>`
+          : `<span class="payment-schedule-pill is-pending">Pending</span>`}
+      </div>
+    </div>
+  `;
   const paymentScheduleHtml = showScheduleBox ? `
-    <div class="doc-payment-history" style="margin-top: 14px; padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px; color: #2d3748; page-break-inside: avoid !important; break-inside: avoid !important;">
-      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #4a5568; margin-bottom: 8px;">Payment Schedule / History</div>
-      ${payMeta.paymentPlan === 'split_50_50' ? `
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px dashed #cbd5e1; gap: 12px;">
-          <span><strong>1st Payment (50%):</strong></span>
-          <span><span dir="ltr">${formatCurr(payMeta.firstPaymentAmount || (totalInvoiceAmt / 2), inv.currency)}</span> · ${payMeta.firstPaidDate ? `<strong style="color: #2f855a;">Paid ${formatUaeDate(payMeta.firstPaidDate)}</strong>` : '<span style="color: #718096;">Pending</span>'}</span>
-        </div>
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; gap: 12px;">
-          <span><strong>Final Payment (50%):</strong></span>
-          <span><span dir="ltr">${formatCurr(payMeta.finalPaymentAmount || (totalInvoiceAmt / 2), inv.currency)}</span> · ${effectivePaidDate ? `<strong style="color: #2f855a;">Paid ${formatUaeDate(effectivePaidDate)}</strong>` : '<span style="color: #718096;">Pending</span>'}</span>
-        </div>
-      ` : `
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; gap: 12px;">
-          <span><strong>Full Payment:</strong></span>
-          <span><span dir="ltr">${formatCurr(totalInvoiceAmt, inv.currency)}</span> · ${effectivePaidDate ? `<strong style="color: #2f855a;">Paid ${formatUaeDate(effectivePaidDate)}</strong>` : '<span style="color: #718096;">Pending</span>'}</span>
-        </div>
-      `}
+    <div class="payment-schedule-card doc-payment-history">
+      <div class="payment-schedule-title">Payment Schedule / History</div>
+      ${payMeta.paymentPlan === 'split_50_50'
+        ? `${renderScheduleRow('1st Payment (50%)', payMeta.firstPaymentAmount || (totalInvoiceAmt / 2), payMeta.firstPaidDate)}${renderScheduleRow('Final Payment (50%)', payMeta.finalPaymentAmount || (totalInvoiceAmt / 2), effectivePaidDate)}`
+        : renderScheduleRow('Full Payment', totalInvoiceAmt, effectivePaidDate)}
     </div>
   ` : '';
 
@@ -10224,8 +10223,9 @@ function previewInvoice(invoiceId, showModal = true) {
           </tr>
         </tbody>
       </table>
-      ${paymentScheduleHtml}
     </div>
+    
+    ${paymentScheduleHtml}
     
     <div class="doc-notes terms-notes-section" style="page-break-before: always !important; break-before: page !important; padding-top: 24px; border-top: none;">
       <h5 style="margin-top: 0; font-size: 13px; font-weight: 700; color: #1a202c; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 14px;">Terms & Notes</h5>
@@ -10417,7 +10417,7 @@ function handlePdfDownload() {
     jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
     pagebreak:    { 
       mode: ['css', 'legacy'], 
-      avoid: ['.invoice-summary-block', '.doc-totals', '.doc-totals-table', 'tr', 'tbody tr', '.glass-card', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'],
+      avoid: ['.invoice-summary-block', '.doc-totals', '.doc-totals-table', '.payment-schedule-card', 'tr', 'tbody tr', '.glass-card', '.metric-card', '.platform-connection-card', '.calendar-day-cell', '.upcoming-date-badge-container', '.doc-notes'],
       before: ['.terms-notes-section', '.page-break-before']
     }
   };

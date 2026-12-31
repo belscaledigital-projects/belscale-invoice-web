@@ -1400,9 +1400,10 @@ input[type="file"].form-input::file-selector-button:hover {
 }
 
 .doc-totals {
+  width: 100%;
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .invoice-summary-block {
@@ -1411,7 +1412,9 @@ input[type="file"].form-input::file-selector-button:hover {
 }
 
 .doc-totals-table {
-  width: 270px;
+  width: 100%;
+  max-width: 340px;
+  margin-left: auto;
   border-collapse: collapse;
   page-break-inside: avoid !important;
   break-inside: avoid !important;
@@ -1430,10 +1433,86 @@ input[type="file"].form-input::file-selector-button:hover {
 .doc-totals-table td.label {
   color: #7a7a7a;
   font-weight: 500;
+  padding-right: 16px;
 }
 
 .doc-totals-table td.value {
   text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.payment-schedule-card {
+  width: 100%;
+  margin: 20px 0 24px;
+  padding: 16px 20px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  color: #1e293b;
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
+}
+
+.payment-schedule-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #4a5568;
+  margin-bottom: 10px;
+}
+
+.payment-schedule-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.3fr) minmax(110px, 1fr) minmax(150px, auto);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 13px;
+}
+
+.payment-schedule-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.payment-schedule-label {
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.payment-schedule-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #0f172a;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.payment-schedule-status {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.payment-schedule-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.payment-schedule-pill.is-paid {
+  background: rgba(47, 133, 90, 0.12);
+  color: #276749;
+}
+
+.payment-schedule-pill.is-pending {
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
 }
 
 .doc-totals-table tr.grand-total td {
@@ -1525,7 +1604,8 @@ input[type="file"].form-input::file-selector-button:hover {
   .dual-sig-column,
   .agr-services-table tr,
   .deliverables-table tr,
-  .invoice-summary-block {
+  .invoice-summary-block,
+  .payment-schedule-card {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
@@ -1557,7 +1637,8 @@ input[type="file"].form-input::file-selector-button:hover {
 .dual-sig-column,
 .agr-services-table tr,
 .deliverables-table tr,
-.invoice-summary-block {
+.invoice-summary-block,
+.payment-schedule-card {
   page-break-inside: avoid !important;
   break-inside: avoid !important;
 }
@@ -3293,12 +3374,24 @@ pre, code {
   }
   .doc-totals-table {
     width: 100% !important;
+    max-width: none !important;
   }
 }
 
 @media (max-width: 480px) {
   .document-preview-container {
     padding: 12px !important;
+  }
+  .payment-schedule-row {
+    grid-template-columns: 1fr auto;
+    row-gap: 4px;
+  }
+  .payment-schedule-amount {
+    text-align: right;
+  }
+  .payment-schedule-status {
+    grid-column: 1 / -1;
+    text-align: left;
   }
 }
 
