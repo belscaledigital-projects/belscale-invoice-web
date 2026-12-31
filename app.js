@@ -2435,6 +2435,14 @@ function isInvoicePaidStatus(inv) {
   return total > 0 && (total - paid) <= 0.001;
 }
 
+function isExactHalfSplit(firstAmt, finalAmt, totalAmt) {
+  const t = Number(totalAmt) || 0;
+  if (t <= 0) return true;
+  const half = Math.round(t * 50) / 100;
+  const rem = Math.max(0, Math.round((t - half) * 100) / 100);
+  return Math.abs((Number(firstAmt) || 0) - half) < 0.02 && Math.abs((Number(finalAmt) || 0) - rem) < 0.02;
+}
+
 function normalizeInvoicePaymentMeta(inv, paymentsList = null) {
   if (!inv) {
     return {
@@ -2475,25 +2483,42 @@ function normalizeInvoicePaymentMeta(inv, paymentsList = null) {
   }
   if (!paidDateRaw && finalPaidDate) paidDateRaw = finalPaidDate;
 
+  const explicitFinalRaw = Number(inv.finalPaymentAmount ?? inv.final_payment_amount ?? totals._finalPaymentAmount);
+  const explicitFirstRaw = Number(inv.firstPaymentAmount ?? inv.first_payment_amount ?? totals._firstPaymentAmount);
   const inferredSplit = Boolean(
     firstPaidDate ||
     inv.firstPaymentAmount !== undefined ||
     totals._firstPaymentAmount !== undefined ||
+    (!isNaN(explicitFinalRaw) && explicitFinalRaw > 0 && totalAmt > 0 && explicitFinalRaw < totalAmt - 0.01) ||
     isInvoicePartiallyPaidStatus(inv.status)
   );
   const paymentPlan = rawPlan === 'full' ? 'full' : (rawPlan === 'split_50_50' || inferredSplit ? 'split_50_50' : 'full');
 
   const halfAmt = Math.round(totalAmt * 50) / 100;
-  let firstPaymentAmount = Number(inv.firstPaymentAmount ?? inv.first_payment_amount ?? totals._firstPaymentAmount);
-  if (isNaN(firstPaymentAmount) || firstPaymentAmount <= 0) {
-    if (receipts.length >= 2) firstPaymentAmount = Number(receipts[0].amount) || halfAmt;
-    else if (paymentPlan === 'split_50_50') firstPaymentAmount = halfAmt;
-    else firstPaymentAmount = 0;
+  let finalPaymentAmount = (!isNaN(explicitFinalRaw) && explicitFinalRaw > 0) ? explicitFinalRaw : 0;
+
+  let firstPaymentAmount = (!isNaN(explicitFirstRaw) && explicitFirstRaw > 0) ? explicitFirstRaw : 0;
+  if (firstPaymentAmount <= 0) {
+    if (receipts.length >= 2 && Number(receipts[0].amount) > 0) {
+      firstPaymentAmount = Number(receipts[0].amount);
+    } else if (finalPaymentAmount > 0 && finalPaymentAmount < totalAmt - 0.01) {
+      firstPaymentAmount = Math.max(0, Math.round((totalAmt - finalPaymentAmount) * 100) / 100);
+    } else if (receipts.length === 1 && Number(receipts[0].amount) > 0 && Number(receipts[0].amount) < totalAmt - 0.01) {
+      const rAmt = Number(receipts[0].amount);
+      const rDate = String(receipts[0].date || '').trim();
+      const isFinalOnlyReceipt = Boolean(finalPaidDate && rDate === finalPaidDate && (!firstPaidDate || firstPaidDate !== finalPaidDate));
+      firstPaymentAmount = isFinalOnlyReceipt ? Math.max(0, Math.round((totalAmt - rAmt) * 100) / 100) : rAmt;
+    } else if (paymentPlan === 'split_50_50') {
+      firstPaymentAmount = halfAmt;
+    } else {
+      firstPaymentAmount = 0;
+    }
   }
 
-  let finalPaymentAmount = Number(inv.finalPaymentAmount ?? inv.final_payment_amount ?? totals._finalPaymentAmount);
-  if (isNaN(finalPaymentAmount) || finalPaymentAmount <= 0) {
-    if (paymentPlan === 'split_50_50') {
+  if (finalPaymentAmount <= 0) {
+    if (receipts.length >= 2 && Number(receipts[receipts.length - 1].amount) > 0) {
+      finalPaymentAmount = Number(receipts[receipts.length - 1].amount);
+    } else if (paymentPlan === 'split_50_50') {
       finalPaymentAmount = Math.max(0, Math.round((totalAmt - firstPaymentAmount) * 100) / 100);
     } else {
       finalPaymentAmount = totalAmt;
@@ -2525,8 +2550,11 @@ function getInvoiceBadgeInfo(inv) {
     if (dt) subText = `Paid: ${formatUaeDate(dt)}`;
   } else if (isInvoicePartiallyPaidStatus(upper)) {
     cssClass = 'badge-partially-paid';
-    label = 'Partially Paid (50%)';
-    if (meta.firstPaidDate) subText = `50% Paid: ${formatUaeDate(meta.firstPaidDate)}`;
+    const totalAmt = getInvoiceAmount(inv);
+    const exactHalf = meta.paymentPlan === 'split_50_50' && isExactHalfSplit(meta.firstPaymentAmount, meta.finalPaymentAmount, totalAmt);
+    const pct = totalAmt > 0 ? Math.round((getInvoicePaidAmount(inv) / totalAmt) * 100) : 50;
+    label = exactHalf ? 'Partially Paid (50%)' : `Partially Paid (${pct}%)`;
+    if (meta.firstPaidDate) subText = `${exactHalf ? '50% ' : ''}Paid: ${formatUaeDate(meta.firstPaidDate)}`;
   }
   return { cssClass, label, subText, meta };
 }
@@ -5105,7 +5133,7 @@ function openInvoiceBuilder(invoiceId = null, repeatTemplate = null) {
     setElVal('builder-invoice-first-paid-date', payMeta.firstPaidDate || '');
     setElVal('builder-invoice-final-amount', payMeta.finalPaymentAmount ? payMeta.finalPaymentAmount.toFixed(2) : '');
     setElVal('builder-invoice-final-paid-date', payMeta.finalPaidDate || '');
-    if (inv.firstPaymentAmount || inv.totals?._firstPaymentAmount || inv.finalPaymentAmount || inv.totals?._finalPaymentAmount) {
+    if (payMeta.firstPaymentAmount > 0 || payMeta.finalPaymentAmount > 0 || inv.firstPaymentAmount || inv.totals?._firstPaymentAmount || inv.finalPaymentAmount || inv.totals?._finalPaymentAmount) {
       invoiceBuilderAmountsDirty = true;
     }
 
@@ -5321,7 +5349,11 @@ function handleInvoiceSubmit(isDraft = false) {
   let finalPaymentAmount = Math.max(0, parseFloat(document.getElementById('builder-invoice-final-amount')?.value) || 0);
 
   if (paymentPlan === 'split_50_50') {
-    if (firstPaymentAmount <= 0 && total > 0) firstPaymentAmount = Math.round(total * 50) / 100;
+    if (firstPaymentAmount <= 0 && finalPaymentAmount > 0 && total > 0 && finalPaymentAmount < total - 0.01) {
+      firstPaymentAmount = Math.max(0, Math.round((total - finalPaymentAmount) * 100) / 100);
+    } else if (firstPaymentAmount <= 0 && total > 0) {
+      firstPaymentAmount = Math.round(total * 50) / 100;
+    }
     if (finalPaymentAmount <= 0 && total > 0) finalPaymentAmount = Math.max(0, Math.round((total - firstPaymentAmount) * 100) / 100);
   } else {
     firstPaymentAmount = 0;
@@ -10111,6 +10143,11 @@ function previewInvoice(invoiceId, showModal = true) {
     : '';
 
   const showScheduleBox = payMeta.paymentPlan === 'split_50_50' || Boolean(payMeta.firstPaidDate) || Boolean(effectivePaidDate);
+  const firstSplitAmt = payMeta.firstPaymentAmount;
+  const finalSplitAmt = payMeta.finalPaymentAmount;
+  const isHalfSplit = isExactHalfSplit(firstSplitAmt, finalSplitAmt, totalInvoiceAmt);
+  const firstPaymentLabel = isHalfSplit ? '1st Payment (50%)' : '1st Payment';
+  const finalPaymentLabel = isHalfSplit ? 'Final Payment (50%)' : 'Final Payment';
   const renderScheduleRow = (label, amt, paidDt) => `
     <div class="payment-schedule-row">
       <div class="payment-schedule-label">${label}</div>
@@ -10126,7 +10163,7 @@ function previewInvoice(invoiceId, showModal = true) {
     <div class="payment-schedule-card doc-payment-history">
       <div class="payment-schedule-title">Payment Schedule / History</div>
       ${payMeta.paymentPlan === 'split_50_50'
-        ? `${renderScheduleRow('1st Payment (50%)', payMeta.firstPaymentAmount || (totalInvoiceAmt / 2), payMeta.firstPaidDate)}${renderScheduleRow('Final Payment (50%)', payMeta.finalPaymentAmount || (totalInvoiceAmt / 2), effectivePaidDate)}`
+        ? `${renderScheduleRow(firstPaymentLabel, firstSplitAmt, payMeta.firstPaidDate)}${renderScheduleRow(finalPaymentLabel, finalSplitAmt, effectivePaidDate)}`
         : renderScheduleRow('Full Payment', totalInvoiceAmt, effectivePaidDate)}
     </div>
   ` : '';
@@ -20524,12 +20561,15 @@ function syncInvoicePaymentAndTransaction(inv) {
     }
   };
 
+  const halfSplitCheck = typeof isExactHalfSplit === 'function'
+    ? isExactHalfSplit(payMeta.firstPaymentAmount, payMeta.finalPaymentAmount, totalAmt)
+    : false;
   if (isPaid) {
     if (loggedAmt <= 0.01 && payMeta.paymentPlan === 'split_50_50' && payMeta.firstPaidDate && payMeta.finalPaidDate && payMeta.firstPaidDate !== payMeta.finalPaidDate) {
-      const p1Amt = Math.min(totalAmt, payMeta.firstPaymentAmount > 0 ? payMeta.firstPaymentAmount : Math.round(totalAmt * 50) / 100);
-      const p2Amt = Math.max(0, Math.round((totalAmt - p1Amt) * 100) / 100);
-      recordSingleSyncEntry(p1Amt, payMeta.firstPaidDate, '1st payment (50%) received');
-      recordSingleSyncEntry(p2Amt, payMeta.finalPaidDate, 'Final payment (50%) received');
+      const p2Amt = payMeta.finalPaymentAmount > 0 ? Math.min(totalAmt, payMeta.finalPaymentAmount) : Math.max(0, Math.round((totalAmt - (payMeta.firstPaymentAmount > 0 ? payMeta.firstPaymentAmount : Math.round(totalAmt * 50) / 100)) * 100) / 100);
+      const p1Amt = Math.min(totalAmt, payMeta.firstPaymentAmount > 0 ? payMeta.firstPaymentAmount : Math.max(0, Math.round((totalAmt - p2Amt) * 100) / 100));
+      recordSingleSyncEntry(p1Amt, payMeta.firstPaidDate, halfSplitCheck ? '1st payment (50%) received' : '1st payment received');
+      recordSingleSyncEntry(p2Amt, payMeta.finalPaidDate, halfSplitCheck ? 'Final payment (50%) received' : 'Final payment received');
     } else {
       const remainingToLog = Math.max(0, totalAmt - loggedAmt);
       const finalDt = payMeta.finalPaidDate || payMeta.paidDate || getUaeDateString();
@@ -20539,7 +20579,7 @@ function syncInvoicePaymentAndTransaction(inv) {
     const targetPartialAmt = Math.min(totalAmt, payMeta.firstPaymentAmount > 0 ? payMeta.firstPaymentAmount : Math.round(totalAmt * 50) / 100);
     const remainingPartial = Math.max(0, targetPartialAmt - loggedAmt);
     const partialDt = payMeta.firstPaidDate || getUaeDateString();
-    recordSingleSyncEntry(remainingPartial, partialDt, '1st payment (50%) received');
+    recordSingleSyncEntry(remainingPartial, partialDt, halfSplitCheck ? '1st payment (50%) received' : '1st payment received');
   }
 }
 
