@@ -214,16 +214,12 @@ module.exports = async (req, res) => {
           }
         } catch (clErr) {}
       }
-      if (!portal.companyLogo) {
+      if (!portal.companyLogo && portal.user_id) {
         try {
-          const filter = portal.user_id ? `user_id=eq.${encodeURIComponent(portal.user_id)}&` : '';
-          const stRows = await supabaseRestFetch(`/rest/v1/settings?${filter}select=company_name,company_logo,email_template_reminder&limit=1`);
+          const stRows = await supabaseRestFetch(`/rest/v1/settings?user_id=eq.${encodeURIComponent(portal.user_id)}&select=company_logo,email_template_reminder&limit=1`);
           if (Array.isArray(stRows) && stRows[0]) {
             const stLogo = extractCompanyLogoFromSettingsRow(stRows[0]);
             if (stLogo) portal.companyLogo = stLogo;
-            if (stRows[0].company_name && String(stRows[0].company_name).trim() && String(stRows[0].company_name).trim() !== 'Belscale Billing') {
-              portal.companyName = String(stRows[0].company_name).trim();
-            }
           }
         } catch (stErr) {}
       }
@@ -326,16 +322,7 @@ module.exports = async (req, res) => {
     const demoPortal = templates.generatePortalData({ name: clientName, company: clientName }, 'digital-marketing');
     demoPortal.slug = queryTerm;
     demoPortal.tasksChecklist = demoPortal.tasksChecklist || [];
-    try {
-      const stRows = await supabaseRestFetch(`/rest/v1/settings?select=company_name,company_logo,email_template_reminder&limit=1`);
-      if (Array.isArray(stRows) && stRows[0]) {
-        const stLogo = extractCompanyLogoFromSettingsRow(stRows[0]);
-        if (stLogo) demoPortal.companyLogo = stLogo;
-        if (stRows[0].company_name && String(stRows[0].company_name).trim() && String(stRows[0].company_name).trim() !== 'Belscale Billing') {
-          demoPortal.companyName = String(stRows[0].company_name).trim();
-        }
-      }
-    } catch (e) {}
+    demoPortal.companyName = demoPortal.companyName || 'BelScale Digital';
     delete demoPortal.admin_password_hash;
     delete demoPortal.adminPasswordHash;
     return res.status(200).json({ success: true, portal: demoPortal, isFallback: true });

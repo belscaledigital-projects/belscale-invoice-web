@@ -149,24 +149,28 @@ module.exports = async (req, res) => {
         }
         const tMeta = (p.totals && typeof p.totals === 'object' && p.totals._templateMeta) ? p.totals._templateMeta : {};
         p.companyLogo = String(p.company_logo || p.companyLogo || tMeta.companyLogo || '').trim();
-        p.companyName = String(p.company_name || p.companyName || tMeta.companyName || '').trim();
-        if (!p.companyLogo) {
+        const rawAgency = String(
+          p.prepared_by || p.preparedBy ||
+          p.company_name || p.companyName ||
+          p.agency_name || p.agencyName ||
+          tMeta.preparedBy || tMeta.companyName || tMeta.agencyName || ''
+        ).trim();
+        p.companyName = (rawAgency && rawAgency !== 'Belscale Billing' && rawAgency !== 'Novarae Nexus')
+          ? rawAgency
+          : 'BelScale Digital';
+        p.preparedBy = p.companyName;
+        p.agencyName = p.companyName;
+        if (!p.companyLogo && p.user_id) {
           try {
-            const stPath = p.user_id
-              ? `/rest/v1/settings?user_id=eq.${encodeURIComponent(p.user_id)}&select=company_name,company_logo,email_template_reminder&limit=1`
-              : '/rest/v1/settings?select=company_name,company_logo,email_template_reminder&limit=1';
+            const stPath = `/rest/v1/settings?user_id=eq.${encodeURIComponent(p.user_id)}&select=company_logo,email_template_reminder&limit=1`;
             const stRows = await supabaseRestFetch(stPath);
             if (Array.isArray(stRows) && stRows[0]) {
               const stLogo = extractCompanyLogoFromSettingsRow(stRows[0]);
               if (stLogo) p.companyLogo = stLogo;
-              if (!p.companyName && stRows[0].company_name && String(stRows[0].company_name).trim() !== 'Belscale Billing') {
-                p.companyName = String(stRows[0].company_name).trim();
-              }
             }
           } catch (stErr) {}
         }
         if (!p.companyLogo) p.companyLogo = DEFAULT_BELSCALE_COMPANY_LOGO;
-        if (!p.companyName || p.companyName === 'Belscale Billing') p.companyName = 'BelScale Digital';
         p.templateId = p.template_id || p.templateId || tMeta.templateId || '';
         p.serviceType = p.service_type || p.serviceType || tMeta.serviceType || '';
         p.interactiveMode = p.interactive_mode || p.interactiveMode || tMeta.interactiveMode || '';
@@ -300,6 +304,9 @@ module.exports = async (req, res) => {
           updates.whatsappTemplate !== undefined || updates.whatsapp_template !== undefined ||
           updates.footerDisclaimer !== undefined || updates.footer_disclaimer !== undefined ||
           updates.companyLogo !== undefined || updates.company_logo !== undefined ||
+          updates.companyName !== undefined || updates.company_name !== undefined ||
+          updates.preparedBy !== undefined || updates.prepared_by !== undefined ||
+          updates.agencyName !== undefined || updates.agency_name !== undefined ||
           hasHowWeWorkUpdate;
 
         if (hasActiveToggle || hasClientLogoUpdate || hasMonthContentUpdate || hasExtendedMetaFields) {
@@ -352,6 +359,18 @@ module.exports = async (req, res) => {
           }
           if (updates.companyLogo !== undefined || updates.company_logo !== undefined) {
             nextMeta.companyLogo = String(updates.companyLogo ?? updates.company_logo ?? '').trim();
+          }
+          if (updates.companyName !== undefined || updates.company_name !== undefined || updates.preparedBy !== undefined || updates.prepared_by !== undefined || updates.agencyName !== undefined || updates.agency_name !== undefined) {
+            const rawAgencyPatch = String(
+              updates.preparedBy ?? updates.prepared_by ??
+              updates.companyName ?? updates.company_name ??
+              updates.agencyName ?? updates.agency_name ?? ''
+            ).trim();
+            if (rawAgencyPatch && rawAgencyPatch !== 'Belscale Billing' && rawAgencyPatch !== 'Novarae Nexus') {
+              nextMeta.companyName = rawAgencyPatch;
+              nextMeta.preparedBy = rawAgencyPatch;
+              nextMeta.agencyName = rawAgencyPatch;
+            }
           }
           if (updates.heroEyebrow !== undefined || updates.hero_eyebrow !== undefined) nextMeta.heroEyebrow = updates.heroEyebrow ?? updates.hero_eyebrow;
           if (updates.objectiveSubtitle !== undefined || updates.objective_subtitle !== undefined) nextMeta.objectiveSubtitle = updates.objectiveSubtitle ?? updates.objective_subtitle;

@@ -6405,6 +6405,16 @@ async function generateProposalWebAction(overrideTemplate = null) {
   p.deliverables = webData.deliverables || p.deliverables || [];
   p.nextSteps = webData.nextSteps || p.nextSteps || [];
   p.currency = p.currency || webData.currency || 'AED';
+  const rawAgency = String(
+    p.preparedBy || p.companyName ||
+    ((state.settings && state.settings.companyName && state.settings.companyName !== 'Belscale Billing' && state.settings.companyName !== 'Novarae Nexus')
+      ? state.settings.companyName
+      : '') ||
+    'BelScale Digital'
+  ).trim();
+  p.companyName = rawAgency || 'BelScale Digital';
+  p.preparedBy = p.companyName;
+  p.agencyName = p.companyName;
   p.clientLogo = (p.clientLogo || p.client_logo || getClientLogoUrl(client) || webData.clientLogo || '').trim();
 
   saveState();
@@ -18553,6 +18563,15 @@ const mapProposalToDB = (prop, userId) => {
     monthContent: (prop.monthContent && typeof prop.monthContent === 'object') ? prop.monthContent : null,
     howWeWork: (prop.howWeWork && typeof prop.howWeWork === 'object') ? prop.howWeWork : null,
     processSteps: Array.isArray(prop.processSteps) ? prop.processSteps : null,
+    companyName: (prop.companyName && prop.companyName !== 'Belscale Billing' && prop.companyName !== 'Novarae Nexus')
+      ? String(prop.companyName).trim()
+      : 'BelScale Digital',
+    preparedBy: (prop.preparedBy && prop.preparedBy !== 'Belscale Billing' && prop.preparedBy !== 'Novarae Nexus')
+      ? String(prop.preparedBy).trim()
+      : ((prop.companyName && prop.companyName !== 'Belscale Billing' && prop.companyName !== 'Novarae Nexus') ? String(prop.companyName).trim() : 'BelScale Digital'),
+    agencyName: (prop.agencyName && prop.agencyName !== 'Belscale Billing' && prop.agencyName !== 'Novarae Nexus')
+      ? String(prop.agencyName).trim()
+      : ((prop.companyName && prop.companyName !== 'Belscale Billing' && prop.companyName !== 'Novarae Nexus') ? String(prop.companyName).trim() : 'BelScale Digital'),
     companyLogo: prop.companyLogo || prop.company_logo || (typeof getActiveCompanyLogo === 'function' ? getActiveCompanyLogo() : '') || ''
   };
   return {
@@ -18614,6 +18633,18 @@ const mapProposalFromDB = (row) => {
     listPriceMultiplier: tMeta.listPriceMultiplier || 1.1536,
     heroEyebrow: tMeta.heroEyebrow || '',
     objectiveSubtitle: tMeta.objectiveSubtitle || '',
+    companyName: (() => {
+      const n = String(row.prepared_by || row.company_name || row.agency_name || tMeta.preparedBy || tMeta.companyName || tMeta.agencyName || '').trim();
+      return (n && n !== 'Belscale Billing' && n !== 'Novarae Nexus') ? n : 'BelScale Digital';
+    })(),
+    preparedBy: (() => {
+      const n = String(row.prepared_by || row.company_name || row.agency_name || tMeta.preparedBy || tMeta.companyName || tMeta.agencyName || '').trim();
+      return (n && n !== 'Belscale Billing' && n !== 'Novarae Nexus') ? n : 'BelScale Digital';
+    })(),
+    agencyName: (() => {
+      const n = String(row.prepared_by || row.company_name || row.agency_name || tMeta.preparedBy || tMeta.companyName || tMeta.agencyName || '').trim();
+      return (n && n !== 'Belscale Billing' && n !== 'Novarae Nexus') ? n : 'BelScale Digital';
+    })(),
     clientName: row.client_name || tMeta.clientName || '',
     whatsappTemplate: row.whatsapp_template || tMeta.whatsappTemplate || '',
     footerDisclaimer: row.footer_disclaimer || tMeta.footerDisclaimer || '',
@@ -19910,30 +19941,20 @@ async function pullStateFromSupabase() {
     const dirtyTablesSnapshot = JSON.parse(localStorage.getItem('nexus_dirty_tables') || '[]');
     const hasPendingSettings = dirtyTablesSnapshot.includes('settings') || localStorage.getItem('nexus_settings_pending_sync') === 'true';
 
-    if (!hasPendingSettings) {
+    if (!hasPendingSettings && hasValidUuid) {
       let settingsRows = null;
       try {
-        const settingsUrl = hasValidUuid
-          ? `/rest/v1/settings?user_id=eq.${userId}&select=*`
-          : `/rest/v1/settings?select=*&limit=1`;
+        const settingsUrl = `/rest/v1/settings?user_id=eq.${userId}&select=*`;
         const settingsRes = await supabaseFetch(settingsUrl);
         settingsRows = await settingsRes.json();
-        if (!Array.isArray(settingsRows) || settingsRows.length === 0) {
-          const fallbackRes = await supabaseFetch('/rest/v1/settings?select=*&limit=1');
-          settingsRows = await fallbackRes.json();
-        }
       } catch (sErr) {
         console.warn('[pullStateFromSupabase] settings query note:', sErr.message);
-        try {
-          const fallbackRes = await supabaseFetch('/rest/v1/settings?select=*&limit=1');
-          settingsRows = await fallbackRes.json();
-        } catch (fbErr) {
-          console.warn('[pullStateFromSupabase] settings fallback note:', fbErr.message);
-        }
       }
       if (Array.isArray(settingsRows) && settingsRows.length > 0) {
         state.settings = mapSettingsFromDB(settingsRows[0]);
       }
+    } else if (!hasValidUuid) {
+      console.warn('[pullStateFromSupabase] Skipping unscoped settings pull without authenticated user_id.');
     } else {
       console.log('[pullStateFromSupabase] Preserving local settings because local edits are pending sync.');
     }

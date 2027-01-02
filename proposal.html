@@ -2322,6 +2322,15 @@
         data.slug || '',
         resolvedHeroHeadline
       );
+      const rawAgencyName = String(
+        data.prepared_by || data.preparedBy ||
+        data.company_name || data.companyName ||
+        data.agency_name || data.agencyName ||
+        tMeta.preparedBy || tMeta.companyName || tMeta.agencyName || ''
+      ).trim();
+      const agencyName = (rawAgencyName && rawAgencyName !== 'Belscale Billing' && rawAgencyName !== 'Novarae Nexus')
+        ? rawAgencyName
+        : 'BelScale Digital';
       let items = Array.isArray(data.items) ? data.items : (Array.isArray(data.line_items) ? data.line_items : (Array.isArray(data.lineItems) ? data.lineItems : []));
       if (items.length === 0 && Array.isArray(data.investment_breakdown) && !data.investment_breakdown.some(i => isMockLineItem(i.item || i.name || i.description))) {
         items = data.investment_breakdown;
@@ -2331,6 +2340,9 @@
         items: items,
         slug: data.slug || getSlugFromUrl(),
         clientName: clientName,
+        companyName: agencyName,
+        preparedBy: agencyName,
+        agencyName: agencyName,
         templateId: data.template_id || data.templateId || tMeta.templateId || '',
         serviceType: data.service_type || data.serviceType || tMeta.serviceType || '',
         interactiveMode: data.interactive_mode || data.interactiveMode || tMeta.interactiveMode || '',
@@ -2462,21 +2474,19 @@
                   if (clRow && clRow.logo_url) data.client_logo = clRow.logo_url;
                 } catch (clErr) {}
               }
-              if (!data.company_logo && !data.companyLogo && !(data.totals && data.totals._templateMeta && data.totals._templateMeta.companyLogo)) {
+              if (!data.company_logo && !data.companyLogo && !(data.totals && data.totals._templateMeta && data.totals._templateMeta.companyLogo) && data.user_id) {
                 try {
-                  const settingsQuery = data.user_id
-                    ? window.supabaseClient.from('settings').select('company_name,company_logo,email_template_reminder').eq('user_id', data.user_id).limit(1).maybeSingle()
-                    : window.supabaseClient.from('settings').select('company_name,company_logo,email_template_reminder').limit(1).maybeSingle();
-                  const { data: stRow } = await settingsQuery;
+                  const { data: stRow } = await window.supabaseClient
+                    .from('settings')
+                    .select('company_logo,email_template_reminder')
+                    .eq('user_id', data.user_id)
+                    .limit(1)
+                    .maybeSingle();
                   if (stRow) {
                     const stLogo = extractCompanyLogoFromSettingsRow(stRow);
                     if (stLogo) {
                       data.company_logo = stLogo;
                       window._supabaseCompanySettings = { ...(window._supabaseCompanySettings || {}), companyLogo: stLogo };
-                    }
-                    if (stRow.company_name && String(stRow.company_name).trim() && String(stRow.company_name).trim() !== 'Belscale Billing') {
-                      data.company_name = String(stRow.company_name).trim();
-                      window._supabaseCompanySettings = { ...(window._supabaseCompanySettings || {}), companyName: data.company_name };
                     }
                   }
                 } catch (stErr) {}
@@ -3263,24 +3273,24 @@
 
     function getActiveProposalBranding(p) {
       let companyName = 'BelScale Digital';
-      if (typeof window !== 'undefined' && window._supabaseCompanySettings && window._supabaseCompanySettings.companyName) {
-        companyName = String(window._supabaseCompanySettings.companyName).trim();
-      }
-      try {
-        const rawState = localStorage.getItem('nexus_billing_state');
-        if (rawState) {
-          const st = JSON.parse(rawState);
-          if (st?.settings?.companyName && String(st.settings.companyName).trim() && String(st.settings.companyName).trim() !== 'Belscale Billing') {
-            companyName = String(st.settings.companyName).trim();
-          }
+      if (p && typeof p === 'object') {
+        const tMeta = (p.totals && typeof p.totals === 'object' && p.totals._templateMeta) ? p.totals._templateMeta : {};
+        const rawName = String(
+          p.prepared_by || p.preparedBy ||
+          p.company_name || p.companyName ||
+          p.agency_name || p.agencyName ||
+          tMeta.preparedBy || tMeta.companyName || tMeta.agencyName || ''
+        ).trim();
+        if (rawName && rawName !== 'Belscale Billing' && rawName !== 'Novarae Nexus') {
+          companyName = rawName;
         }
-      } catch (e) {}
-      if (p && (p.companyName || p.company_name)) {
-        const pName = String(p.companyName || p.company_name).trim();
-        if (pName && pName !== 'Belscale Billing') companyName = pName;
       }
       const companyLogo = getActiveCompanyLogo(p);
-      return { companyName: companyName || 'BelScale Digital', companyLogo };
+      return {
+        companyName: companyName || 'BelScale Digital',
+        preparedBy: companyName || 'BelScale Digital',
+        companyLogo
+      };
     }
 
     function resolveProposalClientLogo(p = null) {
@@ -4925,11 +4935,18 @@
       const baseTemplateMeta = (baseTotalsObj._templateMeta && typeof baseTotalsObj._templateMeta === 'object')
         ? { ...baseTotalsObj._templateMeta }
         : {};
+      const resolvedAgencyName = (() => {
+        const raw = String(p.preparedBy || p.prepared_by || p.companyName || p.company_name || baseTemplateMeta.preparedBy || baseTemplateMeta.companyName || '').trim();
+        return (raw && raw !== 'Belscale Billing' && raw !== 'Novarae Nexus') ? raw : 'BelScale Digital';
+      })();
       // Bundle all UI/template customization fields inside totals._templateMeta so missing SQL columns never break save
       p.totals = {
         ...baseTotalsObj,
         _templateMeta: {
           ...baseTemplateMeta,
+          companyName: resolvedAgencyName,
+          preparedBy: resolvedAgencyName,
+          agencyName: resolvedAgencyName,
           clientName: p.clientName,
           date: p.date,
           heroEyebrow: p.heroEyebrow,

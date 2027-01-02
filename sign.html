@@ -2432,21 +2432,11 @@
 
     function getActiveCompanyName(agr = null) {
       if (agr) {
-        const agrProv = agr.providerName || agr.provider_name;
-        if (agrProv && typeof agrProv === 'string' && agrProv.trim() && agrProv.trim() !== 'Novarae Nexus') {
+        const agrProv = agr.providerName || agr.provider_name || agr.preparedBy || agr.prepared_by || agr.agencyName || agr.agency_name;
+        if (agrProv && typeof agrProv === 'string' && agrProv.trim() && agrProv.trim() !== 'Novarae Nexus' && agrProv.trim() !== 'Belscale Billing') {
           return agrProv.trim();
         }
       }
-      try {
-        const rawState = localStorage.getItem('nexus_billing_state') || localStorage.getItem('nexus_invoicing_state');
-        if (rawState) {
-          const parsed = JSON.parse(rawState);
-          const sName = parsed?.settings?.companyName;
-          if (sName && typeof sName === 'string' && sName.trim() && sName.trim() !== 'Novarae Nexus' && sName.trim() !== 'Belscale Billing') {
-            return sName.trim();
-          }
-        }
-      } catch (e) {}
       return 'BelScale Digital';
     }
 

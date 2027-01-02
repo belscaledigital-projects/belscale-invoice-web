@@ -1202,25 +1202,29 @@
     function getActivePortalBranding(p) {
       let companyName = 'BelScale Digital';
       let companyLogo = '';
-      if (p && (p.companyName || p.company_name)) {
-        const pName = String(p.companyName || p.company_name).trim();
-        if (pName && pName !== 'Novarae Nexus' && pName !== 'Belscale Billing') companyName = pName;
+      if (p && typeof p === 'object') {
+        const rawFiles = Array.isArray(p.files_and_links) ? p.files_and_links : (Array.isArray(p.filesAndLinks) ? p.filesAndLinks : []);
+        const meta = rawFiles.find(f => f && f.file_type === '_portal_meta') || {};
+        const pName = String(
+          p.prepared_by || p.preparedBy ||
+          p.company_name || p.companyName ||
+          p.agency_name || p.agencyName ||
+          meta.prepared_by || meta.company_name || meta.companyName || ''
+        ).trim();
+        if (pName && pName !== 'Novarae Nexus' && pName !== 'Belscale Billing') {
+          companyName = pName;
+        }
+        if (p.companyLogo || p.logoUrl || p.company_logo) {
+          companyLogo = String(p.companyLogo || p.logoUrl || p.company_logo).trim();
+        }
       }
-      if (p && (p.companyLogo || p.logoUrl || p.company_logo)) {
-        companyLogo = String(p.companyLogo || p.logoUrl || p.company_logo).trim();
-      }
-      if (!companyLogo && typeof window !== 'undefined' && window._supabaseCompanySettings) {
-        if (window._supabaseCompanySettings.companyLogo) companyLogo = String(window._supabaseCompanySettings.companyLogo).trim();
-        if (window._supabaseCompanySettings.companyName) companyName = String(window._supabaseCompanySettings.companyName).trim();
+      if (!companyLogo && typeof window !== 'undefined' && window._supabaseCompanySettings && window._supabaseCompanySettings.companyLogo) {
+        companyLogo = String(window._supabaseCompanySettings.companyLogo).trim();
       }
       try {
         const rawState = typeof localStorage !== 'undefined' ? localStorage.getItem('nexus_billing_state') : null;
         if (rawState) {
           const st = JSON.parse(rawState);
-          const sName = st?.settings?.companyName;
-          if (sName && typeof sName === 'string' && sName.trim() && sName.trim() !== 'Novarae Nexus' && sName.trim() !== 'Belscale Billing') {
-            companyName = sName.trim();
-          }
           if (!companyLogo && (st?.settings?.companyLogo || st?.settings?.logoUrl)) {
             companyLogo = String(st.settings.companyLogo || st.settings.logoUrl).trim();
           }
@@ -1962,19 +1966,18 @@
     }
 
     async function hydrateSupabaseCompanySettings(userId = null) {
-      if (typeof window === 'undefined' || !window.supabaseClient) return;
+      if (typeof window === 'undefined' || !window.supabaseClient || !userId) return;
       try {
-        const q = userId
-          ? window.supabaseClient.from('settings').select('company_name,company_logo,email_template_reminder').eq('user_id', userId).limit(1).maybeSingle()
-          : window.supabaseClient.from('settings').select('company_name,company_logo,email_template_reminder').limit(1).maybeSingle();
-        const { data: stRow } = await q;
+        const { data: stRow } = await window.supabaseClient
+          .from('settings')
+          .select('company_logo,email_template_reminder')
+          .eq('user_id', userId)
+          .limit(1)
+          .maybeSingle();
         if (stRow) {
           const stLogo = extractCompanyLogoFromSettingsRow(stRow);
           window._supabaseCompanySettings = window._supabaseCompanySettings || {};
           if (stLogo) window._supabaseCompanySettings.companyLogo = stLogo;
-          if (stRow.company_name && String(stRow.company_name).trim() && String(stRow.company_name).trim() !== 'Belscale Billing') {
-            window._supabaseCompanySettings.companyName = String(stRow.company_name).trim();
-          }
         }
       } catch (e) {}
     }
